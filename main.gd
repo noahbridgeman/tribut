@@ -347,10 +347,16 @@ func _verbinde_signale() -> void:
 		if modus == ONLINE:
 			duell.fremdes_ende(kennung, was, ort, n))
 	menue.ueben.connect(func() -> void: _starte(UEBUNG))
-	menue.eroeffnen.connect(func() -> void:
+	menue.eroeffnen.connect(func(oeffentlich: bool) -> void:
 		_netz_vorbereiten()
 		menue.warten("Einen Moment …")
-		Netz.eroeffnen())
+		Netz.eroeffnen(oeffentlich, einst.karte, einst.regeln.modus))
+	menue.beitreten_offen.connect(func(k: String) -> void:
+		_netz_vorbereiten()
+		Netz.beitreten_offen(k)  # vor dem Seitenwechsel, der die Liste leert
+		menue.warten("Verbinde …"))
+	menue.liste_an.connect(Netz.suche)
+	Netz.offene_da.connect(menue.zeige_offene)
 	menue.beitreten.connect(func(c: String) -> void:
 		_netz_vorbereiten()
 		menue.warten("Verbinde …")

@@ -13,11 +13,14 @@ ERSTER START (nur einmal nötig)
 Die Meldung kommt, weil tribut kein bezahltes Apple-Entwicklerzertifikat hat.
 Mach das nur, wenn du die Datei direkt von jemandem hast, dem du vertraust.
 
-ZU ZWEIT SPIELEN (im selben WLAN)
+ZU ZWEIT SPIELEN (über das Internet oder im selben WLAN)
 1. Fragt macOS nach dem lokalen Netzwerk oder nach eingehenden Verbindungen: "Erlauben".
-2. Einer klickt "Online", dann "Duell eröffnen", und schickt dem anderen den angezeigten Code.
-3. Der andere klickt "Online", gibt den Code ein und klickt "Beitreten".
-Beide brauchen dieselbe Version. Über das Internet geht es noch nicht.
+2. Einer klickt "Online", wählt "Nur mit Code" oder "Öffentlich" und dann "Duell eröffnen".
+3. Mit Code: Der andere klickt "Online", gibt den Code ein und klickt "Beitreten".
+   Öffentlich: Das Duell steht bei allen unter "Offene Duelle", ohne Code.
+Beide brauchen dieselbe Version. Manche Anschlüsse, oft Handynetze, lassen keine direkte
+Verbindung zu. Ihr seid direkt verbunden, darum kann der Gegner technisch deine IP-Adresse
+sehen. Bei öffentlichen Duellen kann das jeder sein, der beitritt.
 
 STEUERUNG
 W A S D laufen, Maus umsehen, Umschalt sprinten, Leertaste springen, C ducken und rutschen,

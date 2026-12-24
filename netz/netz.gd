@@ -1,9 +1,12 @@
 extends Node
 ## Verbindung zwischen zwei Spielern. Einer eröffnet und ist Gastgeber, der andere tritt per Code bei.
-## noray vermittelt nur: Es bringt beide direkt zusammen und leitet notfalls weiter. Das Spiel läuft beim Gastgeber.
-## Ohne Vermittler klappt es im selben WLAN über die Adresse des Gastgebers.
+## Öffentliche Nachrichtenbretter bringen beide zusammen (Treffpunkt), danach läuft das Spiel direkt zwischen den Rechnern.
+## Ein eigener noray-Vermittler geht auch, er leitet notfalls weiter.
+## Ohne Internet klappt es im selben WLAN über die Adresse des Gastgebers.
 
 signal code_da(code: String, nur_wlan: bool)
+## Offene Duelle: [{kennung, name, karte, modus, passt}, …]
+signal offene_da(liste: Array, verbunden: bool)
 signal bruch_da(runde: int, nr: int)
 signal verbunden(name: String)
 signal getrennt(grund: String)
@@ -31,11 +34,14 @@ const MAX_KUGELN := 11
 const M_KEINE := "Gerade keine Verbindung. Versuch es gleich noch einmal."
 const M_NIEMAND := "Unter diesem Code wartet niemand."
 const M_VOLL := "In diesem Duell spielen schon zwei."
-const M_KURZ := "Der Code hat vier Zeichen."
+const M_KURZ := "Der Code hat sechs Zeichen."
+const M_ROUTER := "Eure Internetanschlüsse lassen keine direkte Verbindung zu."
+const M_VORBEI := "Dieses Duell ist nicht mehr offen."
 const M_ABBRUCH := "Die Verbindung ist abgebrochen."
 const M_FASSUNG := "Ihr habt verschiedene Versionen von tribut."
 
-var vermittler := "127.0.0.1"
+var vermittler := ""  # eigener noray-Server, leer = öffentliche Nachrichtenbretter
+var internet := true  # aus = nur WLAN, für Tests
 var mein_name := "Spieler"
 var meine_figur := ["hoplit", "blau"]
 var seine_figur := ["hoplit", "orange"]
@@ -46,10 +52,17 @@ var weg := ""  # wie die Verbindung zustande kam: direkt, weitergeleitet, wlan
 
 var _lauf := 0  # wächst bei jedem Abbruch, damit alte Abläufe sich beenden
 var _oid := ""
+var treff := Treffpunkt.new()
+var _wach := 0.0
+var _ruft := false  # tritt gerade einem offenen Duell bei
+var _stun_ips: Array = []  # [Adresse, Port] der Dienste, die geantwortet haben
 var _schaden_fenster: Array[int] = []
 
 
 func _ready() -> void:
+	add_child(treff)
+	treff.ruf.connect(_treff_ruft)
+	treff.liste_neu.connect(_zeige_offene)
 	(multiplayer as SceneMultiplayer).server_relay = false  # Gäste erfahren nichts voneinander
 	multiplayer.peer_connected.connect(_peer_da)
 	multiplayer.peer_disconnected.connect(_peer_weg)
@@ -64,12 +77,16 @@ func aktiv() -> bool:
 	return gegner != 0
 
 
-func eroeffnen() -> void:
+## Öffentliche Duelle stehen mit Name, Karte und Modus in der Liste, die anderen findet man nur mit dem Code.
+func eroeffnen(oeffentlich := false, karte := "rom", modus := 0) -> void:
 	trennen()
 	gastgeber = true
 	var lauf := _lauf
-	var ok := await _anmelden(lauf)
+	var ok := not oeffentlich and await _anmelden(lauf)
 	if lauf != _lauf:
+		return
+	if not ok and internet:
+		await _eroeffne_im_netz(oeffentlich, karte, modus, lauf)
 		return
 	var peer := ENetMultiplayerPeer.new()
 	if peer.create_server(Noray.local_port if ok else WLAN_PORT, 3) != OK:
@@ -90,6 +107,15 @@ func beitreten(code: String) -> void:
 			_abbruch(M_NIEMAND)
 		return
 	code = code.to_upper()
+	if code.length() == Treffpunkt.CODE_LAENGE and internet:
+		var port := _freier_port(0)
+		var meine := await _meine_ziele(port, lauf)
+		if lauf != _lauf:
+			return
+		var ziele := await treff.rufe_code(code, meine)
+		if lauf == _lauf:
+			await _gehe_zu(ziele, port, M_NIEMAND, lauf)
+		return
 	if code.length() != 4:
 		_abbruch(M_KURZ)
 		return
@@ -113,8 +139,210 @@ func beitreten(code: String) -> void:
 	_abbruch(M_KEINE)
 
 
-func trennen() -> void:
+## Liste offener Duelle an- oder ausschalten
+func suche(an: bool) -> void:
+	if not internet or multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+		return
+	if an:
+		treff.suche()
+	elif not _ruft:
+		treff.schliesse()
+
+
+func beitreten_offen(kennung: String) -> void:
+	var e: Dictionary = treff.liste.get(kennung, {})
+	trennen(true)
+	gastgeber = false
+	var lauf := _lauf
+	if e.is_empty():
+		_abbruch.call_deferred(M_VORBEI)
+		return
+	_ruft = true
+	var port := _freier_port(0)
+	var meine := await _meine_ziele(port, lauf)
+	if lauf != _lauf:
+		return
+	var ziele := await treff.rufe_offenes(kennung, e["schluessel"], meine)
+	if lauf == _lauf:
+		await _gehe_zu(ziele, port, M_VORBEI, lauf)
+
+
+func _zeige_offene() -> void:
+	var aus := []
+	for k: String in treff.liste:
+		var e: Dictionary = treff.liste[k]
+		aus.append({"kennung": k, "name": e["name"], "karte": e["karte"], "modus": e["modus"], "passt": e["fassung"] == FASSUNG})
+	offene_da.emit(aus, treff.offen())
+
+
+func _eroeffne_im_netz(oeffentlich: bool, karte: String, modus: int, lauf: int) -> void:
+	var port := _freier_port(WLAN_PORT)
+	var ziele := await _meine_ziele(port, lauf)
+	if lauf != _lauf:
+		return
+	var peer := ENetMultiplayerPeer.new()
+	if peer.create_server(port, 3) != OK:
+		_abbruch(M_KEINE)
+		return
+	multiplayer.multiplayer_peer = peer
+	var code := "" if oeffentlich else Treffpunkt.neuer_code()
+	if oeffentlich:
+		await treff.oeffne_oeffentlich(mein_name, karte, modus, FASSUNG, ziele)
+	else:
+		treff.oeffne_mit_code(code, ziele)
+	await _warte(func() -> bool: return lauf != _lauf or treff.offen(), 10.0)
+	if lauf != _lauf:
+		return
+	if treff.offen():
+		code_da.emit(code, false)
+	else:  # kein Internet
+		treff.schliesse()
+		code_da.emit(_wlan_adresse(), true)
+
+
+## Wunschport, sonst irgendein freier
+func _freier_port(wunsch: int) -> int:
+	var udp := PacketPeerUDP.new()
+	if udp.bind(wunsch) != OK:
+		udp.bind(0)
+	var port := udp.get_local_port()
+	udp.close()
+	return port
+
+
+## Unter diesen Adressen bin ich zu erreichen: im WLAN und von außen, IPv4 und IPv6
+func _meine_ziele(port: int, lauf: int) -> Array:
+	var ziele := []
+	for a in IP.get_local_addresses():
+		if _ist_wlan(a) and ziele.size() < 3:
+			ziele.append([a, port])
+	var fragen := []
+	for d: Array in Stun.DIENSTE:
+		for art: IP.Type in [IP.TYPE_IPV4, IP.TYPE_IPV6]:
+			fragen.append([IP.resolve_hostname_queue_item(d[0], art), d[1], Crypto.new().generate_random_bytes(12), "", false])
+	var udp := PacketPeerUDP.new()
+	_stun_ips = []
+	if udp.bind(port) == OK:
+		var bis := Time.get_ticks_msec() + 2500
+		var naechste := 0
+		while Time.get_ticks_msec() < bis and lauf == _lauf and not fragen.all(func(f: Array) -> bool: return f[4]):
+			for f: Array in fragen:
+				if f[0] >= 0 and IP.get_resolve_item_status(f[0]) != IP.RESOLVER_STATUS_WAITING:
+					f[3] = IP.get_resolve_item_address(f[0])
+					IP.erase_resolve_item(f[0])
+					f[0] = -1
+					f[4] = f[3] == ""
+					naechste = 0
+			if Time.get_ticks_msec() >= naechste:
+				naechste = Time.get_ticks_msec() + 400
+				for f: Array in fragen:
+					if f[3] and not f[4]:
+						udp.set_dest_address(f[3], f[1])
+						udp.put_packet(Stun.frage(f[2]))
+			while udp.get_available_packet_count() > 0:
+				var b := udp.get_packet()
+				for f: Array in fragen:
+					var z := Stun.lies(b, f[2]) if not f[4] else []
+					if z:
+						f[4] = true
+						_stun_ips.append([f[3], f[1]])
+						if not z in ziele:
+							ziele.append(z)
+			await get_tree().process_frame
+		udp.close()
+	for f: Array in fragen:
+		if f[0] >= 0:
+			IP.erase_resolve_item(f[0])
+	return ziele
+
+
+## Klopft bei allen Adressen an und verbindet sich mit der ersten, die antwortet.
+func _gehe_zu(ziele: Array, port: int, keiner: String, lauf: int) -> void:
+	if ziele.is_empty():
+		_abbruch(keiner if treff.offen() else M_KEINE)
+		return
+	treff.schliesse()
+	var offen := await _klopfe(ziele, port, lauf)
+	for z: Array in offen:
+		if lauf != _lauf:
+			return
+		weg = "wlan" if _ist_wlan(z[0]) else "direkt"
+		if await _verbinde(z[0], z[1], port, lauf):
+			return
+	if lauf == _lauf:
+		_abbruch(M_ROUTER)
+
+
+func _klopfe(ziele: Array, port: int, lauf: int) -> Array:
+	var offen := []
+	var udp := PacketPeerUDP.new()
+	if udp.bind(port) != OK:
+		return offen
+	var bis := Time.get_ticks_msec() + 7000
+	var naechste := 0
+	while Time.get_ticks_msec() < bis and lauf == _lauf:
+		if Time.get_ticks_msec() >= naechste:
+			naechste = Time.get_ticks_msec() + 100
+			for z: Array in ziele + offen:
+				udp.set_dest_address(z[0], z[1])
+				udp.put_packet("$-w-".to_ascii_buffer())
+		while udp.get_available_packet_count() > 0:
+			var b := udp.get_packet()
+			var von := [udp.get_packet_ip(), udp.get_packet_port()]
+			# Der Port darf abweichen, manche Router vergeben je Ziel einen neuen
+			if b.size() == 4 and b[0] == 36 and not von in offen and offen.size() < 4 and ziele.any(func(z: Array) -> bool: return _gleich(z[0], von[0])):
+				offen.append(von)
+				bis = mini(bis, Time.get_ticks_msec() + 500)
+		await get_tree().process_frame
+	udp.close()
+	offen.sort_custom(func(a: Array, b: Array) -> bool: return _ist_wlan(a[0]) and not _ist_wlan(b[0]))
+	return offen
+
+
+## IPv6 lässt sich verschieden schreiben
+static func _gleich(a: String, b: String) -> bool:
+	return a == b or (":" in a and ":" in b and _lang(a) == _lang(b))
+
+
+static func _lang(a: String) -> String:
+	var h := a.to_lower().split("::")
+	var vorn := h[0].split(":", false)
+	var hinten := h[1].split(":", false) if h.size() > 1 else PackedStringArray()
+	while vorn.size() + hinten.size() < 8:
+		vorn.append("0")
+	var aus := PackedStringArray()
+	for t in vorn + hinten:
+		aus.append(t.lpad(4, "0"))
+	return ":".join(aus)
+
+
+## Ein Gast hat sich gemeldet: Pakete an seine Adressen öffnen unseren Router für ihn.
+func _treff_ruft(ziele: Array) -> void:
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if not gastgeber or gegner != 0 or peer == null:
+		return
+	weg = "direkt"
+	for z: Array in ziele:
+		PacketHandshake.over_enet_peer(peer, z[0], z[1], 8.0)
+
+
+## Beim Warten hält ein kleines Paket alle zehn Sekunden den Weg durch den eigenen Router offen.
+func _process(dt: float) -> void:
+	_wach += dt
+	if _wach < 10.0:
+		return
+	_wach = 0.0
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if gastgeber and gegner == 0 and peer and peer.host:
+		for s: Array in _stun_ips:
+			peer.host.socket_send(s[0], s[1], Stun.frage(Crypto.new().generate_random_bytes(12)))
+
+
+func trennen(brett_bleibt := false) -> void:
 	_lauf += 1
+	_ruft = false
+	treff.schliesse(brett_bleibt)
+	_stun_ips = []
 	gegner = 0
 	weg = ""
 	_schaden_fenster.clear()
@@ -139,9 +367,13 @@ func _abbruch_gleich(grund: String) -> void:
 
 func _wlan_adresse() -> String:
 	for a in IP.get_local_addresses():
-		if a.begins_with("192.168.") or a.begins_with("10.") or (a.begins_with("172.") and int(a.get_slice(".", 1)) in range(16, 32)):
+		if _ist_wlan(a):
 			return a
 	return "127.0.0.1"
+
+
+static func _ist_wlan(a: String) -> bool:
+	return a.begins_with("192.168.") or a.begins_with("10.") or (a.begins_with("172.") and int(a.get_slice(".", 1)) in range(16, 32))
 
 
 ## Bei noray anmelden: Kennung holen und die eigene Adresse von außen bekannt machen.
@@ -267,6 +499,7 @@ func _hallo(fassung: int, name_: String, gestalt := "", farbe := "") -> void:
 		if gegner == id:
 			return
 		gegner = id
+		treff.schliesse()  # nicht mehr in der Liste
 		_hallo.rpc_id(id, FASSUNG, mein_name, meine_figur[0], meine_figur[1])
 	elif id == 1:
 		if gegner != 0:

@@ -21,13 +21,12 @@ So startet das Spiel auf Noahs Mac: im Projektordner `build` öffnen und `tribut
 
 Der andere Mac bekommt `build/tribut-mac.zip`, zum Beispiel per AirDrop. Klappt der erste Start mit der beiliegenden Anleitung?
 
-10. Im selben WLAN: Vermittler leer lassen, Duell eröffnen, der andere gibt die Adresse ein. Fragt macOS wegen der Firewall?
+10. Im selben WLAN: Duell mit Code eröffnen, der andere tritt bei. Fragt macOS wegen der Firewall?
 11. Ein ganzes Duell spielen. Ruckelt oder springt der Gegner? Zählen Treffer so, wie man es erwartet?
-12. Über das Internet geht es erst, wenn ein öffentlicher Vermittler feststeht.
+12. Über das Internet, jeder in seinem eigenen Netz: einmal per Code, einmal über „Offene Duelle“. Klappt die Verbindung, und wie hoch ist die Verzögerung (Einstellungen, Bildrate an)?
 
 ## Zu entscheiden
 
-- **Vermittler:** Wo soll er laufen, damit Codes auch über das Internet gehen?
 - **Forum:** Es ist links-rechts gespiegelt, alle anderen Karten sind um die Mitte gedreht. So lassen oder angleichen?
 
 ## Von mir entschieden, leicht zu ändern

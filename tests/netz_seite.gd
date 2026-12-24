@@ -1,6 +1,6 @@
 extends Node
 ## Eine Seite eines Online-Duells ohne Bild. tests/netz.sh startet beide Seiten.
-## Aufruf: Godot --headless --path . res://tests/netz_seite.tscn -- host|gast <Codedatei> [weitergeleitet|wlan|dritter]
+## Aufruf: Godot --headless --path . res://tests/netz_seite.tscn -- host|gast <Codedatei> [weitergeleitet|wlan|dritter|netz|offen]
 
 var duell: Duell
 var gleiter := Gleiter.new()
@@ -20,13 +20,16 @@ func _ready() -> void:
 	duell.fuehrt = ich == 0
 	duell.spieler[1 - ich].fern = true
 	Netz.mein_name = "Host" if ich == 0 else "Gast"
-	if art == "wlan":
-		Netz.vermittler = ""
+	Netz.vermittler = "" if art in ["wlan", "netz", "offen"] else "127.0.0.1"
+	if OS.has_environment("BRETT"):
+		Netz.treff.bretter = [OS.get_environment("BRETT")]
+	ende += float(OS.get_environment("SPAET")) + (20.0 if Netz.vermittler.is_empty() else 0.0)
+	Netz.internet = art in ["netz", "offen"]
 	if art == "weitergeleitet":
 		Netz.wege = ["weitergeleitet"]
 	Netz.getrennt.connect(func(g: String) -> void: schluss("GETRENNT " + g, 0 if art == "dritter" and g == Netz.M_VOLL else 1))
 	Netz.verbunden.connect(func(n: String) -> void:
-		print("verbunden mit ", n, " über ", Netz.weg)
+		print("verbunden mit ", n, " über ", Netz.weg, " nach %.1f s" % (Time.get_ticks_msec() / 1000.0))
 		gestartet = true
 		if ich == 0:
 			duell.beginne())
@@ -55,8 +58,16 @@ func _ready() -> void:
 		Netz.code_da.connect(func(c: String, _w: bool) -> void:
 			print("Code ", c)
 			var f := FileAccess.open(a[1], FileAccess.WRITE)
-			f.store_string("127.0.0.1" if art == "wlan" else c))
-		Netz.eroeffnen()
+			f.store_string("127.0.0.1" if art == "wlan" else (Netz.treff._kennung if art == "offen" else c)))
+		Netz.eroeffnen(art == "offen", "hafen", 1)
+	elif art == "offen":
+		var kennung := FileAccess.get_file_as_string(a[1])
+		Netz.offene_da.connect(func(l: Array, _da: bool) -> void:
+			for e: Dictionary in l:
+				if e["kennung"] == kennung and not gestartet and not Netz.multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+					print("nach %.1f s in der Liste: " % (Time.get_ticks_msec() / 1000.0), e)
+					Netz.beitreten_offen(kennung))
+		Netz.suche(true)
 	else:
 		Netz.beitreten(FileAccess.get_file_as_string(a[1]))
 
@@ -71,7 +82,7 @@ func schluss(t: String, code: int) -> void:
 func _process(dt: float) -> void:
 	ende -= dt
 	if ende < 0.0:
-		schluss("ZEIT ABGELAUFEN", 1)
+		schluss("ZEIT ABGELAUFEN gestartet %s Runde %d Phase %d Stände %d" % [gestartet, duell.runde, duell.phase, staende], 1)
 		return
 	if not gestartet:
 		return

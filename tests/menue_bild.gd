@@ -14,6 +14,14 @@ func _ready() -> void:
 	for f in ["figur", "gegen_bot", "online", "karten", "regeln"]:
 		m.call(f)
 		await _bild(f, 50)
+		if f == "online":
+			m.zeige_offene([{"kennung": "a", "name": "Hektor", "karte": "hafen", "modus": 0, "passt": true},
+				{"kennung": "b", "name": "Achilleus", "karte": "kolosseum", "modus": 3, "passt": true},
+				{"kennung": "c", "name": "Paris", "karte": "zufall", "modus": 2, "passt": false}])
+			await _bild("online_liste", 10)
+			m.warten("")
+			m.zeige_code("", false)
+			await _bild("online_offen", 10)
 		if f == "figur":
 			m.figurenwahl.emit(false)
 	m.einstellungen(m.haupt)

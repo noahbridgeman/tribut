@@ -3,7 +3,9 @@ extends Control
 ## Alle Menüs. Wenig Text, große Knöpfe.
 
 signal ueben
-signal eroeffnen
+signal eroeffnen(oeffentlich: bool)
+signal beitreten_offen(kennung: String)
+signal liste_an(an: bool)
 signal beitreten(code: String)
 signal weiter
 signal zum_menue
@@ -67,9 +69,15 @@ static func _thema() -> Theme:
 	t.set_color("font_placeholder_color", "LineEdit", Color(TINTE, 0.45))
 	return t
 
+var _offene: VBoxContainer  # Liste auf der Online-Seite
+var _oeffentlich := false
+
 
 func _neu(titel: String, breite := 420.0) -> VBoxContainer:
 	_belegt = ""
+	if _offene:
+		_offene = null
+		liste_an.emit(false)
 	if _seite:
 		_seite.queue_free()
 		_mitte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -361,12 +369,13 @@ func figur() -> void:
 
 
 func online(meldung := "") -> void:
-	var v := _neu("Online")
+	var v := _neu("Online", 620)
 	var name_ := _feld(v, einst.name, "Dein Name", 12)
 	name_.text_changed.connect(func(t: String) -> void:
 		einst.name = Netz.putze(t)
 		geaendert.emit())
-	_knopf(v, "Duell eröffnen", func() -> void: eroeffnen.emit(), true)
+	_auswahl(v, "Neues Duell", {0: "Nur mit Code", 1: "Öffentlich"}, int(_oeffentlich), func(x: int) -> void: _oeffentlich = x == 1)
+	_knopf(v, "Duell eröffnen", func() -> void: eroeffnen.emit(_oeffentlich), true)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	v.add_child(h)
@@ -376,7 +385,41 @@ func online(meldung := "") -> void:
 	_knopf(h, "Beitreten", func() -> void: beitreten.emit(code.text))
 	if meldung:
 		_text(v, meldung, 17, ROT)
+	_text(v, "Offene Duelle", 22)
+	var rolle := ScrollContainer.new()
+	rolle.custom_minimum_size.y = 168
+	rolle.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(rolle)
+	_offene = VBoxContainer.new()
+	_offene.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_offene.add_theme_constant_override("separation", 8)
+	rolle.add_child(_offene)
+	_text(_offene, "Suche …")
 	_knopf(v, "Zurück", haupt)
+	liste_an.emit(true)
+
+
+## Offene Duelle: [{kennung, name, karte, modus, passt}, …]
+func zeige_offene(liste: Array, da := true) -> void:
+	if _offene == null:
+		return
+	for k in _offene.get_children():
+		_offene.remove_child(k)
+		k.queue_free()
+	if liste.is_empty():
+		_text(_offene, "Gerade ist keins offen." if da else "Keine Verbindung zum Internet.")
+	for e: Dictionary in liste:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 12)
+		_offene.add_child(h)
+		var karte := "Zufall" if e["karte"] == "zufall" else Karte.name_von(e["karte"])
+		var l := _text(h, "%s · %s · %s" % [e["name"], karte, Regeln.MODI[e["modus"]]])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.size_flags_stretch_ratio = 2.4
+		var b := _knopf(h, "Beitreten" if e["passt"] else "Andere Version", func() -> void: beitreten_offen.emit(e["kennung"]))
+		b.disabled = not e["passt"]
+		b.add_theme_color_override("font_disabled_color", Color(TINTE, 0.6))
 
 
 func warten(t: String) -> void:
@@ -390,10 +433,13 @@ func warten(t: String) -> void:
 func zeige_code(code: String, wlan: bool) -> void:
 	if _code == null:
 		return
+	if code.is_empty():
+		_meldung.text = "Dein Duell steht in der Liste.\nEs geht los, sobald jemand beitritt."
+		return
 	_code.text = code
 	_code.add_theme_font_size_override("font_size", 34 if wlan else 54)
 	_code.show()
-	_meldung.text = "Der Vermittler ist nicht erreichbar.\nIm selben WLAN klappt es mit dieser Adresse als Code." if wlan else "Schick deinem Gegner diesen Code."
+	_meldung.text = "Gerade kein Internet.\nIm selben WLAN klappt es mit dieser Adresse als Code." if wlan else "Schick deinem Gegner diesen Code."
 	var b := _knopf(_code.get_parent(), "Code kopieren", func() -> void: DisplayServer.clipboard_set(code))
 	b.get_parent().move_child(b, 3)
 
@@ -410,8 +456,8 @@ func einstellungen(zurueck: Callable) -> void:
 	var v := _neu("Einstellungen", 520)
 	_regler_alle(v)
 	_knopf(v, "Steuerung", steuerung.bind(einstellungen.bind(zurueck)))
-	_text(v, "Vermittler für Online-Duelle", 15)
-	var f := _feld(v, einst.vermittler, "Adresse, leer = nur WLAN", 80)
+	_text(v, "Eigener Vermittler (noray), sonst leer lassen", 15)
+	var f := _feld(v, einst.vermittler, "Adresse", 80)
 	f.text_changed.connect(func(t: String) -> void:
 		einst.vermittler = t.strip_edges()
 		geaendert.emit())

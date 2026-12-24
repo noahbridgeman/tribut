@@ -11,6 +11,7 @@ var geht := ""  # diese Rolle verlässt das Duell in Runde 2
 const BESONDERE := ["uhu", "keiler", "karpfen", "marder", "dachs"]
 var waffen := false
 var modi := false
+var offen := false  # über die öffentliche Liste, braucht Internet
 var karten := {}
 var geehrt := 0
 var fertig := false
@@ -31,7 +32,8 @@ func _ready() -> void:
 		geht = a[2].trim_prefix("geht:") if a[2].begins_with("geht:") else ""
 		waffen = a[2] == "waffen"
 		modi = a[2] == "modi"
-		ordner = "" if geht or waffen or modi else a[2]
+		offen = a[2] == "offen"
+		ordner = "" if geht or waffen or modi or offen else a[2]
 	if a.size() > 3:
 		ordner = a[3]
 	get_tree().create_timer(105.0 if waffen else 70.0).timeout.connect(func() -> void:
@@ -42,7 +44,7 @@ func _ready() -> void:
 	main.fernsteuerung = _lenke
 	add_child(main)
 	await main.bereit
-	main.einst.vermittler = "127.0.0.1"
+	main.einst.vermittler = "" if offen else "127.0.0.1"
 	main.einst.name = {"host": "Ajax", "gast": "Hektor", "dritter": "Paris"}[rolle]
 	main.einst.karte = "hafen" if modi else "rom"
 	main.einst.regeln.nimm(PackedInt32Array([Regeln.ARENA, 0, 2, 1, 3, Regeln.RUNDE, 1, 1, 1] if modi and rolle == "host" else [0, 0, 3 if waffen else 2, 1, 1, 0, 1, 1, 1]))
@@ -66,8 +68,17 @@ func _ready() -> void:
 		Netz.code_da.connect(func(c: String, _w: bool) -> void:
 			await get_tree().create_timer(0.3).timeout
 			_knipse("code")
-			FileAccess.open(datei, FileAccess.WRITE).store_string(c))
-		main.menue.eroeffnen.emit()
+			FileAccess.open(datei, FileAccess.WRITE).store_string(Netz.treff._kennung if offen else c))
+		main.menue.eroeffnen.emit(offen)
+	elif offen:  # wie von Hand: Online-Seite öffnen, warten, in der Liste anklicken
+		var k := FileAccess.get_file_as_string(datei)
+		var fertig_ := [false]
+		Netz.offene_da.connect(func(l: Array, _da: bool) -> void:
+			for e: Dictionary in l:
+				if e["kennung"] == k and not fertig_[0]:
+					fertig_[0] = true
+					main.menue.beitreten_offen.emit(k))
+		main.menue.online()
 	else:
 		main.menue.beitreten.emit(FileAccess.get_file_as_string(datei))
 

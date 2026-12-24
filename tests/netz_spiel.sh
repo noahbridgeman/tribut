@@ -2,10 +2,11 @@
 # Spielt zwei ganze Partien online samt Revanche. Ein dritter Spieler muss abgewiesen werden.
 # Mit "waffen" als erster Angabe: eine Partie mit Armbrust, Raketenrohr, Nahkampf und Haken.
 # Mit "modi": eine Arena-Serie mit neuer Karte in jeder Runde, bis zur Siegerehrung.
+# Mit "offen": Beitritt über die öffentliche Liste wie von Hand, braucht Internet, ohne dritten Spieler.
 # Mit einem Ordner als Angabe spielt der Gastgeber mit Bild und legt dort Bilder ab.
 cd "$(dirname "$0")/.." || exit 1
 G='perl -e alarm(shift);exec(@ARGV) 120 .tools/godot/Godot.app/Contents/MacOS/Godot'  # nach 120 s ist Schluss
-W=; case "$1" in waffen|modi) W=$1; shift;; esac
+W=; case "$1" in waffen|modi|offen) W=$1; shift;; esac
 T=$(mktemp -d)
 werkzeuge/noray.sh > "$T/noray.log" 2>&1 & N=$!
 trap 'kill $N 2>/dev/null; rm -rf "$T"' EXIT
@@ -15,8 +16,11 @@ if [ -n "$1" ]; then $G --path . $S -- host "$T/code" $W "$1" > "$T/host" 2>&1 &
 H=$!
 i=0; while [ ! -s "$T/code" ] && [ $i -lt 200 ]; do sleep 0.1; i=$((i+1)); done
 $G --headless --max-fps 120 --path . $S -- gast "$T/code" $W > "$T/gast" 2>&1 & A=$!
-sleep 5
-$G --headless --max-fps 120 --path . $S -- dritter "$T/code" > "$T/dritter" 2>&1; d=$?
+d=0; : > "$T/dritter"
+if [ "$W" != offen ]; then
+	sleep 5
+	$G --headless --max-fps 120 --path . $S -- dritter "$T/code" > "$T/dritter" 2>&1; d=$?
+fi
 wait $A; a=$?; wait $H; h=$?
 for r in host gast dritter; do echo "== $r"; grep -vE '^(Godot|Metal|$)|DBG|INF' "$T/$r"; done
 echo "Gastgeber $h, Gast $a, Dritter $d"

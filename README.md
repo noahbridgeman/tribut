@@ -49,9 +49,13 @@ Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen.
 ## Online spielen
 
 Ein Spieler eröffnet, der andere gibt den Code ein. Das Duell läuft auf dem Rechner des Gastgebers.
-Für Codes braucht es einen Vermittler ([noray](https://github.com/foxssake/noray)), der beide zusammenbringt.
-Ein öffentlicher steht noch nicht fest. Voreingestellt ist der eigene Rechner (`werkzeuge/noray.sh`).
-Ohne Vermittler zeigt das Spiel die Adresse im WLAN als Code.
+Öffentliche Duelle stehen mit Name, Karte und Modus in einer Liste, dort geht es ohne Code.
+
+- **Zusammenfinden:** über zwei kostenlose öffentliche MQTT-Bretter (`broker.hivemq.com`, `broker.emqx.io`), eines genügt. Kein Konto, kein eigener Server. Es sind Testdienste ohne Zusage, dass es sie immer gibt. Austauschen: `bretter` in `netz/treffpunkt.gd`.
+- **Verbinden:** Beide erfragen ihre Adresse von außen bei Google und Cloudflare (STUN) und klopfen gleichzeitig beieinander an. Danach läuft alles direkt, über IPv4 oder IPv6.
+- **Grenze:** Manche Anschlüsse, oft Mobilfunk oder Firmennetze, lassen keine direkte Verbindung zu. Dann hilft nur ein eigener Server, der weiterleitet ([noray](https://github.com/foxssake/noray), Adresse in den Einstellungen).
+- **Adressen:** Über die Bretter gehen IP-Adressen nur verschlüsselt. Die beiden Spieler eines Duells können die Adresse des anderen technisch sehen. Bei einem öffentlichen Duell gilt das für jeden, der beitritt.
+- **Ohne Internet:** Im selben WLAN zeigt das Spiel die Adresse des Gastgebers als Code.
 
 ## Aufbau
 
@@ -72,6 +76,8 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `godot --headless --path . -s tests/test_flimmern.gd [-- <Karte>]`: sucht Flächen, die genau aufeinander liegen
 - `tests/netz.sh`: Duell direkt, weitergeleitet und per Adresse
 - `tests/netz_spiel.sh`: ganze Partien samt Revanche, ein dritter Spieler wird abgewiesen. Mit `waffen`: Armbrust, Raketenrohr, Nahkampf, Haken. Mit `modi`: Arena-Serie mit neuer Karte in jeder Runde
+- `godot --headless --path . -s tests/test_treff.gd`: Unsinn und Angriffe von Fremden auf Liste und Verbindungsaufbau
+- `tests/netz_internet.sh`: Duell per Code und aus der Liste über die echten öffentlichen Dienste. `tests/netz_spiel.sh offen` spielt es mit allen Menüs
 - `tests/netz_abbruch.sh`: ein Spieler geht mitten im Duell
 - `godot --path . res://tests/messen.tscn -- 20`: Bildrate mit allen Waffen. Mit `--disable-vsync` vor der Szene ohne Bildschirmtakt
 - `godot --path . res://tests/menue_bild.tscn -- <Ordner>`: Bilder aller Menüs
