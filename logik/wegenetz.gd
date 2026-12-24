@@ -1,0 +1,153 @@
+class_name Wegenetz
+extends RefCounted
+## Gitter aller Stellen, an denen man stehen kann, samt Höhe. Bots finden darauf ihre Wege.
+
+const ZELLE := 0.5
+const SCHULTER := 0.36
+
+var karte: Karte
+var punkte: PackedVector3Array = []
+## Drei Varianten desselben Netzes: geradeaus, lieber durch den Norden, lieber durch den Süden
+var _netz: Array[AStar3D] = [AStar3D.new(), AStar3D.new(), AStar3D.new()]
+var _zelle := {}  # Vector2i: [Nummern]
+var _kaesten := {}  # Vector2i: Kästen, die eine Figur dort berühren könnte
+var _nx: int
+var _nz: int
+
+static var _fertig := {}
+
+
+## Je Karte nur einmal gebaut
+static func von(k: Karte) -> Wegenetz:
+	if not _fertig.has(k.id):
+		var w := Wegenetz.new()
+		w._baue(k)
+		_fertig[k.id] = w
+	return _fertig[k.id]
+
+
+func _mitte(c: Vector2i) -> Vector2:
+	return Vector2(-karte.halb_x + (c.x + 0.5) * ZELLE, -karte.halb_z + (c.y + 0.5) * ZELLE)
+
+
+func _welche(x: float, z: float) -> Vector2i:
+	return Vector2i(clampi(int((x + karte.halb_x) / ZELLE), 0, _nx - 1), clampi(int((z + karte.halb_z) / ZELLE), 0, _nz - 1))
+
+
+## Standhöhe in dieser Zelle, wenn man aus der Höhe y kommt. -1 = kein Platz
+func _boden(c: Vector2i, y: float) -> float:
+	var p := _mitte(c)
+	var l: PackedInt32Array = _kaesten[c]
+	var hoehen: Array[float] = [0.0]
+	for i in l:
+		var o := karte.bis[i].y
+		if o <= y + Werte.STUFE and not hoehen.has(o):
+			hoehen.append(o)
+	hoehen.sort()
+	for k in range(hoehen.size() - 1, -1, -1):
+		var t := hoehen[k]
+		var frei := true
+		for i in l:
+			if t + 0.01 < karte.bis[i].y - 1e-4 and t + 0.01 + Werte.HOEHE > karte.von[i].y:
+				frei = false
+				break
+		if frei:
+			if karte.toedlich and (t < 0.9 and karte.nass(p.x, 0.0, p.y) < 1.0 or karte.abgrund(p.x, t - 0.5, p.y, 0.1)):
+				return -1.0
+			return t
+		if t < y - 0.01:
+			return -1.0
+	return -1.0
+
+
+func _baue(k: Karte) -> void:
+	karte = k
+	_nx = int(2.0 * k.halb_x / ZELLE)
+	_nz = int(2.0 * k.halb_z / ZELLE)
+	for x in _nx:
+		for z in _nz:
+			var c := Vector2i(x, z)
+			var p := _mitte(c)
+			var l := PackedInt32Array()
+			for i in k.fest:
+				if p.x + SCHULTER > k.von[i].x and p.x - SCHULTER < k.bis[i].x and p.y + SCHULTER > k.von[i].z and p.y - SCHULTER < k.bis[i].z:
+					l.append(i)
+			_kaesten[c] = l
+	var nachbarn := []  # je Punkt die Zahl der Verbindungen
+	var kanten := []
+	var neu := func(c: Vector2i, y: float) -> int:
+		for n: int in _zelle.get(c, []):
+			if absf(punkte[n].y - y) < 0.05:
+				return n
+		var p := _mitte(c)
+		punkte.append(Vector3(p.x, y, p.y))
+		nachbarn.append(0)
+		if not _zelle.has(c):
+			_zelle[c] = []
+		_zelle[c].append(punkte.size() - 1)
+		return -punkte.size()  # negativ: neu angelegt
+	var offen := []
+	for seite: Array in k.starts:
+		for s: Array in seite:
+			var c := _welche(s[0], s[1])
+			var n: int = neu.call(c, s[2] if s.size() > 2 else 0.0)
+			if n < 0:
+				offen.append([-n - 1, c])
+	while offen:
+		var q: Array = offen.pop_back()
+		var von_: int = q[0]
+		var c: Vector2i = q[1]
+		var y := punkte[von_].y
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+			var z := c + d
+			if z.x < 0 or z.y < 0 or z.x >= _nx or z.y >= _nz:
+				continue
+			var h := _boden(z, y)
+			if h < 0.0 or (d.x != 0 and d.y != 0 and (_boden(c + Vector2i(d.x, 0), y) < 0.0 or _boden(c + Vector2i(0, d.y), y) < 0.0)):
+				continue
+			var n: int = neu.call(z, h)
+			if n < 0:
+				n = -n - 1
+				offen.append([n, z])
+			nachbarn[von_] += 1
+			kanten.append([von_, n])
+	for v in 3:
+		_netz[v].reserve_space(maxi(1, punkte.size()))
+		for n in punkte.size():
+			var p := punkte[n]
+			var f := karte.nass(p.x, p.y, p.z)
+			# Wandnähe, Wasser und Laufband sind teurer
+			var g := 1.0 + (0.6 if nachbarn[n] < 8 else 0.0) + (2.6 if f < 0.6 else (0.9 if f < 1.0 else 0.0)) + (0.8 if k.laufband and p.y < 0.1 else 0.0)
+			if v > 0 and (p.z < 0.0) == (v == 2):
+				g += 0.9
+			_netz[v].add_point(n, p, g)
+		for e: Array in kanten:
+			_netz[v].connect_points(e[0], e[1], false)
+
+
+func nah(p: Vector3) -> int:
+	var c := _welche(p.x, p.z)
+	var best := -1
+	var weit := INF
+	for r in 6:
+		for x in range(-r, r + 1):
+			for z in range(-r, r + 1):
+				if maxi(absi(x), absi(z)) != r:
+					continue
+				for n: int in _zelle.get(c + Vector2i(x, z), []):
+					var q := punkte[n]
+					var d := Vector2(q.x - p.x, q.z - p.z).length() + absf(q.y - p.y) * 2.0
+					if d < weit:
+						weit = d
+						best = n
+		if best >= 0 and r > 0:
+			return best
+	return best if best >= 0 else 0
+
+
+func weg(a: Vector3, b: Vector3, variante := 0) -> PackedVector3Array:
+	return _netz[variante].get_point_path(nah(a), nah(b))
+
+
+func verbunden(a: Vector3, b: Vector3) -> bool:
+	return not weg(a, b).is_empty()

@@ -59,6 +59,9 @@ var gemerkt := false
 var munition := 0
 var schritt := 0.0
 var tod_t := 0.0
+var dach_t := 0.0  # so lange schon weit oben
+var im_wasser := false
+var ertrunken := false
 
 var _feuer_alt := false
 var _sprung_alt := false
@@ -115,6 +118,9 @@ func neu(p: Vector3, y: float) -> void:
 	hebt = 0.0
 	gemerkt = false
 	tod_t = 0.0
+	dach_t = 0.0
+	im_wasser = false
+	ertrunken = false
 	messer = 1
 	granaten = 1
 	rauch = 1

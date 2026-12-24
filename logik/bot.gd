@@ -1,0 +1,539 @@
+class_name Bot
+extends RefCounted
+## Ein Gegner, der wirklich kämpft. Er benutzt dieselben Tasten wie ein Mensch und weiß nur, was er sieht und hört.
+
+const STAERKEN := {
+	"leicht": {"reagiert": 0.55, "dreht": 4.2, "fehler": 0.062, "ruhig": 0.75, "kopf": 0.05, "salve": [0.25, 0.5], "pause": [0.35, 0.7], "seite": 0.45, "granate": 0.1, "klug": 0.15},
+	"mittel": {"reagiert": 0.34, "dreht": 7.0, "fehler": 0.036, "ruhig": 0.5, "kopf": 0.18, "salve": [0.35, 0.8], "pause": [0.18, 0.4], "seite": 0.8, "granate": 0.4, "klug": 0.55},
+	"schwer": {"reagiert": 0.21, "dreht": 11.0, "fehler": 0.021, "ruhig": 0.34, "kopf": 0.34, "salve": [0.5, 1.1], "pause": [0.08, 0.22], "seite": 1.0, "granate": 0.7, "klug": 0.95},
+}
+## Waffen, die mit einem Treffer töten können, bremsen den Bot, sonst wäre er unfair
+const BREMSE := {"gams": 1.0, "hirsch": 1.0, "keiler": 0.9, "uhu": 0.75, "baer": 0.55, "dachs": 0.25}
+const ABSTAND := {"dachs": 4.0, "baer": 3.2, "wiesel": 7.0, "gams": 15.0, "hirsch": 13.0, "falke": 14.0, "adler": 8.0}
+enum { JAGEN, KAEMPFEN, VERSTECKEN }
+
+var d: Duell
+var ich: Spieler
+var feind: Spieler
+var staerke: Dictionary
+var netz: Wegenetz
+var _z := RandomNumberGenerator.new()
+var _runde := -1
+
+var _gesehen := 0.0  # so lange ist der Gegner schon im Blick
+var _verloren := 9.0
+var _sieht := false
+var _schau := 0.0
+var _weiss := Vector3.INF  # wo der Gegner zuletzt war
+var _weg: PackedVector3Array = []
+var _wi := 0
+var _plan := 0.0
+var _ziel := Vector3.INF
+var _variante := 0
+var _fehler := Vector2.ZERO
+var _fehler_ziel := Vector2.ZERO
+var _fehler_t := 0.0
+var _seite := 1.0
+var _seite_t := 0.0
+var _salve := 0.3
+var _pause := 0.0
+var _was := JAGEN
+var _kopf := false
+var _fest_t := 0.0
+var _fest_ort := Vector3.ZERO
+var _alter := 0.0
+var _duck := 0.0
+var _granate_t := 4.0
+var _rauch_t := 1.0
+var _wirft := 0.0  # Taste noch so lange halten
+var _wurf_art := 0
+var _wurf_ziel := Vector2.ZERO
+var _haken_t := 1.0
+var _rutsch_t := 2.0
+var _rutscht := 0.0
+var _vorhalt := 0.0
+var _attrappe_t := 2.0
+var _attrappe := -1
+var _attrappe_rest := 0.0
+
+
+func _init(duell: Duell, nr: int, wie := "mittel") -> void:
+	d = duell
+	ich = d.spieler[nr]
+	feind = d.spieler[1 - nr]
+	staerke = STAERKEN.get(wie, STAERKEN["mittel"])
+	netz = Wegenetz.von(d.karte)
+	_z.randomize()
+	d.schuss.connect(func(wer: int, _e: Array) -> void: _hoert_schuss(wer))
+	d.wurf.connect(func(g: Geschoss) -> void:
+		if g.art == Werte.RAKETE:
+			_hoert_schuss(g.nr))
+	d.platsch.connect(func(wer: int, _s: bool) -> void:
+		if wer == feind.nr and ich.ort.distance_to(feind.ort) < 13.0:
+			_hoert(feind.ort))
+
+
+func saat(s: int) -> void:
+	_z.seed = s
+
+
+func _neu() -> void:
+	_runde = d.runde
+	_gesehen = 0.0
+	_verloren = 9.0
+	_sieht = false
+	_weiss = Vector3.INF
+	_weg = []
+	_plan = 0.0
+	_ziel = Vector3.INF
+	_variante = _z.randi() % 3
+	_was = JAGEN
+	_pause = 0.0
+	_alter = 0.0
+	_fest_t = 0.0
+	_granate_t = _z.randf_range(3, 8)
+	_rauch_t = _z.randf_range(0.2, 2.5)
+	_haken_t = _z.randf_range(0.4, 2.5)
+	_rutsch_t = _z.randf_range(1, 4)
+	_rutscht = 0.0
+	_wirft = 0.0
+	_attrappe_rest = 0.0
+
+
+func _hoert_schuss(wer: int) -> void:
+	if wer == feind.nr and not feind.waffe["leise"]:
+		_hoert(feind.ort)
+
+
+func _hoert(p: Vector3) -> void:
+	if _gesehen <= 0.0:
+		_weiss = p + Vector3(_z.randf_range(-1.5, 1.5), 0, _z.randf_range(-1.5, 1.5))
+	_plan = minf(_plan, 0.15)
+
+
+func _sieht_ihn() -> bool:
+	if not feind.lebt:
+		return false
+	var w := feind.ort - ich.ort
+	var weit := Vector2(w.x, w.z).length()
+	if weit > 2.5 and absf(wrapf(atan2(-w.x, -w.z) - ich.yaw, -PI, PI)) > (1.7 if _gesehen > 0.0 else 1.05):
+		return false
+	var a := ich.auge()
+	if d.dicht(a, feind.brust()):
+		return false
+	return d.karte.frei(a, feind.ort + Vector3(0, feind.hoehe() - 0.17, 0)) or d.karte.frei(a, feind.brust())
+
+
+func _geh(p: Vector3) -> void:
+	_weg = netz.weg(ich.ort, p, _variante)
+	_wi = 1
+
+
+func _folge() -> Vector2:
+	while _wi < _weg.size() and Vector2(_weg[_wi].x - ich.ort.x, _weg[_wi].z - ich.ort.z).length() < 0.38:
+		_wi += 1
+	if _wi >= _weg.size():
+		return Vector2.ZERO
+	return Vector2(_weg[_wi].x - ich.ort.x, _weg[_wi].z - ich.ort.z).normalized()
+
+
+## Setzt die Tasten für dieses Bild. Danach rechnet Duell.tick.
+func denke(h: float) -> void:
+	if _runde != d.runde or (d.phase == Duell.COUNTDOWN and _alter > 0.0):
+		_neu()
+	var s := ich
+	var k := staerke
+	var klug: float = k["klug"]
+	s.lauf = Vector2.ZERO
+	s.will_springen = false
+	s.will_laden = false
+	s.will_feuern = false
+	s.will_zielen = false
+	s.will_sprint = false
+	s.will_ducken = false
+	s.will_haken = false
+	if d.phase != Duell.KAMPF or not s.lebt:
+		s.will_werfen = false
+		s.will_rauch = false
+		return
+	_alter += h
+	var w := s.waffe
+	var id: String = w["id"]
+	var nahkampf: bool = w["nahkampf"]
+	_schau -= h
+	if _schau <= 0.0:
+		_schau = 0.06
+		_sieht = _sieht_ihn()
+	if _sieht:
+		_gesehen += h
+		_verloren = 0.0
+		_weiss = feind.ort
+	else:
+		_verloren += h
+		if _verloren > 0.5:
+			_gesehen = 0.0
+	if d.geortet(feind.nr):
+		_weiss = feind.ort
+	var weg3 := feind.ort - s.ort
+	var weit := Vector2(weg3.x, weg3.z).length()
+	var bremse: float = BREMSE.get(id, 0.0)
+	var heiss := _sieht and _gesehen > float(k["reagiert"]) * (1.0 + 1.1 * bremse) + 0.3 * bremse
+
+	# Zielen: ruhiger, je länger der Gegner im Blick ist
+	_fehler_t -= h
+	if _fehler_t <= 0.0:
+		_fehler_t = _z.randf_range(0.12, 0.3)
+		_fehler_ziel = Vector2(_z.randf_range(-1, 1), _z.randf_range(-1, 1))
+	_fehler += (_fehler_ziel - _fehler) * minf(1.0, h * 6.0)
+	var soll := Vector2(s.yaw, 0.0)
+	var dreht: float = k["dreht"]
+	var kennt := _weiss.is_finite()
+	if _sieht or (_verloren < 0.45 and kennt and _gesehen > 0.0):
+		if _gesehen < 0.05:
+			_kopf = _z.randf() < float(k["kopf"])
+		var f: float = float(k["fehler"]) * (1.0 + 1.5 * bremse) * (1.0 + 2.2 * exp(-_gesehen / float(k["ruhig"]))) \
+				* (0.62 + 0.9 * clampf((feind.flach() - 1.2) / 4.5, 0.0, 2.2) + (0.0 if feind.boden else 0.5)) * (0.75 if s.anlegen > 0.5 else 1.15)
+		var a := s.auge()
+		var hoch := feind.ort.y + (feind.hoehe() - 0.18 if _kopf else feind.hoehe() * 0.66)
+		var flug: Dictionary = {}
+		if int(w["flug"]) != Werte.KUGEL:
+			flug = Werte.FLUG[w["flug"]]
+		elif nahkampf and s.messer > 0:
+			flug = Werte.FLUG[Werte.MESSER]
+		_vorhalt = 0.0
+		var genau := atan2(-(feind.ort.x - a.x), -(feind.ort.z - a.z))
+		var senk := atan2(hoch - a.y, weit)
+		if flug:
+			var t := weit / float(flug["tempo"]) * (0.35 + 0.65 * klug)
+			_vorhalt = wrapf(atan2(-(feind.ort.x + feind.tempo.x * t - a.x), -(feind.ort.z + feind.tempo.z * t - a.z)) - genau, -PI, PI)
+			senk += 0.5 * float(flug["fall"]) * weit / pow(float(flug["tempo"]), 2.0) - float(flug["hoch"])
+		soll = Vector2(genau + _vorhalt + _fehler.x * f * 1.3 - s.rueck.y * klug, senk + _fehler.y * f * 0.8 - s.rueck.x * (0.35 + 0.55 * klug))
+		dreht *= 1.6
+	elif _weg.size() > _wi:
+		var p := _weg[mini(_wi + 5, _weg.size() - 1)]
+		if kennt and _verloren < 4.0 and Vector2(_weiss.x - s.ort.x, _weiss.z - s.ort.z).length() < 9.0:
+			p = _weiss
+		soll.x = atan2(-(p.x - s.ort.x), -(p.z - s.ort.z))
+	var dy := wrapf(soll.x - s.yaw, -PI, PI)
+	s.yaw = wrapf(s.yaw + clampf(dy, -dreht * h, dreht * h) * (0.55 if absf(dy) < 0.25 else 1.0), -PI, PI)
+	s.pitch = clampf(s.pitch + clampf(soll.y - s.pitch, -dreht * h * 0.7, dreht * h * 0.7) * 0.6, -1.5, 1.5)
+
+	# Absicht
+	var leer := not nahkampf and (s.laden > 0.0 or s.munition <= 0)
+	var verletzt := s.leben < s.max_leben * 0.42
+	var schrot := int(w["kugeln"]) > 1
+	var genau_w: bool = w["genau"]
+	var pref: float = 0.0 if nahkampf else float(ABSTAND.get(id, 11.0))
+	var was := JAGEN
+	if _sieht and not nahkampf and not (leer and klug > 0.4):
+		was = KAEMPFEN
+	elif (verletzt or leer) and klug > 0.4 and _verloren < 5.0 and not nahkampf:
+		was = VERSTECKEN
+	if was != _was:
+		_was = was
+		_plan = 0.0
+	_plan -= h
+	var lauf := Vector2.ZERO  # Richtung in der Welt
+	var zu := Vector2(weg3.x, weg3.z) / maxf(weit, 0.01)
+	match was:
+		KAEMPFEN:
+			lauf = _weiche_aus(h, zu, weit, pref, genau_w, klug)
+		VERSTECKEN:
+			if _plan <= 0.0:
+				_plan = 1.6
+				_suche_deckung()
+			lauf = _folge()
+			if not leer and s.munition < int(w["magazin"]) * 0.6:
+				s.will_laden = true
+		JAGEN:
+			if _plan <= 0.0:
+				_plan = 0.25 if nahkampf and _sieht else 0.9
+				_suche_ziel()
+			lauf = _folge()
+			if _verloren > 1.2 and s.munition < int(w["magazin"]) * 0.5:
+				s.will_laden = true
+	if _sieht and nahkampf and weit < pref + 5.0 and _gesehen < 9.0:
+		lauf += Vector2(-zu.y, zu.x) * sin(_alter * 5.5) * 0.55
+	if lauf.length() > 0.3:  # festgefahren?
+		_fest_t += h
+		if _fest_t > 0.7:
+			if s.ort.distance_to(_fest_ort) < 0.35:
+				s.will_springen = true
+				_plan = 0.0
+				_seite = -_seite
+			_fest_t = 0.0
+			_fest_ort = s.ort
+	var kante := false
+	if d.karte.toedlich:
+		var r := _meide_abgrund(lauf, was)
+		kante = r[0]
+		lauf = r[1]
+	var si := sin(s.yaw)
+	var co := cos(s.yaw)
+	s.lauf = Vector2(lauf.x * co - lauf.y * si, -lauf.x * si - lauf.y * co)
+	s.will_sprint = not kante and was != KAEMPFEN and s.lauf.y > 0.5 and (not _sieht or nahkampf) and not (kennt and _verloren < 3.0 and weit < 7.0 and not nahkampf)
+	_duck -= h
+	s.will_ducken = was == KAEMPFEN and _duck > 0.0
+	_rutsch_t -= h
+	_rutscht -= h
+	if s.sprintet and not d.karte.toedlich and s.kann_rutschen() and _rutsch_t <= 0.0 and s.rutsch_pause <= 0.0:
+		_rutsch_t = _z.randf_range(2.5, 6.0) / (0.4 + klug)
+		_rutscht = _z.randf_range(0.3, 0.6)
+	if _rutscht > 0.0:
+		s.will_ducken = true
+	_benutze_haken(h, weit, was, klug)
+	s.will_zielen = was == KAEMPFEN and weit > (2.5 if genau_w else 5.5) and not schrot
+	_schiesse(h, heiss, leer, weit, bremse, klug, genau_w, schrot, nahkampf)
+	_wirf(h, weit, leer, verletzt, klug, nahkampf)
+	if d.karte.attrappen and not nahkampf and not leer:
+		_teste_attrappe(h, dreht)
+
+
+func _weiche_aus(h: float, zu: Vector2, weit: float, pref: float, genau_w: bool, klug: float) -> Vector2:
+	_seite_t -= h
+	if _seite_t <= 0.0:
+		_seite_t = _z.randf_range(0.3, 0.9)
+		_seite = -1.0 if _z.randf() < 0.5 else 1.0
+		if _z.randf() > float(staerke["seite"]):
+			_seite = 0.0
+		_duck = _z.randf_range(0.4, 0.9) if _z.randf() < 0.16 * klug else 0.0
+		if _z.randf() < 0.3 * klug and weit < 14.0 and not genau_w:
+			ich.will_springen = true
+	var vor := 0.75 if weit > pref + 3.0 else (-0.6 if weit < pref - 4.0 else 0.0)
+	var l := zu * vor + Vector2(-zu.y, zu.x) * _seite
+	if d.karte.hoechste(ich.ort.x + l.x * 0.7, ich.ort.y + 0.5, ich.ort.z + l.y * 0.7, 1.2) >= 0.0:
+		_seite = -_seite
+		_seite_t = 0.4
+	return l
+
+
+func _suche_deckung() -> void:
+	var auge := feind.auge()
+	var best := INF
+	var ort := Vector3.INF
+	for i in 26:
+		var p := netz.punkte[_z.randi() % netz.punkte.size()]
+		var w := p.distance_to(ich.ort)
+		if w > 13.0 or d.karte.frei(auge, p + Vector3(0, 1.4, 0)):
+			continue
+		var g := w - 0.25 * p.distance_to(feind.ort)
+		if g < best:
+			best = g
+			ort = p
+	if ort.is_finite():
+		_geh(ort)
+
+
+func _suche_ziel() -> void:
+	if _weiss.is_finite() and _verloren > 0.5 and Vector2(_weiss.x - ich.ort.x, _weiss.z - ich.ort.z).length() < 1.6:
+		_weiss = Vector3.INF
+	if _weiss.is_finite():
+		_geh(_weiss)
+		return
+	if not _ziel.is_finite() or _ziel.distance_to(ich.ort) < 1.5 or _weg.is_empty():
+		_ziel = netz.punkte[_z.randi() % netz.punkte.size()]
+		if _alter < 3.0:  # zuerst grob dorthin, wo der andere startet
+			_ziel = Vector3(-signf(ich.ort.x) * d.karte.halb_x * 0.45, 0, _z.randf_range(-0.7, 0.7) * d.karte.halb_z)
+	_ziel = netz.punkte[netz.nah(_ziel)]  # nie mitten in einem Kasten
+	_geh(_ziel)
+
+
+## Auf dem Schiff: nie ins Wasser laufen
+func _meide_abgrund(lauf: Vector2, was: int) -> Array:
+	var o := ich.ort
+	var kante := false
+	for q: Vector2 in [Vector2(1.4, 0), Vector2(-1.4, 0), Vector2(0, 1.4), Vector2(0, -1.4), Vector2(2.6, 0), Vector2(-2.6, 0), Vector2(0, 2.6), Vector2(0, -2.6)]:
+		kante = kante or d.karte.abgrund(o.x + q.x, o.y, o.z + q.y)
+	if not kante:
+		return [false, lauf]
+	ich.will_springen = false
+	if lauf.length() > 0.05:
+		var v := o + Vector3(lauf.x, 0, lauf.y).normalized() * (0.5 + ich.flach() * 0.11)
+		if d.karte.abgrund(v.x, o.y, v.z):
+			_seite = -_seite
+			_seite_t = 0.35
+			var n := netz.punkte[netz.nah(o)]
+			var e := Vector2(n.x - o.x, n.z - o.z)
+			if was == KAEMPFEN or e.length() > 0.2:
+				lauf = e.normalized() * 0.7 if e.length() > 0.08 else Vector2.ZERO
+	return [true, lauf]
+
+
+func _schiesse(h: float, heiss: bool, leer: bool, weit: float, bremse: float, klug: float, genau_w: bool, schrot: bool, nahkampf: bool) -> void:
+	var s := ich
+	if nahkampf:
+		s.will_feuern = _sieht and weit < 2.4
+		return
+	if not heiss or leer:
+		return
+	var a := s.auge()
+	var b := s.blick()
+	var ab := absf(wrapf(atan2(-b.x, -b.z) - atan2(-(feind.ort.x - a.x), -(feind.ort.z - a.z)) - _vorhalt, -PI, PI))
+	var darf := ((0.008 + 0.26 / (weit + 0.5)) if genau_w else (0.02 + 0.42 / (weit + 0.5))) * (1.0 + bremse * 0.5) + (1.0 - klug) * (0.015 if genau_w else 0.05)
+	if _pause > 0.0:
+		_pause -= h
+		return
+	if ab > darf or (schrot and weit > (9.0 if s.waffe["id"] == "baer" else 13.0)) or (genau_w and s.anlegen < 0.9 and weit > 2.5):
+		return
+	if s.waffe["auto"]:
+		s.will_feuern = true
+		_salve -= h
+		if _salve <= 0.0 and weit > 5.0:
+			_salve = _z.randf_range(staerke["salve"][0], staerke["salve"][1])
+			_pause = _z.randf_range(staerke["pause"][0], staerke["pause"][1])
+	elif not s._feuer_alt:
+		s.will_feuern = true
+		_pause = _z.randf_range(staerke["pause"][0], staerke["pause"][1]) * (0.4 if schrot else 0.55) + bremse * _z.randf_range(0.35, 0.8)
+
+
+## Winkel, mit dem ein Wurf etwa in dieser Entfernung aufkommt
+static func _wurfwinkel(weit: float) -> float:
+	var best := 9.0
+	var p := -0.9
+	var aus := 0.0
+	while p < 0.6:
+		var v := Werte.WURF * sin(p + 0.13) + 1.4
+		var t := (v + sqrt(v * v + 26.0 * 1.5)) / 13.0
+		var ab := absf(Werte.WURF * cos(p + 0.13) * t * 1.15 - weit)
+		if ab < best:
+			best = ab
+			aus = p
+		p += 0.05
+	return aus
+
+
+func _hole_aus(art: int, richtung: float, winkel: float) -> void:
+	_wurf_art = art
+	_wurf_ziel = Vector2(richtung, winkel)
+	_wirft = 0.22
+
+
+func _wirf(h: float, weit: float, leer: bool, verletzt: bool, klug: float, nahkampf: bool) -> void:
+	var s := ich
+	if _wirft > 0.0:  # ausholen, zielen, loslassen
+		_wirft -= h
+		if _wurf_art == Werte.MESSER:
+			s.will_werfen = _wirft > 0.0
+			return
+		s.yaw = _wurf_ziel.x
+		s.pitch = _wurf_ziel.y
+		s.rueck = Vector2.ZERO
+		s.will_feuern = false
+		s.will_werfen = _wirft > 0.0 and _wurf_art == Werte.GRANATE
+		s.will_rauch = _wirft > 0.0 and _wurf_art == Werte.RAUCH
+		return
+	s.will_werfen = false
+	s.will_rauch = false
+	var hin := atan2(-(feind.ort.x - s.ort.x), -(feind.ort.z - s.ort.z))
+	if nahkampf and s.messer > 0 and _sieht and _gesehen > float(staerke["reagiert"]) and weit > 3.0 and weit < 17.0 \
+			and absf(wrapf(hin + _vorhalt - s.yaw, -PI, PI)) < 0.04 + 0.5 / weit:
+		_hole_aus(Werte.MESSER, 0.0, 0.0)
+		_wirft = 0.12
+		return
+	_rauch_t -= h
+	if _rauch_t <= 0.0:
+		_rauch_t = _z.randf_range(0.6, 1.6)
+		if s.rauch > 0 and _sieht and weit > (9.0 if nahkampf else 6.0) and s.boden and (nahkampf or verletzt or leer) and _z.randf() < klug * 0.55:
+			_hole_aus(Werte.RAUCH, hin, _wurfwinkel(weit * 0.45 if nahkampf else minf(5.0, weit * 0.5)))
+			return
+	_granate_t -= h
+	if _granate_t <= 0.0 and not nahkampf:
+		_granate_t = _z.randf_range(4.0, 9.0)
+		if s.granaten > 0 and _weiss.is_finite() and not _sieht and _verloren > 0.8 and _verloren < 6.0 and _z.randf() < float(staerke["granate"]):
+			var q := _weiss - s.ort
+			var e := Vector2(q.x, q.z).length()
+			if e > 7.0 and e < 18.0:
+				var yaw := atan2(-q.x, -q.z)
+				var p := _wurfwinkel(e * 0.8)
+				var r := Vector3(-sin(yaw) * cos(p + 0.13), sin(p + 0.13), -cos(yaw) * cos(p + 0.13))
+				if d.karte.strahl(s.auge(), r, 3.0)["t"] >= 3.0:
+					_hole_aus(Werte.GRANATE, yaw, p)
+
+
+## Mit Nahkampfwaffe zum Gegner, sonst als Abkürzung entlang des Weges
+func _benutze_haken(h: float, weit: float, was: int, klug: float) -> void:
+	var s := ich
+	_haken_t -= h
+	if _haken_t > 0.0 or s.haken or d.karte.toedlich or s.kann_haken() == 0 or s.haken_t > 0.0 or (s.kann_haken() == 1 and s.haken_weg) or _wirft > 0.0:
+		return
+	_haken_t = 0.35
+	var zum_gegner := _sieht and _gesehen > float(staerke["reagiert"])
+	var ziel := Vector3.INF
+	if s.waffe["nahkampf"] and zum_gegner and weit > 5.0 or (int(s.waffe["kugeln"]) > 1 and zum_gegner and weit > 9.0 and _z.randf() < klug * 0.5):
+		ziel = feind.ort + Vector3(0, 1.1, 0)
+	elif was != KAEMPFEN and _z.randf() < 0.25 + klug * 0.6:
+		var i := mini(_weg.size() - 1, _wi + 34)
+		while i > _wi + 13:
+			if d.karte.frei(s.auge(), _weg[i] + Vector3(0, 0.25, 0)):
+				ziel = _weg[i] + Vector3(0, 0.02, 0)
+				break
+			i -= 5
+	if not ziel.is_finite():
+		return
+	var r := ziel - s.auge()
+	if r.length() > Werte.HAKEN_WEIT - 1.0 or r.length() < 5.0:
+		return
+	s.yaw = atan2(-r.x, -r.z)
+	s.pitch = atan2(r.y, Vector2(r.x, r.z).length())
+	s.rueck = Vector2.ZERO
+	s.will_haken = true
+	_haken_t = _z.randf_range(1.0, 4.0) / (0.3 + klug)
+
+
+## Im Tempel stehen Standbilder, die wie Spieler aussehen. Manchmal schießt er auf eins.
+func _teste_attrappe(h: float, dreht: float) -> void:
+	var s := ich
+	if _attrappe_rest > 0.0:
+		_attrappe_rest -= h
+		if _sieht or d.karte.ist_kaputt(_attrappe):
+			_attrappe_rest = 0.0
+			return
+		var i := d.karte.attrappen[_attrappe]
+		var r := (d.karte.von[i] + d.karte.bis[i]) * 0.5 + Vector3(0, 0.35, 0) - s.auge()
+		var ab := wrapf(atan2(-r.x, -r.z) - s.yaw, -PI, PI)
+		s.yaw += clampf(ab, -dreht * h * 1.6, dreht * h * 1.6)
+		s.pitch += (atan2(r.y, Vector2(r.x, r.z).length()) - s.pitch) * minf(1.0, h * 12.0)
+		s.lauf = Vector2.ZERO
+		s.will_sprint = false
+		s.will_feuern = absf(ab) < 0.04 and (s.waffe["auto"] or not s._feuer_alt)
+		return
+	if _sieht or _verloren < 1.0:
+		return
+	_attrappe_t -= h
+	if _attrappe_t > 0.0:
+		return
+	_attrappe_t = _z.randf_range(2.5, 7.0)
+	for nr in d.karte.attrappen.size():
+		if d.karte.ist_kaputt(nr):
+			continue
+		var i := d.karte.attrappen[nr]
+		var r := (d.karte.von[i] + d.karte.bis[i]) * 0.5 - s.auge()
+		var l := r.length()
+		if l < 3.0 or l > 13.0 or absf(wrapf(atan2(-r.x, -r.z) - s.yaw, -PI, PI)) > 0.9:
+			continue
+		if d.karte.strahl(s.auge(), r / l, l + 1.0)["i"] == i:
+			_attrappe = nr
+			_attrappe_rest = 0.55
+			return
+
+
+## Welche Reihe soll der Gegner verlieren? Kluge nehmen oft die, die schon am tiefsten ist.
+## besser = true: Reihe, in der man selbst aufsteigt (Reverse)
+func waehle_reihe(s: Spieler, besser := false) -> int:
+	var l: Array = range(3).filter(func(r: int) -> bool: return s.stufen[r] > 0 if besser else s.stufen[r] < Werte.TIEFSTE)
+	if l.is_empty():
+		return 0
+	if _z.randf() < float(staerke["klug"]) * 0.6:
+		l.sort_custom(func(a: int, b: int) -> bool: return s.stufen[a] > s.stufen[b])
+		return l[0]
+	return l[_z.randi() % l.size()]
+
+
+## Arena: eine der noch freien Waffen
+func waehle_waffe(frei: Array) -> String:
+	var gut := frei.filter(func(id: String) -> bool: return id in ["wolf", "luchs", "wiesel", "falke", "dachs", "baer"])
+	return _zieh(gut if gut and _z.randf() < float(staerke["klug"]) * 0.6 else frei)
+
+
+func _zieh(l: Array) -> String:
+	return l[_z.randi() % l.size()]

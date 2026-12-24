@@ -19,6 +19,9 @@ signal wurf(g: Geschoss)
 ## art siehe Geschoss: STECKT, FLEISCH, KNALL oder WEG (aufgehoben)
 signal geschoss_ende(g: Geschoss, art: int, normale: Vector3)
 signal abprall(g: Geschoss)
+signal platsch(nr: int, stark: bool)
+## nr = Nummer in Karte.attrappen, von_nr = wer sie zerschossen hat
+signal bricht(nr: int, von_nr: int)
 signal haken_los(nr: int)
 signal haken_fest(nr: int)
 
@@ -48,6 +51,7 @@ var geschosse: Array[Geschoss] = []
 var _geschoss_nr := 0
 ## Rauch- und Dampfwolken: [Ort, Alter, Radius, Dauer]
 var wolken: Array[Array] = []
+var _dampf_nr := -1
 var zufall := RandomNumberGenerator.new()
 
 
@@ -132,6 +136,8 @@ func uebernimm(p: Dictionary) -> void:
 func aufstellen() -> void:
 	geschosse.clear()
 	wolken.clear()
+	karte.heil()
+	_dampf_nr = -1
 	for s in spieler:
 		s.waffe = Werte.waffe(waffe_der_stufe(s.stufen[Werte.WAFFE]))
 		var hier := seite if s.nr == 0 else 1 - seite
@@ -206,6 +212,9 @@ func tick(dt: float) -> void:
 		uhr = maxf(0.0, uhr - dt)
 	if phase == KAMPF:
 		uhr += dt
+		if karte.dampf and int(uhr / Werte.DAMPF_ALLE) != _dampf_nr:  # Badehaus: abwechselnd aus den Quellen
+			_dampf_nr = int(uhr / Werte.DAMPF_ALLE)
+			wolken.append([karte.dampf[_dampf_nr % karte.dampf.size()], 0.0, Werte.RAUCH_WEIT, Werte.RAUCH_DAUER])
 	var n := maxi(1, ceili(dt / SCHRITT - 0.01))
 	var h := dt / n
 	for i in n:
@@ -224,6 +233,12 @@ func tick(dt: float) -> void:
 		if not s.lebt:
 			s.tod_t += dt
 			s.haken = null
+		s.dach_t = s.dach_t + dt if s.lebt and s.boden and s.ort.y > karte.dach_ab else 0.0
+
+
+## Weiß der Gegner, wo dieser Spieler steckt? Nach langer Runde oder wenn er zu lange auf dem Dach steht.
+func geortet(nr: int) -> bool:
+	return phase == KAMPF and spieler[nr].lebt and (uhr > karte.ortung or spieler[nr].dach_t > Werte.DACH_ZEIT)
 
 
 static func _wickel(a: float) -> float:
@@ -233,7 +248,12 @@ static func _wickel(a: float) -> float:
 func _bewege(s: Spieler, h: float) -> void:
 	var starr := phase == COUNTDOWN or phase == WARTEN or phase == ENDE
 	var lauf := Vector2.ZERO if starr else s.lauf.limit_length(1.0)
-	var basis := s.grundtempo()
+	var nass := karte.nass(s.ort.x, s.ort.y, s.ort.z)
+	var basis := s.grundtempo() * nass
+	if (nass < 1.0) != s.im_wasser:
+		s.im_wasser = nass < 1.0
+		if s.im_wasser:
+			platsch.emit(s.nr, s.tempo.y < -3.0)
 	s.schwung -= h
 	s.haken_t -= h
 	if s.will_haken and not s._haken_alt and phase == KAMPF:
@@ -367,6 +387,15 @@ func _bewege(s: Spieler, h: float) -> void:
 		s.tempo.y = 0.0
 		s.boden = true
 	s.ort.y = y
+	if karte.laufband and s.boden and s.ort.y < 0.05 and not starr:
+		var nx := s.ort.x - karte.laufband * h
+		if karte.hoechste(nx, 0.002, s.ort.z, hoch) < 0.0:
+			s.ort.x = nx
+	if karte.toedlich and phase == KAMPF and s.ort.y < 0.85 and karte.nass(s.ort.x, 0.0, s.ort.z) < 1.0:
+		s.ertrunken = true
+		platsch.emit(s.nr, true)
+		verletze(s, 9999.0)
+		return
 	s.hub *= exp(-14.0 * h)
 	s.ort.x = clampf(s.ort.x, -karte.halb_x + 0.35, karte.halb_x - 0.35)
 	s.ort.z = clampf(s.ort.z, -karte.halb_z + 0.35, karte.halb_z - 0.35)
@@ -603,6 +632,7 @@ func _feuere(s: Spieler) -> void:
 	var breit := streuung(s)
 	var o := s.auge()
 	var enden := []
+	var getroffene := []
 	var summe := 0.0
 	var kopf := false
 	for i in int(w["kugeln"]):
@@ -616,7 +646,12 @@ func _feuere(s: Spieler) -> void:
 		if mensch:
 			kopf = kopf or mensch["kopf"]
 			summe += float(w["schaden"]) * (Werte.KOPF if mensch["kopf"] else 1.0) * _abfall(w, weit)
+		elif karte.attrappen and karte.attrappe(wand["i"]) >= 0:
+			enden[-1][2] = 2  # kein Loch in der Luft, das Standbild zerspringt
+			getroffene.append(karte.attrappe(wand["i"]))
 	schuss.emit(s.nr, enden)
+	for nr in getroffene:
+		brich(nr, s.nr)
 	s.rueck.x += float(w["stoss"]) * zufall.randf_range(0.8, 1.15) * lerpf(1.0, 0.82, s.anlegen)
 	s.rueck.y += float(w["seite"]) * zufall.randf_range(-1.0, 1.0)
 	s.streu = minf(s.streu + float(w["huefte"]) * 0.16, float(w["huefte"]) * 0.8)
@@ -639,6 +674,23 @@ func _stich(s: Spieler) -> void:
 	s.rueck.x += 0.01
 	if trifft:
 		_triff(s, feind, w["schaden"], false)
+	elif karte.attrappen:
+		var v := s.blick()
+		var wand := karte.strahl(s.auge() - Vector3(0, 0.3, 0), Vector3(v.x, minf(0.0, v.y), v.z).normalized(), float(w["nah"]))
+		brich(karte.attrappe(wand["i"]), s.nr)
+
+
+## Ein Standbild zerspringt. Auch die Nachricht des anderen Rechners landet hier.
+func brich(nr: int, von_nr: int) -> void:
+	if karte.zerbrich(nr):
+		bricht.emit(nr, von_nr)
+
+
+func _brich_um(p: Vector3, weit: float, von_nr: int) -> void:
+	for nr in karte.attrappen.size():
+		var i := karte.attrappen[nr]
+		if not karte.ist_kaputt(nr) and ((karte.von[i] + karte.bis[i]) * 0.5).distance_to(p) < weit:
+			brich(nr, von_nr)
 
 
 ## Treffer am Gegner: zählt für die Statistik und zieht Leben ab, wenn er auf diesem Rechner lebt
@@ -750,7 +802,14 @@ func _fliege(h: float) -> void:
 			g.ort += d * maxf(0.0, float(wand["t"]) - (0.1 if g.art == Werte.RAKETE else 0.0))
 			if g.art == Werte.RAKETE:
 				_beende(g, Geschoss.KNALL, n)
+				_brich_um(g.ort, 3.2, g.nr)
 				_knall(g, s, feind)
+			elif karte.attrappe(wand["i"]) >= 0:  # durchschlägt das Standbild und fällt dahinter
+				brich(karte.attrappe(wand["i"]), g.nr)
+				g.tempo.x *= 0.35
+				g.tempo.z *= 0.35
+			elif karte.abgrund(g.ort.x, 0.0, g.ort.z, 0.05):
+				_beende(g, Geschoss.WEG, n)
 			else:
 				_beende(g, Geschoss.STECKT, n)
 		else:
@@ -773,11 +832,14 @@ func _rolle(g: Geschoss, s: Spieler, h: float) -> void:
 			g.tempo.z *= 0.82
 		else:
 			g.ort = q
+	if karte.laufband and g.ort.y < 0.16:
+		g.ort.x = maxf(-karte.halb_x + 0.2, g.ort.x - karte.laufband * h)
 	if g.fern:
 		if g.t > 6.0:
 			_beende(g, Geschoss.WEG, Vector3.UP)
 	elif g.art == Werte.GRANATE and g.t > Werte.GRANATE_ZEIT:
 		_beende(g, Geschoss.KNALL, Vector3.UP)
+		_brich_um(g.ort, 3.6, s.nr)
 		var o := g.ort + Vector3(0, 0.25, 0)
 		for a in spieler:
 			var weit := a.brust().distance_to(g.ort)

@@ -7,6 +7,7 @@ const DATEI := "user://einstellungen.cfg"
 var name := "Spieler"
 var gestalt := "hoplit"
 var farbe := "blau"
+var bot := "mittel"
 var sichtfeld := 105.0
 var maus := 1.0
 var laut := 0.8
@@ -21,6 +22,9 @@ func lade() -> void:
 	name = Netz.putze(str(c.get_value("spieler", "name", name)))
 	gestalt = str(c.get_value("spieler", "gestalt", gestalt))
 	farbe = str(c.get_value("spieler", "farbe", farbe))
+	bot = str(c.get_value("duell", "bot", bot))
+	if not (Bot.STAERKEN.has(bot) or bot == "ziel"):
+		bot = "mittel"
 	if not Figur.GESTALTEN.has(gestalt):
 		gestalt = "hoplit"
 	if not Figur.FARBEN.has(farbe):
@@ -37,6 +41,7 @@ func speichere() -> void:
 	c.set_value("spieler", "name", name)
 	c.set_value("spieler", "gestalt", gestalt)
 	c.set_value("spieler", "farbe", farbe)
+	c.set_value("duell", "bot", bot)
 	c.set_value("bild", "sichtfeld", sichtfeld)
 	c.set_value("bild", "bildrate", zeig_bilder)
 	c.set_value("maus", "empfindlichkeit", maus)

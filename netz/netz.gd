@@ -4,6 +4,7 @@ extends Node
 ## Ohne Vermittler klappt es im selben WLAN über die Adresse des Gastgebers.
 
 signal code_da(code: String, nur_wlan: bool)
+signal bruch_da(nr: int)
 signal verbunden(name: String)
 signal getrennt(grund: String)
 signal stand_da(werte: PackedFloat64Array)
@@ -298,6 +299,11 @@ func sende_schuss(enden: Array) -> void:
 	_schuss.rpc_id(gegner, orte, normalen, arten)
 
 
+func sende_bruch(nr: int) -> void:
+	if gegner:
+		_bruch.rpc_id(gegner, nr)
+
+
 func sende_wurf(g: Geschoss) -> void:
 	if aktiv():
 		_wurf.rpc_id(gegner, g.kennung, g.art, g.ort, g.tempo)
@@ -423,3 +429,9 @@ func _phase(p: Dictionary) -> void:
 func _revanche() -> void:
 	if _echt():
 		revanche_da.emit()
+
+
+@rpc("any_peer", "call_remote", "reliable", 3)
+func _bruch(nr: int) -> void:
+	if _echt() and nr >= 0 and nr < 64:
+		bruch_da.emit(nr)

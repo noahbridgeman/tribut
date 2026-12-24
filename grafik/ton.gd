@@ -16,6 +16,7 @@ var _fern: Array[AudioStreamPlayer3D] = []
 var _i := 0
 var _j := 0
 var _aus := false
+var stumm := false  # im Hauptmenü kämpfen die Bots lautlos
 var _z := RandomNumberGenerator.new()
 
 
@@ -250,6 +251,10 @@ func _baue_waffen() -> void:
 	_klang(p, 1, 330, 200, 0.22, 0.34)
 	_rausch(p, 0, 600, 120, 0.2, 0.4)
 	_fertig("karte", p)
+	p = _puffer(0.5)
+	_rausch(p, 1, 900, 2600, 0.12, 0.5, 0.0, 0.8)
+	_rausch(p, 1, 2400, 700, 0.34, 0.4, 0.06, 0.9)
+	_fertig("platsch", p)
 	p = _puffer(0.16)
 	_klick(p, 1500, 0.4)
 	_klang(p, 1, 420, 330, 0.09, 0.25)
@@ -277,7 +282,7 @@ func _name(n: String) -> String:
 
 ## Ohne Ort: eigenes Geräusch. Mit Ort: kommt räumlich von dort.
 func spiele(n: String, laut := 1.0, wo: Variant = null) -> void:
-	if _aus:
+	if _aus or (stumm and wo != null):
 		return
 	var w: AudioStream = _wav[_name(n)]
 	if wo == null:

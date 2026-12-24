@@ -25,7 +25,7 @@ Nach jedem Kill wird der Sieger schwächer: Der Getötete wählt, ob er Tempo, L
 | G oder mittlere Maustaste | Granate, mit Nahkampfwaffe das Messer: halten und loslassen |
 | F | Rauch: halten und loslassen |
 | 1, 2, 3 oder Klick | tribut wählen |
-| Mausrad | nur in der Übung: Waffe wechseln |
+| Mausrad | nur beim Übungsziel: Waffe wechseln |
 | Esc, F3 | Pause, Bildrate |
 
 ## Online spielen
@@ -49,6 +49,7 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 
 - `godot --headless --path . -s tests/test_logik.gd`: Regeln, Bewegung, Feuerrate
 - `godot --headless --path . -s tests/test_kern.gd`: Stufen, tribut-Wahl, alle Waffen, Geschosse, Haken
+- `godot --headless --path . -s tests/test_bots.gd [-- <Karte>]`: Bots kämpfen auf jeder Karte, prüft auch Wege und Startplätze
 - `tests/netz.sh`: Duell direkt, weitergeleitet und per Adresse
 - `tests/netz_spiel.sh`: ganze Partien samt Revanche, ein dritter Spieler wird abgewiesen. Mit `waffen`: Armbrust, Raketenrohr, Nahkampf, Haken
 - `tests/netz_abbruch.sh`: ein Spieler geht mitten im Duell

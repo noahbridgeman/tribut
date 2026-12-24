@@ -15,6 +15,8 @@ var stand := "0 : 0"
 var bis := ""
 var uhr := ""
 var bilder := ""
+var selbst_geortet := false
+var ortung := Vector2.INF  # wo der geortete Gegner im Bild ist
 var nebel := 0.0  # 1 = mitten im Rauch
 var kino := ""  # Titel der Killcam, sonst leer
 
@@ -161,12 +163,18 @@ func _draw() -> void:
 		_stufen(Vector2(m.x + 78, 24), duell.spieler[1 - spieler.nr], 1.0)
 		var liegt := func(art: int) -> bool:
 			return duell.geschosse.any(func(g: Geschoss) -> bool: return g.nr == spieler.nr and g.art == art and g.steckt)
-		var hinweis := ""
+		var hinweis := "Geortet" if selbst_geortet else ""
 		if spieler.lebt and w["nahkampf"] and spieler.messer == 0 and liegt.call(Werte.MESSER):
 			hinweis = "Messer aufheben"
 		elif spieler.lebt and int(w["vorrat"]) > 0 and spieler.vorrat == 0 and spieler.munition == 0 and spieler.laden <= 0.0 and liegt.call(Werte.BOLZEN):
 			hinweis = "Bolzen aufheben"
 		_schreibe(Vector2(m.x, size.y - 96), hinweis, 18, Color(HELL, 0.85))
+
+	if ortung.is_finite() and spieler.lebt:  # Raute über dem georteten Gegner, auch durch Wände
+		var puls := 9.0 + 2.0 * sin(Time.get_ticks_msec() / 160.0)
+		var form := PackedVector2Array([ortung + Vector2(0, -puls), ortung + Vector2(puls, 0), ortung + Vector2(0, puls), ortung + Vector2(-puls, 0), ortung + Vector2(0, -puls)])
+		draw_polyline(form, Color(0, 0, 0, 0.5), 5.0, true)
+		draw_polyline(form, ROT, 2.5, true)
 
 	# Fadenkreuz: Die Striche zeigen die echte Streuung
 	if spieler.lebt:

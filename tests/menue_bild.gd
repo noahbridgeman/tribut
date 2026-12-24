@@ -10,8 +10,8 @@ func _ready() -> void:
 	add_child(_spiel)
 	await _spiel.bereit
 	var m: Menue = _spiel.menue
-	await _bild("haupt", 20)
-	for f in ["figur", "online"]:
+	await _bild("haupt", 500)
+	for f in ["figur", "gegen_bot", "online"]:
 		m.call(f)
 		await _bild(f, 50)
 		if f == "figur":

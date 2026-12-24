@@ -18,6 +18,16 @@ var bis: PackedVector3Array = []
 ## Kästen, die Spieler aufhalten: alle bis zu diesem Index. Danach folgt Deko, die nur Kugeln fängt.
 var fest := 0
 var _form: PackedInt32Array = []
+## Wasser: Zonen mit Tempo-Faktor f. toedlich: Wer hineinfällt, ertrinkt.
+var wasser: Array = []
+var toedlich := false
+var laufband := 0.0  # Meter je Sekunde, schiebt am Boden nach -x
+var dampf: Array[Vector3] = []
+var ortung := 40.0  # nach so vielen Sekunden sieht jeder, wo der andere ist
+var dach_ab := 2.35  # wer länger so hoch steht, wird geortet
+## Standbilder, die bei einem Treffer zerspringen (Kasten-Nummern)
+var attrappen: PackedInt32Array = []
+var _ganz := {}  # Lage der zersprungenen
 
 
 static func lade(karten_id: String) -> Karte:
@@ -28,10 +38,20 @@ static func lade(karten_id: String) -> Karte:
 	k.name = d["name"]
 	k.halb_x = d["halbeBreite"]
 	k.halb_z = d["halbeTiefe"]
+	k.wasser = d.get("wasser", [])
+	k.toedlich = d.get("wasserToedlich", false)
+	k.laufband = d.get("laufbandMeterProSekunde", 0.0)
+	for q: Array in d.get("dampfQuellen", []):
+		k.dampf.append(Vector3(q[0], q[1], q[2]))
+	k.ortung = d["ortungNachSekunden"]
+	k.dach_ab = d["dachOrtungAbMeter"]
 	k.starts = [d["starts"]["A"], d["starts"]["B"]]
 	for b: Array in d["kaesten"]:
 		k._dazu(b[6], Vector3(b[0], b[2], b[4]), Vector3(b[1], b[3], b[5]))
 	k.fest = k.arten.size()
+	for i in k.fest:
+		if k.arten[i] == "attrappe":
+			k.attrappen.append(i)
 	for i in k.fest:
 		if k.arten[i] == "sockelS":  # das Standbild auf dem Sockel ist sichtbar, also fängt es Kugeln
 			var m := (k.von[i] + k.bis[i]) * 0.5
@@ -45,10 +65,65 @@ func _dazu(art: String, a: Vector3, b: Vector3) -> void:
 	von.append(a)
 	bis.append(b)
 	match art:
-		"saeule", "trommel", "topf", "standbild": _form.append(ZYLINDER_Y)
+		"saeule", "trommel", "topf", "standbild", "attrappe", "fass", "barrel", "mast", "baum", "olive", "brunnensaeule", "brunnen": _form.append(ZYLINDER_Y)
 		"liegend": _form.append(ZYLINDER_Z)
 		"first": _form.append(DACH_Z)
 		_: _form.append(KASTEN)
+
+
+## Tempo-Faktor an dieser Stelle, 1 = trocken
+func nass(x: float, y: float, z: float) -> float:
+	if y > 0.3:
+		return 1.0
+	for w: Dictionary in wasser:
+		if w.has("r"):
+			if Vector2(x - w["x"], z - w["z"]).length() > w["r"]:
+				continue
+		elif x < w["x0"] or x > w["x1"] or z < w["z0"] or z > w["z1"]:
+			continue
+		var trocken := false
+		for o: Array in w.get("ohne", []):
+			trocken = trocken or (x > o[0] and x < o[1] and z > o[2] and z < o[3])
+		if not trocken:
+			return w["f"]
+	return 1.0
+
+
+## Ginge es hier in tödliches Wasser hinunter?
+func abgrund(x: float, y: float, z: float, r := 0.22) -> bool:
+	if not toedlich or nass(x, 0.0, z) == 1.0:
+		return false
+	for i in fest:
+		if x + r > von[i].x and x - r < bis[i].x and z + r > von[i].z and z - r < bis[i].z and bis[i].y > 0.9 and von[i].y < y + 1.0:
+			return false
+	return true
+
+
+## Nummer der Attrappe in attrappen oder -1
+func attrappe(i: int) -> int:
+	return attrappen.find(i) if i >= 0 else -1
+
+
+## Zersprungene Standbilder sind für Spieler und Kugeln weg, bis heil() sie zurückholt.
+func zerbrich(nr: int) -> bool:
+	if nr < 0 or nr >= attrappen.size() or _ganz.has(nr):
+		return false
+	var i := attrappen[nr]
+	_ganz[nr] = [von[i], bis[i]]
+	von[i] = Vector3(0, -90, 0)
+	bis[i] = Vector3(0.1, -89, 0.1)
+	return true
+
+
+func ist_kaputt(nr: int) -> bool:
+	return _ganz.has(nr)
+
+
+func heil() -> void:
+	for nr: int in _ganz:
+		von[attrappen[nr]] = _ganz[nr][0]
+		bis[attrappen[nr]] = _ganz[nr][1]
+	_ganz.clear()
 
 
 ## Höchste Oberkante aller Kästen, die eine Figur an dieser Stelle berühren würde, sonst -1.
@@ -117,8 +192,8 @@ func strahl(o: Vector3, d: Vector3, weit: float, mit_luft := false) -> Dictionar
 const HOLZ := ["hutwall", "counter", "hutroof", "gable", "crate", "table", "barrel", "woodstep", "carfloor", "carwall", "pallet", "desk",
 	"brett", "pfosten", "strebe", "schindel", "stufe", "huettendach", "fass", "fass3", "kiste", "karren", "wagen", "palisade", "bett", "zugtier",
 	"planke", "tritt", "faesser", "kiel", "rumpf", "ramme", "deck", "heck", "reling", "mast", "aufbau", "balliste", "schildwand", "bruecke", "regal",
-	"baum", "tisch", "gift", "deck"]
-const METALL := ["van", "cont", "contside", "controof", "kranbein", "carroof", "dusche", "speaker", "bronze"]
+	"baum", "tisch", "gift", "van", "cont", "contside", "controof", "kranbein", "carroof", "post", "roof", "thron", "strebe"]
+const METALL := ["speaker", "kohlebecken", "wanne", "kultbild"]
 const WEICH := ["tree", "sand", "zelt", "reben", "heu", "heuwagen", "plane", "planedach", "segel", "taue", "olive", "planter", "pflanztrog", "palmstamm", "cane"]
 
 

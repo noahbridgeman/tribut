@@ -138,10 +138,49 @@ func haupt() -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	v.add_child(h)
-	_knopf(h, "Übung", func() -> void: ueben.emit())
+	_knopf(h, "Gegen Bot", gegen_bot)
 	_knopf(h, "Figur", figur)
 	_knopf(h, "Einstellungen", einstellungen.bind(haupt))
 	_knopf(v, "Beenden", func() -> void: beenden.emit())
+
+
+func gegen_bot() -> void:
+	var v := _neu("Gegen Bot", 520)
+	_auswahl(v, "Gegner", {"ziel": "Übungsziel", "leicht": "Leicht", "mittel": "Mittel", "schwer": "Schwer"}, einst.bot, func(x: String) -> void: einst.bot = x)
+	_knopf(v, "Start", func() -> void: ueben.emit(), true)
+	_knopf(v, "Zurück", haupt)
+
+
+## Beschriftete Reihe von Knöpfen, von denen genau einer gilt. Schlüssel dürfen Zahlen oder Texte sein.
+func _auswahl(v: Container, name_: String, werte: Dictionary, wert: Variant, f: Callable) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 6)
+	v.add_child(h)
+	var l := Label.new()
+	l.text = name_
+	l.custom_minimum_size.x = 150
+	h.add_child(l)
+	var gruppe := ButtonGroup.new()
+	for k: Variant in werte:
+		var b := Button.new()
+		b.text = werte[k]
+		b.toggle_mode = true
+		b.button_group = gruppe
+		b.button_pressed = k == wert
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 16)
+		for z in ["normal", "hover", "pressed", "hover_pressed"]:
+			var s := _kasten_stil(ROT if "pressed" in z else (Color("fffaf0") if z == "hover" else Color("ede0c8")))
+			s.set_content_margin_all(7)
+			b.add_theme_stylebox_override(z, s)
+		b.add_theme_color_override("font_pressed_color", PAPIER)
+		b.add_theme_color_override("font_hover_pressed_color", PAPIER)
+		b.pressed.connect(func() -> void:
+			Ton.spiele("klick", 0.6)
+			f.call(k)
+			geaendert.emit())
+		h.add_child(b)
+	return h
 
 
 ## Die fünf Statuen stehen dahinter in der Welt, hier liegen nur die Knöpfe am unteren Rand.
