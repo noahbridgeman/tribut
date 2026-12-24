@@ -18,6 +18,9 @@ var bilder := ""
 var selbst_geortet := false
 var ortung := Vector2.INF  # wo der geortete Gegner im Bild ist
 var nebel := 0.0  # 1 = mitten im Rauch
+## Siegerehrung: [Name, [[Beschriftung, Wert], …]], sonst leer
+var ehrung := []
+var tasten := {"haken": "E", "rauch": "F", "granate": "G"}
 var kino := ""  # Titel der Killcam, sonst leer
 
 var _marke := 0.0
@@ -95,6 +98,9 @@ func _schreibe(p: Vector2, t: String, groesse: int, farbe := HELL, seite := HORI
 
 
 func _draw() -> void:
+	if ehrung:
+		_ehre()
+		return
 	if spieler == null:
 		return
 	var m := size / 2.0
@@ -150,17 +156,18 @@ func _draw() -> void:
 	var x := size.x - 210.0
 	if spieler.kann_haken() > 0:
 		var bereit := spieler.haken_t <= 0.0 and not (spieler.kann_haken() == 1 and spieler.haken_weg)
-		_zeichen(Vector2(x, size.y - 46), "E", bereit, 0, spieler.haken_t / Werte.HAKEN_LADEN if spieler.kann_haken() == 2 else 0.0)
+		_zeichen(Vector2(x, size.y - 46), tasten["haken"], bereit, 0, spieler.haken_t / Werte.HAKEN_LADEN if spieler.kann_haken() == 2 else 0.0)
 		x -= 62.0
-	_zeichen(Vector2(x, size.y - 46), "F", spieler.rauch > 0, 3, 0.0)
+	_zeichen(Vector2(x, size.y - 46), tasten["rauch"], spieler.rauch > 0, 3, 0.0)
 	x -= 62.0
 	if w["nahkampf"]:
-		_zeichen(Vector2(x, size.y - 46), "G", spieler.messer > 0, 1, 0.0)
+		_zeichen(Vector2(x, size.y - 46), tasten["granate"], spieler.messer > 0, 1, 0.0)
 	else:
-		_zeichen(Vector2(x, size.y - 46), "G", spieler.granaten > 0, 2, 0.0)
-	if duell:
+		_zeichen(Vector2(x, size.y - 46), tasten["granate"], spieler.granaten > 0, 2, 0.0)
+	if duell and duell.regeln.modus != Regeln.ARENA:
 		_stufen(Vector2(m.x - 78, 24), duell.spieler[spieler.nr], -1.0)
 		_stufen(Vector2(m.x + 78, 24), duell.spieler[1 - spieler.nr], 1.0)
+	if duell:
 		var liegt := func(art: int) -> bool:
 			return duell.geschosse.any(func(g: Geschoss) -> bool: return g.nr == spieler.nr and g.art == art and g.steckt)
 		var hinweis := "Geortet" if selbst_geortet else ""
@@ -198,6 +205,19 @@ func _draw() -> void:
 		var a := minf(1.0, _text_t * 4.0)
 		_schreibe(m + Vector2(0, -118), _gross, 58, Color(HELL, a))
 		_schreibe(m + Vector2(0, -84), _klein, 20, Color(HELL, a * 0.9))
+
+
+## Nur links über einem dunklen Verlauf, damit der Sieger frei steht
+func _ehre() -> void:
+	var b := size.x * 0.46
+	var d := Color(0.06, 0.04, 0.03, 0.78)
+	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(b, 0), Vector2(b, size.y), Vector2(0, size.y)]), PackedColorArray([d, Color(d, 0), Color(d, 0), d]))
+	var y := size.y * 0.42
+	_schreibe(Vector2(64, y), ehrung[0], 60, HELL, HORIZONTAL_ALIGNMENT_LEFT)
+	for z: Array in ehrung[1]:
+		y += 36.0
+		_schreibe(Vector2(66, y), z[0], 19, Color(HELL, 0.75), HORIZONTAL_ALIGNMENT_LEFT)
+		_schreibe(Vector2(236, y), z[1], 19, HELL, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 ## Treffer- und Killmarke

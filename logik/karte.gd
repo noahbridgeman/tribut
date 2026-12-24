@@ -30,9 +30,26 @@ var attrappen: PackedInt32Array = []
 var _ganz := {}  # Lage der zersprungenen
 
 
+static var _daten := {}
+
+
+static func _lies() -> Dictionary:
+	if _daten.is_empty():
+		_daten = JSON.parse_string(FileAccess.get_file_as_string(DATEI))["karten"]
+	return _daten
+
+
+## Kennungen aller Karten, immer in derselben Reihenfolge
+static func alle() -> Array:
+	return _lies().keys()
+
+
+static func name_von(karten_id: String) -> String:
+	return _lies()[karten_id]["name"]
+
+
 static func lade(karten_id: String) -> Karte:
-	var daten: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DATEI))
-	var d: Dictionary = daten["karten"][karten_id]
+	var d: Dictionary = _lies()[karten_id]
 	var k := Karte.new()
 	k.id = karten_id
 	k.name = d["name"]
@@ -57,6 +74,12 @@ static func lade(karten_id: String) -> Karte:
 			var m := (k.von[i] + k.bis[i]) * 0.5
 			var oben := k.bis[i].y
 			k._dazu("standbild", Vector3(m.x - 0.3, oben, m.z - 0.3), Vector3(m.x + 0.3, oben + 2.0, m.z + 0.3))
+	if karten_id == "schiff":  # der spitze Bug vor dem Rumpf, in drei Stufen
+		for q: Array in [[13.0, 13.9, 2.9, 3.9], [13.9, 14.9, 1.8, 4.1], [14.9, 15.7, 0.7, 4.3]]:
+			for s: float in [1.0, -1.0]:
+				var a := Vector3(q[0] * s, 0.5, (-6.2 - q[2]) * s)
+				var b := Vector3(q[1] * s, q[3], (-6.2 + q[2]) * s)
+				k._dazu("bug", a.min(b), a.max(b))
 	return k
 
 

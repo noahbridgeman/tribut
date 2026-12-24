@@ -29,7 +29,7 @@ func nah(a: float, b: float, tol: float) -> bool:
 func kampf(k: Karte) -> Duell:
 	var d := Duell.new(k)
 	d.zufall.seed = 7
-	d.gemischt = false
+	d.regeln.gemischt = 0
 	d.beginne()
 	d.phase = Duell.KAMPF
 	d.spieler[1].fern = true

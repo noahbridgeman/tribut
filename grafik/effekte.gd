@@ -510,7 +510,23 @@ func raeume_auf() -> void:
 		_stuecke.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -5, 0)))
 
 
+## Nach dem Aufwärmen hinter der Ladedecke: Staub und Dampf bleiben unsichtbar, bis sie verflogen sind.
+## Vor dem ersten Schuss (Countdown 2,6 s) sind sie wieder da.
+func verstecke_reste() -> void:
+	_reste_t = 2.2
+	for e: Node3D in find_children("*", "GPUParticles3D", true, false):
+		e.visible = false
+
+
+var _reste_t := 0.0
+
+
 func _process(dt: float) -> void:
+	if _reste_t > 0.0:
+		_reste_t -= dt
+		if _reste_t <= 0.0:
+			for e: Node3D in find_children("*", "GPUParticles3D", true, false):
+				e.visible = true
 	_knall_t = maxf(0.0, _knall_t - dt)
 	_knall_licht.light_energy = 9.0 * pow(_knall_t / 0.3, 2.0)
 	for i in SPUREN:

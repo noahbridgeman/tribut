@@ -38,7 +38,11 @@ const WAFFEN_STUFEN := [["wolf", "luchs"], ["wiesel", "falke"], ["gams", "hirsch
 ## Was beim Schritt auf die nächste Tempo-Stufe wegfällt
 const TEMPO_WEG := ["Haken nur 1×", "Kein Haken", "Kein Rutschen", "Kein Springen", "Kein Sprint"]
 
+## Was beim Schritt zurück auf diese Stufe wiederkommt
+const TEMPO_DAZU := ["Haken lädt nach", "Haken 1×", "Rutschen", "Springen", "Sprint"]
+
 const WAHL := 12.0
+const WAFFENWAHL := 14.0
 const ENTHUELLUNG := 1.7
 
 const HAKEN_WEIT := 25.0

@@ -107,6 +107,15 @@ func hand() -> Vector3:
 	return global_transform * Vector3(-0.22, -0.2, -0.3)
 
 
+## Eigene Waffe zeigen oder verstecken. Ein Mündungsfeuer bleibt dabei nie stehen.
+func zeige_waffe(an: bool) -> void:
+	modell.visible = an
+	for art: int in _wurfding:
+		_wurfding[art].visible = false
+	_blitz_t = 0.0
+	_blitz.visible = false
+
+
 func schuss(blitzt := true) -> void:
 	_stoss_v += 64.0 * minf(1.5, sqrt(modell.wucht))
 	_kipp = randf_range(-1, 1)

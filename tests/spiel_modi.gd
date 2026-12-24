@@ -1,0 +1,115 @@
+extends Node
+## Spielt das echte Spiel mit Bild von selbst: jeder Modus auf jeder Karte ein Stück, samt Laden, Serie und Siegerehrung.
+## Misst dabei jedes Bild im Kampf. Godot --path . [--disable-vsync] res://tests/spiel_modi.tscn -- <Ordner> [Sekunden je Karte] [Karte …]
+
+var main: Node3D
+var ordner := ""
+var je := 8.0
+var karten := []
+var _t := 0.0
+var _letzte := 0
+var _zeiten: Array[float] = []
+var _lang := 0
+
+
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args()
+	ordner = a[0]
+	je = float(a[1]) if a.size() > 1 else je
+	karten = Array(a.slice(2)) if a.size() > 2 else Karte.alle()
+	main = load("res://main.tscn").instantiate()
+	main.fernsteuerung = _lenke
+	add_child(main)
+	await main.bereit
+	var e: Einstellungen = main.einst
+	e.bot = "mittel"
+	e.regeln = Regeln.new()
+	var i := 0
+	for id: String in karten:
+		e.karte = id
+		e.regeln.modus = [Regeln.KLASSISCH, Regeln.REVERSE, Regeln.RANDOM, Regeln.ARENA][i % 4]
+		e.regeln.ziel = 25
+		var t0 := Time.get_ticks_msec()
+		main._menueduell()
+		while main._laedt:
+			await get_tree().process_frame
+		var lade := Time.get_ticks_msec() - t0
+		await get_tree().create_timer(1.2).timeout
+		_knipse(id + "_menue")
+		main._starte(main.UEBUNG)
+		_t = 0.0
+		_zeiten.clear()
+		_lang = 0
+		_letzte = 0
+		var bild := 0
+		while _t < je:
+			await get_tree().process_frame
+			if main.duell.phase == Duell.WAFFENWAHL and main.duell.arena[0] < 0:
+				main.duell.waehle_waffe(0, main.duell.freie_waffen(0).size() - 1 if main.duell.waffe_frei(0, main.duell.freie_waffen(0).size() - 1) else 0)
+			elif main.duell.phase == Duell.WAHL and main.duell.waehler == 0 and main.duell.uhr < 9.5:
+				main._waehle([0, 1, 2].filter(main.duell.waehlbar)[0])
+			var jetzt := Time.get_ticks_usec()
+			if main.duell.phase != Duell.KAMPF:
+				_letzte = 0
+				continue
+			var dt := (jetzt - _letzte) / 1000.0
+			if _letzte:
+				_zeiten.append(dt)
+				_t += dt / 1000.0
+				if dt > 16.7:
+					_lang += 1
+			_letzte = jetzt
+			if _t > (bild + 0.6) * je / 2.0:
+				_knipse("%s_%d" % [id, bild])
+				bild += 1
+				_letzte = 0
+		_zeiten.sort()
+		var summe := 0.0
+		for z in _zeiten:
+			summe += z
+		print("%-10s %-9s geladen in %4d ms, %3.0f Bilder/s, 99 %%: %.1f ms, längstes %.1f ms, über 16,7 ms: %d, Kills %s" % [id, Regeln.MODI[e.regeln.modus], lade, 1000.0 * _zeiten.size() / summe, _zeiten[int(_zeiten.size() * 0.99)], _zeiten[-1], _lang, main.duell.punkte])
+		main._menue_zeigen()
+		i += 1
+	# Serie bis zur Siegerehrung, jedes Duell auf einer anderen Karte
+	e.karte = karten[0]
+	e.regeln.modus = Regeln.KLASSISCH
+	e.regeln.ziel = 1
+	e.regeln.serie = 3
+	e.regeln.wechsel = Regeln.DUELL
+	main._starte(main.UEBUNG)
+	var orte := []
+	for n in 3:
+		while main.duell.phase != Duell.KAMPF:
+			await get_tree().process_frame
+		orte.append(main.karte.id)
+		main.duell.spieler[1].ort = main.duell.spieler[1].ort
+		main.duell.verletze(main.duell.spieler[1], 500.0)
+		if main.duell.phase == Duell.KAMPF:
+			main.duell.zaehle_tod(1)
+		if main.duell.serie_vorbei():
+			break
+		await get_tree().create_timer(4.6).timeout
+		_knipse("serie_%d" % n)
+		main.menue.nochmal.emit()
+	await get_tree().create_timer(5.5).timeout
+	_knipse("serie_ehrung")
+	await get_tree().create_timer(3.4).timeout
+	_knipse("serie_ende")
+	print("Serie auf ", orte, ", Ehrung ", main._ehrt >= 0.0, ", Menü ", main.menue.visible)
+	main.menue.nochmal.emit()
+	await get_tree().create_timer(4.0).timeout
+	print("Revanche läuft: Phase ", main.duell.phase, " auf ", main.karte.id, ", Bild ", main._bild.karte.id, " sichtbar ", main._bild.is_inside_tree())
+	main.beende()
+
+
+func _knipse(n: String) -> void:
+	get_viewport().get_texture().get_image().save_jpg(ordner + "/" + n + ".jpg", 0.85)
+
+
+var _bot: Bot
+
+## Der eigene Spieler wird von einem Bot gelenkt
+func _lenke(_s: Spieler) -> void:
+	if _bot == null or _bot.d != main.duell:
+		_bot = Bot.new(main.duell, 0, "mittel")
+	_bot.denke(get_process_delta_time())

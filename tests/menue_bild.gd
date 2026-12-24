@@ -11,15 +11,34 @@ func _ready() -> void:
 	await _spiel.bereit
 	var m: Menue = _spiel.menue
 	await _bild("haupt", 500)
-	for f in ["figur", "gegen_bot", "online"]:
+	for f in ["figur", "gegen_bot", "online", "karten", "regeln"]:
 		m.call(f)
 		await _bild(f, 50)
 		if f == "figur":
 			m.figurenwahl.emit(false)
 	m.einstellungen(m.haupt)
 	await _bild("einstellungen", 5)
-	m.ende(true, "7 : 4", Spieler.new(0))
+	m.steuerung(m.haupt)
+	await _bild("steuerung", 5)
+	_spiel.modus = _spiel.UEBUNG
+	m.hide()
+	_spiel._ehrung.stelle("minotaur", Figur.FARBEN["rot"], "athene", Figur.FARBEN["blau"])
+	_spiel._ehrung_an(_spiel.duell.spieler[0], false)
+	await _bild("ehrung", 60)
+	m.ende("Gewonnen", "7 : 4", _spiel._werte(_spiel.duell.spieler[0], true), "Revanche")
 	await _bild("ende", 5)
+	m.hide()
+	_spiel._ehrung_aus()
+	_spiel.duell.regeln.modus = Regeln.ARENA
+	_spiel.duell.verbraucht = [38, 0]
+	_spiel.waffenwahl.zeige(_spiel.duell, 0, "Bot")
+	await _bild("waffenwahl", 30)
+	_spiel.waffenwahl.hide()
+	_spiel.modus = _spiel.MENUE
+	_spiel.einst.karte = "zelle"  # Figurenwahl auf einer engen Karte
+	await _spiel._menueduell()
+	m.figur()
+	await _bild("figur_kerker", 90)
 	_spiel.beende()
 
 

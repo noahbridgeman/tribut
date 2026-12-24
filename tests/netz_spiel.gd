@@ -10,6 +10,10 @@ var ordner := ""
 var geht := ""  # diese Rolle verlässt das Duell in Runde 2
 const BESONDERE := ["uhu", "keiler", "karpfen", "marder", "dachs"]
 var waffen := false
+var modi := false
+var karten := {}
+var geehrt := 0
+var fertig := false
 var gesehen := {}
 var partien := 0
 var brueche := 0
@@ -26,7 +30,8 @@ func _ready() -> void:
 	if a.size() > 2:
 		geht = a[2].trim_prefix("geht:") if a[2].begins_with("geht:") else ""
 		waffen = a[2] == "waffen"
-		ordner = "" if geht or waffen else a[2]
+		modi = a[2] == "modi"
+		ordner = "" if geht or waffen or modi else a[2]
 	if a.size() > 3:
 		ordner = a[3]
 	get_tree().create_timer(105.0 if waffen else 70.0).timeout.connect(func() -> void:
@@ -39,16 +44,17 @@ func _ready() -> void:
 	await main.bereit
 	main.einst.vermittler = "127.0.0.1"
 	main.einst.name = {"host": "Ajax", "gast": "Hektor", "dritter": "Paris"}[rolle]
+	main.einst.karte = "hafen" if modi else "rom"
+	main.einst.regeln.nimm(PackedInt32Array([Regeln.ARENA, 0, 2, 1, 3, Regeln.RUNDE, 1, 1, 1] if modi and rolle == "host" else [0, 0, 3 if waffen else 2, 1, 1, 0, 1, 1, 1]))
 	Netz.getrennt.connect(func(g: String) -> void:
 		if rolle == "dritter":
 			_schluss(0 if g == Netz.M_VOLL else 1, g)
 		elif geht:  # der andere ist mitten im Duell gegangen, wir müssen heil im Menü landen
 			await get_tree().create_timer(1.0).timeout
 			_schluss(0 if main.modus == main.MENUE and g == Netz.M_ABBRUCH else 1, "allein im Menü: " + g)
-		elif partien < (1 if waffen else 2):
+		elif partien < (1 if waffen else 2) and not fertig:
 			_schluss(1, g))
 	Netz.verbunden.connect(func(n: String) -> void:
-		main.duell.ziel = 3 if waffen else 2
 		Netz.wurf_da.connect(func(_k: int, art: int, _o: Vector3, _t: Vector3) -> void: _zaehle("Geschoss %d" % art))
 		Netz.ende_da.connect(func(_k: int, was: int, _o: Vector3, _n: Vector3) -> void: _zaehle("Ende %d" % was))
 		Netz.schuss_da.connect(func(e: Array) -> void: _zaehle("Schuss mit %d" % e.size()))
@@ -83,17 +89,33 @@ func _phase(p: int) -> void:
 		main.menue.zum_menue.emit()
 		_schluss(0, "weg")
 		return
+	if p == Duell.WAFFENWAHL and modi:
+		await get_tree().create_timer(0.3 + 0.4 * main.ich).timeout
+		var frei: Array = main.duell.freie_waffen(main.ich)
+		for id: String in ["wolf", "luchs", "falke", "wiesel", "adler"]:
+			if id in frei:
+				main.waffenwahl.gewaehlt.emit(Werte.WAFFEN.keys().find(id))
+				break
+		return
+	if p == Duell.COUNTDOWN and modi:
+		karten[main.duell.karte.id] = true
+		if main.karte.id != main.duell.karte.id or main._bild.karte.id != main.karte.id or not main._bild.is_inside_tree():
+			_schluss(1, "falsche Karte im Bild")
 	if p == Duell.KAMPF and waffen:
 		_t = 0.0
 		for x: Spieler in main.duell.spieler:
 			x.ruesten(BESONDERE[(main.duell.runde - 1) % BESONDERE.size()])
-	if p == Duell.KAMPF:  # auf freie Sicht stellen, damit der Test kurz bleibt
+	if p == Duell.KAMPF and modi:
+		_t = 0.0
+		var netz := Wegenetz.von(main.karte)
+		s.ort = _freier_platz(netz, main.ich)
+	elif p == Duell.KAMPF:  # auf freie Sicht stellen, damit der Test kurz bleibt
 		for z: float in [0.0, 2.0, 4.0, 6.0, 8.0, -2.0]:
 			var o := Vector3(-4, 0, z)
 			if main.karte.frei(o + Vector3.UP, Vector3(4, 1, z)) and main.karte.hoechste(-4, 0.01, z, 1.8) < 0.0 and main.karte.hoechste(4, 0.01, z, 1.8) < 0.0:
 				s.ort = Vector3(-4 if main.ich == 0 else 4, 0, z)
 				break
-	elif p == Duell.WAHL or p == Duell.ENDE:
+	elif p in [Duell.WAHL, Duell.PAUSE, Duell.ENDE]:
 		get_tree().create_timer(0.4).timeout.connect(func() -> void:
 			if main._zersprungen == main.duell.runde or not s.lebt:
 				brueche += 1
@@ -115,7 +137,18 @@ func _phase(p: int) -> void:
 		print("Partie ", partien, ": ", main.duell.punkte, " Sieger ", main.duell.sieger, " Runden ", main.duell.runde)
 		await get_tree().create_timer(2.6).timeout
 		_knipse("ende")
-		if waffen:
+		if modi:
+			if not main.duell.serie_vorbei():
+				main.menue.nochmal.emit()
+				return
+			await get_tree().create_timer(2.5).timeout
+			geehrt = int(main._ehrt > 0.0 and main._rom.is_inside_tree())
+			var g: Spieler = main.duell.spieler[1 - main.ich]
+			print("Serie ", main.duell.duelle, " Karten ", karten.keys(), " Werte des Gegners ", [g.schuesse, g.treffer, roundi(g.schaden)])
+			fertig = true
+			await get_tree().create_timer(1.0).timeout
+			_schluss(0 if geehrt and karten.size() == runden and g.schuesse > 0 and brueche == runden else 1, "geehrt %d, zersprungen %d von %d" % [geehrt, brueche, runden])
+		elif waffen:
 			gesehen.sort()
 			print("vom Gegner gesehen: ", gesehen)
 			var alles := gesehen.has("Geschoss %d" % Werte.BOLZEN) and gesehen.has("Geschoss %d" % Werte.RAKETE) and gesehen.has("Schuss mit 0")
@@ -124,6 +157,17 @@ func _phase(p: int) -> void:
 			main.menue.nochmal.emit()
 		else:
 			_schluss(0 if brueche == runden else 1, "zersprungen: %d von %d" % [brueche, runden])
+
+
+## Zwei Plätze mit freier Sicht, auf beiden Rechnern dieselben
+func _freier_platz(n: Wegenetz, wer: int) -> Vector3:
+	for i in n.punkte.size():
+		for j in range(i + 1, n.punkte.size()):
+			var a: Vector3 = n.punkte[i]
+			var b: Vector3 = n.punkte[j]
+			if a.distance_to(b) > 4.0 and a.distance_to(b) < 6.0 and absf(a.y - b.y) < 0.1 and main.karte.frei(a + Vector3(0, 0.4, 0), b + Vector3(0, 0.4, 0)) and main.karte.frei(a + Vector3(0, 1.6, 0), b + Vector3(0, 1.6, 0)):
+				return b if wer else a
+	return Vector3.ZERO
 
 
 func _schluss(code: int, t: String) -> void:

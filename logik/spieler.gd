@@ -49,6 +49,7 @@ var granaten := 1
 var rauch := 1
 var holt_aus := 0  # Werte.GRANATE, RAUCH oder MESSER, solange die Taste gehalten wird
 var haken: Haken
+var haken_erlaubt := true
 var haken_t := 0.0  # Abklingzeit
 var haken_weg := false  # auf Stufe 1 nur einmal pro Runde
 var schwung := 0.0  # kurz nach dem Haken: Fahrt behalten statt bremsen
@@ -153,7 +154,7 @@ func grundtempo() -> float:
 
 ## Haken: 2 = lädt nach, 1 = einmal pro Runde, 0 = keiner
 func kann_haken() -> int:
-	return maxi(0, 2 - stufen[Werte.TEMPO])
+	return maxi(0, 2 - stufen[Werte.TEMPO]) if haken_erlaubt else 0
 
 
 func kann_rutschen() -> bool:

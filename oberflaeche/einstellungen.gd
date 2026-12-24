@@ -4,6 +4,15 @@ extends RefCounted
 
 const DATEI := "user://einstellungen.cfg"
 
+## Aktion: [Beschriftung, Standardtasten]. Mausknöpfe stehen als negative Zahl da.
+const TASTEN := {"vor": ["Vor", [KEY_W]], "zurueck": ["Zurück", [KEY_S]], "links": ["Links", [KEY_A]], "rechts": ["Rechts", [KEY_D]],
+	"sprint": ["Sprint", [KEY_SHIFT]], "ducken": ["Ducken", [KEY_C, KEY_CTRL]], "springen": ["Springen", [KEY_SPACE]],
+	"feuern": ["Schießen", [-MOUSE_BUTTON_LEFT]], "zielen": ["Zielen", [-MOUSE_BUTTON_RIGHT]], "laden": ["Nachladen", [KEY_R]],
+	"granate": ["Granate", [KEY_G, -MOUSE_BUTTON_MIDDLE]], "rauch": ["Rauch", [KEY_F]], "haken": ["Haken", [KEY_E, KEY_Q]]}
+
+var tasten := {}
+var karte := "rom"  # oder "zufall"
+var regeln := Regeln.new()
 var name := "Spieler"
 var gestalt := "hoplit"
 var farbe := "blau"
@@ -13,6 +22,55 @@ var maus := 1.0
 var laut := 0.8
 var zeig_bilder := false
 var vermittler := "127.0.0.1"
+
+
+func _init() -> void:
+	tasten_zurueck()
+
+
+func tasten_zurueck() -> void:
+	for a: String in TASTEN:
+		tasten[a] = (TASTEN[a][1] as Array).duplicate()
+
+
+## Belegt eine Aktion neu. Lag die Taste schon woanders, tauschen beide.
+func belege(aktion: String, code: int) -> void:
+	for a: String in tasten:
+		if a != aktion and code in tasten[a]:
+			tasten[a].erase(code)
+			if tasten[a].is_empty():
+				tasten[a] = tasten[aktion].duplicate()
+				tasten[a].erase(code)
+	tasten[aktion] = [code]
+
+
+func gedrueckt(aktion: String) -> bool:
+	for c: int in tasten[aktion]:
+		if Input.is_mouse_button_pressed(-c) if c < 0 else Input.is_physical_key_pressed(c):
+			return true
+	return false
+
+
+func tastenname(aktion: String) -> String:
+	if tasten[aktion].is_empty():
+		return "–"
+	var c: int = tasten[aktion][0]
+	if c < 0:
+		return {-1: "Maus links", -2: "Maus rechts", -3: "Maus Mitte"}.get(c, "Maus %d" % -c)
+	var k := c as Key
+	match k:
+		KEY_SPACE: return "Leertaste"
+		KEY_SHIFT: return "Umschalt"
+		KEY_CTRL: return "Strg"
+		KEY_ALT: return "Wahl"
+		KEY_META: return "Befehl"
+		KEY_UP: return "↑"
+		KEY_DOWN: return "↓"
+		KEY_LEFT: return "←"
+		KEY_RIGHT: return "→"
+	if DisplayServer.get_name() != "headless":  # Beschriftung der eigenen Tastatur, z. B. Z statt Y
+		k = DisplayServer.keyboard_get_keycode_from_physical(k)
+	return OS.get_keycode_string(k)
 
 
 func lade() -> void:
@@ -25,6 +83,16 @@ func lade() -> void:
 	bot = str(c.get_value("duell", "bot", bot))
 	if not (Bot.STAERKEN.has(bot) or bot == "ziel"):
 		bot = "mittel"
+	karte = str(c.get_value("duell", "karte", karte))
+	if karte != "zufall" and not karte in Karte.alle():
+		karte = "rom"
+	for f: String in Regeln.FELDER:
+		regeln.set(f, int(c.get_value("regeln", f, regeln.get(f))))
+	regeln.nimm(regeln.als_liste())  # begrenzt
+	for a: String in TASTEN:
+		var l: Variant = c.get_value("tasten", a, tasten[a])
+		if l is Array and l.size() <= 3 and l.all(func(x: Variant) -> bool: return x is int):
+			tasten[a] = l
 	if not Figur.GESTALTEN.has(gestalt):
 		gestalt = "hoplit"
 	if not Figur.FARBEN.has(farbe):
@@ -42,6 +110,11 @@ func speichere() -> void:
 	c.set_value("spieler", "gestalt", gestalt)
 	c.set_value("spieler", "farbe", farbe)
 	c.set_value("duell", "bot", bot)
+	c.set_value("duell", "karte", karte)
+	for f: String in Regeln.FELDER:
+		c.set_value("regeln", f, regeln.get(f))
+	for a: String in tasten:
+		c.set_value("tasten", a, tasten[a])
 	c.set_value("bild", "sichtfeld", sichtfeld)
 	c.set_value("bild", "bildrate", zeig_bilder)
 	c.set_value("maus", "empfindlichkeit", maus)

@@ -11,6 +11,7 @@ signal nochmal
 signal geaendert
 signal beenden
 signal figurenwahl(an: bool)
+signal karte_gewaehlt
 
 const TINTE := Color("3a2c22")
 const PAPIER := Color("f7efdf")
@@ -68,6 +69,7 @@ static func _thema() -> Theme:
 
 
 func _neu(titel: String, breite := 420.0) -> VBoxContainer:
+	_belegt = ""
 	if _seite:
 		_seite.queue_free()
 		_mitte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -132,8 +134,24 @@ func _feld(v: Container, wert: String, hinweis: String, laenge: int) -> LineEdit
 
 
 func haupt() -> void:
-	var v := _neu("")
-	_text(v, "tribut", 70, ROT)
+	var v := _neu("", 620)
+	_text(v, "tribut", 66, ROT)
+	var r := einst.regeln
+	var satz: Label
+	var frisch := func() -> void: satz.text = r.satz()
+	_auswahl(v, "Modus", Regeln.MODI, r.modus, func(x: int) -> void:
+		r.modus = x
+		haupt())
+	if r.waehlt():
+		_auswahl(v, "Progression", {0: "Balanced", 1: "Unfair"}, r.unfair, func(x: int) -> void:
+			r.unfair = x
+			frisch.call())
+	var z := HBoxContainer.new()
+	z.add_theme_constant_override("separation", 12)
+	v.add_child(z)
+	_knopf(z, "Karte: " + ("Zufall" if einst.karte == "zufall" else Karte.name_von(einst.karte)), karten)
+	_knopf(z, "Regeln: " + r.kurz(), regeln)
+	satz = _text(v, r.satz(), 16)
 	_knopf(v, "Online", online.bind(""), true)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
@@ -142,6 +160,120 @@ func haupt() -> void:
 	_knopf(h, "Figur", figur)
 	_knopf(h, "Einstellungen", einstellungen.bind(haupt))
 	_knopf(v, "Beenden", func() -> void: beenden.emit())
+
+
+## Alle Karten mit kleinem Grundriss. Die Auswahl lädt die Karte gleich in den Hintergrund.
+func karten() -> void:
+	var v := _neu("Karte", 900)
+	var g := GridContainer.new()
+	g.columns = 4
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 10)
+	v.add_child(g)
+	for id: String in Karte.alle():
+		var b := _knopf(g, "", func() -> void:
+			einst.karte = id
+			geaendert.emit()
+			karte_gewaehlt.emit()
+			haupt())
+		b.custom_minimum_size = Vector2(200, 132)
+		if id == einst.karte:
+			b.add_theme_stylebox_override("normal", _kasten_stil(Color("dcc9a6"), 2))
+		var p := Grundriss.new(id)
+		p.position = Vector2(14, 10)
+		p.size = Vector2(174, 88)
+		b.add_child(p)
+		var l := Label.new()
+		l.text = Karte.name_von(id)
+		l.add_theme_font_size_override("font_size", 16)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.position = Vector2(0, 102)
+		l.size = Vector2(202, 24)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(l)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	v.add_child(h)
+	_knopf(h, "Zufall", func() -> void:
+		einst.karte = "zufall"
+		geaendert.emit()
+		karte_gewaehlt.emit()
+		haupt())
+	_knopf(h, "Zurück", haupt)
+
+
+func regeln() -> void:
+	var v := _neu("Regeln", 640)
+	var r := einst.regeln
+	_regler(v, "Siegkills", 3, 25, 1, r.ziel, "%d", func(x: float) -> void: r.ziel = int(x))
+	if r.waehlt():
+		_auswahl(v, "Kills bis tribut", {1: "1", 2: "2", 3: "3"}, r.takt, func(x: int) -> void: r.takt = x)
+	_auswahl(v, "Best of", {1: "1", 3: "3", 5: "5"}, r.serie, func(x: int) -> void: r.serie = x)
+	_auswahl(v, "Kartenwechsel", {0: "Nie", 1: "Jede Runde", 2: "Jedes Duell"}, r.wechsel, func(x: int) -> void: r.wechsel = x)
+	_auswahl(v, "Haken", {1: "An", 0: "Aus"}, r.haken, func(x: int) -> void: r.haken = x)
+	if r.modus == Regeln.ARENA:
+		_auswahl(v, "Waffe verbraucht", {1: "An", 0: "Aus"}, r.verbraucht, func(x: int) -> void: r.verbraucht = x)
+	else:
+		_auswahl(v, "Waffen", {0: "Standard", 1: "Gemischt"}, r.gemischt, func(x: int) -> void: r.gemischt = x)
+	_knopf(v, "Fertig", haupt, true)
+
+
+## Jede Aktion frei belegbar: Knopf drücken, dann Taste oder Mausknopf.
+func steuerung(zurueck: Callable) -> void:
+	var v := _neu("Steuerung", 760)
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 24)
+	g.add_theme_constant_override("v_separation", 6)
+	v.add_child(g)
+	for a: String in Einstellungen.TASTEN:
+		var h := HBoxContainer.new()
+		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g.add_child(h)
+		var l := Label.new()
+		l.text = Einstellungen.TASTEN[a][0]
+		l.custom_minimum_size.x = 130
+		h.add_child(l)
+		var b := Button.new()
+		b.text = einst.tastenname(a)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func() -> void:
+			if _belegt == "":
+				_belegt = a
+				_belegt_ab = Time.get_ticks_msec()
+				_danach = steuerung.bind(zurueck)
+				b.text = "Taste drücken …")
+		h.add_child(b)
+	_knopf(v, "Standard", func() -> void:
+		einst.tasten_zurueck()
+		geaendert.emit()
+		steuerung(zurueck))
+	_knopf(v, "Fertig", zurueck, true)
+
+
+var _belegt := ""
+var _belegt_ab := 0
+var _danach: Callable
+
+
+## Fängt die nächste Taste ab, solange eine Belegung wartet. Esc bricht ab.
+func _input(e: InputEvent) -> void:
+	if _belegt == "":
+		return
+	var code := 0
+	if e is InputEventKey and e.pressed and not e.echo:
+		code = e.physical_keycode
+	elif e is InputEventMouseButton and e.pressed and not e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and Time.get_ticks_msec() - _belegt_ab > 100:
+		code = -e.button_index
+	if code == 0:
+		return
+	get_viewport().set_input_as_handled()
+	if code != KEY_ESCAPE:
+		einst.belege(_belegt, code)
+		geaendert.emit()
+	_belegt = ""
+	_danach.call()
 
 
 func gegen_bot() -> void:
@@ -269,6 +401,7 @@ func zeige_code(code: String, wlan: bool) -> void:
 func pause(online_: bool) -> void:
 	var v := _neu("Einstellungen" if online_ else "Pause", 520)
 	_regler_alle(v)
+	_knopf(v, "Steuerung", steuerung.bind(pause.bind(online_)))
 	_knopf(v, "Weiterspielen", func() -> void: weiter.emit(), true)
 	_knopf(v, "Zum Menü", func() -> void: zum_menue.emit())
 
@@ -276,6 +409,7 @@ func pause(online_: bool) -> void:
 func einstellungen(zurueck: Callable) -> void:
 	var v := _neu("Einstellungen", 520)
 	_regler_alle(v)
+	_knopf(v, "Steuerung", steuerung.bind(einstellungen.bind(zurueck)))
 	_text(v, "Vermittler für Online-Duelle", 15)
 	var f := _feld(v, einst.vermittler, "Adresse, leer = nur WLAN", 80)
 	f.text_changed.connect(func(t: String) -> void:
@@ -330,13 +464,24 @@ func _regler(v: Container, name_: String, von: float, bis: float, schritt: float
 		geaendert.emit())
 
 
-func ende(gewonnen: bool, stand: String, s: Spieler) -> void:
-	var v := _neu("Gewonnen" if gewonnen else "Verloren", 540)
+## werte: [[Beschriftung, Wert], …]
+func ende(titel: String, stand: String, werte: Array, knopf: String) -> void:
+	var v := _neu(titel, 480)
 	_text(v, stand, 52, ROT)
-	var quote := 100.0 * s.treffer / s.schuesse if s.schuesse else 0.0
-	_text(v, "Trefferquote %d %%   Kopftreffer %d   Schaden %d" % [roundi(quote), s.koepfe, roundi(s.schaden)])
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 40)
+	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(g)
+	for z: Array in werte:
+		for i in 2:
+			var l := Label.new()
+			l.text = z[i]
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if i else HORIZONTAL_ALIGNMENT_LEFT
+			l.custom_minimum_size.x = 130
+			g.add_child(l)
 	_meldung = _text(v, "", 15)
-	_knopf(v, "Revanche", func() -> void: nochmal.emit(), true)
+	_knopf(v, knopf, func() -> void: nochmal.emit(), true)
 	_knopf(v, "Zum Menü", func() -> void: zum_menue.emit())
 
 

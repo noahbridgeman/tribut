@@ -55,6 +55,7 @@ var _vorhalt := 0.0
 var _attrappe_t := 2.0
 var _attrappe := -1
 var _attrappe_rest := 0.0
+var _denkt := 2.5
 
 
 func _init(duell: Duell, nr: int, wie := "mittel") -> void:
@@ -79,6 +80,7 @@ func saat(s: int) -> void:
 
 func _neu() -> void:
 	_runde = d.runde
+	netz = Wegenetz.von(d.karte)
 	_gesehen = 0.0
 	_verloren = 9.0
 	_sieht = false
@@ -135,6 +137,21 @@ func _folge() -> Vector2:
 	if _wi >= _weg.size():
 		return Vector2.ZERO
 	return Vector2(_weg[_wi].x - ich.ort.x, _weg[_wi].z - ich.ort.z).normalized()
+
+
+## tribut-Karte oder Arena-Waffe, nach etwas Bedenkzeit
+func entscheide(h: float) -> void:
+	var wahl := d.phase == Duell.WAHL and d.waehler == ich.nr
+	if not wahl and not (d.phase == Duell.WAFFENWAHL and d.arena[ich.nr] < 0):
+		_denkt = _z.randf_range(2.1, 3.2)
+		return
+	_denkt -= h
+	if _denkt > 0.0:
+		return
+	if wahl:
+		d.waehle(ich.nr, waehle_reihe(d.spieler[d.opfer], d.besser()))
+	else:
+		d.waehle_waffe(ich.nr, Werte.WAFFEN.keys().find(waehle_waffe(d.freie_waffen(ich.nr))))
 
 
 ## Setzt die Tasten für dieses Bild. Danach rechnet Duell.tick.

@@ -46,9 +46,12 @@ func _stimmung() -> Dictionary:
 	return {}
 
 
-func zerbrich(nr: int) -> void:
-	if nr < _attrappen.size():
-		_attrappen[nr].visible = false
+## Gibt zurück, wo das Standbild stand.
+func zerbrich(nr: int) -> Vector3:
+	if nr >= _attrappen.size():
+		return Vector3.ZERO
+	_attrappen[nr].visible = false
+	return _attrappen[nr].position
 
 
 func heil() -> void:

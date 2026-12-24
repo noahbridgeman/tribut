@@ -36,7 +36,7 @@ func _ready() -> void:
 	Netz.schaden_da.connect(func(r: int, s: float, _k: bool) -> void:
 		if r == duell.runde:
 			duell.verletze(duell.spieler[ich], s))
-	Netz.tod_da.connect(func(r: int) -> void:
+	Netz.tod_da.connect(func(r: int, _e: bool) -> void:
 		if r == duell.runde:
 			duell.zaehle_tod(1))
 	duell.phase_neu.connect(func(_p: int) -> void:
@@ -46,7 +46,7 @@ func _ready() -> void:
 	Netz.wahl_da.connect(func(r: int, reihe: int) -> void:
 		if r == duell.runde:
 			duell.waehle(1, reihe))
-	duell.gemischt = false
+	duell.regeln.gemischt = 0
 	duell.treffer.connect(func(_v: int, _a: int, s: float, k: bool) -> void: Netz.sende_schaden(duell.runde, s, k))
 	duell.tod.connect(func(nr: int) -> void:
 		if ich == 1 and nr == 1:

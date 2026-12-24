@@ -14,6 +14,7 @@ const FARBEN := {"orange": Color("e07a2c"), "blau": Color("3f7fd0"), "rot": Colo
 var akzent: Color
 var gestalt: String
 var _glanz: StandardMaterial3D
+var _stein: StandardMaterial3D
 var _lorbeer := Node3D.new()
 var _huefte := Node3D.new()
 var _brust := Node3D.new()
@@ -45,6 +46,7 @@ func _init(farbe: Color, mit_waffe := true, umriss := true, wer := "hoplit", nur
 	glanz.emission = farbe
 	glanz.emission_energy_multiplier = 0.22
 	_glanz = glanz
+	_stein = stein
 	if umriss:
 		for m: StandardMaterial3D in [stein, glanz]:
 			m.stencil_mode = BaseMaterial3D.STENCIL_MODE_OUTLINE
@@ -189,6 +191,46 @@ func _rumpf(b: Bau, breit: float, frau: bool) -> void:
 			b.brocken("s", Vector3(0, 0.5, 0.07), Vector3(0.175, 0.126, 0.112), Transform3D.IDENTITY, 1, B, 0.05)
 			for q: Array in [[-0.155, -0.72], [0.155, -0.72]]:
 				b.kasten("x", Vector3(-0.037, -0.26, -0.01), Vector3(0.037, 0.26, 0.01), Transform3D(Basis(Vector3.BACK, q[1]), Vector3(0, 0.3, q[0])), 0.004)
+
+
+## Wie ein Denkmal: Gewehr senkrecht in die Höhe, Schild in der anderen Hand, ein Fuß auf dem Helm, Lorbeer im Haar.
+## Nur für Figuren ohne Waffe.
+func siegerpose() -> void:
+	for n in _halt.get_children():
+		n.queue_free()
+	var neu := func() -> Bau:
+		var b := Bau.new()
+		b.stoff("s", _stein)
+		b.stoff("x", _glanz)
+		return b
+	var hand_r := Vector3(0.31, 1.0, -0.1)
+	_arm(neu, Vector3(0.21, 0.47, 0), Vector3(0.37, 0.72, -0.05), hand_r)
+	var hand_l := Vector3(-0.42, 0.18, -0.16)
+	_arm(neu, Vector3(-0.21, 0.45, 0), Vector3(-0.34, 0.24, 0.05), hand_l)
+	var w := WaffeModell.new("hirsch", false)  # Griff vom Körper weg, sodass man das Gewehr von der Seite sieht
+	w.transform = Transform3D(Basis(Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(0, -1, 0)), hand_r + Vector3(-0.05, 0.03, 0))
+	_halt.add_child(w)
+	var b: Bau = neu.call()
+	var t := Transform3D(Basis(Vector3.RIGHT, -PI / 2), hand_l + Vector3(-0.03, 0.02, -0.05))
+	b.dreh("x", [Vector2(0.3, 0), Vector2(0.28, 0.04), Vector2(0.12, 0.1), Vector2(0, 0.11)], 18, t)
+	b.dreh("s", [Vector2(0.33, -0.01), Vector2(0.33, 0.03), Vector2(0.28, 0.05), Vector2(0.28, -0.01)], 18, t, false, 0.0, B)
+	b.brocken("s", t * Vector3(0, 0.1, 0), Vector3(0.07, 0.07, 0.04), Transform3D.IDENTITY, 1, M)
+	b.fertig(_halt)
+	_bein[0].rotation.x = 0.82
+	_knie[0].rotation.x = -0.95
+	_bein[0].rotation.z = -0.12
+	_kopf.rotation.y = 0.18
+	kraenze(true)
+
+
+## Schlaffe Haltung für Gefallene
+func gliedere(u: float, v: float) -> void:
+	_bein[0].rotation = Vector3(0.25 + u * 0.4, 0, -0.2)
+	_bein[1].rotation = Vector3(-0.1 - v * 0.2, 0, 0.25)
+	_knie[0].rotation.x = -0.5 - absf(v)
+	_knie[1].rotation.x = -0.15
+	_kopf.rotation = Vector3(-0.2, u, 0)
+	_halt.rotation.z = u * 0.25
 
 
 func _busch(b: Bau, r0: float, r1: float, a0: float, a1: float, w: float, y: float) -> void:

@@ -1,10 +1,11 @@
 #!/bin/sh
 # Spielt zwei ganze Partien online samt Revanche. Ein dritter Spieler muss abgewiesen werden.
 # Mit "waffen" als erster Angabe: eine Partie mit Armbrust, Raketenrohr, Nahkampf und Haken.
+# Mit "modi": eine Arena-Serie mit neuer Karte in jeder Runde, bis zur Siegerehrung.
 # Mit einem Ordner als Angabe spielt der Gastgeber mit Bild und legt dort Bilder ab.
 cd "$(dirname "$0")/.." || exit 1
 G='perl -e alarm(shift);exec(@ARGV) 120 .tools/godot/Godot.app/Contents/MacOS/Godot'  # nach 120 s ist Schluss
-W=; [ "$1" = waffen ] && { W=waffen; shift; }
+W=; case "$1" in waffen|modi) W=$1; shift;; esac
 T=$(mktemp -d)
 werkzeuge/noray.sh > "$T/noray.log" 2>&1 & N=$!
 trap 'kill $N 2>/dev/null; rm -rf "$T"' EXIT

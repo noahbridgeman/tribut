@@ -120,11 +120,13 @@ func _draw() -> void:
 
 func _karte(r: int, f: Rect2, a: float, drauf: bool) -> void:
 	var stufe: int = duell.spieler[duell.opfer].stufen[r]
-	var tief := duell.phase == Duell.WAHL and stufe >= Werte.TIEFSTE
+	var ri := -1 if duell.besser() else 1  # im Reverse-Modus geht es aufwärts
+	var ende := 0 if ri < 0 else Werte.TIEFSTE
+	var tief := false
 	# Beim Aufdecken ist die Stufe schon gesenkt: weiter den Schritt zeigen
 	if duell.phase == Duell.ENTHUELLT and r == duell.reihe:
-		stufe -= 1
-	elif stufe >= Werte.TIEFSTE:
+		stufe -= ri
+	elif stufe == ende:
 		tief = true
 	if tief:
 		a *= 0.55
@@ -140,16 +142,17 @@ func _karte(r: int, f: Rect2, a: float, drauf: bool) -> void:
 	match r:
 		Werte.TEMPO: _stiefel(mitte, a)
 		Werte.LEBENSPUNKTE: _herz(mitte, a)
-		Werte.WAFFE: _waffe(mitte, f.size.x - 22, stufe, tief, a)
+		Werte.WAFFE: _waffe(mitte, f.size.x - 22, stufe if tief else stufe + ri, a)
 	var y := f.position.y + 228
 	if tief:
-		_mitte("Tiefpunkt", x, y, 24, Color(TINTE, a))
+		_mitte("Maximum" if ri < 0 else "Tiefpunkt", x, y, 24, Color(TINTE, a))
 	else:
-		var neu := stufe + 1
+		var neu := stufe + ri
 		match r:
 			Werte.TEMPO:
 				_mitte("%d → %d %%" % [roundi(Werte.TEMPO_STUFEN[stufe] * 100), roundi(Werte.TEMPO_STUFEN[neu] * 100)], x, y, 26, Color(ROT, a))
-				_mitte(Werte.TEMPO_WEG[stufe], x, y + 26, 16, Color(TINTE, a))
+				if minf(stufe, neu) >= 2 or duell.regeln.haken:
+					_mitte(Werte.TEMPO_WEG[stufe] if ri > 0 else Werte.TEMPO_DAZU[neu], x, y + 26, 16, Color(TINTE, a))
 			Werte.LEBENSPUNKTE:
 				_mitte("%d → %d" % [int(Werte.LEBEN_STUFEN[stufe]), int(Werte.LEBEN_STUFEN[neu])], x, y, 26, Color(ROT, a))
 				_mitte("Lebenspunkte", x, y + 26, 16, Color(TINTE, a))
@@ -158,7 +161,7 @@ func _karte(r: int, f: Rect2, a: float, drauf: bool) -> void:
 				_mitte("statt " + str(Werte.waffe(duell.waffe_der_stufe(stufe))["name"]), x, y + 26, 16, Color(TINTE, a))
 	for i in Werte.TIEFSTE:
 		var p := Vector2(x + (i - 2) * 16.0, f.end.y - 22)
-		var rest := Werte.TIEFSTE - (Werte.TIEFSTE if tief else stufe)
+		var rest := Werte.TIEFSTE - stufe
 		draw_circle(p, 5.0, Color(TINTE, a * (0.9 if i < rest else 0.18)))
 
 
@@ -187,8 +190,8 @@ func _herz(m: Vector2, a: float) -> void:
 	draw_colored_polygon(_form(m, [[8, -34], [-16, 6], [-1, 6], [-10, 40], [18, -4], [3, -4], [16, -32]], 1.0), Color(ROT, a))
 
 
-func _waffe(m: Vector2, breit: float, stufe: int, tief: bool, a: float) -> void:
-	var id := duell.waffe_der_stufe(stufe if tief else stufe + 1)
+func _waffe(m: Vector2, breit: float, stufe: int, a: float) -> void:
+	var id := duell.waffe_der_stufe(stufe)
 	if bilder.has(id):
 		var h := breit * 0.5
 		draw_texture_rect(bilder[id], Rect2(m - Vector2(breit, h) / 2.0, Vector2(breit, h)), false, Color(1, 1, 1, a))

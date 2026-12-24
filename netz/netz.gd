@@ -4,7 +4,7 @@ extends Node
 ## Ohne Vermittler klappt es im selben WLAN über die Adresse des Gastgebers.
 
 signal code_da(code: String, nur_wlan: bool)
-signal bruch_da(nr: int)
+signal bruch_da(runde: int, nr: int)
 signal verbunden(name: String)
 signal getrennt(grund: String)
 signal stand_da(werte: PackedFloat64Array)
@@ -14,11 +14,15 @@ signal wurf_da(kennung: int, art: int, ort: Vector3, tempo: Vector3)
 signal ende_da(kennung: int, was: int, ort: Vector3, normale: Vector3)
 signal wahl_da(runde: int, reihe: int)
 signal schaden_da(runde: int, schaden: float, kopf: bool)
-signal tod_da(runde: int)
+signal tod_da(runde: int, ertrunken: bool)
 signal phase_da(p: Dictionary)
 signal revanche_da
+signal waffe_da(runde: int, waffe: int)
+signal geladen_da(runde: int)
+## Werte des Gegners für die Siegerehrung: Schüsse, Treffer, Kopftreffer, Schaden
+signal werte_da(w: PackedInt32Array)
 
-const FASSUNG := 3
+const FASSUNG := 4
 const WLAN_PORT := 27555
 const NORAY_PORT := 8890
 const WERTE := 17
@@ -299,9 +303,9 @@ func sende_schuss(enden: Array) -> void:
 	_schuss.rpc_id(gegner, orte, normalen, arten)
 
 
-func sende_bruch(nr: int) -> void:
-	if gegner:
-		_bruch.rpc_id(gegner, nr)
+func sende_bruch(runde: int, nr: int) -> void:
+	if aktiv():
+		_bruch.rpc_id(gegner, runde, nr)
 
 
 func sende_wurf(g: Geschoss) -> void:
@@ -325,9 +329,26 @@ func sende_schaden(runde: int, sch: float, kopf: bool) -> void:
 		_schaden.rpc_id(gegner, runde, sch, kopf)
 
 
-func sende_tod(runde: int) -> void:
+func sende_tod(runde: int, ertrunken := false) -> void:
 	if aktiv():
-		_tod.rpc_id(gegner, runde)
+		_tod.rpc_id(gegner, runde, ertrunken)
+
+
+## Arena: Der Gast nennt dem Gastgeber seine Waffe
+func sende_waffe(runde: int, waffe: int) -> void:
+	if aktiv():
+		_waffe.rpc_id(gegner, runde, waffe)
+
+
+## Der Gast hat die Karte dieser Runde fertig geladen
+func sende_geladen(runde: int) -> void:
+	if aktiv():
+		_geladen.rpc_id(gegner, runde)
+
+
+func sende_werte(s: Spieler) -> void:
+	if aktiv():
+		_werte.rpc_id(gegner, PackedInt32Array([s.schuesse, s.treffer, s.koepfe, roundi(s.schaden)]))
 
 
 func sende_phase(p: Dictionary) -> void:
@@ -401,28 +422,37 @@ func _schaden(runde: int, sch: float, kopf: bool) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)
-func _tod(runde: int) -> void:
+func _tod(runde: int, ertrunken: bool) -> void:
 	if _echt() and gastgeber:
-		tod_da.emit(runde)
+		tod_da.emit(runde, ertrunken)
+
+
+@rpc("any_peer", "call_remote", "reliable", 3)
+func _waffe(runde: int, waffe: int) -> void:
+	if _echt() and gastgeber:
+		waffe_da.emit(runde, waffe)
+
+
+@rpc("any_peer", "call_remote", "reliable", 3)
+func _geladen(runde: int) -> void:
+	if _echt() and gastgeber:
+		geladen_da.emit(runde)
+
+
+@rpc("any_peer", "call_remote", "reliable", 3)
+func _werte(w: PackedInt32Array) -> void:
+	if _echt() and w.size() == 4:
+		for i in 4:
+			w[i] = clampi(w[i], 0, 999999)
+		werte_da.emit(w)
 
 
 @rpc("authority", "call_remote", "reliable", 3)
 func _phase(p: Dictionary) -> void:
 	if not _echt() or gastgeber:
 		return
-	for k: String in ["phase", "runde", "seite", "p0", "p1", "k0", "k1", "sieger", "ziel", "s0", "s1", "auswahl", "waehler", "opfer", "reihe"]:
-		if not p.get(k) is int:
-			return
-	if not p.get("uhr") is float or not is_finite(p["uhr"]):
-		return
-	if p["phase"] < 0 or p["phase"] > 6 or not p["seite"] in [0, 1] or not p["p0"] in [0, 1, 2] or not p["p1"] in [0, 1, 2]:
-		return
-	for k: String in ["waehler", "opfer"]:
-		if p[k] < -1 or p[k] > 1:
-			return
-	if p["reihe"] < -1 or p["reihe"] > 2 or p["s0"] < 0 or p["s0"] > 215 or p["s1"] < 0 or p["s1"] > 215 or p["auswahl"] < 0 or p["auswahl"] > 728:
-		return
-	phase_da.emit(p)
+	if Duell.nachricht_gut(p):
+		phase_da.emit(p)
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)
@@ -432,6 +462,6 @@ func _revanche() -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)
-func _bruch(nr: int) -> void:
+func _bruch(runde: int, nr: int) -> void:
 	if _echt() and nr >= 0 and nr < 64:
-		bruch_da.emit(nr)
+		bruch_da.emit(runde, nr)
