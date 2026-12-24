@@ -445,7 +445,7 @@ func zeige_code(code: String, wlan: bool) -> void:
 
 
 func pause(online_: bool) -> void:
-	var v := _neu("Einstellungen" if online_ else "Pause", 520)
+	var v := _neu("Einstellungen" if online_ else "Pause", 680)
 	_regler_alle(v)
 	_knopf(v, "Steuerung", steuerung.bind(pause.bind(online_)))
 	_knopf(v, "Weiterspielen", func() -> void: weiter.emit(), true)
@@ -453,7 +453,7 @@ func pause(online_: bool) -> void:
 
 
 func einstellungen(zurueck: Callable) -> void:
-	var v := _neu("Einstellungen", 520)
+	var v := _neu("Einstellungen", 680)
 	_regler_alle(v)
 	_knopf(v, "Steuerung", steuerung.bind(einstellungen.bind(zurueck)))
 	_text(v, "Eigener Vermittler (noray), sonst leer lassen", 15)
@@ -468,6 +468,8 @@ func _regler_alle(v: Container) -> void:
 	_regler(v, "Sichtfeld", 80, 120, 1, einst.sichtfeld, "%d°", func(x: float) -> void: einst.sichtfeld = x)
 	_regler(v, "Empfindlichkeit", 0.1, 3, 0.05, einst.maus, "%.2f", func(x: float) -> void: einst.maus = x)
 	_regler(v, "Lautstärke", 0, 100, 1, einst.laut * 100.0, "%d %%", func(x: float) -> void: einst.laut = x / 100.0)
+	_auswahl(v, "Auflösung", Schaerfe.WAHL, einst.zeilen, func(x: int) -> void: einst.zeilen = x)
+	_auswahl(v, "Bildrate", {0: "Maximal", 1: "Fest 60"}, int(einst.fest60), func(x: int) -> void: einst.fest60 = x == 1)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	v.add_child(h)
@@ -475,7 +477,7 @@ func _regler_alle(v: Container) -> void:
 		var voll := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if voll else DisplayServer.WINDOW_MODE_FULLSCREEN))
 	var b := _knopf(h, "", func() -> void: pass)
-	var zeig := func() -> void: b.text = "Bildrate: " + ("an" if einst.zeig_bilder else "aus")
+	var zeig := func() -> void: b.text = "Bildrate zeigen: " + ("an" if einst.zeig_bilder else "aus")
 	zeig.call()
 	b.pressed.connect(func() -> void:
 		einst.zeig_bilder = not einst.zeig_bilder

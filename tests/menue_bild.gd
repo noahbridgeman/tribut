@@ -5,10 +5,13 @@ var _spiel: Node
 
 
 func _ready() -> void:
-	get_window().size = Vector2i(1280, 720)
+	get_window().unfocusable = true
+	get_window().size = Vector2i(1600, 1000) if OS.has_environment("ZEILEN") else Vector2i(1280, 720)
 	_spiel = load("res://main.tscn").instantiate()
 	add_child(_spiel)
 	await _spiel.bereit
+	if OS.has_environment("ZEILEN"):  # ganzes Bild in fester Größe, wie in den Einstellungen gewählt
+		_spiel.schaerfe.stelle(int(OS.get_environment("ZEILEN")), false)
 	var m: Menue = _spiel.menue
 	await _bild("haupt", 500)
 	for f in ["figur", "gegen_bot", "online", "karten", "regeln"]:

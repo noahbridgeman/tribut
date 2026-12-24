@@ -86,14 +86,16 @@ func _ready() -> void:
 	_baue_ausstellung()
 	var ebene := CanvasLayer.new()
 	add_child(ebene)
-	ebene.add_child(anzeige)
-	ebene.add_child(wahl)
-	ebene.add_child(waffenwahl)
+	var flaeche := Flaeche.new()
+	ebene.add_child(flaeche)
+	flaeche.add_child(anzeige)
+	flaeche.add_child(wahl)
+	flaeche.add_child(waffenwahl)
 	menue = Menue.new(einst)
-	ebene.add_child(menue)
+	flaeche.add_child(menue)
 	_decke.color = Color("eee1ca")
 	_decke.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ebene.add_child(_decke)
+	flaeche.add_child(_decke)
 	_verbinde_signale()
 	_wende_an()
 	duell = Duell.new(karte)
@@ -421,6 +423,7 @@ func _netz_vorbereiten() -> void:
 func _wende_an() -> void:
 	sicht.sichtfeld = einst.sichtfeld
 	Ton.lautstaerke(einst.laut)
+	schaerfe.stelle(einst.zeilen, einst.fest60)
 	for a: String in anzeige.tasten:
 		anzeige.tasten[a] = einst.tastenname(a).left(6)
 
@@ -831,7 +834,7 @@ func _anzeige(s: Spieler) -> void:
 	anzeige.uhr = "%02d:%02d" % [int(duell.uhr) / 60, int(duell.uhr) % 60] if duell.phase == Duell.KAMPF else "Runde %d" % duell.runde
 	anzeige.streuung = duell.streuung(s)
 	anzeige.sichtfeld = sicht.fov
-	anzeige.bilder = "%d Bilder/s · Auflösung %d %%" % [Engine.get_frames_per_second(), roundi(Schaerfe.STUFEN[schaerfe.stufe] * 100.0)] if einst.zeig_bilder else ""
+	anzeige.bilder = "%d Bilder/s · %d × %d" % [Engine.get_frames_per_second(), schaerfe.groesse().x, schaerfe.groesse().y] if einst.zeig_bilder else ""
 	if modus == ONLINE and einst.zeig_bilder:
 		var p := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 		if p and Netz.gegner:

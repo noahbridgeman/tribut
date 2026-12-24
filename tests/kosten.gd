@@ -48,6 +48,23 @@ func _ready() -> void:
 				summe += g / 8.0
 			teile.append("%d %%: %4.1f / %4.1f" % [Schaerfe.STUFEN[st] * 100, summe, schlimm])
 		print("%-10s Grafik in ms, Mittel / schlimmste Richtung   %s" % [id, "   ".join(teile)])
+		for z: int in [1440, 1080, 720]:  # nur die 3D-Welt klein, dagegen das ganze Bild klein
+			var zeile := ""
+			for ganz in [false, true]:
+				v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if ganz else main.schaerfe._bild.scaling_3d_mode
+				v.scaling_3d_scale = 1.0 if ganz else float(z) / GROESSE.y
+				v.size = Vector2i(roundi(float(GROESSE.x) * z / GROESSE.y), z) if ganz else GROESSE
+				_miss(3)
+				var schlimm := 0.0
+				var mittel := 0.0
+				for i in 8:
+					kamera.rotation = Vector3(-0.05, TAU * i / 8.0, 0)
+					var g := _miss(6)
+					schlimm = maxf(schlimm, g)
+					mittel += g / 8.0
+				zeile += "   %s %4.1f / %4.1f" % ["ganzes Bild" if ganz else "nur 3D", mittel, schlimm]
+			print("  %-8s%s" % [Schaerfe.WAHL[z], zeile])
+		v.size = GROESSE
 		if OS.has_environment("BILD"):  # gleiche Stelle, für Vergleiche
 			for st in [0, 3]:
 				v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if st == 0 else main.schaerfe._bild.scaling_3d_mode
@@ -84,6 +101,7 @@ func _regle(id: String) -> void:
 	for bremse: float in [1.0, 2.0]:
 		r.setze(0)
 		v.scaling_3d_scale = 1.0
+		v.msaa_3d = Viewport.MSAA_4X
 		r.ziel = 120.0 if bremse == 1.0 else 60.0
 		r.im_kampf = false
 		var wechsel := 0
@@ -102,34 +120,47 @@ func _regle(id: String) -> void:
 		aus.append("%s: Ziel %.0f bei %d %%, %.1f ms, %d Wechsel, Bild danach %.1f ms" % ["normal" if bremse == 1.0 else "halbe Kraft", r.ziel, Schaerfe.STUFEN[r.stufe] * 100, g, wechsel, laengster])
 	print("  Regler  ", "   ".join(aus))
 	r.queue_free()
+	Engine.max_fps = 0
+	v.msaa_3d = Viewport.MSAA_4X
 	v.scaling_3d_scale = 1.0
 
 
 func _zerlege() -> void:
-	kamera.position = Vector3(-12, 1.7, 3)
-	kamera.look_at(Vector3(4, 1.2, 0))
+	kamera.position = main.duell.spieler[0].ort + Vector3(0, 1.6, 0)
+	kamera.rotation = Vector3(-0.05, TAU / 8.0, 0)
+	v.scaling_3d_mode = main.schaerfe._bild.scaling_3d_mode
+	v.scaling_3d_scale = Schaerfe.STUFEN[4]
 	var u: Environment = v.world_3d.environment
 	var sonnen: Array = main.find_children("*", "DirectionalLight3D", true, false).filter(func(x: Light3D) -> bool: return x.is_visible_in_tree() and x.shadow_enabled)
-	print("  alles                       %5.1f" % _miss(20))
+	var zeig := func(n: String) -> void: print("  %-28s %5.2f" % [n, _miss(24)])
+	zeig.call("alles bei 59 %")
+	v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	zeig.call("einfach vergrößert")
+	v.scaling_3d_mode = main.schaerfe._bild.scaling_3d_mode
 	v.msaa_3d = Viewport.MSAA_2X
-	print("  nur MSAA 2x                 %5.1f" % _miss(20))
+	zeig.call("nur MSAA 2x")
 	v.msaa_3d = Viewport.MSAA_4X
 	u.ssao_enabled = false
-	print("  nur ohne SSAO               %5.1f" % _miss(20))
+	zeig.call("nur ohne SSAO")
 	u.ssao_enabled = true
 	u.glow_enabled = false
-	print("  nur ohne Glow               %5.1f" % _miss(20))
+	zeig.call("nur ohne Glow")
 	u.glow_enabled = true
-	for x in sonnen: x.light_angular_distance = 0.0
-	print("  Schatten ohne Halbschatten  %5.1f" % _miss(20))
 	for x in sonnen: x.directional_shadow_blend_splits = false
-	print("   + ohne Überblenden         %5.1f" % _miss(20))
+	zeig.call("nur ohne Überblenden")
+	for x in sonnen: x.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	zeig.call(" + 2 statt 4 Schattenstufen")
 	for x in sonnen: x.shadow_enabled = false
-	print("  ohne Schatten               %5.1f" % _miss(20))
+	zeig.call("ohne Schatten")
 	for x in sonnen:
 		x.shadow_enabled = true
-		x.light_angular_distance = 0.6
 		x.directional_shadow_blend_splits = true
+		x.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	RenderingServer.directional_shadow_atlas_set_size(2048, true)
+	zeig.call("Schatten 2048")
+	RenderingServer.directional_shadow_atlas_set_size(4096, true)
 	v.debug_draw = Viewport.DEBUG_DRAW_UNSHADED
-	print("  ohne Beleuchtung            %5.1f" % _miss(20))
+	zeig.call("ohne Beleuchtung")
 	v.debug_draw = Viewport.DEBUG_DRAW_DISABLED
+	v.scaling_3d_scale = 0.25
+	zeig.call("alles bei 25 %")

@@ -21,7 +21,7 @@ func _ready() -> void:
 	main.fernsteuerung = _lenke
 	add_child(main)
 	await main.bereit
-	print("Bild %s, Bildschirm %.0f Hz, Fenster %s" % [get_viewport().get_texture().get_size(), DisplayServer.screen_get_refresh_rate(), get_window().mode])
+	print("Fenster %s, Bildschirm %.0f Hz, Art %s" % [DisplayServer.window_get_size(), DisplayServer.screen_get_refresh_rate(), get_window().mode])
 	if OS.has_environment("STUFE"):  # feste Auflösung, 0 = voll
 		main.schaerfe.setze(int(OS.get_environment("STUFE")))
 		main.schaerfe.fest = true
@@ -63,7 +63,7 @@ func _ready() -> void:
 				if dt > 16.7:
 					_lang += 1
 			_letzte = jetzt
-			if _t > (bild + 0.6) * je / 2.0:
+			if not OS.has_environment("KURZ") and _t > (bild + 0.6) * je / 2.0:
 				_knipse("%s_%d" % [id, bild])
 				bild += 1
 				_letzte = 0
