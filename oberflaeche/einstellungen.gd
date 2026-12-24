@@ -21,7 +21,7 @@ var sichtfeld := 105.0
 var maus := 1.0
 var laut := 0.8
 var zeig_bilder := false
-var vermittler := "127.0.0.1"
+var vermittler := ""  # leer = nur im selben WLAN
 
 
 func _init() -> void:

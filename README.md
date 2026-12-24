@@ -2,7 +2,7 @@
 
 Duell-Shooter für zwei Spieler in antiken Arenen. Neubau mit Godot 4.8 und GDScript.
 
-Stand: alle 12 Karten, 13 Waffen, vier Modi, Bots in drei Stärken und Online-Duelle per Code. Es fehlt noch das Paket zum Herunterladen.
+Stand: alle 12 Karten, 13 Waffen, vier Modi, Bots in drei Stärken und Online-Duelle per Code. `werkzeuge/app_bauen.sh` baut daraus `build/tribut-mac.zip` zum Verschicken.
 
 Nach jedem Kill wird der Sieger schwächer: Der Getötete wählt, ob er Tempo, Leben oder Waffe eine Stufe verliert.
 
@@ -21,6 +21,13 @@ Mit „Unfair“ hilft die Wahl dem Führenden statt dem Verlierer. Unter „Reg
 
 1. [Godot 4.8](https://godotengine.org/download) herunterladen und dieses Projekt öffnen.
 2. Mit F5 starten.
+
+### App zum Verschicken bauen
+
+1. Aus den Exportvorlagen von Godot 4.8 nur `macos.zip` nach `.tools/vorlagen/` legen.
+2. `werkzeuge/app_bauen.sh` starten.
+
+Die App ist ad-hoc signiert, also ohne Entwicklerzertifikat. macOS sperrt sie deshalb nach einem Download, bis man sie in den Systemeinstellungen freigibt. Wie das geht, steht in `werkzeuge/freunde.txt`, die mit im Zip liegt.
 
 Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen.
 

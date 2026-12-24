@@ -3,11 +3,7 @@
 Alles hier kann nur ein Mensch beurteilen. Regeln, Bots, Online-Ablauf und Bildrate sind automatisch geprüft.
 Zusammen dauert es ungefähr 40 Minuten. Es reicht, zu jeder Zeile „gut“ oder ein Stichwort zu notieren.
 
-So startet das Spiel auf Noahs Mac (Terminal, im Projektordner, Zweig `modi`):
-
-```bash
-.tools/godot/Godot.app/Contents/MacOS/Godot --path .
-```
+So startet das Spiel auf Noahs Mac: im Projektordner `build` öffnen und `tribut.app` doppelklicken.
 
 ## Allein (etwa 25 Minuten)
 
@@ -23,7 +19,7 @@ So startet das Spiel auf Noahs Mac (Terminal, im Projektordner, Zweig `modi`):
 
 ## Zu zweit (etwa 15 Minuten, zwei Macs)
 
-Solange es kein fertiges Paket gibt, braucht der zweite Mac Godot 4.8 und dieses Projekt.
+Der andere Mac bekommt `build/tribut-mac.zip`, zum Beispiel per AirDrop. Klappt der erste Start mit der beiliegenden Anleitung?
 
 10. Im selben WLAN: Vermittler leer lassen, Duell eröffnen, der andere gibt die Adresse ein. Fragt macOS wegen der Firewall?
 11. Ein ganzes Duell spielen. Ruckelt oder springt der Gegner? Zählen Treffer so, wie man es erwartet?
@@ -31,7 +27,6 @@ Solange es kein fertiges Paket gibt, braucht der zweite Mac Godot 4.8 und dieses
 
 ## Zu entscheiden
 
-- **Paket zum Herunterladen:** Dafür müssen die Exportvorlagen von Godot geladen werden (1,35 GB).
 - **Vermittler:** Wo soll er laufen, damit Codes auch über das Internet gehen?
 - **Forum:** Es ist links-rechts gespiegelt, alle anderen Karten sind um die Mitte gedreht. So lassen oder angleichen?
 
