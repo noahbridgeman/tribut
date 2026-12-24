@@ -7,6 +7,8 @@ const DUNKEL := Color(0.09, 0.07, 0.05, 0.62)
 const ROT := Color("d8412f")
 
 var spieler: Spieler
+var duell: Duell
+var fernrohr := false
 var streuung := 0.0
 var sichtfeld := 72.0
 var stand := "0 : 0"
@@ -100,6 +102,8 @@ func _draw() -> void:
 			var rand := Color(0.72, 0.06, 0.03, a)
 			var weg := Color(0.72, 0.06, 0.03, 0)
 			draw_polygon(PackedVector2Array([q[0], q[1], q[1] + d, q[0] + d]), PackedColorArray([rand, rand, weg, weg]))
+	if fernrohr:
+		_rohr(m)
 	_schreibe(Vector2(m.x, 46), stand, 34)
 	_schreibe(Vector2(m.x, 68), bis, 15, Color(HELL, 0.8))
 	_schreibe(Vector2(m.x, 90), uhr, 15, Color(HELL, 0.7))
@@ -109,20 +113,55 @@ func _draw() -> void:
 	# Leben
 	var u := Vector2(34, size.y - 40)
 	var teil := clampf(spieler.leben / Werte.LEBEN, 0.0, 1.0)
+	var grenze := spieler.max_leben / Werte.LEBEN
 	draw_rect(Rect2(u - Vector2(2, 2), Vector2(224, 14)), DUNKEL)
-	draw_rect(Rect2(u, Vector2(220 * teil, 10)), HELL.lerp(ROT, clampf(1.4 - teil * 2.0, 0.0, 1.0)))
-	_schreibe(u + Vector2(0, -12), "%d / %d" % [ceili(spieler.leben), int(Werte.LEBEN)], 22, HELL, HORIZONTAL_ALIGNMENT_LEFT)
+	draw_rect(Rect2(u, Vector2(220 * teil, 10)), HELL.lerp(ROT, clampf(1.4 - teil / grenze * 2.0, 0.0, 1.0)))
+	if grenze < 1.0:  # verlorenes Maximum schraffiert
+		draw_rect(Rect2(u + Vector2(220 * grenze, 0), Vector2(220 * (1.0 - grenze), 10)), Color(ROT, 0.28))
+		for i in range(ceili(grenze * 27.5), 28):
+			var x := i * 8.0
+			draw_line(u + Vector2(x, 10), u + Vector2(minf(x + 6, 220), 0), Color(ROT, 0.8), 1.5)
+	_schreibe(u + Vector2(0, -12), "%d / %d" % [ceili(spieler.leben), int(spieler.max_leben)], 22, HELL, HORIZONTAL_ALIGNMENT_LEFT)
 	# Waffe
+	var w := spieler.waffe
 	var r := Vector2(size.x - 34, size.y - 30)
 	var mun := "…" if spieler.laden > 0.0 else str(spieler.munition)
-	_schreibe(r, "%s / %d" % [mun, Werte.WOLF["magazin"]], 28, ROT if spieler.munition <= 6 and spieler.laden <= 0.0 else HELL, HORIZONTAL_ALIGNMENT_RIGHT)
-	_schreibe(r - Vector2(0, 34), Werte.WOLF["name"], 18, Color(HELL, 0.85), HORIZONTAL_ALIGNMENT_RIGHT)
+	var knapp: bool = spieler.laden <= 0.0 and spieler.munition <= int(w["magazin"]) / 5
+	var zeile := "%s / %d" % [mun, w["magazin"]]
+	if w["nahkampf"]:
+		zeile = "–"
+		knapp = false
+	elif int(w["vorrat"]) > 0:
+		zeile = "%s + %d" % [mun, spieler.vorrat]
+	_schreibe(r, zeile, 28, ROT if knapp else HELL, HORIZONTAL_ALIGNMENT_RIGHT)
+	_schreibe(r - Vector2(0, 34), w["name"], 18, Color(HELL, 0.85), HORIZONTAL_ALIGNMENT_RIGHT)
+	var x := size.x - 210.0
+	if spieler.kann_haken() > 0:
+		var bereit := spieler.haken_t <= 0.0 and not (spieler.kann_haken() == 1 and spieler.haken_weg)
+		_zeichen(Vector2(x, size.y - 46), "E", bereit, false, spieler.haken_t / Werte.HAKEN_LADEN if spieler.kann_haken() == 2 else 0.0)
+		x -= 62.0
+	if w["nahkampf"]:
+		_zeichen(Vector2(x, size.y - 46), "G", spieler.messer > 0, true, 0.0)
+	if duell:
+		_stufen(Vector2(m.x - 78, 24), duell.spieler[spieler.nr], -1.0)
+		_stufen(Vector2(m.x + 78, 24), duell.spieler[1 - spieler.nr], 1.0)
+		var liegt := func(art: int) -> bool:
+			return duell.geschosse.any(func(g: Geschoss) -> bool: return g.nr == spieler.nr and g.art == art and g.steckt)
+		var hinweis := ""
+		if spieler.lebt and w["nahkampf"] and spieler.messer == 0 and liegt.call(Werte.MESSER):
+			hinweis = "Messer aufheben"
+		elif spieler.lebt and int(w["vorrat"]) > 0 and spieler.vorrat == 0 and spieler.munition == 0 and spieler.laden <= 0.0 and liegt.call(Werte.BOLZEN):
+			hinweis = "Bolzen aufheben"
+		_schreibe(Vector2(m.x, size.y - 96), hinweis, 18, Color(HELL, 0.85))
 
 	# Fadenkreuz: Die Striche zeigen die echte Streuung
 	if spieler.lebt:
 		var weg := tan(streuung) / tan(deg_to_rad(sichtfeld) / 2.0) * m.y
 		var a := (1.0 - spieler.anlegen) * (0.35 if spieler.sprintet else 0.95)
-		if a > 0.02:
+		if w["nahkampf"]:
+			draw_circle(m, 3.6, Color(0, 0, 0, 0.45))
+			draw_circle(m, 2.2, Color.WHITE)
+		elif a > 0.02:
 			for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 				var p := m + d * (4.0 + weg)
 				draw_line(p, p + d * 8.0, Color(0, 0, 0, 0.45 * a), 4.0)
@@ -144,9 +183,53 @@ func _draw() -> void:
 		draw_arc(m, 44.0 + zeit * 40.0, 0, TAU, 48, Color(1, 1, 1, a * 0.4 * _kill), 2.0, true)
 	for p: Array in _pfeile:
 		var v: Vector3 = p[0]
-		var w := atan2(v.x, -v.z) + spieler.yaw - PI / 2.0
-		draw_arc(m, 120.0, w - 0.3, w + 0.3, 16, Color(ROT, minf(1.0, p[1] * 1.6)), 7.0, true)
+		var ri := atan2(v.x, -v.z) + spieler.yaw - PI / 2.0
+		draw_arc(m, 120.0, ri - 0.3, ri + 0.3, 16, Color(ROT, minf(1.0, p[1] * 1.6)), 7.0, true)
 	if _text_t > 0.0:
 		var a := minf(1.0, _text_t * 4.0)
 		_schreibe(m + Vector2(0, -118), _gross, 58, Color(HELL, a))
 		_schreibe(m + Vector2(0, -84), _klein, 20, Color(HELL, a * 0.9))
+
+
+## Drei Reihen mit je fünf Punkten: gefüllt = noch übrig. seite -1 = links vom Stand, 1 = rechts
+func _stufen(p: Vector2, s: Spieler, seite: float) -> void:
+	for r in 3:
+		var y := p.y + r * 19.0
+		var a := 0.95
+		if duell.phase == Duell.ENTHUELLT and duell.opfer == s.nr and duell.reihe == r:
+			a = 0.35 + 0.65 * absf(sin(Time.get_ticks_msec() / 90.0))
+		for i in Werte.TIEFSTE:
+			var q := Vector2(p.x + seite * i * 13.0, y)
+			draw_circle(q, 5.2, DUNKEL)
+			if i < Werte.TIEFSTE - s.stufen[r]:
+				draw_circle(q, 3.8, Color(HELL, a))
+		_schreibe(Vector2(p.x + seite * 74.0, y + 5), Werte.REIHEN[r], 13, Color(HELL, 0.75), HORIZONTAL_ALIGNMENT_LEFT if seite > 0.0 else HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+## Zeichen für Haken oder Messer mit Taste, grau wenn verbraucht. rest: Abklingzeit von 1 bis 0
+func _zeichen(p: Vector2, taste: String, bereit: bool, messer: bool, rest: float) -> void:
+	var f := HELL if bereit else Color(HELL, 0.32)
+	draw_circle(p, 21.0, DUNKEL)
+	if rest > 0.0:
+		draw_arc(p, 19.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - clampf(rest, 0.0, 1.0)), 32, Color(HELL, 0.8), 3.0, true)
+	if messer:
+		draw_colored_polygon(PackedVector2Array([p + Vector2(12, -13), p + Vector2(1, 5), p + Vector2(-4, 1)]), f)
+		draw_line(p + Vector2(-7, -2), p + Vector2(4, 8), f, 3.0, true)
+		draw_line(p + Vector2(-2, 3), p + Vector2(-10, 12), f, 5.0, true)
+	else:
+		draw_line(p + Vector2(0, -13), p + Vector2(0, 10), f, 3.0, true)
+		draw_arc(p + Vector2(0, 2), 9.0, 0.1, PI - 0.1, 16, f, 3.0, true)
+		draw_circle(p + Vector2(0, -13), 3.0, f)
+	_schreibe(p + Vector2(19, 22), taste, 14, f)
+
+
+## Blick durch das Zielfernrohr: schwarz mit rundem Ausschnitt und Fadenkreuz
+func _rohr(m: Vector2) -> void:
+	var r := size.y * 0.44
+	var dick := size.x
+	draw_arc(m, r + dick / 2.0, 0, TAU, 96, Color(0.02, 0.02, 0.02), dick)
+	draw_arc(m, r, 0, TAU, 96, Color(0, 0, 0, 0.6), 7.0, true)
+	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		draw_line(m + d * 5.0, m + d * r, Color(0, 0, 0, 0.9), 1.4)
+		draw_line(m + d * r * 0.42, m + d * r, Color(0, 0, 0, 0.95), 5.0)
+	draw_circle(m, 1.6, ROT)

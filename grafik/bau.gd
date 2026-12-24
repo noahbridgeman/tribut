@@ -217,6 +217,15 @@ func brocken(id: String, mitte: Vector3, r: Vector3, t := Transform3D.IDENTITY, 
 		_nach_aussen(id, p, t * mitte, ton)
 
 
+## Die Netze ohne Knoten: [[Netz, Material], ...], zum mehrfachen Verwenden
+func netze() -> Array:
+	var aus := []
+	for id: String in _st:
+		aus.append([(_st[id] as SurfaceTool).commit(), stoffe[id]])
+	_st.clear()
+	return aus
+
+
 func fertig(eltern: Node3D, schatten := true, ebene := 1) -> void:
 	for id: String in _st:
 		var m := MeshInstance3D.new()

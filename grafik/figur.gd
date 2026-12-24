@@ -15,7 +15,9 @@ var _halt := Node3D.new()
 var _bein: Array[Node3D] = []
 var _knie: Array[Node3D] = []
 var waffe: WaffeModell
-var blitz: Node3D
+var _waffen := {}
+var _links := []  # linker Arm: an der Waffe, frei
+var _hieb := 9.0
 var _phase := 0.0
 var _dreh := 0.0
 var _neige := 0.0
@@ -121,20 +123,45 @@ func _init(farbe: Color, mit_waffe := true, umriss := true) -> void:
 	if not mit_waffe:
 		hand_r = Vector3(0.27, -0.02, -0.08)
 		hand_l = Vector3(-0.27, -0.02, -0.08)
-	b = neu.call()
-	for q: Array in [[Vector3(0.21, 0.45, 0), Vector3(0.27, 0.2, -0.06), hand_r], [Vector3(-0.21, 0.45, 0), Vector3(-0.2 if mit_waffe else -0.27, 0.2, -0.2 if mit_waffe else -0.06), hand_l]]:
-		var e: Vector3 = q[1]
-		var h: Vector3 = q[2]
-		b.stab("s", q[0], e, 0.062, 0.05, 6, Transform3D.IDENTITY, false, A)
-		b.brocken("s", e, Vector3.ONE * 0.054, Transform3D.IDENTITY, 0, A)
-		b.stab("s", e, h, 0.05, 0.036, 6, Transform3D.IDENTITY, false, A)
-		b.stab("s", e.lerp(h, 0.4), e.lerp(h, 0.86), 0.053, 0.046, 6, Transform3D.IDENTITY, false, B)
-		_klotz(b, "s", A, Vector3(0.062, 0.075, 0.085), h)
-	b.fertig(_halt)
+	_arm(neu, Vector3(0.21, 0.45, 0), Vector3(0.27, 0.2, -0.06), hand_r)
+	_links.append(_arm(neu, Vector3(-0.21, 0.45, 0), Vector3(-0.2 if mit_waffe else -0.27, 0.2, -0.2 if mit_waffe else -0.06), hand_l))
 	if mit_waffe:
-		waffe = WaffeModell.new(false)
-		waffe.position = griff
-		_halt.add_child(waffe)
+		_links.append(_arm(neu, Vector3(-0.21, 0.45, 0), Vector3(-0.29, 0.2, -0.05), Vector3(-0.2, 0.1, -0.26)))
+		for id: String in Werte.WAFFEN:
+			var w := WaffeModell.new(id, false)
+			w.position = griff
+			if w.daten.has("nahkampf"):  # aufrecht in der Faust
+				w.position += Vector3(0, -0.045, 0.02)
+				w.rotation = Vector3(0.75, 0, 0)
+			w.visible = false
+			_halt.add_child(w)
+			_waffen[id] = w
+		nimm("wolf")
+
+
+func _arm(neu: Callable, schulter: Vector3, e: Vector3, h: Vector3) -> Node3D:
+	var b: Bau = neu.call()
+	b.stab("s", schulter, e, 0.062, 0.05, 6, Transform3D.IDENTITY, false, A)
+	b.brocken("s", e, Vector3.ONE * 0.054, Transform3D.IDENTITY, 0, A)
+	b.stab("s", e, h, 0.05, 0.036, 6, Transform3D.IDENTITY, false, A)
+	b.stab("s", e.lerp(h, 0.4), e.lerp(h, 0.86), 0.053, 0.046, 6, Transform3D.IDENTITY, false, B)
+	_klotz(b, "s", A, Vector3(0.062, 0.075, 0.085), h)
+	var n := Node3D.new()
+	b.fertig(n)
+	_halt.add_child(n)
+	return n
+
+
+func nimm(id: String) -> void:
+	if waffe and waffe.id == id:
+		return
+	if waffe:
+		waffe.visible = false
+	waffe = _waffen[id]
+	waffe.visible = true
+	var kurz: bool = waffe.daten.has("kurz")
+	_links[0].visible = not kurz
+	_links[1].visible = kurz
 
 
 static func _saeule(b: Bau, id: String, ton: Color, oben: float, unten: float, h: float, n: int, m: Vector3, sx: float, sz: float) -> void:
@@ -150,11 +177,23 @@ func stoss() -> void:
 	_stoss = 1.0
 
 
+func hieb() -> void:
+	_hieb = 0.0
+
+
+## Wo die rechte Hand ist, für das Seil des Hakens
+func hand() -> Vector3:
+	return _halt.to_global(Vector3(-0.1, 0.25, -0.35))
+
+
 func muendung() -> Vector3:
-	return waffe.to_global(WaffeModell.MUENDUNG)
+	return waffe.to_global(waffe.muendung)
 
 
 func zeige(s: Spieler, dt: float) -> void:
+	if waffe:
+		nimm(s.waffe["id"])
+		waffe.bewege(s, -1.0)
 	position = s.ort - Vector3(0, s.hub * 0.7, 0)
 	rotation.y = s.yaw
 	var si := sin(s.yaw)
@@ -182,5 +221,7 @@ func zeige(s: Spieler, dt: float) -> void:
 	_brust.rotation = Vector3(-_neige - _rutsch * 0.25 - cr * 0.12 + s.pitch * 0.35, -_dreh * 0.75, 0)
 	_kopf.rotation.x = _neige * 0.8 + s.pitch * 0.4
 	_stoss *= exp(-16.0 * dt)
-	_halt.position = Vector3(0, lerpf(0.0, 0.06, s.anlegen) - (0.08 if s.sprintet else 0.0), _stoss * 0.06)
-	_halt.rotation = Vector3(s.pitch * 0.5 - (0.35 if s.laden > 0.0 else 0.0), 0.5 if s.sprintet else 0.0, 0)
+	_hieb += dt
+	var schlag := sin(PI * clampf(_hieb / 0.32, 0.0, 1.0))
+	_halt.position = Vector3(0, lerpf(0.0, 0.06, s.anlegen) - (0.08 if s.sprintet else 0.0), _stoss * 0.06 - schlag * 0.16)
+	_halt.rotation = Vector3(s.pitch * 0.5 - (0.35 if s.laden > 0.0 else 0.0) - schlag * 0.7, (0.5 if s.sprintet else 0.0) + schlag * 0.5, 0)

@@ -3,10 +3,11 @@ extends Node3D
 ## Alle Effekte liegen fertig in Vorräten bereit. Im Kampf wird nichts erzeugt und nichts geladen.
 
 const SPUREN := 24
-const EINSCHLAEGE := 14
+const EINSCHLAEGE := 20
 const LOECHER := 60
 const HUELSEN := 16
 const STUECKE := 70
+const GESCHOSSE := 10
 
 var _spur: Array[MeshInstance3D] = []
 var _spur_t: Array[float] = []
@@ -26,6 +27,15 @@ var _stuecke := MultiMeshInstance3D.new()
 var _s := []
 var _s_t := 99.0
 var _z := RandomNumberGenerator.new()
+var _feuer: Array[GPUParticles3D] = []
+var _qualm: Array[GPUParticles3D] = []
+var _knall_licht := OmniLight3D.new()
+var _knall_t := 0.0
+var _knall_i := 0
+var _flug := {}  # Art: [Modelle]
+var _schweif: Array[GPUParticles3D] = []
+var _seil: Array[MeshInstance3D] = []
+var _klaue: Array[MeshInstance3D] = []
 
 
 func _init() -> void:
@@ -90,6 +100,174 @@ func _init() -> void:
 	_vorrat(_stuecke, stueck, STUECKE)
 	for i in STUECKE:
 		_s.append({"p": Vector3.ZERO, "v": Vector3.ZERO, "d": Vector3.UP, "w": 0.0, "g": 1.0, "ruht": true})
+
+	for i in 2:
+		_feuer.append(_ballen(34, [Color(4.0, 3.0, 1.4, 1), Color(3.0, 1.1, 0.2, 0.95), Color(0.5, 0.1, 0.03, 0)], 0.5, 9.0, 0.9, true, 0.35))
+		_qualm.append(_ballen(16, [Color(0.3, 0.24, 0.2, 0.0), Color(0.42, 0.37, 0.32, 0.5), Color(0.6, 0.57, 0.52, 0)], 1.6, 3.4, 1.2, true, 0.9))
+		var sw := _ballen(28, [Color(2.0, 1.2, 0.5, 0.9), Color(0.6, 0.56, 0.5, 0.5), Color(0.65, 0.62, 0.57, 0)], 0.55, 0.5, 0.3, false)
+		sw.local_coords = false
+		_schweif.append(sw)
+	_knall_licht.light_color = Color("ffb060")
+	_knall_licht.omni_range = 15.0
+	_knall_licht.light_energy = 0.0
+	add_child(_knall_licht)
+	_baue_geschosse()
+
+
+## Weiche Ballen aus groben Kugeln für Feuer, Rauch und Raketenschweif
+func _ballen(n: int, farben: Array, dauer: float, tempo: float, groesse: float, einmal: bool, streuung := 0.0) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3.UP
+	pm.spread = 180.0
+	pm.initial_velocity_min = tempo * 0.25
+	pm.initial_velocity_max = tempo
+	pm.damping_min = tempo * 1.2
+	pm.damping_max = tempo * 2.0
+	if streuung > 0.0:
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		pm.emission_sphere_radius = streuung
+	pm.gravity = Vector3(0, 0.8, 0)
+	pm.scale_min = 0.35
+	pm.scale_max = 1.0
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	g.colors = PackedColorArray(farben)
+	var gt := GradientTexture1D.new()
+	gt.gradient = g
+	gt.use_hdr = true
+	pm.color_ramp = gt
+	p.process_material = pm
+	var form := SphereMesh.new()
+	form.radius = groesse * 0.5
+	form.height = groesse
+	form.radial_segments = 8
+	form.rings = 4
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.proximity_fade_enabled = true
+	m.proximity_fade_distance = 0.35
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	m.distance_fade_min_distance = 0.4
+	m.distance_fade_max_distance = 1.6
+	form.material = m
+	p.draw_pass_1 = form
+	p.amount = n
+	p.lifetime = dauer
+	p.one_shot = einmal
+	p.explosiveness = 0.94 if einmal else 0.0
+	p.emitting = false
+	p.fixed_fps = 0
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.visibility_aabb = AABB(Vector3(-8, -8, -8), Vector3(16, 16, 16))
+	add_child(p)
+	return p
+
+
+func _baue_geschosse() -> void:
+	var bolzen := Bau.new()
+	bolzen.stoffe = WaffeModell.stoffe(false)
+	WaffenFormen.r(bolzen, "birke", 0.006, -0.17, 0.15, 0.0)
+	WaffenFormen.r(bolzen, "hell", 0.01, 0.15, 0.2, 0.0, 0.0, 0.001)
+	for w in 3:
+		bolzen.kasten("ziegel", Vector3(-0.001, 0.005, 0.1), Vector3(0.001, 0.02, 0.165), Transform3D(Basis(Vector3.FORWARD, w * TAU / 3.0), Vector3.ZERO), 0.0)
+	var rakete := Bau.new()
+	rakete.stoffe = bolzen.stoffe
+	WaffenFormen.r(rakete, "sand", 0.026, -0.3, 0.0, 0.0)
+	WaffenFormen.r(rakete, "sand", 0.026, 0.0, 0.06, 0.0, 0.0, 0.056)
+	WaffenFormen.r(rakete, "sand", 0.056, 0.06, 0.11, 0.0)
+	WaffenFormen.r(rakete, "sand", 0.056, 0.11, 0.22, 0.0, 0.0, 0.012)
+	for w in 4:
+		rakete.kasten("schwarz", Vector3(-0.002, 0.02, 0.2), Vector3(0.002, 0.075, 0.3), Transform3D(Basis(Vector3.FORWARD, w * TAU / 4.0), Vector3.ZERO), 0.0)
+	var netze := {Werte.BOLZEN: bolzen.netze(), Werte.RAKETE: rakete.netze()}
+	for art: int in Werte.FLUG:
+		_flug[art] = []
+		for i in (2 if art == Werte.RAKETE else GESCHOSSE):
+			var n: Node3D = WaffeModell.new("marder", false) if art == Werte.MESSER else Node3D.new()
+			if art != Werte.MESSER:
+				WaffeModell._haenge(netze[art], n, true)
+			n.visible = false
+			add_child(n)
+			_flug[art].append(n)
+	var hanf := StandardMaterial3D.new()
+	hanf.albedo_color = Color("b79c68")
+	hanf.roughness = 1.0
+	var seil := CylinderMesh.new()
+	seil.top_radius = 0.012
+	seil.bottom_radius = 0.012
+	seil.height = 1.0
+	seil.radial_segments = 6
+	seil.rings = 1
+	seil.material = hanf
+	var spitze := PrismMesh.new()
+	spitze.size = Vector3(0.16, 0.16, 0.05)
+	spitze.material = WaffeModell.stoffe(false)["eisen"]
+	for i in 2:
+		for q: Array in [[seil, _seil], [spitze, _klaue]]:
+			var m := MeshInstance3D.new()
+			m.mesh = q[0]
+			m.visible = false
+			add_child(m)
+			q[1].append(m)
+
+
+## Zeigt alle fliegenden und steckenden Geschosse des Duells
+func zeige_geschosse(liste: Array[Geschoss]) -> void:
+	var n := {}
+	for art: int in _flug:
+		n[art] = 0
+	for g in liste:
+		var i: int = n[g.art]
+		var l: Array = _flug[g.art]
+		if i >= l.size():
+			continue
+		n[g.art] = i + 1
+		var m: Node3D = l[i]
+		m.visible = true
+		var r := g.tempo.normalized() if g.tempo.length() > 0.01 else Vector3.FORWARD
+		m.basis = Basis.looking_at(r, Vector3.UP if absf(r.y) < 0.98 else Vector3.RIGHT)
+		m.position = g.ort - r * (0.12 if g.art != Werte.RAKETE else 0.0)
+		if g.art == Werte.MESSER:
+			m.position -= r * 0.1
+			if not g.steckt:
+				m.rotate_object_local(Vector3.RIGHT, -g.t * 19.0)
+		elif g.art == Werte.RAKETE:
+			_schweif[i].position = g.ort - r * 0.35
+	for art: int in _flug:
+		for i in range(n[art], _flug[art].size()):
+			_flug[art][i].visible = false
+	for i in 2:
+		_schweif[i].emitting = i < n[Werte.RAKETE]
+
+
+## Seil des Enterhakens von der Hand zum Haken. an = false blendet es aus.
+func seil(nr: int, an: bool, von := Vector3.ZERO, bis := Vector3.ZERO) -> void:
+	var l := von.distance_to(bis)
+	an = an and l > 0.2
+	_seil[nr].visible = an
+	_klaue[nr].visible = an
+	if not an:
+		return
+	var r := (bis - von) / l
+	var b := _richte(r)
+	_seil[nr].transform = Transform3D(b * Basis.from_scale(Vector3(1, l, 1)), (von + bis) * 0.5)
+	_klaue[nr].transform = Transform3D(b, bis - r * 0.05)
+
+
+func knall(p: Vector3, n: Vector3) -> void:
+	var i := _knall_i
+	_knall_i = 1 - _knall_i
+	var o := p + n * 0.25
+	_feuer[i].position = o
+	_feuer[i].restart()
+	_qualm[i].position = o + Vector3(0, 0.3, 0)
+	_qualm[i].restart()
+	_knall_licht.position = o + n * 0.4
+	_knall_t = 0.3
+	for k in 3:
+		einschlag(p + _richte(n) * Vector3(_z.randf_range(-0.4, 0.4), 0, _z.randf_range(-0.4, 0.4)), n, false)
 
 
 func _vorrat(m: MultiMeshInstance3D, form: Mesh, n: int) -> void:
@@ -169,7 +347,7 @@ func spur(von: Vector3, bis: Vector3) -> void:
 	m.visible = true
 
 
-func einschlag(p: Vector3, n: Vector3) -> void:
+func einschlag(p: Vector3, n: Vector3, loch := true) -> void:
 	if n.length_squared() < 0.5:
 		return
 	n = n.normalized()
@@ -177,6 +355,8 @@ func einschlag(p: Vector3, n: Vector3) -> void:
 	_staub_i = (_staub_i + 1) % EINSCHLAEGE
 	e.transform = Transform3D(_richte(n), p + n * 0.02)
 	e.restart()
+	if not loch:
+		return
 	_loch.multimesh.set_instance_transform(_loch_i, Transform3D(_richte(n), p + n * 0.001))
 	_loch_i = (_loch_i + 1) % LOECHER
 
@@ -215,6 +395,11 @@ func zerspringe(s: Spieler) -> void:
 
 
 func raeume_auf() -> void:
+	zeige_geschosse([] as Array[Geschoss])
+	seil(0, false)
+	seil(1, false)
+	for i in LOECHER:
+		_loch.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -5, 0)))
 	_s_t = 99.0
 	for i in STUECKE:
 		_s[i]["ruht"] = true
@@ -222,6 +407,8 @@ func raeume_auf() -> void:
 
 
 func _process(dt: float) -> void:
+	_knall_t = maxf(0.0, _knall_t - dt)
+	_knall_licht.light_energy = 9.0 * pow(_knall_t / 0.3, 2.0)
 	for i in SPUREN:
 		if _spur_t[i] > 0.0:
 			_spur_t[i] -= dt

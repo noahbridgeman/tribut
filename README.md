@@ -2,7 +2,9 @@
 
 Duell-Shooter für zwei Spieler in antiken Arenen. Neubau mit Godot 4.8 und GDScript.
 
-Stand: erster Prototyp mit der Karte Forum, der Waffe Wolf, einer Übung und Online-Duellen per Code.
+Stand: Spielkern auf der Karte Forum. Übung und Online-Duelle per Code, alle 13 Waffen, tribut-Wahl.
+
+Nach jedem Kill wird der Sieger schwächer: Der Getötete wählt, ob er Tempo, Leben oder Waffe eine Stufe verliert.
 
 ![Forum](bilder/forum.jpg)
 
@@ -19,6 +21,10 @@ Stand: erster Prototyp mit der Karte Forum, der Waffe Wolf, einer Übung und Onl
 | C oder Strg | Ducken, im Sprint rutschen |
 | Linke, rechte Maustaste | Schießen, Zielen |
 | R | Nachladen |
+| E oder Q | Enterhaken, nochmal drücken löst ihn |
+| G oder mittlere Maustaste | Messer werfen (mit Nahkampfwaffe) |
+| 1, 2, 3 oder Klick | tribut wählen |
+| Mausrad | nur in der Übung: Waffe wechseln |
 | Esc, F3 | Pause, Bildrate |
 
 ## Online spielen
@@ -41,9 +47,11 @@ Ohne Vermittler zeigt das Spiel die Adresse im WLAN als Code.
 Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in `.tools/bun`.
 
 - `godot --headless --path . -s tests/test_logik.gd`: Regeln, Bewegung, Feuerrate
+- `godot --headless --path . -s tests/test_kern.gd`: Stufen, tribut-Wahl, alle Waffen, Geschosse, Haken
 - `tests/netz.sh`: Duell direkt, weitergeleitet und per Adresse
-- `tests/netz_spiel.sh`: ganze Partien samt Revanche, ein dritter Spieler wird abgewiesen
+- `tests/netz_spiel.sh`: ganze Partien samt Revanche, ein dritter Spieler wird abgewiesen. Mit `waffen`: Armbrust, Raketenrohr, Nahkampf, Haken
 - `tests/netz_abbruch.sh`: ein Spieler geht mitten im Duell
-- `godot --path . res://tests/messen.tscn -- 20`: Bildrate
+- `godot --path . res://tests/messen.tscn -- 20`: Bildrate mit allen Waffen
+- `godot --path . res://tests/waffen_ansicht.tscn -- <Ordner>`: Bilder aller Waffen
 
 Wer mitarbeitet, liest zuerst [CLAUDE.md](CLAUDE.md).

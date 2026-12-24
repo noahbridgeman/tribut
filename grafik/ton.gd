@@ -3,6 +3,12 @@ extends Node
 
 const HZ := 32000
 const STIMMEN := 14
+## Je Waffe: Lautstärke, Filter von, bis, Dauer, tiefer Ton, dessen Stärke
+const SCHUESSE := {
+	"wolf": [0.62, 2600, 260, 0.17, 150, 0.5], "luchs": [0.58, 2900, 300, 0.13, 165, 0.45], "wiesel": [0.46, 3200, 420, 0.12, 190, 0.34],
+	"falke": [0.8, 2400, 170, 0.26, 120, 0.7], "gams": [1.05, 2300, 95, 0.42, 92, 0.95], "hirsch": [1.02, 2100, 95, 0.4, 95, 0.95],
+	"keiler": [0.9, 1100, 160, 0.5, 80, 0.8], "dachs": [0.95, 1700, 130, 0.34, 105, 0.85], "baer": [1.05, 1500, 100, 0.4, 92, 1.0], "adler": [0.95, 2000, 130, 0.3, 98, 0.95],
+}
 
 var _wav := {}
 var _nah: Array[AudioStreamPlayer] = []
@@ -109,18 +115,22 @@ func _puffer(dauer: float) -> PackedFloat32Array:
 
 
 func _baue() -> void:
-	for k in 3:
-		var p := _puffer(0.55)
-		var r := 0.95 + k * 0.05
-		_rausch(p, 2, 1900 * r, 900, 0.045, 0.5)
-		_rausch(p, 0, 2600 * r, 260, 0.17, 0.95)
-		_klang(p, 0, 150 * r, 42, 0.16, 0.6)
+	for id: String in SCHUESSE:
+		var q: Array = SCHUESSE[id]
+		var p := _puffer(0.45 + q[3])
+		_rausch(p, 2, 1900, 900, 0.045, q[0] * 0.8)
+		_rausch(p, 0, q[1], q[2], q[3], q[0] * 1.3)
+		_klang(p, 0, q[4], 42, q[3] * 0.9, q[5])
 		_hall(p, 0.55)
-		_fertig("schuss%d" % k, p)
-		p = _puffer(0.12)
+		if id == "keiler":
+			_rausch(p, 1, 500, 2600, 0.7, 0.5, 0.04)
+		_fertig("schuss_" + id, p)
+	for k in 3:
+		var p := _puffer(0.12)
 		_klick(p, 440 + k * 70, 0.26)
 		_rausch(p, 0, 780 + k * 90, 200, 0.07, 0.4)
 		_fertig("schritt%d" % k, p)
+	_baue_waffen()
 	var p := _puffer(0.08)
 	_klick(p, 2400, 0.4)
 	_fertig("leer", p)
@@ -192,6 +202,56 @@ func lautstaerke(v: float) -> void:
 	AudioServer.set_bus_mute(0, v <= 0.001)
 
 
+func _baue_waffen() -> void:
+	var p := _puffer(0.24)  # Armbrust: trockenes Schnappen
+	_klang(p, 1, 210, 95, 0.16, 0.5)
+	_rausch(p, 1, 1500, 500, 0.09, 0.4, 0.0, 2.0)
+	_klick(p, 1100, 0.3, 0.02)
+	_fertig("schuss_uhu", p)
+	p = _puffer(0.2)
+	_rausch(p, 1, 700, 2600, 0.16, 0.5, 0.0, 1.4)
+	_fertig("hieb", p)
+	p = _puffer(0.6)
+	_klang(p, 1, 640, 590, 0.5, 0.5)
+	_klang(p, 0, 1480, 1450, 0.38, 0.28)
+	_klang(p, 0, 2310, 2290, 0.22, 0.16)
+	_klick(p, 1800, 0.6)
+	_fertig("klonk", p)
+	p = _puffer(0.86)
+	_klick(p, 1700, 0.3, 0.26)
+	_klick(p, 1100, 0.3, 0.42)
+	_klick(p, 2000, 0.34, 0.7)
+	_fertig("kammer", p)
+	p = _puffer(0.6)
+	_klick(p, 900, 0.34, 0.28)
+	_klick(p, 1300, 0.34, 0.46)
+	_fertig("pumpe", p)
+	p = _puffer(1.2)
+	_rausch(p, 0, 1500, 60, 0.95, 1.3)
+	_klang(p, 0, 95, 26, 0.7, 1.0)
+	_rausch(p, 2, 2500, 900, 0.1, 0.5)
+	_hall(p, 0.6)
+	_fertig("knall", p)
+	p = _puffer(0.45)
+	_rausch(p, 1, 900, 3400, 0.13, 0.55, 0.0, 1.6)
+	_klang(p, 2, 190, 90, 0.07, 0.16)
+	_rausch(p, 1, 3800, 2600, 0.34, 0.16, 0.05, 6.0)
+	_fertig("haken", p)
+	p = _puffer(0.8)
+	_klick(p, 1500, 0.6)
+	_klang(p, 1, 640, 560, 0.12, 0.2)
+	_rausch(p, 1, 1300, 2900, 0.7, 0.22, 0.03, 7.0)
+	_fertig("haken_fest", p)
+	p = _puffer(0.2)
+	_klick(p, 1900, 0.5)
+	_klang(p, 1, 820, 760, 0.16, 0.2)
+	_fertig("steckt", p)
+	p = _puffer(0.26)
+	_klang(p, 1, 330, 200, 0.22, 0.34)
+	_rausch(p, 0, 600, 120, 0.2, 0.4)
+	_fertig("karte", p)
+
+
 ## Vor dem Beenden: Laufende Geräusche hängen sonst noch am Tonsystem, wenn Godot aufräumt.
 func beende() -> void:
 	_aus = true
@@ -204,7 +264,7 @@ func beende() -> void:
 
 
 func _name(n: String) -> String:
-	return n + str(randi() % 3) if n in ["schuss", "schritt"] else n
+	return n + str(randi() % 3) if n == "schritt" else n
 
 
 ## Ohne Ort: eigenes Geräusch. Mit Ort: kommt räumlich von dort.

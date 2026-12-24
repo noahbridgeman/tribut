@@ -1,17 +1,19 @@
 #!/bin/sh
 # Spielt zwei ganze Partien online samt Revanche. Ein dritter Spieler muss abgewiesen werden.
+# Mit "waffen" als erster Angabe: eine Partie mit Armbrust, Raketenrohr, Nahkampf und Haken.
 # Mit einem Ordner als Angabe spielt der Gastgeber mit Bild und legt dort Bilder ab.
 cd "$(dirname "$0")/.." || exit 1
-G='perl -e alarm(shift);exec(@ARGV) 85 .tools/godot/Godot.app/Contents/MacOS/Godot'  # nach 85 s ist Schluss
+G='perl -e alarm(shift);exec(@ARGV) 120 .tools/godot/Godot.app/Contents/MacOS/Godot'  # nach 120 s ist Schluss
+W=; [ "$1" = waffen ] && { W=waffen; shift; }
 T=$(mktemp -d)
 werkzeuge/noray.sh > "$T/noray.log" 2>&1 & N=$!
 trap 'kill $N 2>/dev/null; rm -rf "$T"' EXIT
 sleep 1.5
 S=res://tests/netz_spiel.tscn
-if [ -n "$1" ]; then $G --path . $S -- host "$T/code" "$1" > "$T/host" 2>&1 & else $G --headless --max-fps 120 --path . $S -- host "$T/code" > "$T/host" 2>&1 & fi
+if [ -n "$1" ]; then $G --path . $S -- host "$T/code" $W "$1" > "$T/host" 2>&1 & else $G --headless --max-fps 120 --path . $S -- host "$T/code" $W > "$T/host" 2>&1 & fi
 H=$!
 i=0; while [ ! -s "$T/code" ] && [ $i -lt 200 ]; do sleep 0.1; i=$((i+1)); done
-$G --headless --max-fps 120 --path . $S -- gast "$T/code" > "$T/gast" 2>&1 & A=$!
+$G --headless --max-fps 120 --path . $S -- gast "$T/code" $W > "$T/gast" 2>&1 & A=$!
 sleep 5
 $G --headless --max-fps 120 --path . $S -- dritter "$T/code" > "$T/dritter" 2>&1; d=$?
 wait $A; a=$?; wait $H; h=$?
