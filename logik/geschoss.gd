@@ -1,8 +1,8 @@
 class_name Geschoss
 extends RefCounted
-## Fliegendes Messer, Bolzen oder Rakete. Messer und Bolzen bleiben stecken und lassen sich aufheben.
+## Fliegendes Messer, Bolzen, Rakete, Granate oder Rauch. Messer und Bolzen bleiben stecken und lassen sich aufheben.
 
-enum { STECKT, FLEISCH, KNALL, WEG }
+enum { STECKT, FLEISCH, KNALL, WEG, NEBEL }
 
 var kennung := 0
 var nr := 0  # wer es abgeschossen hat

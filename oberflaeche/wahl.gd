@@ -18,6 +18,9 @@ var titel := ""
 var ergebnis := ""
 ## Waffe: Bild. Einmal beim Laden aufgenommen.
 var bilder := {}
+## Während der Killcam rücken die Karten klein an den unteren Rand
+var klein := false
+var _k := 0.0
 
 var _fett := Anzeige.schrift(0.7)
 var _t := 0.0
@@ -35,6 +38,8 @@ func zeige(d: Duell, waehlt: bool, kopf: String) -> void:
 	titel = kopf
 	ergebnis = ""
 	_t = 0.0
+	klein = false
+	_k = 0.0
 	mouse_filter = Control.MOUSE_FILTER_STOP if darf else Control.MOUSE_FILTER_IGNORE
 	show()
 
@@ -61,13 +66,19 @@ func _process(dt: float) -> void:
 	if visible:
 		_t += dt
 		_seit += dt
+		_k = move_toward(_k, 1.0 if klein else 0.0, dt * 5.0)
 		queue_redraw()
+
+
+func _lage() -> Transform2D:
+	var g := lerpf(1.0, 0.42, smoothstep(0.0, 1.0, _k))
+	return Transform2D(0.0, Vector2(g, g), 0.0, Vector2(size.x * (1.0 - g) / 2.0, (size.y - 8.0) * (1.0 - g)))
 
 
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		for r in 3:
-			if _feld(r).has_point(e.position):
+			if _feld(r).has_point(_lage().affine_inverse() * e.position):
 				versuche(r)
 
 
@@ -84,11 +95,12 @@ func _draw() -> void:
 	if duell == null or duell.opfer < 0 or _t < VORLAUF:
 		return
 	var auf := smoothstep(0.0, 0.25, _t - VORLAUF)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.05, 0.04, 0.42 * auf))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.05, 0.04, 0.42 * auf * (1.0 - _k)))
+	draw_set_transform_matrix(_lage())
 	var m := size / 2.0
 	var oben := _feld(0).position.y
 	_mitte(titel, m.x, oben - 34, 34, Color(Anzeige.HELL, auf))
-	var maus := get_local_mouse_position()
+	var maus := _lage().affine_inverse() * get_local_mouse_position()
 	for r in 3:
 		var a := auf
 		if ergebnis and r != duell.reihe:

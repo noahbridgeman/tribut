@@ -225,6 +225,9 @@ func _geschosse() -> void:
 	s = d.spieler[0]
 	s.pitch = -0.05
 	s.will_werfen = true
+	laufe(d, 0.1)
+	pruefe(s.messer == 1 and s.holt_aus == Werte.MESSER, "geworfen wird erst beim Loslassen")
+	s.will_werfen = false
 	laufe(d, 0.5)
 	pruefe(not d.spieler[1].lebt and s.messer == 0, "Wurfmesser tötet auf 8 m")
 	# Kopftreffer mit dem Bolzen
@@ -259,6 +262,38 @@ func _geschosse() -> void:
 	s.will_feuern = true
 	laufe(d, 0.5)
 	pruefe(d.spieler[1].leben < 60.0 and d.spieler[1].leben > 0.0, "Explosion daneben trifft (%.0f HP)" % d.spieler[1].leben)
+	# Granate: springt, geht nach 2,1 s hoch, eine pro Runde
+	d = kampf("wolf", 6.0)
+	s = d.spieler[0]
+	s.pitch = -1.0
+	s.will_werfen = true
+	d.tick(DT)
+	s.will_werfen = false
+	laufe(d, 2.0)
+	pruefe(d.geschosse.size() == 1 and d.spieler[1].leben == 100.0 and s.granaten == 0, "Granate liegt noch")
+	laufe(d, 0.2)
+	pruefe(d.geschosse.is_empty() and d.spieler[1].leben < 95.0, "Granate trifft (Gegner %.0f HP)" % d.spieler[1].leben)
+	s.leben = 3.0
+	s.granaten = 1
+	s.pitch = -1.5
+	s.will_werfen = true
+	d.tick(DT)
+	s.will_werfen = false
+	laufe(d, 2.2)
+	pruefe(s.lebt and s.leben >= 1.0, "eigene Granate ist nie tödlich")
+	# Rauch: nimmt die Sicht, hält keine Kugeln auf, ist nach 9 s weg
+	d = kampf("wolf", 12.0)
+	s = d.spieler[0]
+	s.pitch = -0.5
+	s.will_rauch = true
+	d.tick(DT)
+	s.will_rauch = false
+	laufe(d, 4.0)
+	pruefe(d.wolken.size() == 1 and s.rauch == 0, "Rauch hat gezündet")
+	var w: Vector3 = d.wolken[0][0] + Vector3(0, 1, 0)
+	pruefe(d.dicht(w - Vector3(5, 0, 0), w + Vector3(5, 0, 0)) and not d.dicht(w + Vector3(-5, 0, 5), w + Vector3(5, 0, 5)), "Rauch schluckt Sicht nur in der Wolke")
+	laufe(d, 9.0)
+	pruefe(d.wolken.is_empty(), "Rauch ist verflogen")
 	# fremdes Geschoss macht hier keinen Schaden
 	d = kampf("uhu", 6.0)
 	d.spieler[0].fern = true
@@ -385,6 +420,7 @@ func _zufallsduelle() -> void:
 					s.will_ducken = randf() < 0.2
 					s.will_haken = randf() < 0.3
 					s.will_werfen = randf() < 0.3
+					s.will_rauch = randf() < 0.1
 					s.will_zielen = randf() < 0.6
 				s.will_feuern = k.frei(s.auge(), f.brust()) and i % 3 > 0
 				waffen[s.waffe["id"]] = true

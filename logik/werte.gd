@@ -48,12 +48,20 @@ const HAKEN_LADEN := 6.0
 const HAKEN_LEER := 0.8
 
 ## Fliegende Geschosse
-enum { KUGEL, MESSER, BOLZEN, RAKETE }
+enum { KUGEL, MESSER, BOLZEN, RAKETE, GRANATE, RAUCH }
 const FLUG := {
 	MESSER: {"tempo": 31.0, "fall": 9.0, "dick": 0.07, "schaden": 100.0, "hoch": 0.035},
 	BOLZEN: {"tempo": 50.0, "fall": 7.0, "dick": 0.035, "schaden": 100.0, "hoch": 0.005},
 	RAKETE: {"tempo": 36.0, "fall": 2.2, "dick": 0.15, "schaden": 150.0, "hoch": 0.008},
+	GRANATE: {"tempo": 24.0, "fall": 13.0, "dick": 0.07, "schaden": 105.0, "hoch": 0.13},
+	RAUCH: {"tempo": 24.0, "fall": 13.0, "dick": 0.07, "schaden": 0.0, "hoch": 0.13},
 }
+const WURF := 14.5
+const GRANATE_ZEIT := 2.1
+const GRANATE_WEIT := 5.6
+const RAUCH_ZEIT := 1.1  # zündet danach, sobald er liegt
+const RAUCH_WEIT := 3.1
+const RAUCH_DAUER := 9.0
 const KNALL_WEIT := 6.2
 const KNALL_SCHADEN := 95.0
 const KNALL_SELBST := 24.0  # 60, davon trifft einen selbst nur 40 %
@@ -109,5 +117,5 @@ static func waffe(id: String) -> Dictionary:
 ## Mehr Schaden kann ein einziger Treffer dieser Waffe nie machen
 static func hoechstschaden(w: Dictionary) -> float:
 	if w["nahkampf"]:
-		return maxf(w["schaden"], FLUG[MESSER]["schaden"])
-	return float(w["schaden"]) * KOPF * int(w["kugeln"])
+		return maxf(w["schaden"], FLUG[GRANATE]["schaden"])
+	return maxf(FLUG[GRANATE]["schaden"], float(w["schaden"]) * KOPF * int(w["kugeln"]))

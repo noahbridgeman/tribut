@@ -62,6 +62,16 @@ func hoechste(x: float, y: float, z: float, h: float, r := Werte.RADIUS) -> floa
 	return top
 
 
+## Berührt eine kleine Kugel (Granate) irgendeinen Kasten?
+func stoesst(p: Vector3, r: float) -> bool:
+	for i in fest:
+		var a := von[i]
+		var b := bis[i]
+		if p.x + r > a.x and p.x - r < b.x and p.z + r > a.z and p.z - r < b.z and p.y + r > a.y and p.y - r < b.y:
+			return true
+	return absf(p.x) > halb_x or absf(p.z) > halb_z
+
+
 ## Erster sichtbarer Treffer eines Schusses: { t, n (Normale), i (Index, -1 = Boden, -2 = nichts) }
 ## mit_luft: auch unsichtbare Grenzen treffen (Haken, Bolzen, Messer)
 func strahl(o: Vector3, d: Vector3, weit: float, mit_luft := false) -> Dictionary:

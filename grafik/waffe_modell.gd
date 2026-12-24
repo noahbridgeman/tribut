@@ -60,7 +60,7 @@ static func stoffe(in_hand: bool) -> Dictionary:
 			"hell": Bau.matt(Color("98a2a9"), 0.3, 0.8), "messing": Bau.matt(Color("d6a548"), 0.3, 0.85), "loch": Bau.matt(Color("08090a"), 1.0),
 			"holz": Bau.matt(Color("7a4b2c"), 0.5), "dunkel": Bau.matt(Color("4a2f20"), 0.5), "birke": Bau.matt(Color("c9a068"), 0.55),
 			"oliv": Bau.matt(Color("69704a"), 0.6, 0.15), "sand": Bau.matt(Color("b39a63"), 0.6, 0.1), "ziegel": Bau.matt(Color("a8412c"), 0.7),
-			"seil": Bau.matt(Color("cdb98c"), 0.95), "glas": Bau.matt(Color("28435c"), 0.08, 0.6),
+			"seil": Bau.matt(Color("cdb98c"), 0.95), "weiss": Bau.matt(Color("efece4"), 0.6), "glas": Bau.matt(Color("28435c"), 0.08, 0.6),
 		}
 		if in_hand:
 			for m: StandardMaterial3D in s.values():

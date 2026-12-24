@@ -17,7 +17,7 @@ signal tod_da(runde: int)
 signal phase_da(p: Dictionary)
 signal revanche_da
 
-const FASSUNG := 2
+const FASSUNG := 3
 const WLAN_PORT := 27555
 const NORAY_PORT := 8890
 const WERTE := 17
@@ -370,7 +370,7 @@ func _wurf(kennung: int, art: int, ort: Vector3, tempo: Vector3) -> void:
 
 @rpc("any_peer", "call_remote", "reliable", 3)
 func _ende(kennung: int, was: int, ort: Vector3, normale: Vector3) -> void:
-	if _echt() and was >= 0 and was <= Geschoss.WEG and _ort_gut(ort) and normale.is_finite():
+	if _echt() and was >= 0 and was <= Geschoss.NEBEL and _ort_gut(ort) and normale.is_finite():
 		ende_da.emit(kennung, was, ort, normale.normalized() if normale.length() > 0.01 else Vector3.UP)
 
 

@@ -326,3 +326,14 @@ static func _karpfen(b: Bau) -> Dictionary:
 		Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.285)), false)
 	b.dreh("schwarz", [Vector2(0.0, -0.0115), Vector2(0.09, -0.0115), Vector2(0.09, -0.0112), Vector2(0, -0.0112)], 22, Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.285)), false)
 	return {"visier": 0.0, "mund": [0.4, 0.0], "laden": "", "nahkampf": true, "kurz": true}
+
+
+## Stielgranate. Mit weißem Band ist es Rauch. Vorn = Kopf.
+static func stielgranate(b: Bau, band: bool) -> void:
+	r(b, "birke", 0.0115, -0.15, 0.02, 0.0)
+	r(b, "gun", 0.0148, -0.156, -0.142, 0.0)
+	r(b, "hell" if band else "oliv", 0.0275, 0.018, 0.094, 0.0)
+	r(b, "hell" if band else "oliv", 0.0275, 0.094, 0.1, 0.0, 0.0, 0.022)
+	for f: float in [0.034, 0.076]:
+		var d := 0.008 if band else 0.002
+		r(b, "weiss" if band else "schwarz", 0.0283, f - d, f + d, 0.0)

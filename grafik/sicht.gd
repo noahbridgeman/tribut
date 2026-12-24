@@ -12,6 +12,9 @@ var _waffen := {}
 var _hieb := 9.0
 var _wurf := 9.0
 var _wechsel := 1.0
+var _wurfding := {}  # Granate und Rauch in der Hand
+var _halten := 0.0
+var _was := 0
 var _blitz := MeshInstance3D.new()
 var _blitz_t := 0.0
 var _anlegen := 0.0
@@ -33,6 +36,15 @@ func _init() -> void:
 		w.visible = false
 		add_child(w)
 		_waffen[id] = w
+	for art: int in [Werte.GRANATE, Werte.RAUCH]:
+		var b := Bau.new()
+		b.stoffe = WaffeModell.stoffe(true)
+		WaffenFormen.stielgranate(b, art == Werte.RAUCH)
+		var n := Node3D.new()
+		WaffeModell._haenge(b.netze(), n, false)
+		n.visible = false
+		add_child(n)
+		_wurfding[art] = n
 	var q := QuadMesh.new()
 	q.size = Vector2(0.19, 0.19)
 	var m := StandardMaterial3D.new()
@@ -118,6 +130,7 @@ func zeige(s: Spieler, dt: float, maus: Vector2) -> void:
 	_hieb += dt
 	_wurf += dt
 	_wechsel = minf(1.0, _wechsel + dt / 0.35)
+	_zeige_wurfding(s, dt)
 	if s.waffe["nahkampf"]:
 		_zeige_nahkampf(s, dt, maus)
 		_kamera(s, dt, 0.0)
@@ -143,7 +156,7 @@ func zeige(s: Spieler, dt: float, maus: Vector2) -> void:
 	var rl := pow(maxf(0.0, sin(PI * clampf(rp * 1.08, 0.0, 1.0))), 0.6) if s.laden > 0.0 else 0.0
 	modell.position = Vector3(
 		lerpf(HUEFTE.x, 0.0, e) + sin(_wipp) * 0.011 * b + _zug.x * (1.0 - e * 0.7),
-		lerpf(HUEFTE.y, -modell.visier, e) - (1.0 - _wechsel) * 0.2 - absf(cos(_wipp)) * 0.012 * b + sin(_zeit * 1.1) * 0.0016 * (1.0 - e) + _zug.y * (1.0 - e * 0.7) - rl * 0.05 - _sprint * 0.045 - wende * 0.016,
+		lerpf(HUEFTE.y, -modell.visier, e) - (1.0 - _wechsel) * 0.2 - absf(cos(_wipp)) * 0.012 * b + sin(_zeit * 1.1) * 0.0016 * (1.0 - e) + _zug.y * (1.0 - e * 0.7) - rl * 0.05 - _sprint * 0.045 - wende * 0.016 - _halten * 0.13,
 		lerpf(HUEFTE.z, VISIER_Z, e) + _stoss * lerpf(0.05, 0.026, e))
 	modell.rotation = Vector3(
 		_stoss * lerpf(0.085, 0.02, e) - _sprint * 0.22 + rl * 0.34 + wende * 0.045 + _zug.y * 1.4 * (1.0 - e * 0.6),
@@ -154,6 +167,19 @@ func zeige(s: Spieler, dt: float, maus: Vector2) -> void:
 	im_rohr = bool(s.waffe["fernrohr"]) and e > 0.86
 	modell.visible = s.lebt and not im_rohr
 	_kamera(s, dt, e)
+
+
+## Granate oder Rauch: heben, solange die Taste gehalten wird, beim Loslassen nach vorn schwingen
+func _zeige_wurfding(s: Spieler, dt: float) -> void:
+	if s.holt_aus > 0:
+		_was = s.holt_aus
+	_halten += ((1.0 if s.holt_aus > 0 else 0.0) - _halten) * minf(1.0, dt * 14.0)
+	var schwung := clampf(_wurf / 0.3, 0.0, 1.0)
+	for art: int in _wurfding:
+		var n: Node3D = _wurfding[art]
+		n.visible = s.lebt and art == _was and (s.holt_aus == art or _wurf < 0.07)
+		n.position = Vector3(0.2, -0.36 + 0.24 * _halten, -0.46 - 0.25 * (1.0 - schwung if s.holt_aus == 0 else 0.0))
+		n.rotation = Vector3(0.9 + 0.35 * _halten, -0.25, 0.15)
 
 
 func _zeige_nahkampf(s: Spieler, dt: float, maus: Vector2) -> void:
@@ -178,6 +204,11 @@ func _zeige_nahkampf(s: Spieler, dt: float, maus: Vector2) -> void:
 		modell.rotation = Vector3(0.55 - aus * 0.6 - hol * 0.9 + _sprint * 0.25, 0.42 - aus * 0.3, -0.3 + aus * 0.5)
 	modell.position = o
 	modell.visible = s.lebt and (pfanne or s.messer > 0 or _wurf < 0.12)
+	if s.holt_aus == Werte.MESSER and not pfanne:  # ausholen
+		modell.position += Vector3(0.05, 0.08, 0.08) * _halten
+		modell.rotation.x += 0.8 * _halten
+	elif s.holt_aus == Werte.RAUCH:
+		modell.position.y -= 0.13 * _halten
 	_blitz.visible = false
 
 

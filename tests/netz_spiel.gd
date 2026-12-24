@@ -143,7 +143,8 @@ func _lenke(s: Spieler) -> void:
 		var weit := Vector2(z.x, z.z).length()
 		s.lauf.y = 1.0 if s.waffe["nahkampf"] and weit > 1.8 else 0.0
 		s.will_haken = fmod(_t, 2.0) < 0.2
-		s.will_werfen = s.waffe["id"] == "marder" and _t > 0.6
+		s.will_werfen = (s.waffe["id"] == "marder" or _t > 3.0) and fmod(_t, 1.0) < 0.5
+		s.will_rauch = _t > 1.0 and _t < 1.2
 	s.will_feuern = g.lebt and _t > 0.0 and fmod(_t, 1.0) < 0.6
 	if ordner and int(_t / 2.0) > _bild:
 		_bild = int(_t / 2.0)

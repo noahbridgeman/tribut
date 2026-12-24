@@ -18,6 +18,7 @@ signal stich(nr: int, trifft: bool)
 signal wurf(g: Geschoss)
 ## art siehe Geschoss: STECKT, FLEISCH, KNALL oder WEG (aufgehoben)
 signal geschoss_ende(g: Geschoss, art: int, normale: Vector3)
+signal abprall(g: Geschoss)
 signal haken_los(nr: int)
 signal haken_fest(nr: int)
 
@@ -45,6 +46,8 @@ var opfer := -1
 var reihe := -1
 var geschosse: Array[Geschoss] = []
 var _geschoss_nr := 0
+## Rauch- und Dampfwolken: [Ort, Alter, Radius, Dauer]
+var wolken: Array[Array] = []
 var zufall := RandomNumberGenerator.new()
 
 
@@ -128,6 +131,7 @@ func uebernimm(p: Dictionary) -> void:
 
 func aufstellen() -> void:
 	geschosse.clear()
+	wolken.clear()
 	for s in spieler:
 		s.waffe = Werte.waffe(waffe_der_stufe(s.stufen[Werte.WAFFE]))
 		var hier := seite if s.nr == 0 else 1 - seite
@@ -212,6 +216,10 @@ func tick(dt: float) -> void:
 				_bewege(s, h)
 				_waffe(s, h)
 		_fliege(h)
+	for i in range(wolken.size() - 1, -1, -1):
+		wolken[i][1] += dt
+		if wolken[i][1] > wolken[i][3]:
+			wolken.remove_at(i)
 	for s in spieler:
 		if not s.lebt:
 			s.tod_t += dt
@@ -505,18 +513,31 @@ func _waffe(s: Spieler, h: float) -> void:
 			if int(w["vorrat"]) > 0:
 				s.vorrat -= 1
 	var druck := s.will_feuern and not s._feuer_alt
-	var wirft := s.will_werfen and not s._wurf_alt
+	var wirft := s._wurf_alt and not s.will_werfen
+	var raucht := s._rauch_alt and not s.will_rauch
 	s._feuer_alt = s.will_feuern
 	s._wurf_alt = s.will_werfen
+	s._rauch_alt = s.will_rauch
+	s.holt_aus = 0
 	if phase != KAMPF:
 		s.salve = 0
 		s.gemerkt = false
 		return
+	if s.will_werfen:
+		s.holt_aus = (Werte.MESSER if s.messer > 0 else 0) if nahkampf else (Werte.GRANATE if s.granaten > 0 else 0)
+	elif s.will_rauch and s.rauch > 0:
+		s.holt_aus = Werte.RAUCH
 	if wirft and nahkampf and s.messer > 0:
 		s.messer -= 1
 		s.pause = maxf(s.pause, 0.35)
 		s.schuesse += 1
 		_schiesse_ab(s, Werte.MESSER, 0.3)
+	elif wirft and not nahkampf and s.granaten > 0:
+		s.granaten -= 1
+		_schiesse_ab(s, Werte.GRANATE, 0.5)
+	if raucht and s.rauch > 0:
+		s.rauch -= 1
+		_schiesse_ab(s, Werte.RAUCH, 0.5)
 	if s.will_laden and s.laden <= 0.0 and s.munition < int(w["magazin"]):
 		_lade(s)
 	if s.salve > 0:
@@ -637,7 +658,8 @@ func _triff(s: Spieler, feind: Spieler, sch: float, kopf: bool) -> void:
 
 func _schiesse_ab(s: Spieler, art: int, vor: float) -> void:
 	var f: Dictionary = Werte.FLUG[art]
-	var r := 0.0 if art == Werte.MESSER else streuung(s) * sqrt(zufall.randf())
+	var geworfen := art == Werte.GRANATE or art == Werte.RAUCH
+	var r := 0.0 if art == Werte.MESSER or geworfen else streuung(s) * sqrt(zufall.randf())
 	var t := zufall.randf() * TAU
 	var d := s.blick(float(f["hoch"]) + r * sin(t), r * cos(t))
 	_geschoss_nr += 1
@@ -646,7 +668,7 @@ func _schiesse_ab(s: Spieler, art: int, vor: float) -> void:
 	g.nr = s.nr
 	g.art = art
 	g.ort = s.auge() + d * vor - Vector3(0, 0.045, 0)
-	g.tempo = d * float(f["tempo"])
+	g.tempo = d * Werte.WURF + Vector3(s.tempo.x * 0.5, 1.4, s.tempo.z * 0.5) if geworfen else d * float(f["tempo"])
 	geschosse.append(g)
 	wurf.emit(g)
 
@@ -675,6 +697,8 @@ func fremdes_ende(kennung: int, was: int, ort: Vector3, n: Vector3) -> void:
 
 
 func _beende(g: Geschoss, was: int, n: Vector3) -> void:
+	if was == Geschoss.NEBEL:
+		wolken.append([g.ort, 0.0, Werte.RAUCH_WEIT, Werte.RAUCH_DAUER])
 	if was == Geschoss.STECKT:
 		g.steckt = true
 		g.t = 0.0
@@ -691,6 +715,9 @@ func _fliege(h: float) -> void:
 		if g.steckt:
 			if not g.fern and s.lebt and g.t > 0.5:
 				_hebe_auf(s, g)
+			continue
+		if g.art == Werte.GRANATE or g.art == Werte.RAUCH:
+			_rolle(g, s, h)
 			continue
 		var f: Dictionary = Werte.FLUG[g.art]
 		g.tempo.y -= float(f["fall"]) * h
@@ -730,6 +757,60 @@ func _fliege(h: float) -> void:
 			g.ort += d * weit
 			if g.t > 5.0:
 				_beende(g, Geschoss.WEG, Vector3.UP)
+
+
+## Granate und Rauch: prallen ab und rollen aus. Beide Rechner rechnen gleich, das Ende meldet der Werfer.
+func _rolle(g: Geschoss, s: Spieler, h: float) -> void:
+	g.tempo.y -= 13.0 * h
+	for ax in 3:
+		var q := g.ort
+		q[ax] += g.tempo[ax] * h
+		if (ax == 1 and q.y < 0.07) or karte.stoesst(q, 0.07):
+			if absf(g.tempo[ax]) > 1.5:
+				abprall.emit(g)
+			g.tempo[ax] *= -0.42
+			g.tempo.x *= 0.82
+			g.tempo.z *= 0.82
+		else:
+			g.ort = q
+	if g.fern:
+		if g.t > 6.0:
+			_beende(g, Geschoss.WEG, Vector3.UP)
+	elif g.art == Werte.GRANATE and g.t > Werte.GRANATE_ZEIT:
+		_beende(g, Geschoss.KNALL, Vector3.UP)
+		var o := g.ort + Vector3(0, 0.25, 0)
+		for a in spieler:
+			var weit := a.brust().distance_to(g.ort)
+			if not a.lebt or weit >= Werte.GRANATE_WEIT or not karte.frei(o, a.brust()):
+				continue
+			var sch := float(Werte.FLUG[Werte.GRANATE]["schaden"]) * (1.0 - weit / Werte.GRANATE_WEIT * 0.85)
+			if a != s:
+				_triff(s, a, sch, false)
+			elif phase == KAMPF:  # eigene Granate: 40 % und nie tödlich
+				a.leben = maxf(minf(a.leben, 1.0), a.leben - sch * 0.4)
+				a.treffer_t = 0.0
+	elif g.art == Werte.RAUCH and g.t > Werte.RAUCH_ZEIT and (g.tempo.length() < 2.5 or g.t > Werte.RAUCH_ZEIT + 1.4):
+		_beende(g, Geschoss.NEBEL, Vector3.UP)
+
+
+static func wolken_radius(w: Array) -> float:
+	var auf := 1.0 - pow(1.0 - minf(1.0, w[1] / 1.1), 3.0)
+	return float(w[2]) * auf * sqrt(clampf((float(w[3]) - float(w[1])) / 1.6, 0.0, 1.0))
+
+
+## Geht der Blick von a nach b durch genug Rauch? Kugeln hält Rauch nie auf.
+func dicht(a: Vector3, b: Vector3) -> bool:
+	var d := b - a
+	var l := maxf(d.length(), 1e-5)
+	d /= l
+	for w in wolken:
+		var r := wolken_radius(w)
+		var c: Vector3 = w[0] + Vector3(0, 1, 0) - a
+		var m := c.dot(d)
+		var q := r * r - (c.length_squared() - m * m)
+		if q > 0.0 and minf(l, m + sqrt(q)) - maxf(0.0, m - sqrt(q)) > 1.3:
+			return true
+	return false
 
 
 func _hebe_auf(s: Spieler, g: Geschoss) -> void:

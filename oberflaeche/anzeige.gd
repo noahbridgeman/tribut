@@ -15,6 +15,8 @@ var stand := "0 : 0"
 var bis := ""
 var uhr := ""
 var bilder := ""
+var nebel := 0.0  # 1 = mitten im Rauch
+var kino := ""  # Titel der Killcam, sonst leer
 
 var _marke := 0.0
 var _marke_kopf := false
@@ -102,8 +104,16 @@ func _draw() -> void:
 			var rand := Color(0.72, 0.06, 0.03, a)
 			var weg := Color(0.72, 0.06, 0.03, 0)
 			draw_polygon(PackedVector2Array([q[0], q[1], q[1] + d, q[0] + d]), PackedColorArray([rand, rand, weg, weg]))
+	if nebel > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.77, 0.79, 0.8, nebel * 0.97))
 	if fernrohr:
 		_rohr(m)
+	if kino:
+		for y: float in [0.0, size.y - 54.0]:
+			draw_rect(Rect2(0, y, size.x, 54), Color(0.05, 0.04, 0.03, 0.82))
+		_schreibe(Vector2(m.x, 37), kino, 26)
+		_marken(m)
+		return
 	_schreibe(Vector2(m.x, 46), stand, 34)
 	_schreibe(Vector2(m.x, 68), bis, 15, Color(HELL, 0.8))
 	_schreibe(Vector2(m.x, 90), uhr, 15, Color(HELL, 0.7))
@@ -138,10 +148,14 @@ func _draw() -> void:
 	var x := size.x - 210.0
 	if spieler.kann_haken() > 0:
 		var bereit := spieler.haken_t <= 0.0 and not (spieler.kann_haken() == 1 and spieler.haken_weg)
-		_zeichen(Vector2(x, size.y - 46), "E", bereit, false, spieler.haken_t / Werte.HAKEN_LADEN if spieler.kann_haken() == 2 else 0.0)
+		_zeichen(Vector2(x, size.y - 46), "E", bereit, 0, spieler.haken_t / Werte.HAKEN_LADEN if spieler.kann_haken() == 2 else 0.0)
 		x -= 62.0
+	_zeichen(Vector2(x, size.y - 46), "F", spieler.rauch > 0, 3, 0.0)
+	x -= 62.0
 	if w["nahkampf"]:
-		_zeichen(Vector2(x, size.y - 46), "G", spieler.messer > 0, true, 0.0)
+		_zeichen(Vector2(x, size.y - 46), "G", spieler.messer > 0, 1, 0.0)
+	else:
+		_zeichen(Vector2(x, size.y - 46), "G", spieler.granaten > 0, 2, 0.0)
 	if duell:
 		_stufen(Vector2(m.x - 78, 24), duell.spieler[spieler.nr], -1.0)
 		_stufen(Vector2(m.x + 78, 24), duell.spieler[1 - spieler.nr], 1.0)
@@ -167,6 +181,19 @@ func _draw() -> void:
 				draw_line(p, p + d * 8.0, Color(0, 0, 0, 0.45 * a), 4.0)
 				draw_line(p, p + d * 8.0, Color(1, 1, 1, a), 2.0)
 			draw_circle(m, 1.5, Color(1, 1, 1, a))
+	_marken(m)
+	for p: Array in _pfeile:
+		var v: Vector3 = p[0]
+		var ri := atan2(v.x, -v.z) + spieler.yaw - PI / 2.0
+		draw_arc(m, 120.0, ri - 0.3, ri + 0.3, 16, Color(ROT, minf(1.0, p[1] * 1.6)), 7.0, true)
+	if _text_t > 0.0:
+		var a := minf(1.0, _text_t * 4.0)
+		_schreibe(m + Vector2(0, -118), _gross, 58, Color(HELL, a))
+		_schreibe(m + Vector2(0, -84), _klein, 20, Color(HELL, a * 0.9))
+
+
+## Treffer- und Killmarke
+func _marken(m: Vector2) -> void:
 	if _marke > 0.0:
 		var f := Color("ffd84a") if _marke_kopf else Color.WHITE
 		var o := 7.0 + (1.0 - _marke) * 5.0
@@ -181,14 +208,6 @@ func _draw() -> void:
 			draw_line(m - d * g, m + d * g, Color(Color("ffd84a") if _kill_kopf else Color.WHITE, a), 8.0, true)
 			draw_line(m - d * g * 0.9, m + d * g * 0.9, Color(ROT, a), 2.4, true)
 		draw_arc(m, 44.0 + zeit * 40.0, 0, TAU, 48, Color(1, 1, 1, a * 0.4 * _kill), 2.0, true)
-	for p: Array in _pfeile:
-		var v: Vector3 = p[0]
-		var ri := atan2(v.x, -v.z) + spieler.yaw - PI / 2.0
-		draw_arc(m, 120.0, ri - 0.3, ri + 0.3, 16, Color(ROT, minf(1.0, p[1] * 1.6)), 7.0, true)
-	if _text_t > 0.0:
-		var a := minf(1.0, _text_t * 4.0)
-		_schreibe(m + Vector2(0, -118), _gross, 58, Color(HELL, a))
-		_schreibe(m + Vector2(0, -84), _klein, 20, Color(HELL, a * 0.9))
 
 
 ## Drei Reihen mit je fünf Punkten: gefüllt = noch übrig. seite -1 = links vom Stand, 1 = rechts
@@ -206,13 +225,19 @@ func _stufen(p: Vector2, s: Spieler, seite: float) -> void:
 		_schreibe(Vector2(p.x + seite * 74.0, y + 5), Werte.REIHEN[r], 13, Color(HELL, 0.75), HORIZONTAL_ALIGNMENT_LEFT if seite > 0.0 else HORIZONTAL_ALIGNMENT_RIGHT)
 
 
-## Zeichen für Haken oder Messer mit Taste, grau wenn verbraucht. rest: Abklingzeit von 1 bis 0
-func _zeichen(p: Vector2, taste: String, bereit: bool, messer: bool, rest: float) -> void:
+## Zeichen für Haken (0), Messer (1), Granate (2) oder Rauch (3) mit Taste, grau wenn verbraucht. rest: Abklingzeit von 1 bis 0
+func _zeichen(p: Vector2, taste: String, bereit: bool, was: int, rest: float) -> void:
 	var f := HELL if bereit else Color(HELL, 0.32)
 	draw_circle(p, 21.0, DUNKEL)
 	if rest > 0.0:
 		draw_arc(p, 19.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - clampf(rest, 0.0, 1.0)), 32, Color(HELL, 0.8), 3.0, true)
-	if messer:
+	if was >= 2:
+		draw_line(p + Vector2(-9, 11), p + Vector2(1, 0), f, 3.5, true)
+		draw_line(p + Vector2(0, 1), p + Vector2(9, -9), f, 10.0, true)
+		if was == 3:  # Band und Schwaden
+			draw_line(p + Vector2(2, -7), p + Vector2(8, -1), DUNKEL, 2.5, true)
+			draw_arc(p + Vector2(-7, -8), 4.0, 0.4, 5.4, 12, f, 2.0, true)
+	elif was == 1:
 		draw_colored_polygon(PackedVector2Array([p + Vector2(12, -13), p + Vector2(1, 5), p + Vector2(-4, 1)]), f)
 		draw_line(p + Vector2(-7, -2), p + Vector2(4, 8), f, 3.0, true)
 		draw_line(p + Vector2(-2, 3), p + Vector2(-10, 12), f, 5.0, true)

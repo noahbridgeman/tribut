@@ -54,6 +54,7 @@ func _lenke(s: Spieler) -> void:
 		s.ruesten(id)
 	s.will_haken = fmod(_t, 3.0) < 0.2
 	s.will_werfen = fmod(_t, 2.0) > 1.2
+	s.will_rauch = fmod(_t, 6.0) > 5.6
 	s.lauf = Vector2(sin(_t * 1.7) * 0.8, 1.0 if z.length() > 7.0 else 0.0)
 	s.will_sprint = not sieht
 	s.will_zielen = sieht and fmod(_t, 6.0) > 2.5
@@ -71,7 +72,7 @@ func _process(dt: float) -> void:
 	if zeiten[-1] > 15.0 and zeiten.size() > 1:
 		print("langes Bild %.1f ms bei %.2f s: Phase %d Uhr %.2f, %s" % [zeiten[-1], _t, main.duell.phase, main.duell.uhr, main.duell.spieler[0].waffe["id"]])
 	_t += dt
-	if main.duell.phase == Duell.WAHL and main.duell.uhr < 10.0:
+	if main.duell.phase == Duell.WAHL and main.duell.uhr < 8.0:
 		main._waehle(randi() % 3)
 	if ordner and int(_t / 1.3) > _bild:
 		_bild = int(_t / 1.3)

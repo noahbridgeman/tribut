@@ -22,7 +22,8 @@ Nach jedem Kill wird der Sieger schwächer: Der Getötete wählt, ob er Tempo, L
 | Linke, rechte Maustaste | Schießen, Zielen |
 | R | Nachladen |
 | E oder Q | Enterhaken, nochmal drücken löst ihn |
-| G oder mittlere Maustaste | Messer werfen (mit Nahkampfwaffe) |
+| G oder mittlere Maustaste | Granate, mit Nahkampfwaffe das Messer: halten und loslassen |
+| F | Rauch: halten und loslassen |
 | 1, 2, 3 oder Klick | tribut wählen |
 | Mausrad | nur in der Übung: Waffe wechseln |
 | Esc, F3 | Pause, Bildrate |
@@ -51,7 +52,9 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `tests/netz.sh`: Duell direkt, weitergeleitet und per Adresse
 - `tests/netz_spiel.sh`: ganze Partien samt Revanche, ein dritter Spieler wird abgewiesen. Mit `waffen`: Armbrust, Raketenrohr, Nahkampf, Haken
 - `tests/netz_abbruch.sh`: ein Spieler geht mitten im Duell
-- `godot --path . res://tests/messen.tscn -- 20`: Bildrate mit allen Waffen
+- `godot --path . res://tests/messen.tscn -- 20`: Bildrate mit allen Waffen. Mit `--disable-vsync` vor der Szene ohne Bildschirmtakt
+- `godot --path . res://tests/menue_bild.tscn -- <Ordner>`: Bilder aller Menüs
+- `godot --path . -s tests/ansicht.gd -- <Ordner>`: Bilder der Karte
 - `godot --path . res://tests/waffen_ansicht.tscn -- <Ordner>`: Bilder aller Waffen
 
 Wer mitarbeitet, liest zuerst [CLAUDE.md](CLAUDE.md).

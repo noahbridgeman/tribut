@@ -15,7 +15,8 @@ var will_springen := false
 var will_feuern := false
 var will_zielen := false
 var will_laden := false
-var will_werfen := false  # Wurfmesser, nur mit Nahkampfwaffe
+var will_werfen := false  # Granate, mit Nahkampfwaffe das Messer. Geworfen wird beim Loslassen
+var will_rauch := false
 var will_haken := false
 
 ## Stufen für Tempo, Leben und Waffe (0 = beste, 5 = schlechteste)
@@ -44,6 +45,9 @@ var laden_dauer := 1.0
 var salve := 0  # noch ausstehende Schüsse
 var vorrat := 0
 var messer := 1
+var granaten := 1
+var rauch := 1
+var holt_aus := 0  # Werte.GRANATE, RAUCH oder MESSER, solange die Taste gehalten wird
 var haken: Haken
 var haken_t := 0.0  # Abklingzeit
 var haken_weg := false  # auf Stufe 1 nur einmal pro Runde
@@ -61,6 +65,7 @@ var _sprung_alt := false
 var _duck_alt := false
 var _haken_alt := false
 var _wurf_alt := false
+var _rauch_alt := false
 
 
 class Haken:
@@ -111,6 +116,9 @@ func neu(p: Vector3, y: float) -> void:
 	gemerkt = false
 	tod_t = 0.0
 	messer = 1
+	granaten = 1
+	rauch = 1
+	holt_aus = 0
 	haken = null
 	haken_t = 0.0
 	haken_weg = false

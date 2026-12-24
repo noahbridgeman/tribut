@@ -42,6 +42,7 @@ var _flug := {}  # Art: [Modelle]
 var _schweif: Array[GPUParticles3D] = []
 var _seil: Array[MeshInstance3D] = []
 var _klaue: Array[MeshInstance3D] = []
+var _nebel: Array[MultiMeshInstance3D] = []  # je Wolke dichte Ballen, die man nicht durchschaut
 
 
 func _init() -> void:
@@ -133,6 +134,24 @@ func _init() -> void:
 	_knall_licht.light_energy = 0.0
 	add_child(_knall_licht)
 	_baue_geschosse()
+	var nm := StandardMaterial3D.new()
+	nm.albedo_color = Color("d3d5d6")
+	nm.roughness = 1.0
+	nm.emission_enabled = true
+	nm.emission = Color("8d9194")
+	nm.emission_energy_multiplier = 0.35
+	var ballen := SphereMesh.new()
+	ballen.radius = 1.0
+	ballen.height = 2.0
+	ballen.radial_segments = 14
+	ballen.rings = 7
+	ballen.material = nm
+	for i in 4:
+		var m := MultiMeshInstance3D.new()
+		_vorrat(m, ballen, 40)
+		m.custom_aabb = AABB(Vector3(-5, -5, -5), Vector3(10, 10, 10))
+		m.visible = false
+		_nebel.append(m)
 
 
 ## Weiche Ballen aus groben Kugeln für Feuer, Rauch und Raketenschweif
@@ -202,10 +221,16 @@ func _baue_geschosse() -> void:
 	WaffenFormen.r(rakete, "sand", 0.056, 0.11, 0.22, 0.0, 0.0, 0.012)
 	for w in 4:
 		rakete.kasten("schwarz", Vector3(-0.002, 0.02, 0.2), Vector3(0.002, 0.075, 0.3), Transform3D(Basis(Vector3.FORWARD, w * TAU / 4.0), Vector3.ZERO), 0.0)
-	var netze := {Werte.BOLZEN: bolzen.netze(), Werte.RAKETE: rakete.netze()}
+	var stiel := {}
+	for q: Array in [[Werte.GRANATE, false], [Werte.RAUCH, true]]:
+		var b := Bau.new()
+		b.stoffe = bolzen.stoffe
+		WaffenFormen.stielgranate(b, q[1])
+		stiel[q[0]] = b.netze()
+	var netze := {Werte.GRANATE: stiel[Werte.GRANATE], Werte.RAUCH: stiel[Werte.RAUCH], Werte.BOLZEN: bolzen.netze(), Werte.RAKETE: rakete.netze()}
 	for art: int in Werte.FLUG:
 		_flug[art] = []
-		for i in (2 if art == Werte.RAKETE else GESCHOSSE):
+		for i in (2 if art >= Werte.RAKETE else GESCHOSSE):
 			var n: Node3D = WaffeModell.new("marder", false) if art == Werte.MESSER else Node3D.new()
 			if art != Werte.MESSER:
 				WaffeModell._haenge(netze[art], n, true)
@@ -254,6 +279,12 @@ func zeige_geschosse(liste: Array[Geschoss]) -> void:
 			m.position -= r * 0.1
 			if not g.steckt:
 				m.rotate_object_local(Vector3.RIGHT, -g.t * 19.0)
+		elif g.art == Werte.GRANATE or g.art == Werte.RAUCH:  # trudelt im Flug, liegt am Boden
+			var dreh := minf(g.t, 1.4) * 9.0
+			m.basis = Basis(Vector3.UP, atan2(-r.x, -r.z) if Vector2(r.x, r.z).length() > 0.1 else 0.0) * Basis(Vector3.RIGHT, -dreh * clampf(g.tempo.length() / 4.0, 0.0, 1.0))
+			m.position = g.ort
+			if g.art == Werte.RAUCH and g.t > 0.8 and fmod(g.t, 0.12) < 0.02:
+				pulverdampf(g.ort + Vector3(0, 0.1, 0))
 		elif g.art == Werte.RAKETE:
 			_schweif[i].position = g.ort - r * 0.35
 	for art: int in _flug:
@@ -261,6 +292,36 @@ func zeige_geschosse(liste: Array[Geschoss]) -> void:
 			_flug[art][i].visible = false
 	for i in 2:
 		_schweif[i].emitting = i < n[Werte.RAKETE]
+
+
+## Rauch als dichter Haufen aus Ballen. Form und Größe passen zu Duell.dicht.
+func zeige_wolken(liste: Array[Array]) -> void:
+	for i in _nebel.size():
+		var m := _nebel[i]
+		m.visible = i < liste.size()
+		if not m.visible:
+			continue
+		var w: Array = liste[i]
+		var r := Duell.wolken_radius(w)
+		m.position = w[0] + Vector3(0, 1, 0)
+		var n := m.multimesh.instance_count
+		for k in n:
+			var y := 1.0 - 2.0 * (k + 0.5) / n
+			var q := sqrt(1.0 - y * y)
+			var a := k * 2.39996 + float(w[1]) * 0.05
+			var puls := 1.0 + 0.07 * sin(float(w[1]) * 1.3 + k * 2.1)
+			var weit := 0.74 if k % 3 else 0.5
+			var g := r * (0.33 + 0.07 * sin(k * 5.3)) * puls
+			m.multimesh.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(g, g * 0.92, g)), Vector3(cos(a) * q, y, sin(a) * q) * r * weit))
+
+
+## 0 = klare Sicht, 1 = mitten im Rauch
+static func im_nebel(p: Vector3, liste: Array[Array]) -> float:
+	var x := 0.0
+	for w in liste:
+		var r := Duell.wolken_radius(w)
+		x = maxf(x, clampf((r * 1.04 - p.distance_to(w[0] + Vector3(0, 1, 0))) / 0.35, 0.0, 1.0))
+	return x
 
 
 ## Seil des Enterhakens von der Hand zum Haken. an = false blendet es aus.
@@ -438,6 +499,7 @@ func zerspringe(s: Spieler) -> void:
 
 func raeume_auf() -> void:
 	zeige_geschosse([] as Array[Geschoss])
+	zeige_wolken([] as Array[Array])
 	seil(0, false)
 	seil(1, false)
 	for i in LOECHER:
