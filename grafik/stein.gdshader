@@ -1,0 +1,58 @@
+shader_type spatial;
+// Mauerwerk aus Weltkoordinaten: Quader mit leicht verschiedenen Tönen und feinen Fugen. Keine Bilddateien nötig.
+// Die Fugen blenden mit der Entfernung aus, damit nichts flimmert.
+
+uniform vec3 farbe : source_color = vec3(0.85, 0.78, 0.66);
+uniform vec3 fuge : source_color = vec3(0.6, 0.52, 0.42);
+uniform vec2 stein = vec2(1.1, 0.5);
+uniform float fugenbreite = 0.012;
+uniform float wechsel = 0.07;
+uniform float rau = 0.85;
+uniform float schmutz = 0.16;
+
+varying vec3 welt;
+varying vec3 wn;
+
+float hash(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
+float rauschen(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+
+void vertex() {
+	welt = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+}
+
+void fragment() {
+	vec3 a = abs(wn);
+	bool oben = a.y > 0.7;
+	vec2 p = oben ? welt.xz : (a.x > a.z ? welt.zy : welt.xy);
+	vec2 g = oben ? stein.xx : stein;
+	float reihe = floor(p.y / g.y + 0.001);
+	p.x += mod(reihe, 2.0) * g.x * 0.5 + hash(vec2(reihe, 3.0)) * 0.13 * g.x;
+	vec2 z = vec2(floor(p.x / g.x), reihe);
+	vec2 f = (p / g - z) * g;
+	vec2 rand = min(f, g - f);
+	float d = min(rand.x, rand.y);
+	float breite = max(fwidth(p.x), fwidth(p.y));
+	float linie = 1.0 - smoothstep(fugenbreite - breite, fugenbreite + breite, d);
+	linie *= clamp(fugenbreite * 3.0 / max(breite, 1e-5), 0.0, 1.0);
+	float ton = (hash(z + 17.0) - 0.5) * 2.0 * wechsel;
+	float fleck = rauschen(p * 0.9) * 0.6 + rauschen(p * 3.7) * 0.4;
+	vec3 c = farbe * (1.0 + ton + (fleck - 0.5) * 0.09);
+	c = mix(c, fuge, linie * 0.55);
+	if (!oben) { // unten etwas dunkler, als stünde es schon lange dort
+		c *= 1.0 - schmutz * (1.0 - smoothstep(0.0, 0.9, welt.y)) * (0.7 + 0.6 * fleck);
+	}
+	ALBEDO = c * COLOR.rgb;
+	ROUGHNESS = rau;
+	SPECULAR = 0.3;
+}
