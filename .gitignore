@@ -1,0 +1,13 @@
+# Godot
+.godot/
+*.translation
+export_credentials.cfg
+
+# Fertige Programme gehören nicht ins Repository
+build/
+
+# System
+.DS_Store
+
+# Werkzeuge nur für diesen Rechner (Godot, Bun, noray)
+.tools/

@@ -1,0 +1,34 @@
+# tribut: Regeln für die Zusammenarbeit
+
+tribut ist ein 3D-Ego-Shooter für genau zwei Spieler. Er wird mit Godot 4.8 und GDScript als
+Programm zum Herunterladen für Mac und Windows gebaut. Vorläufer war ein Browserspiel in einer HTML-Datei.
+
+## Was zählt
+
+1. Gute Optik und rucklerfreies Spiel gehen vor.
+2. Installierbar ohne Entwicklerzertifikat.
+3. Ein Spieler hostet das Duell selbst, der andere tritt per Code bei.
+
+## Arbeiten mit Git
+
+- Niemand arbeitet direkt auf `main`. Jede Änderung bekommt einen eigenen Zweig und einen Pull Request.
+- Ein Pull Request behandelt ein Thema.
+- Kleine Szenen und Skripte statt großer, damit sich Änderungen nicht in die Quere kommen.
+- `.godot/` und `build/` werden nie eingecheckt. Die `.uid`- und `.import`-Dateien von Godot schon.
+
+## Regeln für den Code
+
+- Die Spiellogik kennt die Grafik nicht. Sie muss ohne Bild laufen (`--headless`), damit Tests und Bot-Duelle möglich sind.
+- Nichts im Kampf vorbereiten: Effekte, Waffen und Figuren sind vor dem Rundenstart geladen und einmal gezeichnet.
+- Was man sieht, hält Spieler und Kugeln auf. Unsichtbare Grenzen (Art `luft`) halten nur Spieler und Bolzen auf, nie Kugeln.
+- Flächen liegen nie genau aufeinander, sonst flimmern sie.
+- Alles, was über das Netz kommt, wird geprüft und begrenzt. Späte oder doppelte Nachrichten dürfen nichts kaputt machen.
+- Texte im Spiel sind deutsch und kurz. Der Name „tribut“ steht immer klein.
+
+## Kartendaten
+
+`daten/karten.json` enthält alle 12 Karten in Metern, Mitte = 0, y = Höhe.
+Ein Kasten ist `[x0, x1, y0, y1, z0, z1, art]`. Seite A liegt bei negativem x.
+
+Offen: Die Datei nennt alle Karten punktsymmetrisch. Das Forum ist aber links-rechts gespiegelt.
+Das bleibt so, bis Noah entscheidet.
