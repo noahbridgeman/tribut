@@ -16,7 +16,6 @@ func _ready() -> void:
 	main = load("res://main.tscn").instantiate()
 	add_child(main)
 	await main.bereit
-	main.schaerfe.fest = true
 	main.set_process(false)
 	main.menue.hide()
 	v.size = GROESSE
@@ -34,49 +33,25 @@ func _ready() -> void:
 			await main._lade_karte(id)
 			main.menue.hide()
 		var teile := []
-		for st in [0, 2, 3, 5]:
-			v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if st == 0 else main.schaerfe._bild.scaling_3d_mode
-			v.scaling_3d_scale = Schaerfe.STUFEN[st]
+		for z: int in Schaerfe.WAHL:
+			_groesse(z)
 			var schlimm := 0.0
 			var summe := 0.0
 			for i in 8:  # rundherum auf Augenhöhe von beiden Startseiten
-				var start: Vector3 = main.duell.spieler[i % 2].ort
-				kamera.position = start + Vector3(0, 1.6, 0)
+				kamera.position = main.duell.spieler[i % 2].ort + Vector3(0, 1.6, 0)
 				kamera.rotation = Vector3(-0.05, TAU * i / 8.0, 0)
 				var g := _miss(8)
 				schlimm = maxf(schlimm, g)
 				summe += g / 8.0
-			teile.append("%d %%: %4.1f / %4.1f" % [Schaerfe.STUFEN[st] * 100, summe, schlimm])
-		print("%-10s Grafik in ms, Mittel / schlimmste Richtung   %s" % [id, "   ".join(teile)])
-		for z: int in [1440, 1080, 720]:  # nur die 3D-Welt klein, dagegen das ganze Bild klein
-			var zeile := ""
-			for ganz in [false, true]:
-				v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if ganz else main.schaerfe._bild.scaling_3d_mode
-				v.scaling_3d_scale = 1.0 if ganz else float(z) / GROESSE.y
-				v.size = Vector2i(roundi(float(GROESSE.x) * z / GROESSE.y), z) if ganz else GROESSE
-				_miss(3)
-				var schlimm := 0.0
-				var mittel := 0.0
-				for i in 8:
-					kamera.rotation = Vector3(-0.05, TAU * i / 8.0, 0)
-					var g := _miss(6)
-					schlimm = maxf(schlimm, g)
-					mittel += g / 8.0
-				zeile += "   %s %4.1f / %4.1f" % ["ganzes Bild" if ganz else "nur 3D", mittel, schlimm]
-			print("  %-8s%s" % [Schaerfe.WAHL[z], zeile])
-		v.size = GROESSE
-		if OS.has_environment("BILD"):  # gleiche Stelle, für Vergleiche
-			for st in [0, 3]:
-				v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if st == 0 else main.schaerfe._bild.scaling_3d_mode
-				v.scaling_3d_scale = Schaerfe.STUFEN[st]
+			teile.append("%s: %4.1f / %4.1f" % [Schaerfe.WAHL[z], summe, schlimm])
+			if OS.has_environment("BILD"):  # gleiche Stelle, für Vergleiche
 				kamera.position = main.duell.spieler[0].ort + Vector3(0, 1.6, 0)
 				kamera.rotation = Vector3(-0.05, main.duell.spieler[0].yaw, 0)
 				_miss(4)
-				v.get_texture().get_image().save_png("%s/%s_%d.png" % [OS.get_environment("BILD"), id, st])
-		_regle(id)
+				v.get_texture().get_image().save_png("%s/%s_%d.png" % [OS.get_environment("BILD"), id, z])
+		print("%-10s Grafik in ms, Mittel / schlimmste Richtung   %s" % [id, "   ".join(teile)])
 		if zerlege:
-			v.scaling_3d_scale = 1.0
-			v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+			_groesse(Schaerfe.STANDARD)
 			_zerlege()
 	main.beende()
 
@@ -92,51 +67,18 @@ func _miss(n: int) -> float:
 	return werte[werte.size() / 2]
 
 
-## Lässt den Regler mit echten Messwerten laufen, einmal normal und einmal mit halber Grafikkraft wie im Stromsparmodus.
-func _regle(id: String) -> void:
-	var r := Schaerfe.new()
-	v.add_child(r)  # regelt dieses Bild
-	r.fest = true
-	var aus := []
-	for bremse: float in [1.0, 2.0]:
-		r.setze(0)
-		v.scaling_3d_scale = 1.0
-		v.msaa_3d = Viewport.MSAA_4X
-		r.ziel = 120.0 if bremse == 1.0 else 60.0
-		r.im_kampf = false
-		var wechsel := 0
-		var laengster := 0.0
-		var g := 0.0
-		for i in 14:
-			kamera.rotation.y = TAU * i / 8.0
-			g = _miss(4) * bremse
-			var alt := r.stufe
-			r.bewerte(ceilf(g / 1000.0 * 120.0) / 120.0 * 1000.0, g)
-			if r.stufe != alt:
-				wechsel += 1
-				var t := Time.get_ticks_usec()
-				RenderingServer.force_draw(false)
-				laengster = maxf(laengster, (Time.get_ticks_usec() - t) / 1000.0)
-		aus.append("%s: Ziel %.0f bei %d %%, %.1f ms, %d Wechsel, Bild danach %.1f ms" % ["normal" if bremse == 1.0 else "halbe Kraft", r.ziel, Schaerfe.STUFEN[r.stufe] * 100, g, wechsel, laengster])
-	print("  Regler  ", "   ".join(aus))
-	r.queue_free()
-	Engine.max_fps = 0
-	v.msaa_3d = Viewport.MSAA_4X
-	v.scaling_3d_scale = 1.0
+func _groesse(z: int) -> void:
+	v.size = GROESSE if z == 0 else Vector2i(roundi(float(GROESSE.x) * z / GROESSE.y), z)
+	_miss(3)
 
 
 func _zerlege() -> void:
 	kamera.position = main.duell.spieler[0].ort + Vector3(0, 1.6, 0)
 	kamera.rotation = Vector3(-0.05, TAU / 8.0, 0)
-	v.scaling_3d_mode = main.schaerfe._bild.scaling_3d_mode
-	v.scaling_3d_scale = Schaerfe.STUFEN[4]
 	var u: Environment = v.world_3d.environment
 	var sonnen: Array = main.find_children("*", "DirectionalLight3D", true, false).filter(func(x: Light3D) -> bool: return x.is_visible_in_tree() and x.shadow_enabled)
 	var zeig := func(n: String) -> void: print("  %-28s %5.2f" % [n, _miss(24)])
-	zeig.call("alles bei 59 %")
-	v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	zeig.call("einfach vergrößert")
-	v.scaling_3d_mode = main.schaerfe._bild.scaling_3d_mode
+	zeig.call("alles in Full HD")
 	v.msaa_3d = Viewport.MSAA_2X
 	zeig.call("nur MSAA 2x")
 	v.msaa_3d = Viewport.MSAA_4X
@@ -164,3 +106,4 @@ func _zerlege() -> void:
 	v.debug_draw = Viewport.DEBUG_DRAW_DISABLED
 	v.scaling_3d_scale = 0.25
 	zeig.call("alles bei 25 %")
+	v.scaling_3d_scale = 1.0

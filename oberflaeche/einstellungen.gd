@@ -21,7 +21,7 @@ var sichtfeld := 105.0
 var maus := 1.0
 var laut := 0.8
 var zeig_bilder := false
-var zeilen := -1  # Auflösung, siehe Schaerfe.WAHL
+var zeilen := Schaerfe.STANDARD  # Auflösung, siehe Schaerfe.WAHL
 var fest60 := false
 var vermittler := ""  # eigener noray-Server, leer = öffentliche Nachrichtenbretter
 
@@ -103,7 +103,7 @@ func lade() -> void:
 	zeig_bilder = bool(c.get_value("bild", "bildrate", zeig_bilder))
 	zeilen = int(c.get_value("bild", "zeilen", zeilen))
 	if not Schaerfe.WAHL.has(zeilen):
-		zeilen = -1
+		zeilen = Schaerfe.STANDARD
 	fest60 = bool(c.get_value("bild", "fest60", fest60))
 	maus = clampf(float(c.get_value("maus", "empfindlichkeit", maus)), 0.1, 3.0)
 	laut = clampf(float(c.get_value("ton", "laut", laut)), 0, 1)

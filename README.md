@@ -78,7 +78,7 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `tests/netz_spiel.sh`: ganze Partien samt Revanche, ein dritter Spieler wird abgewiesen. Mit `waffen`: Armbrust, Raketenrohr, Nahkampf, Haken. Mit `modi`: Arena-Serie mit neuer Karte in jeder Runde
 - `godot --headless --path . -s tests/test_treff.gd`: Unsinn und Angriffe von Fremden auf Liste und Verbindungsaufbau
 - `tests/netz_internet.sh`: Duell per Code und aus der Liste über die echten öffentlichen Dienste. `tests/netz_spiel.sh offen` spielt es mit allen Menüs
-- `godot --headless --path . -s tests/test_schaerfe.gd`: Regler, der die Auflösung vor der Bildrate senkt (`grafik/schaerfe.gd`)
+- `godot --headless --path . -s tests/test_schaerfe.gd`: Auflösung aus den Einstellungen (`grafik/schaerfe.gd`)
 - `godot --resolution 480x270 --path . res://tests/kosten.tscn -- [zerlege] [Karte]`: Grafikzeit in voller Bildschirmgröße. Rechnet unsichtbar, das Fenster darf klein sein. Kleine Fenster allein sagen nichts über das Vollbild
 - `HOME=<leerer Ordner> godot --resolution 1600x1000 --path . res://tests/klick.tscn`: Mausklicks treffen auch bei fester Auflösung
 - `tests/netz_abbruch.sh`: ein Spieler geht mitten im Duell

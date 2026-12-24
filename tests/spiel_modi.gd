@@ -22,9 +22,9 @@ func _ready() -> void:
 	add_child(main)
 	await main.bereit
 	print("Fenster %s, Bildschirm %.0f Hz, Art %s" % [DisplayServer.window_get_size(), DisplayServer.screen_get_refresh_rate(), get_window().mode])
-	if OS.has_environment("STUFE"):  # feste Auflösung, 0 = voll
-		main.schaerfe.setze(int(OS.get_environment("STUFE")))
-		main.schaerfe.fest = true
+	if OS.has_environment("ZEILEN"):  # Auflösung, 0 = voll
+		main.schaerfe.stelle(int(OS.get_environment("ZEILEN")), false)
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	var e: Einstellungen = main.einst
 	e.bot = "mittel"
 	e.regeln = Regeln.new()
@@ -75,7 +75,7 @@ func _ready() -> void:
 		for k in 20:
 			await get_tree().process_frame
 			gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()) / 20.0
-		print("   Grafik %.1f ms, Stufe %d, Ziel %.0f" % [gpu, main.schaerfe.stufe, main.schaerfe.ziel])
+		print("   Grafik %.1f ms, Bild %s" % [gpu, main.schaerfe.groesse()])
 		print("%-10s %-9s geladen in %4d ms, %3.0f Bilder/s, 99 %%: %.1f ms, längstes %.1f ms, über 16,7 ms: %d, Kills %s" % [id, Regeln.MODI[e.regeln.modus], lade, 1000.0 * _zeiten.size() / summe, _zeiten[int(_zeiten.size() * 0.99)], _zeiten[-1], _lang, main.duell.punkte])
 		main._menue_zeigen()
 		i += 1

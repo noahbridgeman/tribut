@@ -7,7 +7,7 @@ func _ready() -> void:
 	add_child(main)
 	await main.bereit
 	var gut := true
-	for z: int in [720, 600, 0, -1]:
+	for z: int in [720, 600, 0]:
 		main.schaerfe.stelle(z, false)
 		main.menue.einstellungen(main.menue.haupt)
 		for i in 5:

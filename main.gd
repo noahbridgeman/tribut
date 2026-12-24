@@ -274,7 +274,6 @@ func _lade_karte(id: String) -> bool:
 	if l != _lauf:
 		return false
 	_laedt = false
-	schaerfe.neu()
 	sicht.zeige_waffe(modus != MENUE)
 	_maus = Vector2.ZERO
 	_decke.hide()
@@ -648,7 +647,6 @@ func _eingabe(s: Spieler) -> void:
 
 
 func _process(dt: float) -> void:
-	schaerfe.im_kampf = modus != MENUE and not _laedt and duell.phase == Duell.KAMPF
 	if _speichern > 0.0:
 		_speichern -= dt
 		if _speichern <= 0.0:
