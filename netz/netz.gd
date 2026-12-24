@@ -32,6 +32,8 @@ const M_FASSUNG := "Ihr habt verschiedene Versionen von tribut."
 
 var vermittler := "127.0.0.1"
 var mein_name := "Spieler"
+var meine_figur := ["hoplit", "blau"]
+var seine_figur := ["hoplit", "orange"]
 var gastgeber := false
 var gegner := 0
 var wege := ["direkt", "weitergeleitet"]  # Reihenfolge der Versuche über noray
@@ -47,7 +49,7 @@ func _ready() -> void:
 	multiplayer.peer_connected.connect(_peer_da)
 	multiplayer.peer_disconnected.connect(_peer_weg)
 	multiplayer.connected_to_server.connect(func() -> void:
-		_hallo.rpc_id(1, FASSUNG, mein_name))
+		_hallo.rpc_id(1, FASSUNG, mein_name, meine_figur[0], meine_figur[1]))
 	multiplayer.server_disconnected.connect(func() -> void: _abbruch_gleich(M_ABBRUCH))
 	Noray.on_connect_nat.connect(_noray_ruft.bind("direkt"))
 	Noray.on_connect_relay.connect(_noray_ruft.bind("weitergeleitet"))
@@ -246,7 +248,7 @@ static func putze(n: String) -> String:
 
 ## Gleicher Kanal wie _phase, damit die Begrüßung immer vor der ersten Phase ankommt.
 @rpc("any_peer", "call_remote", "reliable", 3)
-func _hallo(fassung: int, name_: String) -> void:
+func _hallo(fassung: int, name_: String, gestalt := "", farbe := "") -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if gastgeber:
 		var nein := M_VOLL if gegner != 0 and gegner != id else (M_FASSUNG if fassung != FASSUNG else "")
@@ -260,13 +262,14 @@ func _hallo(fassung: int, name_: String) -> void:
 		if gegner == id:
 			return
 		gegner = id
-		_hallo.rpc_id(id, FASSUNG, mein_name)
+		_hallo.rpc_id(id, FASSUNG, mein_name, meine_figur[0], meine_figur[1])
 	elif id == 1:
 		if gegner != 0:
 			return
 		gegner = 1
 	else:
 		return
+	seine_figur = [gestalt, farbe]  # unbekannte Werte fängt Figur ab
 	verbunden.emit(putze(name_))
 
 

@@ -8,7 +8,8 @@ uniform vec2 stein = vec2(1.1, 0.5);
 uniform float fugenbreite = 0.012;
 uniform float wechsel = 0.07;
 uniform float rau = 0.85;
-uniform float schmutz = 0.16;
+uniform float schmutz = 0.2;
+uniform float regen = 0.09; // Laufspuren von Regenwasser an Wänden
 
 varying vec3 welt;
 varying vec3 wn;
@@ -48,8 +49,12 @@ void fragment() {
 	float ton = (hash(z + 17.0) - 0.5) * 2.0 * wechsel;
 	float fleck = rauschen(p * 0.9) * 0.6 + rauschen(p * 3.7) * 0.4;
 	vec3 c = farbe * (1.0 + ton + (fleck - 0.5) * 0.09);
-	c = mix(c, fuge, linie * 0.55);
+	// einzelne Steine mit abgeplatzter Ecke
+	float bruch = step(0.86, hash(z + 41.0)) * (1.0 - smoothstep(0.03, 0.09, length(rand) + 0.03 * rauschen(p * 22.0)));
+	c = mix(c, fuge, max(linie * 0.55, bruch * 0.4 * clamp(0.02 / max(breite, 1e-5), 0.0, 1.0)));
 	if (!oben) { // unten etwas dunkler, als stünde es schon lange dort
+		float spur = smoothstep(0.52, 0.86, rauschen(vec2(p.x * 2.3, welt.y * 0.22))) * (0.6 + 0.4 * rauschen(vec2(p.x * 9.0, welt.y * 0.6)));
+		c *= 1.0 - regen * spur;
 		c *= 1.0 - schmutz * (1.0 - smoothstep(0.0, 0.9, welt.y)) * (0.7 + 0.6 * fleck);
 	}
 	ALBEDO = c * COLOR.rgb;

@@ -4,7 +4,6 @@ extends Node3D
 enum { MENUE, UEBUNG, ONLINE }
 
 const MAUS := 0.0022  # Bogenmaß je Mauseinheit bei Empfindlichkeit 1
-const FARBE := [Color("3f7fd0"), Color("e07a2c")]  # Gastgeber, Gast
 const SENDETAKT := 1.0 / 60.0
 
 var einst := Einstellungen.new()
@@ -18,7 +17,10 @@ var fernsteuerung := Callable()
 
 var sicht := Sicht.new()
 var effekte := Effekte.new()
-var figuren: Array[Figur] = []
+var figuren: Array[Figur] = [null, null]  # die beiden aus _alle_figuren, die gerade spielen
+var _alle_figuren := [{}, {}]
+var _ausstellung := Node3D.new()  # die fünf Statuen der Figurenwahl
+var _figurenwahl := false
 var anzeige := Anzeige.new()
 var wahl := Wahl.new()
 var menue: Menue
@@ -49,10 +51,14 @@ func _ready() -> void:
 	add_child(Forum.new(karte))
 	add_child(effekte)
 	add_child(sicht)
-	for f: Color in FARBE:
-		var g := Figur.new(f)
-		add_child(g)
-		figuren.append(g)
+	for nr in 2:
+		for id: String in Figur.GESTALTEN:
+			var g := Figur.new(Figur.FARBEN["blau"], true, true, id)
+			g.visible = false
+			add_child(g)
+			_alle_figuren[nr][id] = g
+		_besetze(nr, "hoplit", "blau")
+	_baue_ausstellung()
 	var ebene := CanvasLayer.new()
 	add_child(ebene)
 	ebene.add_child(anzeige)
@@ -72,6 +78,54 @@ func _ready() -> void:
 
 
 signal bereit
+
+
+func _besetze(nr: int, gestalt: String, farbe: String) -> void:
+	if figuren[nr]:
+		figuren[nr].visible = false
+	figuren[nr] = _alle_figuren[nr].get(gestalt, _alle_figuren[nr]["hoplit"])
+	figuren[nr].faerbe(Figur.FARBEN.get(farbe, Figur.FARBEN["orange"]))
+
+
+## Übungsgegner und Bots bekommen eine andere Gestalt und Farbe als man selbst
+func _besetze_bot(nr: int) -> void:
+	var g: Array = Figur.GESTALTEN.keys().filter(func(x: String) -> bool: return x != einst.gestalt)
+	var f: Array = Figur.FARBEN.keys().filter(func(x: String) -> bool: return x != einst.farbe)
+	_besetze(nr, g.pick_random(), f.pick_random())
+
+
+func _baue_ausstellung() -> void:
+	var b := Bau.new()
+	b.stoff("m", Forum.stein("f0e7d8", "b9ab95", Vector2(1.7, 1.7), 0.03, 0.006, 0.55))
+	var i := 0
+	for id: String in Figur.GESTALTEN:
+		var x := (i - 2) * 1.25
+		b.dreh("m", [Vector2(0, 0), Vector2(0.5, 0), Vector2(0.5, 0.1), Vector2(0.42, 0.14), Vector2(0.42, 0.42), Vector2(0.48, 0.46), Vector2(0.48, 0.52), Vector2(0, 0.52)], 28, Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)))
+		var f := Figur.new(Color.WHITE, true, true, id, "wolf")
+		f.name = id
+		_ausstellung.add_child(f)
+		i += 1
+	b.fertig(_ausstellung)
+	_ausstellung.position = Vector3(0, 0, 2.4)
+	_ausstellung.visible = false
+	add_child(_ausstellung)
+
+
+func _zeige_ausstellung(dt: float) -> void:
+	var i := 0
+	for id: String in Figur.GESTALTEN:
+		var f: Figur = _ausstellung.get_node(id)
+		f.faerbe(Figur.FARBEN[einst.farbe])
+		var s := Spieler.new(0)
+		var vorn := einst.gestalt == id
+		s.neu(Vector3((i - 2) * 1.25, 0.52, 0), PI + (sin(_rundflug * 14.0) * 0.5 if vorn else 0.0))
+		s.anlegen = 0.0
+		f.zeige(s, dt)
+		f.kraenze(vorn)
+		i += 1
+	sicht.position = sicht.position.lerp(Vector3(0, 1.62, 8.6), minf(1.0, dt * 5.0))
+	sicht.look_at(Vector3(0, 1.05, 2.4))
+	sicht.fov = 34.0
 
 
 ## Zeichnet alles einmal hinter der Ladedecke, damit im Kampf nichts zum ersten Mal erscheint.
@@ -107,6 +161,8 @@ func _waerme_auf() -> void:
 		var o := s.auge()
 		var d := s.blick()
 		for k in 2:
+			figuren[k].visible = false
+			figuren[k] = _alle_figuren[k].values()[i % 5]
 			figuren[k].visible = true
 			var g := Spieler.new(k)
 			g.ruesten(id)
@@ -116,7 +172,8 @@ func _waerme_auf() -> void:
 		sicht.schuss()
 		var p := o + d * 2.0
 		effekte.spur(o + d, o + d * 6.0)
-		effekte.einschlag(p, -d)
+		effekte.einschlag(p, -d, true, ["stein", "holz", "metall", "weich"][i % 4])
+		effekte.pulverdampf(p)
 		effekte.blut(p, -d)
 		effekte.leuchte(i % 2, p)
 		effekte.huelse(p, sicht.basis, Vector3.ZERO)
@@ -182,6 +239,11 @@ func _verbinde_signale() -> void:
 		Netz.trennen()
 		_menue_zeigen())
 	menue.beenden.connect(beende)
+	menue.figurenwahl.connect(func(an: bool) -> void:
+		_figurenwahl = an
+		_ausstellung.visible = an
+		figuren[0].visible = not an
+		figuren[1].visible = not an)
 	menue.nochmal.connect(_revanche_wunsch)
 	menue.geaendert.connect(func() -> void:
 		_wende_an()
@@ -213,6 +275,7 @@ static func _jetzt() -> float:
 
 func _netz_vorbereiten() -> void:
 	Netz.mein_name = einst.name
+	Netz.meine_figur = [einst.gestalt, einst.farbe]
 	Netz.vermittler = einst.vermittler
 
 
@@ -230,6 +293,8 @@ func _menue_zeigen() -> void:
 	effekte.raeume_auf()
 	wahl.hide()
 	sicht.modell.visible = false
+	_besetze(0, einst.gestalt, einst.farbe)
+	_besetze_bot(1)
 	for i in 2:
 		figuren[i].visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -242,6 +307,10 @@ func _starte(m: int) -> void:
 	ich = 0 if m == UEBUNG or Netz.gastgeber else 1
 	if m == UEBUNG:
 		_gegner = "Übungsgegner"
+		_besetze_bot(1)
+	else:
+		_besetze(1 - ich, Netz.seine_figur[0], Netz.seine_figur[1])
+	_besetze(ich, einst.gestalt, einst.farbe)
 	duell = Duell.new(karte)
 	duell.fuehrt = ich == 0
 	duell.spieler[1 - ich].fern = m == ONLINE
@@ -258,9 +327,16 @@ func _starte(m: int) -> void:
 	duell.tod.connect(_tod)
 	duell.laedt.connect(func(nr: int) -> void: _ton(nr, "laden", 0.7))
 	duell.leer.connect(func(nr: int) -> void: _ton(nr, "leer", 0.7))
-	duell.landung.connect(func(nr: int, w: float) -> void: _ton(nr, "landung", clampf(w / 9.0, 0.25, 0.9)))
-	duell.schritt.connect(func(nr: int) -> void: _ton(nr, "schritt", 0.35))
-	duell.rutscht.connect(func(nr: int) -> void: _ton(nr, "rutschen", 0.6))
+	duell.landung.connect(func(nr: int, w: float) -> void:
+		_ton(nr, "landung", clampf(w / 9.0, 0.25, 0.9))
+		if w > 5.0:
+			effekte.staub(duell.spieler[nr].ort + Vector3(0, 0.08, 0)))
+	duell.schritt.connect(func(nr: int) -> void:
+		_ton(nr, "schritt", 0.35)
+		_laufstaub(duell.spieler[nr]))
+	duell.rutscht.connect(func(nr: int) -> void:
+		_ton(nr, "rutschen", 0.6)
+		effekte.staub(duell.spieler[nr].ort + Vector3(0, 0.08, 0)))
 	anzeige.spieler = duell.spieler[ich]
 	anzeige.duell = duell
 	wahl.hide()
@@ -272,6 +348,12 @@ func _starte(m: int) -> void:
 		anzeige.text("Verbunden", _gegner, 1.6)
 	if duell.fuehrt:
 		duell.beginne()
+
+
+## Beim Sprinten wirbelt etwas Staub auf
+func _laufstaub(s: Spieler) -> void:
+	if s.sprintet and s.ort.y < 0.1:
+		effekte.staub(s.ort - Vector3(s.tempo.x, 0, s.tempo.z).normalized() * 0.3 + Vector3(0, 0.06, 0))
 
 
 func _fange_maus() -> void:
@@ -425,6 +507,9 @@ func _haken_spitze(s: Spieler) -> Vector3:
 
 func _menue_bild(dt: float) -> void:
 	_rundflug += dt * 0.045
+	if _figurenwahl:
+		_zeige_ausstellung(dt)
+		return
 	var w := _rundflug + 0.6
 	sicht.position = Vector3(sin(w) * 14.5, 3.6 + sin(w * 2.0) * 0.5, 3.2 + cos(w) * 7.0)
 	sicht.look_at(Vector3(0, 1.7, -3.0))
@@ -494,6 +579,7 @@ func _zeige_gegner(g: Spieler) -> void:
 		g.schritt += g.flach() * get_process_delta_time()
 		if g.schritt > (2.5 if g.sprintet else 1.9):
 			g.schritt = 0.0
+			_laufstaub(g)
 			if g.duck < 0.5:
 				_ton(g.nr, "schritt", 0.8)
 
@@ -666,6 +752,7 @@ func _abschuss(nr: int) -> Vector3:
 		von = figuren[nr].muendung()
 	if not w["leise"]:
 		effekte.leuchte(nr, von)
+		effekte.pulverdampf(von)
 	Ton.spiele("schuss_" + str(w["id"]), 0.75 if nr == ich else (0.45 if w["leise"] else 1.0), null if nr == ich else von)
 	if w["repetiert"] or w["id"] == "dachs":  # Durchladen: Geräusch gleich mit Vorlauf, Hülse später
 		_ton(nr, "kammer" if w["repetiert"] else "pumpe", 0.5)
@@ -689,10 +776,11 @@ func _zeige_schuss(nr: int, enden: Array) -> void:
 		var ende: Vector3 = e[0]
 		effekte.spur(von, ende)
 		if e[2] == 0:
-			effekte.einschlag(ende, e[1])
+			var stoff := karte.stoff_bei(ende - e[1] * 0.02)
+			effekte.einschlag(ende, e[1], stoff != "weich", stoff)
 			if toene < 2 and ende.distance_to(sicht.position) < 14.0:
 				toene += 1
-				Ton.spiele("stein", 0.35, ende)
+				Ton.spiele({"stein": "stein", "holz": "steckt", "metall": "klonk", "weich": "schritt"}[stoff], 0.35, ende)
 		elif e[2] == 1 and nr == ich:
 			effekte.blut(ende, (von - ende).normalized())
 

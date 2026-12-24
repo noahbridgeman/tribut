@@ -104,6 +104,22 @@ func strahl(o: Vector3, d: Vector3, weit: float, mit_luft := false) -> Dictionar
 	return {"t": best, "n": n, "i": idx}
 
 
+const HOLZ := ["hutwall", "counter", "hutroof", "gable", "crate", "table", "barrel", "woodstep", "carfloor", "carwall", "pallet", "desk",
+	"brett", "pfosten", "strebe", "schindel", "stufe", "huettendach", "fass", "fass3", "kiste", "karren", "wagen", "palisade", "bett", "zugtier",
+	"planke", "tritt", "faesser", "kiel", "rumpf", "ramme", "deck", "heck", "reling", "mast", "aufbau", "balliste", "schildwand", "bruecke", "regal",
+	"baum", "tisch", "gift", "deck"]
+const METALL := ["van", "cont", "contside", "controof", "kranbein", "carroof", "dusche", "speaker", "bronze"]
+const WEICH := ["tree", "sand", "zelt", "reben", "heu", "heuwagen", "plane", "planedach", "segel", "taue", "olive", "planter", "pflanztrog", "palmstamm", "cane"]
+
+
+## Woraus besteht die Stelle? stein, holz, metall oder weich. Bestimmt Staub, Funken und Klang.
+func stoff_bei(p: Vector3) -> String:
+	for i in arten.size():
+		if arten[i] != "luft" and p.x > von[i].x and p.x < bis[i].x and p.z > von[i].z and p.z < bis[i].z and p.y > von[i].y and p.y < bis[i].y:
+			return "holz" if arten[i] in HOLZ else ("metall" if arten[i] in METALL else ("weich" if arten[i] in WEICH else "stein"))
+	return "stein"
+
+
 func ist_luft(i: int) -> bool:
 	return i >= 0 and arten[i] == "luft"
 

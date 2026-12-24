@@ -14,6 +14,12 @@ var _spur_t: Array[float] = []
 var _spur_i := 0
 var _staub: Array[GPUParticles3D] = []
 var _staub_i := 0
+var _splitter := {}  # Stoff: [Teilchen]
+var _splitter_i := {}
+var _wolke: Array[GPUParticles3D] = []  # weicher Staub, auch beim Laufen
+var _wolke_i := 0
+var _pulver: Array[GPUParticles3D] = []  # Rauch an der Mündung
+var _pulver_i := 0
 var _blut: Array[GPUParticles3D] = []
 var _blut_i := 0
 var _loch := MultiMeshInstance3D.new()
@@ -59,6 +65,21 @@ func _init() -> void:
 	for i in EINSCHLAEGE:
 		_staub.append(_teilchen(12, Color("e6d6b8"), 0.5, 2.2, 0.035, 5.0))
 		_blut.append(_teilchen(12, Color("9c1a14"), 0.45, 2.6, 0.03, 9.0))
+	for q: Array in [["holz", Color("a9794a"), 0.55, 2.6, 0.03, 8.0], ["metall", Color("ffc766"), 0.28, 5.5, 0.014, 6.0], ["weich", Color("9aa558"), 0.8, 1.6, 0.035, 3.0]]:
+		_splitter[q[0]] = []
+		_splitter_i[q[0]] = 0
+		for i in 8:
+			var e := _teilchen(12, q[1], q[2], q[3], q[4], q[5])
+			if q[0] == "metall":  # Funken leuchten
+				var fm := StandardMaterial3D.new()
+				fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				fm.albedo_color = Color(3.2, 2.0, 0.8)
+				(e.draw_pass_1 as BoxMesh).material = fm
+			_splitter[q[0]].append(e)
+	for i in 14:
+		_wolke.append(_ballen(5, [Color(0.86, 0.79, 0.68, 0.0), Color(0.86, 0.79, 0.68, 0.32), Color(0.9, 0.84, 0.74, 0)], 0.75, 0.9, 0.34, true, 0.08))
+	for i in 8:
+		_pulver.append(_ballen(4, [Color(0.8, 0.78, 0.75, 0.0), Color(0.82, 0.8, 0.77, 0.2), Color(0.85, 0.83, 0.8, 0)], 0.6, 0.7, 0.13, true, 0.02))
 	for i in 2:
 		var l := OmniLight3D.new()
 		l.light_color = Color("ffc070")
@@ -347,18 +368,39 @@ func spur(von: Vector3, bis: Vector3) -> void:
 	m.visible = true
 
 
-func einschlag(p: Vector3, n: Vector3, loch := true) -> void:
+## stoff: stein, holz, metall oder weich, siehe Karte.stoff_bei
+func einschlag(p: Vector3, n: Vector3, loch := true, stoff := "stein") -> void:
 	if n.length_squared() < 0.5:
 		return
 	n = n.normalized()
-	var e := _staub[_staub_i]
-	_staub_i = (_staub_i + 1) % EINSCHLAEGE
+	var e: GPUParticles3D
+	if stoff == "stein":
+		e = _staub[_staub_i]
+		_staub_i = (_staub_i + 1) % EINSCHLAEGE
+	else:
+		e = _splitter[stoff][_splitter_i[stoff]]
+		_splitter_i[stoff] = (_splitter_i[stoff] + 1) % 8
 	e.transform = Transform3D(_richte(n), p + n * 0.02)
 	e.restart()
+	if stoff == "stein":
+		staub(p + n * 0.1)
 	if not loch:
 		return
 	_loch.multimesh.set_instance_transform(_loch_i, Transform3D(_richte(n), p + n * 0.001))
 	_loch_i = (_loch_i + 1) % LOECHER
+
+
+## Weiche Staubwolke: Einschläge in Stein, Laufen, Landen, Rutschen
+func staub(p: Vector3) -> void:
+	_wolke[_wolke_i].position = p
+	_wolke[_wolke_i].restart()
+	_wolke_i = (_wolke_i + 1) % _wolke.size()
+
+
+func pulverdampf(p: Vector3) -> void:
+	_pulver[_pulver_i].position = p
+	_pulver[_pulver_i].restart()
+	_pulver_i = (_pulver_i + 1) % _pulver.size()
 
 
 func blut(p: Vector3, n: Vector3) -> void:

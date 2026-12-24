@@ -33,6 +33,12 @@ static func stein(farbe: String, fuge: String, groesse: Vector2, wechsel := 0.07
 	return m
 
 
+static func laub() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://grafik/laub.gdshader")
+	return m
+
+
 func _stoffe() -> void:
 	_b.stoff("travertin", stein("dfcba6", "a08a66", Vector2(1.15, 0.5)))
 	_b.stoff("marmor", stein("f0e7d8", "b9ab95", Vector2(1.7, 1.7), 0.03, 0.006, 0.55))
@@ -42,7 +48,7 @@ func _stoffe() -> void:
 	_b.stoff("rot", Bau.matt(Color("a8402c"), 0.95))
 	_b.stoff("bronze", Bau.matt(Color("8a6a3c"), 0.4, 0.7))
 	_b.stoff("ton", Bau.matt(Color("c67a50"), 0.8))
-	_b.stoff("laub", Bau.matt(Color.WHITE, 0.95))
+	_b.stoff("laub", laub())
 	_b.stoff("stamm", Bau.matt(Color("7a5b42"), 0.95))
 	_b.stoff("fern", Bau.matt(Color.WHITE, 1.0))
 
@@ -360,8 +366,8 @@ static func licht(eltern: Node3D) -> void:
 	sonne.light_energy = 1.55
 	sonne.light_angular_distance = 0.6
 	sonne.shadow_enabled = true
-	sonne.shadow_bias = 0.03
-	sonne.shadow_normal_bias = 1.2
+	sonne.shadow_bias = 0.04
+	sonne.shadow_normal_bias = 2.0
 	sonne.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sonne.directional_shadow_max_distance = 75.0
 	sonne.directional_shadow_split_1 = 0.09

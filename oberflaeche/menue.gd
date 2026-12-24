@@ -10,6 +10,7 @@ signal zum_menue
 signal nochmal
 signal geaendert
 signal beenden
+signal figurenwahl(an: bool)
 
 const TINTE := Color("3a2c22")
 const PAPIER := Color("f7efdf")
@@ -69,6 +70,8 @@ static func _thema() -> Theme:
 func _neu(titel: String, breite := 420.0) -> VBoxContainer:
 	if _seite:
 		_seite.queue_free()
+		_mitte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_schleier.show()
 	_code = null
 	_meldung = null
 	var p := PanelContainer.new()
@@ -136,8 +139,54 @@ func haupt() -> void:
 	h.add_theme_constant_override("separation", 12)
 	v.add_child(h)
 	_knopf(h, "Übung", func() -> void: ueben.emit())
+	_knopf(h, "Figur", figur)
 	_knopf(h, "Einstellungen", einstellungen.bind(haupt))
 	_knopf(v, "Beenden", func() -> void: beenden.emit())
+
+
+## Die fünf Statuen stehen dahinter in der Welt, hier liegen nur die Knöpfe am unteren Rand.
+func figur() -> void:
+	var v := _neu("", 860)
+	_mitte.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_mitte.offset_top = -250
+	_schleier.hide()
+	figurenwahl.emit(true)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	v.add_child(h)
+	var gruppe := ButtonGroup.new()
+	for id: String in Figur.GESTALTEN:
+		var b := _knopf(h, Figur.GESTALTEN[id], func() -> void:
+			einst.gestalt = id
+			geaendert.emit())
+		b.toggle_mode = true
+		b.button_group = gruppe
+		b.button_pressed = einst.gestalt == id
+		b.add_theme_stylebox_override("pressed", _kasten_stil(Color("dcc9a6"), 2))
+	var f := HBoxContainer.new()
+	f.alignment = BoxContainer.ALIGNMENT_CENTER
+	f.add_theme_constant_override("separation", 12)
+	v.add_child(f)
+	var farben := ButtonGroup.new()
+	for id: String in Figur.FARBEN:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(46, 46)
+		b.toggle_mode = true
+		b.button_group = farben
+		b.button_pressed = einst.farbe == id
+		for z in ["normal", "hover", "pressed", "hover_pressed"]:
+			var s := _kasten_stil(Figur.FARBEN[id], 4 if z in ["pressed", "hover_pressed"] else 0)
+			s.border_color = TINTE
+			s.set_corner_radius_all(23)
+			b.add_theme_stylebox_override(z, s)
+		b.pressed.connect(func() -> void:
+			Ton.spiele("klick", 0.7)
+			einst.farbe = id
+			geaendert.emit())
+		f.add_child(b)
+	_knopf(v, "Fertig", func() -> void:
+		figurenwahl.emit(false)
+		haupt(), true)
 
 
 func online(meldung := "") -> void:

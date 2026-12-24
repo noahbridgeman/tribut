@@ -13,26 +13,26 @@ func _los() -> void:
 	root.add_child(w)
 	root.size = Vector2i(1600, 900)
 	Forum.licht(w)
-	var t := Time.get_ticks_msec()
 	w.add_child(Forum.new(Karte.lade("rom")))
-	print("Forum gebaut in ms: ", Time.get_ticks_msec() - t)
 	var f := Figur.new(Color("3f7fd0"))
 	w.add_child(f)
 	var s := Spieler.new(0)
 	s.neu(Vector3(-11.2, 0, -2.6), PI * 0.9)
 	f.zeige(s, 0.016)
-	var modell := WaffeModell.new(false)
-	modell.position = Vector3(-15, 1.6, 0)
-	w.add_child(modell)
+	var e := Effekte.new()
+	w.add_child(e)
 	var c := Camera3D.new()
 	c.fov = 72.6
 	w.add_child(c)
 	var i := 0
 	for q: Array in [[Vector3(-18.4, 1.64, -2.1), Vector3(-6, 1.7, -6)], [Vector3(0, 1.64, 5), Vector3(0, 2.0, -12)], [Vector3(-2, 1.64, 12), Vector3(0, 2.0, 0)],
-			[Vector3(-11.9, 1.5, 0.0), Vector3(-11.2, 1.0, -2.6)], [Vector3(-14.55, 1.75, -0.1), Vector3(-15, 1.62, -0.1)], [Vector3(16, 11, 12), Vector3(0, 0, 0)]]:
+			[Vector3(-11.9, 1.5, 0.0), Vector3(-11.2, 1.0, -2.6)], [Vector3(-5.6, 1.6, 10.2), Vector3(-5.6, 1.3, 7.4)], [Vector3(16, 11, 12), Vector3(0, 0, 0)]]:
 		c.position = q[0]
 		c.look_at(q[1])
 		for k in 12:
+			if i == 4 and k == 4:  # Einschläge in Stein, Holz, Metall, Laub nebeneinander
+				for m in 4:
+					e.einschlag(Vector3(-7.4 + m * 1.1, 1.4, 7.375), Vector3.BACK, true, ["stein", "holz", "metall", "weich"][m])
 			await process_frame
 		root.get_texture().get_image().save_jpg(ziel + "/a%d.jpg" % i, 0.9)
 		i += 1
