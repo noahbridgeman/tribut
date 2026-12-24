@@ -11,7 +11,7 @@ func _los() -> void:
 	root.size = Vector2i(1600, 1000)
 	var w := Node3D.new()
 	root.add_child(w)
-	Forum.licht(w)
+	w.add_child(Kartenbild.fuer(Karte.lade("rom")))
 	var c := Camera3D.new()
 	c.position = Vector3(0, 51.6, 9.4)
 	c.fov = 27

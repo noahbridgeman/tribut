@@ -5,6 +5,8 @@ extends RefCounted
 
 var _st := {}
 var stoffe := {}
+## Gilt für alles, was danach gezeichnet wird
+var lage := Transform3D.IDENTITY
 
 
 func stoff(id: String, m: Material) -> void:
@@ -21,6 +23,12 @@ func _werk(id: String) -> SurfaceTool:
 
 func dreieck(id: String, a: Vector3, b: Vector3, c: Vector3, ton := Color.WHITE, weich := []) -> void:
 	var st := _werk(id)
+	if lage != Transform3D.IDENTITY:
+		a = lage * a
+		b = lage * b
+		c = lage * c
+		if weich:
+			weich = weich.map(func(v: Vector3) -> Vector3: return lage.basis * v)
 	var n := (c - a).cross(b - a).normalized()
 	var p := [a, b, c]
 	for i in 3:

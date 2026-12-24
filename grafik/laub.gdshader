@@ -3,6 +3,7 @@ render_mode cull_disabled;
 // Blätter und Baumkronen: leichter Wind, etwas Durchlicht. Der Farbton steckt in den Eckpunkten.
 
 uniform float wind = 1.0;
+uniform float kraeftig = 0.0; // 1 = Farben so satt, wie sie angegeben sind (Tuch)
 
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -12,9 +13,10 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = COLOR.rgb;
+	vec3 c = mix(COLOR.rgb, pow(COLOR.rgb, vec3(2.2)), kraeftig);
+	ALBEDO = c;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.1;
-	BACKLIGHT = COLOR.rgb * 0.28;
+	BACKLIGHT = c * 0.28;
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 }

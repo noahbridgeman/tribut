@@ -1,5 +1,6 @@
 extends SceneTree
-## Macht Bilder aus festen Blickwinkeln: Godot --path . -s tests/ansicht.gd -- <Ordner>
+## Bilder einer Karte: Godot --path . -s tests/ansicht.gd -- <Ordner> <Karte> …
+## Von beiden Starts, aus der Mitte und von oben. Meldet Zeichenaufrufe und Dreiecke.
 
 
 func _init() -> void:
@@ -9,32 +10,39 @@ func _init() -> void:
 func _los() -> void:
 	await process_frame
 	var ziel := OS.get_cmdline_user_args()[0]
-	var w := Node3D.new()
-	root.add_child(w)
 	root.size = Vector2i(1600, 900)
-	Forum.licht(w)
-	w.add_child(Forum.new(Karte.lade("rom")))
-	var f := Figur.new(Color("3f7fd0"))
-	w.add_child(f)
-	var s := Spieler.new(0)
-	s.neu(Vector3(-11.2, 0, -2.6), PI * 0.9)
-	f.zeige(s, 0.016)
-	var e := Effekte.new()
-	w.add_child(e)
-	var c := Camera3D.new()
-	c.fov = 72.6
-	w.add_child(c)
-	var i := 0
-	for q: Array in [[Vector3(-18.4, 1.64, -2.1), Vector3(-6, 1.7, -6)], [Vector3(0, 1.64, 5), Vector3(0, 2.0, -12)], [Vector3(-2, 1.64, 12), Vector3(0, 2.0, 0)],
-			[Vector3(-11.9, 1.5, 0.0), Vector3(-11.2, 1.0, -2.6)], [Vector3(-5.6, 1.6, 10.2), Vector3(-5.6, 1.3, 7.4)], [Vector3(16, 11, 12), Vector3(0, 0, 0)]]:
-		c.position = q[0]
-		c.look_at(q[1])
-		for k in 12:
-			if i == 4 and k == 4:  # Einschläge in Stein, Holz, Metall, Laub nebeneinander
-				for m in 4:
-					e.einschlag(Vector3(-7.4 + m * 1.1, 1.4, 7.375), Vector3.BACK, true, ["stein", "holz", "metall", "weich"][m])
-			await process_frame
-		root.get_texture().get_image().save_jpg(ziel + "/a%d.jpg" % i, 0.9)
-		i += 1
-	print("Aufrufe: ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " Dreiecke: ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+	for id in OS.get_cmdline_user_args().slice(1):
+		var k := Karte.lade(id)
+		var t := Time.get_ticks_msec()
+		var bild := Kartenbild.fuer(k)
+		root.add_child(bild)
+		var bau := Time.get_ticks_msec() - t
+		var f := Figur.new(Color("3f7fd0"))
+		bild.add_child(f)
+		var c := Camera3D.new()
+		c.fov = 72.6
+		bild.add_child(c)
+		var netz := Wegenetz.von(k)
+		var a: Array = k.starts[0][1]
+		var b: Array = k.starts[0][0]
+		var start := Vector3(a[0], (a[2] if a.size() > 2 else 0.0) + 1.64, a[1])
+		var start2 := Vector3(b[0], (b[2] if b.size() > 2 else 0.0) + 1.64, b[1])
+		var m1: Vector3 = netz.punkte[netz.nah(Vector3(-k.halb_x * 0.4, start.y - 1.64, k.halb_z * 0.55))] + Vector3(0, 1.64, 0)
+		var m2: Vector3 = netz.punkte[netz.nah(Vector3(-k.halb_x * 0.3, start.y - 1.64, -k.halb_z * 0.2))] + Vector3(0, 1.64, 0)
+		var s := Spieler.new(0)
+		s.neu(m1 - Vector3(0, 1.64, 0), 1.0)
+		f.zeige(s, 0.016)
+		var i := 0
+		for q: Array in [[start, Vector3(0, start.y, 0)], [start2, Vector3(0, start.y + 0.5, 3)], [m1 + Vector3(-1.5, 0, 2.2), Vector3(6, m1.y - 0.3, -4)], [m2, Vector3(-k.halb_x, m2.y + 0.3, -k.halb_z * 0.6)],
+				[Vector3(k.halb_x * 0.2, 1.64 + start.y - 1.64, k.halb_z * 0.75), Vector3(-2, start.y + 0.8, -k.halb_z)], [Vector3(k.halb_x * 0.9, 17, k.halb_z * 1.25), Vector3(0, 0, 0)]]:
+			c.position = q[0]
+			c.look_at(q[1])
+			c.make_current()
+			for n in 10:
+				await process_frame
+			root.get_texture().get_image().save_jpg("%s/%s%d.jpg" % [ziel, id, i], 0.9)
+			i += 1
+		print("%-10s Bau %d ms, Aufrufe %d, Dreiecke %d" % [id, bau, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+		bild.queue_free()
+		await process_frame
 	quit()

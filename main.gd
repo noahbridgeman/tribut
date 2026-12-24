@@ -8,6 +8,7 @@ const SENDETAKT := 1.0 / 60.0
 
 var einst := Einstellungen.new()
 var karte: Karte
+var _bild: Kartenbild
 var duell: Duell
 var modus := MENUE
 var ich := 0
@@ -57,8 +58,8 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	einst.lade()
 	karte = Karte.lade("rom")
-	Forum.licht(self)
-	add_child(Forum.new(karte))
+	_bild = Kartenbild.fuer(karte)
+	add_child(_bild)
 	add_child(effekte)
 	add_child(sicht)
 	for nr in 2:
@@ -107,7 +108,7 @@ func _besetze_bot(nr: int) -> void:
 
 func _baue_ausstellung() -> void:
 	var b := Bau.new()
-	b.stoff("m", Forum.stein("f0e7d8", "b9ab95", Vector2(1.7, 1.7), 0.03, 0.006, 0.55))
+	b.stoff("m", Kartenbild.stein("f0e7d8", "b9ab95", Vector2(1.7, 1.7), 0.03, 0.006, 0.55))
 	var i := 0
 	for id: String in Figur.GESTALTEN:
 		var x := (i - 2) * 1.25

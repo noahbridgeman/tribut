@@ -9,6 +9,7 @@ uniform float fugenbreite = 0.012;
 uniform float wechsel = 0.07;
 uniform float rau = 0.85;
 uniform float schmutz = 0.2;
+uniform int bretter = 0; // 0 = Stein, 1 = Bretter liegend (entlang x), 2 = Bretter stehend
 uniform float regen = 0.09; // Laufspuren von Regenwasser an Wänden
 
 varying vec3 welt;
@@ -36,7 +37,9 @@ void fragment() {
 	vec3 a = abs(wn);
 	bool oben = a.y > 0.7;
 	vec2 p = oben ? welt.xz : (a.x > a.z ? welt.zy : welt.xy);
-	vec2 g = oben ? stein.xx : stein;
+	vec2 g = oben && bretter == 0 ? stein.xx : stein;
+	if (bretter == 1 && !oben && a.x > a.z) p = p.xy;
+	if (bretter == 2) p = p.yx;
 	float breite = max(fwidth(p.x), fwidth(p.y)); // vor dem Versatz der Reihen messen
 	float reihe = floor(p.y / g.y + 0.001);
 	p.x += mod(reihe, 2.0) * g.x * 0.5 + hash(vec2(reihe, 3.0)) * 0.13 * g.x;
@@ -56,6 +59,10 @@ void fragment() {
 		float spur = smoothstep(0.52, 0.86, rauschen(vec2(p.x * 2.3, welt.y * 0.22))) * (0.6 + 0.4 * rauschen(vec2(p.x * 9.0, welt.y * 0.6)));
 		c *= 1.0 - regen * spur;
 		c *= 1.0 - schmutz * (1.0 - smoothstep(0.0, 0.9, welt.y)) * (0.7 + 0.6 * fleck);
+	}
+	if (bretter > 0) { // Maserung, läuft mit der Entfernung aus
+		float m = rauschen(vec2(p.x * 1.3 + hash(z) * 40.0, p.y * 46.0)) * 0.6 + rauschen(vec2(p.x * 4.0, p.y * 110.0)) * 0.4;
+		c *= 1.0 + (m - 0.5) * 0.26 * clamp(0.006 / max(breite, 1e-5), 0.0, 1.0);
 	}
 	ALBEDO = c * COLOR.rgb;
 	ROUGHNESS = rau;
