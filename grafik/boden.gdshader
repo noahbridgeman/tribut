@@ -51,10 +51,10 @@ void fragment() {
 			if (dot(r - nah, r - nah) > 1e-4) rand = min(rand, dot(0.5 * (nah + r), normalize(r - nah)));
 		}
 		float w = fwidth(p.x) + fwidth(p.y);
-		float fuge = (1.0 - smoothstep(0.022, 0.034 + w, rand)) * clamp(0.09 / max(w, 1e-5), 0.0, 1.0);
+		float fuge = (1.0 - smoothstep(0.012, 0.018 + w, rand)) * clamp(0.05 / max(w, 1e-5), 0.0, 1.0);
 		float ton = hash2(id + 7.0).x - 0.5;
 		vec3 c = platte * (1.0 + ton * 0.13 + (gross - 0.5) * 0.12 + (rauschen(welt.xz * 6.0) - 0.5) * 0.04);
-		c = mix(c, ritze * (0.8 + 0.5 * gross), fuge * 0.75);
+		c = mix(c, ritze * (0.8 + 0.5 * gross), fuge * 0.6);
 		ALBEDO = c;
 		ROUGHNESS = 0.86;
 		SPECULAR = 0.25;

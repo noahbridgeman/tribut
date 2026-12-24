@@ -1,0 +1,257 @@
+class_name Effekte
+extends Node3D
+## Alle Effekte liegen fertig in Vorräten bereit. Im Kampf wird nichts erzeugt und nichts geladen.
+
+const SPUREN := 24
+const EINSCHLAEGE := 14
+const LOECHER := 60
+const HUELSEN := 16
+const STUECKE := 70
+
+var _spur: Array[MeshInstance3D] = []
+var _spur_t: Array[float] = []
+var _spur_i := 0
+var _staub: Array[GPUParticles3D] = []
+var _staub_i := 0
+var _blut: Array[GPUParticles3D] = []
+var _blut_i := 0
+var _loch := MultiMeshInstance3D.new()
+var _loch_i := 0
+var _blitz: Array[OmniLight3D] = []
+var _blitz_t := [0.0, 0.0]
+var _huelsen := MultiMeshInstance3D.new()
+var _h := []
+var _h_i := 0
+var _stuecke := MultiMeshInstance3D.new()
+var _s := []
+var _s_t := 99.0
+var _z := RandomNumberGenerator.new()
+
+
+func _init() -> void:
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	sm.albedo_color = Color(1.0, 0.82, 0.5, 0.55)
+	sm.disable_receive_shadows = true
+	var kiste := BoxMesh.new()
+	kiste.size = Vector3(0.014, 0.014, 1)
+	kiste.material = sm
+	for i in SPUREN:
+		var m := MeshInstance3D.new()
+		m.mesh = kiste
+		m.visible = false
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		_spur.append(m)
+		_spur_t.append(0.0)
+	for i in EINSCHLAEGE:
+		_staub.append(_teilchen(12, Color("e6d6b8"), 0.5, 2.2, 0.035, 5.0))
+		_blut.append(_teilchen(12, Color("9c1a14"), 0.45, 2.6, 0.03, 9.0))
+	for i in 2:
+		var l := OmniLight3D.new()
+		l.light_color = Color("ffc070")
+		l.omni_range = 7.0
+		l.light_energy = 0.0
+		add_child(l)
+		_blitz.append(l)
+	var lm := StandardMaterial3D.new()
+	lm.albedo_color = Color("3a3028")
+	lm.roughness = 1.0
+	var scheibe := CylinderMesh.new()
+	scheibe.top_radius = 0.026
+	scheibe.bottom_radius = 0.034
+	scheibe.height = 0.006
+	scheibe.radial_segments = 7
+	scheibe.rings = 1
+	scheibe.material = lm
+	_vorrat(_loch, scheibe, LOECHER)
+	var hm := StandardMaterial3D.new()
+	hm.albedo_color = Color("d6a548")
+	hm.metallic = 0.8
+	hm.roughness = 0.3
+	var zyl := CylinderMesh.new()
+	zyl.top_radius = 0.0045
+	zyl.bottom_radius = 0.0055
+	zyl.height = 0.032
+	zyl.radial_segments = 8
+	zyl.rings = 1
+	zyl.material = hm
+	_vorrat(_huelsen, zyl, HUELSEN)
+	for i in HUELSEN:
+		_h.append({"p": Vector3.ZERO, "v": Vector3.ZERO, "t": 9.0, "d": Vector3.ONE, "w": 0.0})
+	var gm := StandardMaterial3D.new()
+	gm.albedo_color = Color("ece7dc")
+	gm.roughness = 0.7
+	var stueck := BoxMesh.new()
+	stueck.size = Vector3(0.13, 0.09, 0.1)
+	stueck.material = gm
+	_vorrat(_stuecke, stueck, STUECKE)
+	for i in STUECKE:
+		_s.append({"p": Vector3.ZERO, "v": Vector3.ZERO, "d": Vector3.UP, "w": 0.0, "g": 1.0, "ruht": true})
+
+
+func _vorrat(m: MultiMeshInstance3D, form: Mesh, n: int) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = form
+	mm.instance_count = n
+	for i in n:
+		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -5, 0)))
+	m.multimesh = mm
+	m.custom_aabb = AABB(Vector3(-30, -6, -30), Vector3(60, 30, 60))
+	add_child(m)
+
+
+func _teilchen(n: int, farbe: Color, dauer: float, tempo: float, groesse: float, fall: float) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 48.0
+	pm.initial_velocity_min = tempo * 0.3
+	pm.initial_velocity_max = tempo
+	pm.gravity = Vector3(0, -fall, 0)
+	pm.damping_min = 1.0
+	pm.damping_max = 3.0
+	pm.scale_min = 0.4
+	pm.scale_max = 1.3
+	pm.angle_min = -180.0
+	pm.angle_max = 180.0
+	pm.particle_flag_rotate_y = true
+	var kurve := Curve.new()
+	kurve.add_point(Vector2(0, 1))
+	kurve.add_point(Vector2(0.6, 0.8))
+	kurve.add_point(Vector2(1, 0))
+	var ct := CurveTexture.new()
+	ct.curve = kurve
+	pm.scale_curve = ct
+	p.process_material = pm
+	var form := BoxMesh.new()
+	form.size = Vector3.ONE * groesse
+	var m := StandardMaterial3D.new()
+	m.albedo_color = farbe
+	m.roughness = 1.0
+	form.material = m
+	p.draw_pass_1 = form
+	p.amount = n
+	p.lifetime = dauer
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.emitting = false
+	p.fixed_fps = 0
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.visibility_aabb = AABB(Vector3(-2, -2, -2), Vector3(4, 4, 4))
+	add_child(p)
+	return p
+
+
+static func _richte(n: Vector3) -> Basis:
+	var x := n.cross(Vector3.RIGHT if absf(n.x) < 0.9 else Vector3.FORWARD).normalized()
+	return Basis(x, n, x.cross(n))
+
+
+func leuchte(nr: int, wo: Vector3) -> void:
+	_blitz[nr].position = wo
+	_blitz_t[nr] = 0.05
+
+
+func spur(von: Vector3, bis: Vector3) -> void:
+	var l := von.distance_to(bis)
+	if l < 1.5:
+		return
+	var m := _spur[_spur_i]
+	_spur_t[_spur_i] = 0.06
+	_spur_i = (_spur_i + 1) % SPUREN
+	var r := (bis - von) / l
+	m.basis = Basis.looking_at(r, Vector3.UP if absf(r.y) < 0.95 else Vector3.RIGHT) * Basis.from_scale(Vector3(1, 1, l * 0.75))
+	m.position = von + r * l * 0.6
+	m.visible = true
+
+
+func einschlag(p: Vector3, n: Vector3) -> void:
+	if n.length_squared() < 0.5:
+		return
+	n = n.normalized()
+	var e := _staub[_staub_i]
+	_staub_i = (_staub_i + 1) % EINSCHLAEGE
+	e.transform = Transform3D(_richte(n), p + n * 0.02)
+	e.restart()
+	_loch.multimesh.set_instance_transform(_loch_i, Transform3D(_richte(n), p + n * 0.001))
+	_loch_i = (_loch_i + 1) % LOECHER
+
+
+func blut(p: Vector3, n: Vector3) -> void:
+	var e := _blut[_blut_i]
+	_blut_i = (_blut_i + 1) % EINSCHLAEGE
+	e.transform = Transform3D(_richte(n.normalized()), p)
+	e.restart()
+
+
+func huelse(p: Vector3, b: Basis, tempo: Vector3) -> void:
+	var h: Dictionary = _h[_h_i]
+	_h_i = (_h_i + 1) % HUELSEN
+	h["p"] = p
+	h["v"] = tempo + b * Vector3(_z.randf_range(1.2, 1.9), _z.randf_range(0.9, 1.6), _z.randf_range(-0.2, 0.4))
+	h["t"] = 0.0
+	h["d"] = Vector3(_z.randfn(), _z.randfn(), 1).normalized()
+
+
+func zerspringe(s: Spieler) -> void:
+	_s_t = 0.0
+	for i in STUECKE:
+		var q: Dictionary = _s[i]
+		var y := _z.randf() * s.hoehe()
+		var w := _z.randf() * TAU
+		var r := Vector3(cos(w), 0, sin(w))
+		q["p"] = s.ort + r * _z.randf_range(0.02, 0.22) + Vector3(0, y, 0)
+		q["v"] = r * _z.randf_range(0.4, 2.2) + Vector3(s.tempo.x * 0.4, _z.randf_range(0.2, 2.8), s.tempo.z * 0.4)
+		q["d"] = Vector3(_z.randfn(), _z.randfn(), _z.randfn()).normalized()
+		q["w"] = _z.randf_range(-9, 9)
+		q["a"] = _z.randf() * TAU
+		q["g"] = _z.randf_range(0.45, 1.5)
+		q["y"] = s.ort.y
+		q["ruht"] = false
+
+
+func raeume_auf() -> void:
+	_s_t = 99.0
+	for i in STUECKE:
+		_s[i]["ruht"] = true
+		_stuecke.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -5, 0)))
+
+
+func _process(dt: float) -> void:
+	for i in SPUREN:
+		if _spur_t[i] > 0.0:
+			_spur_t[i] -= dt
+			if _spur_t[i] <= 0.0:
+				_spur[i].visible = false
+	for i in 2:
+		_blitz_t[i] = maxf(0.0, _blitz_t[i] - dt)
+		_blitz[i].light_energy = 2.6 * _blitz_t[i] / 0.05
+	for i in HUELSEN:
+		var h: Dictionary = _h[i]
+		if h["t"] > 0.8:
+			continue
+		h["t"] += dt
+		h["v"] += Vector3(0, -9.8 * dt, 0)
+		h["p"] += h["v"] * dt
+		var g := 1.0 if h["t"] < 0.8 else 0.001
+		_huelsen.multimesh.set_instance_transform(i, Transform3D(Basis(h["d"], h["t"] * 22.0) * Basis.from_scale(Vector3.ONE * g), h["p"]))
+	if _s_t < 6.0:
+		_s_t += dt
+		for i in STUECKE:
+			var q: Dictionary = _s[i]
+			if q["ruht"]:
+				continue
+			q["v"] += Vector3(0, -11.0 * dt, 0)
+			q["p"] += q["v"] * dt
+			q["a"] += q["w"] * dt
+			if q["p"].y < q["y"] + 0.04:
+				q["p"].y = q["y"] + 0.04
+				if absf(q["v"].y) < 0.8:
+					q["ruht"] = true
+				q["v"] *= Vector3(0.55, -0.32, 0.55)
+				q["w"] *= 0.5
+			_stuecke.multimesh.set_instance_transform(i, Transform3D(Basis(q["d"], q["a"]) * Basis.from_scale(Vector3.ONE * q["g"]), q["p"]))

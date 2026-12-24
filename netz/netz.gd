@@ -39,11 +39,12 @@ var _schaden_fenster: Array[int] = []
 
 
 func _ready() -> void:
+	(multiplayer as SceneMultiplayer).server_relay = false  # Gäste erfahren nichts voneinander
 	multiplayer.peer_connected.connect(_peer_da)
 	multiplayer.peer_disconnected.connect(_peer_weg)
 	multiplayer.connected_to_server.connect(func() -> void:
 		_hallo.rpc_id(1, FASSUNG, mein_name))
-	multiplayer.server_disconnected.connect(func() -> void: _abbruch(M_ABBRUCH))
+	multiplayer.server_disconnected.connect(func() -> void: _abbruch_gleich(M_ABBRUCH))
 	Noray.on_connect_nat.connect(_noray_ruft.bind("direkt"))
 	Noray.on_connect_relay.connect(_noray_ruft.bind("weitergeleitet"))
 
@@ -115,6 +116,14 @@ func trennen() -> void:
 func _abbruch(grund: String) -> void:
 	trennen()
 	getrennt.emit(grund)
+
+
+## Aus Meldungen der Verbindung heraus nie sofort schließen: Godot arbeitet dann noch mit ihr und stürzt ab.
+func _abbruch_gleich(grund: String) -> void:
+	var lauf := _lauf
+	(func() -> void:
+		if lauf == _lauf:
+			_abbruch(grund)).call_deferred()
 
 
 func _wlan_adresse() -> String:
@@ -210,13 +219,13 @@ func _warte(fertig: Callable, grenze: float) -> void:
 
 func _peer_da(id: int) -> void:
 	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-	if enet:
+	if enet and (gastgeber or id == 1):
 		enet.get_peer(id).set_timeout(0, 3000, 8000)
 
 
 func _peer_weg(id: int) -> void:
 	if id == gegner:
-		_abbruch(M_ABBRUCH)
+		_abbruch_gleich(M_ABBRUCH)
 
 
 func _echt() -> bool:
@@ -231,7 +240,8 @@ static func putze(n: String) -> String:
 	return aus if aus else "Spieler"
 
 
-@rpc("any_peer", "call_remote", "reliable")
+## Gleicher Kanal wie _phase, damit die Begrüßung immer vor der ersten Phase ankommt.
+@rpc("any_peer", "call_remote", "reliable", 3)
 func _hallo(fassung: int, name_: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if gastgeber:
@@ -258,7 +268,7 @@ func _hallo(fassung: int, name_: String) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _abgelehnt(grund: String) -> void:
-	_abbruch(grund if grund in [M_VOLL, M_FASSUNG] else M_KEINE)
+	_abbruch_gleich(grund if grund in [M_VOLL, M_FASSUNG] else M_KEINE)
 
 
 # Senden

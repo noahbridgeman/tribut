@@ -1,0 +1,257 @@
+class_name Menue
+extends Control
+## Alle Menüs. Wenig Text, große Knöpfe.
+
+signal ueben
+signal eroeffnen
+signal beitreten(code: String)
+signal weiter
+signal zum_menue
+signal nochmal
+signal geaendert
+signal beenden
+
+const TINTE := Color("3a2c22")
+const PAPIER := Color("f7efdf")
+const ROT := Color("b2402b")
+
+var einst: Einstellungen
+var _seite: Control
+var _mitte := CenterContainer.new()
+var _schleier := ColorRect.new()
+var _code: Label
+var _meldung: Label
+
+
+func _init(e: Einstellungen) -> void:
+	einst = e
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	theme = _thema()
+	_schleier.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_schleier.color = Color(0.16, 0.11, 0.07, 0.32)
+	add_child(_schleier)
+	_mitte.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_mitte)
+
+
+static func _kasten_stil(c: Color, rand := 0) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = c
+	s.set_corner_radius_all(4)
+	s.content_margin_left = 22
+	s.content_margin_right = 22
+	s.content_margin_top = 11
+	s.content_margin_bottom = 11
+	s.set_border_width_all(rand)
+	s.border_color = ROT
+	return s
+
+
+static func _thema() -> Theme:
+	var t := Theme.new()
+	t.default_font = Anzeige.schrift(0.35)
+	t.default_font_size = 19
+	t.set_stylebox("normal", "Button", _kasten_stil(Color("ede0c8")))
+	t.set_stylebox("hover", "Button", _kasten_stil(Color("fffaf0")))
+	t.set_stylebox("pressed", "Button", _kasten_stil(Color("dcc9a6")))
+	t.set_stylebox("focus", "Button", _kasten_stil(Color(0, 0, 0, 0), 2))
+	for z in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		t.set_color(z, "Button", TINTE)
+	t.set_color("font_color", "Label", TINTE)
+	t.set_stylebox("normal", "LineEdit", _kasten_stil(Color("fffaf0")))
+	t.set_stylebox("focus", "LineEdit", _kasten_stil(Color(0, 0, 0, 0), 2))
+	t.set_color("font_color", "LineEdit", TINTE)
+	t.set_color("caret_color", "LineEdit", TINTE)
+	t.set_color("font_placeholder_color", "LineEdit", Color(TINTE, 0.45))
+	return t
+
+
+func _neu(titel: String, breite := 420.0) -> VBoxContainer:
+	if _seite:
+		_seite.queue_free()
+	_code = null
+	_meldung = null
+	var p := PanelContainer.new()
+	var s := _kasten_stil(Color(PAPIER, 0.96))
+	s.set_corner_radius_all(6)
+	s.set_content_margin_all(30)
+	p.add_theme_stylebox_override("panel", s)
+	p.custom_minimum_size.x = breite
+	_mitte.add_child(p)
+	_seite = p
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	p.add_child(v)
+	if titel:
+		_text(v, titel, 34)
+	show()
+	return v
+
+
+func _text(v: Container, t: String, g := 17, farbe := TINTE) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", g)
+	l.add_theme_color_override("font_color", farbe)
+	v.add_child(l)
+	return l
+
+
+func _knopf(v: Container, t: String, f: Callable, haupt := false) -> Button:
+	var b := Button.new()
+	b.text = t
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if haupt:
+		b.add_theme_stylebox_override("normal", _kasten_stil(ROT))
+		b.add_theme_stylebox_override("hover", _kasten_stil(Color("c8523b")))
+		b.add_theme_stylebox_override("pressed", _kasten_stil(Color("93301f")))
+		for z in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			b.add_theme_color_override(z, PAPIER)
+		b.add_theme_font_size_override("font_size", 25)
+	b.pressed.connect(func() -> void:
+		Ton.spiele("klick", 0.7)
+		f.call())
+	v.add_child(b)
+	return b
+
+
+func _feld(v: Container, wert: String, hinweis: String, laenge: int) -> LineEdit:
+	var f := LineEdit.new()
+	f.text = wert
+	f.placeholder_text = hinweis
+	f.max_length = laenge
+	f.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	f.context_menu_enabled = false
+	v.add_child(f)
+	return f
+
+
+func haupt() -> void:
+	var v := _neu("")
+	_text(v, "tribut", 70, ROT)
+	_knopf(v, "Online", online.bind(""), true)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	v.add_child(h)
+	_knopf(h, "Übung", func() -> void: ueben.emit())
+	_knopf(h, "Einstellungen", einstellungen.bind(haupt))
+	_knopf(v, "Beenden", func() -> void: beenden.emit())
+
+
+func online(meldung := "") -> void:
+	var v := _neu("Online")
+	var name_ := _feld(v, einst.name, "Dein Name", 12)
+	name_.text_changed.connect(func(t: String) -> void:
+		einst.name = Netz.putze(t)
+		geaendert.emit())
+	_knopf(v, "Duell eröffnen", func() -> void: eroeffnen.emit(), true)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	v.add_child(h)
+	var code := _feld(h, "", "Code", 15)
+	code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	code.text_submitted.connect(func(t: String) -> void: beitreten.emit(t))
+	_knopf(h, "Beitreten", func() -> void: beitreten.emit(code.text))
+	if meldung:
+		_text(v, meldung, 17, ROT)
+	_knopf(v, "Zurück", haupt)
+
+
+func warten(t: String) -> void:
+	var v := _neu("Online")
+	_code = _text(v, "", 54, ROT)
+	_code.hide()
+	_meldung = _text(v, t)
+	_knopf(v, "Abbrechen", func() -> void: zum_menue.emit())
+
+
+func zeige_code(code: String, wlan: bool) -> void:
+	if _code == null:
+		return
+	_code.text = code
+	_code.add_theme_font_size_override("font_size", 34 if wlan else 54)
+	_code.show()
+	_meldung.text = "Der Vermittler ist nicht erreichbar.\nIm selben WLAN klappt es mit dieser Adresse als Code." if wlan else "Schick deinem Gegner diesen Code."
+	var b := _knopf(_code.get_parent(), "Code kopieren", func() -> void: DisplayServer.clipboard_set(code))
+	b.get_parent().move_child(b, 3)
+
+
+func pause(online_: bool) -> void:
+	var v := _neu("Einstellungen" if online_ else "Pause", 520)
+	_regler_alle(v)
+	_knopf(v, "Weiterspielen", func() -> void: weiter.emit(), true)
+	_knopf(v, "Zum Menü", func() -> void: zum_menue.emit())
+
+
+func einstellungen(zurueck: Callable) -> void:
+	var v := _neu("Einstellungen", 520)
+	_regler_alle(v)
+	_text(v, "Vermittler für Online-Duelle", 15)
+	var f := _feld(v, einst.vermittler, "Adresse, leer = nur WLAN", 80)
+	f.text_changed.connect(func(t: String) -> void:
+		einst.vermittler = t.strip_edges()
+		geaendert.emit())
+	_knopf(v, "Zurück", zurueck)
+
+
+func _regler_alle(v: Container) -> void:
+	_regler(v, "Sichtfeld", 80, 120, 1, einst.sichtfeld, "%d°", func(x: float) -> void: einst.sichtfeld = x)
+	_regler(v, "Empfindlichkeit", 0.1, 3, 0.05, einst.maus, "%.2f", func(x: float) -> void: einst.maus = x)
+	_regler(v, "Lautstärke", 0, 100, 1, einst.laut * 100.0, "%d %%", func(x: float) -> void: einst.laut = x / 100.0)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	v.add_child(h)
+	_knopf(h, "Vollbild", func() -> void:
+		var voll := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if voll else DisplayServer.WINDOW_MODE_FULLSCREEN))
+	var b := _knopf(h, "", func() -> void: pass)
+	var zeig := func() -> void: b.text = "Bildrate: " + ("an" if einst.zeig_bilder else "aus")
+	zeig.call()
+	b.pressed.connect(func() -> void:
+		einst.zeig_bilder = not einst.zeig_bilder
+		zeig.call()
+		geaendert.emit())
+
+
+func _regler(v: Container, name_: String, von: float, bis: float, schritt: float, wert: float, form: String, f: Callable) -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	v.add_child(h)
+	var l := Label.new()
+	l.text = name_
+	l.custom_minimum_size.x = 150
+	h.add_child(l)
+	var s := HSlider.new()
+	s.min_value = von
+	s.max_value = bis
+	s.step = schritt
+	s.value = wert
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(s)
+	var z := Label.new()
+	z.text = form % wert
+	z.custom_minimum_size.x = 64
+	z.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	h.add_child(z)
+	s.value_changed.connect(func(x: float) -> void:
+		z.text = form % x
+		f.call(x)
+		geaendert.emit())
+
+
+func ende(gewonnen: bool, stand: String, s: Spieler) -> void:
+	var v := _neu("Gewonnen" if gewonnen else "Verloren", 540)
+	_text(v, stand, 52, ROT)
+	var quote := 100.0 * s.treffer / s.schuesse if s.schuesse else 0.0
+	_text(v, "Trefferquote %d %%   Kopftreffer %d   Schaden %d" % [roundi(quote), s.koepfe, roundi(s.schaden)])
+	_meldung = _text(v, "", 15)
+	_knopf(v, "Revanche", func() -> void: nochmal.emit(), true)
+	_knopf(v, "Zum Menü", func() -> void: zum_menue.emit())
+
+
+func melde(t: String) -> void:
+	if _meldung:
+		_meldung.text = t

@@ -36,13 +36,13 @@ void fragment() {
 	bool oben = a.y > 0.7;
 	vec2 p = oben ? welt.xz : (a.x > a.z ? welt.zy : welt.xy);
 	vec2 g = oben ? stein.xx : stein;
+	float breite = max(fwidth(p.x), fwidth(p.y)); // vor dem Versatz der Reihen messen
 	float reihe = floor(p.y / g.y + 0.001);
 	p.x += mod(reihe, 2.0) * g.x * 0.5 + hash(vec2(reihe, 3.0)) * 0.13 * g.x;
 	vec2 z = vec2(floor(p.x / g.x), reihe);
 	vec2 f = (p / g - z) * g;
 	vec2 rand = min(f, g - f);
 	float d = min(rand.x, rand.y);
-	float breite = max(fwidth(p.x), fwidth(p.y));
 	float linie = 1.0 - smoothstep(fugenbreite - breite, fugenbreite + breite, d);
 	linie *= clamp(fugenbreite * 3.0 / max(breite, 1e-5), 0.0, 1.0);
 	float ton = (hash(z + 17.0) - 0.5) * 2.0 * wechsel;
