@@ -17,6 +17,7 @@ var pausiert := false
 var fernsteuerung := Callable()
 
 var sicht := Sicht.new()
+var schaerfe := Schaerfe.new()
 var effekte := Effekte.new()
 var figuren: Array[Figur] = [null, null]  # die beiden aus _alle_figuren, die gerade spielen
 var _alle_figuren := [{}, {}]
@@ -72,6 +73,9 @@ func _ready() -> void:
 	add_child(_ehrung)
 	add_child(effekte)
 	add_child(sicht)
+	if DisplayServer.get_name() != "headless":
+		add_child(schaerfe)
+		get_window().size_changed.connect(schaerfe.neu)
 	for nr in 2:
 		for id: String in Figur.GESTALTEN:
 			var g := Figur.new(Figur.FARBEN["blau"], true, true, id)
@@ -268,6 +272,7 @@ func _lade_karte(id: String) -> bool:
 	if l != _lauf:
 		return false
 	_laedt = false
+	schaerfe.neu()
 	sicht.zeige_waffe(modus != MENUE)
 	_maus = Vector2.ZERO
 	_decke.hide()
@@ -640,6 +645,7 @@ func _eingabe(s: Spieler) -> void:
 
 
 func _process(dt: float) -> void:
+	schaerfe.im_kampf = modus != MENUE and not _laedt and duell.phase == Duell.KAMPF
 	if _speichern > 0.0:
 		_speichern -= dt
 		if _speichern <= 0.0:
@@ -825,7 +831,7 @@ func _anzeige(s: Spieler) -> void:
 	anzeige.uhr = "%02d:%02d" % [int(duell.uhr) / 60, int(duell.uhr) % 60] if duell.phase == Duell.KAMPF else "Runde %d" % duell.runde
 	anzeige.streuung = duell.streuung(s)
 	anzeige.sichtfeld = sicht.fov
-	anzeige.bilder = "%d Bilder/s" % Engine.get_frames_per_second() if einst.zeig_bilder else ""
+	anzeige.bilder = "%d Bilder/s · Auflösung %d %%" % [Engine.get_frames_per_second(), roundi(Schaerfe.STUFEN[schaerfe.stufe] * 100.0)] if einst.zeig_bilder else ""
 	if modus == ONLINE and einst.zeig_bilder:
 		var p := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 		if p and Netz.gegner:

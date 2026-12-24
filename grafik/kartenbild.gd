@@ -849,7 +849,7 @@ func _licht(s: Dictionary) -> void:
 	sonne.rotation = Vector3(deg_to_rad(w.call("hoch", -44.0)), deg_to_rad(w.call("seite", -38.0)), 0)
 	sonne.light_color = Color(w.call("sonne", "ffe6bd"))
 	sonne.light_energy = w.call("kraft", 1.55)
-	sonne.light_angular_distance = 0.6
+	sonne.light_angular_distance = 0.0  # weiche Ränder kommen vom Filter, die Suche nach Halbschatten kostet im Vollbild bis zu 5 ms
 	sonne.shadow_enabled = true
 	sonne.shadow_bias = 0.04
 	sonne.shadow_normal_bias = 2.0

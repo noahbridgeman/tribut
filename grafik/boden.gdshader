@@ -18,11 +18,13 @@ vec2 hash2(vec2 p) {
 	return fract((q.xx + q.yz) * q.zy);
 }
 
+// Zufallswerte aus einem kleinen Bild: ein Zugriff statt vier Berechnungen je Punkt
+global uniform sampler2D rauschbild : repeat_enable, filter_linear;
+
 float rauschen(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash2(i).x, hash2(i + vec2(1, 0)).x, f.x), mix(hash2(i + vec2(0, 1)).x, hash2(i + vec2(1, 1)).x, f.x), f.y);
+	return textureLod(rauschbild, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r;
 }
 
 void vertex() {
