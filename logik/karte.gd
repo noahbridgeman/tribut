@@ -63,13 +63,14 @@ func hoechste(x: float, y: float, z: float, h: float, r := Werte.RADIUS) -> floa
 
 
 ## Erster sichtbarer Treffer eines Schusses: { t, n (Normale), i (Index, -1 = Boden, -2 = nichts) }
-func strahl(o: Vector3, d: Vector3, weit: float) -> Dictionary:
+## mit_luft: auch unsichtbare Grenzen treffen (Haken, Bolzen, Messer)
+func strahl(o: Vector3, d: Vector3, weit: float, mit_luft := false) -> Dictionary:
 	var best := weit
 	var n := Vector3.ZERO
 	var idx := -2
 	var inv := Vector3(1.0 / _nz(d.x), 1.0 / _nz(d.y), 1.0 / _nz(d.z))
 	for i in arten.size():
-		if arten[i] == "luft":
+		if not mit_luft and arten[i] == "luft":
 			continue
 		var t1 := (von[i] - o) * inv
 		var t2 := (bis[i] - o) * inv
@@ -101,6 +102,10 @@ func strahl(o: Vector3, d: Vector3, weit: float) -> Dictionary:
 			n = Vector3.UP
 			idx = -1
 	return {"t": best, "n": n, "i": idx}
+
+
+func ist_luft(i: int) -> bool:
+	return i >= 0 and arten[i] == "luft"
 
 
 func frei(a: Vector3, b: Vector3) -> bool:

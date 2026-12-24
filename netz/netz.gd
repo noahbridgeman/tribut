@@ -7,17 +7,21 @@ signal code_da(code: String, nur_wlan: bool)
 signal verbunden(name: String)
 signal getrennt(grund: String)
 signal stand_da(werte: PackedFloat64Array)
-signal schuss_da(ende: Vector3, normale: Vector3, art: int)
+## enden: je Kugel [Ort, Normale, Art]. Leer = Hieb mit der Nahkampfwaffe
+signal schuss_da(enden: Array)
+signal wurf_da(kennung: int, art: int, ort: Vector3, tempo: Vector3)
+signal ende_da(kennung: int, was: int, ort: Vector3, normale: Vector3)
+signal wahl_da(runde: int, reihe: int)
 signal schaden_da(runde: int, schaden: float, kopf: bool)
 signal tod_da(runde: int)
 signal phase_da(p: Dictionary)
 signal revanche_da
 
-const FASSUNG := 1
+const FASSUNG := 2
 const WLAN_PORT := 27555
 const NORAY_PORT := 8890
-const WERTE := 14
-const MAX_SCHADEN := 29.0
+const WERTE := 17
+const MAX_KUGELN := 11
 
 const M_KEINE := "Gerade keine Verbindung. Versuch es gleich noch einmal."
 const M_NIEMAND := "Unter diesem Code wartet niemand."
@@ -278,9 +282,33 @@ func sende_stand(w: PackedFloat64Array) -> void:
 		_stand.rpc_id(gegner, w)
 
 
-func sende_schuss(ende: Vector3, normale: Vector3, art: int) -> void:
+func sende_schuss(enden: Array) -> void:
+	if not aktiv():
+		return
+	var orte := PackedVector3Array()
+	var normalen := PackedVector3Array()
+	var arten := PackedByteArray()
+	for e: Array in enden:
+		orte.append(e[0])
+		normalen.append(e[1])
+		arten.append(e[2])
+	_schuss.rpc_id(gegner, orte, normalen, arten)
+
+
+func sende_wurf(g: Geschoss) -> void:
 	if aktiv():
-		_schuss.rpc_id(gegner, ende, normale, art)
+		_wurf.rpc_id(gegner, g.kennung, g.art, g.ort, g.tempo)
+
+
+func sende_ende(g: Geschoss, was: int, normale: Vector3) -> void:
+	if aktiv():
+		_ende.rpc_id(gegner, g.kennung, was, g.ort, normale)
+
+
+## Der Gast bittet den Gastgeber um seine tribut-Wahl
+func sende_wahl(runde: int, reihe: int) -> void:
+	if aktiv():
+		_wahl.rpc_id(gegner, runde, reihe)
 
 
 func sende_schaden(runde: int, sch: float, kopf: bool) -> void:
@@ -316,14 +344,42 @@ func _stand(w: PackedFloat64Array) -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable", 2)
-func _schuss(ende: Vector3, normale: Vector3, art: int) -> void:
-	if _echt() and ende.is_finite() and normale.is_finite() and ende.length() < 200.0 and art in [0, 1, 2]:
-		schuss_da.emit(ende, normale.limit_length(1.0), art)
+func _schuss(orte: PackedVector3Array, normalen: PackedVector3Array, arten: PackedByteArray) -> void:
+	if not _echt() or orte.size() > MAX_KUGELN or orte.size() != normalen.size() or orte.size() != arten.size():
+		return
+	var enden := []
+	for i in orte.size():
+		if not _ort_gut(orte[i]) or not normalen[i].is_finite() or arten[i] > 2:
+			return
+		enden.append([orte[i], normalen[i].limit_length(1.0), int(arten[i])])
+	schuss_da.emit(enden)
+
+
+static func _ort_gut(p: Vector3) -> bool:
+	return p.is_finite() and p.length() < 200.0
+
+
+@rpc("any_peer", "call_remote", "reliable", 3)
+func _wurf(kennung: int, art: int, ort: Vector3, tempo: Vector3) -> void:
+	if _echt() and Werte.FLUG.has(art) and _ort_gut(ort) and tempo.is_finite():
+		wurf_da.emit(kennung, art, ort, tempo)
+
+
+@rpc("any_peer", "call_remote", "reliable", 3)
+func _ende(kennung: int, was: int, ort: Vector3, normale: Vector3) -> void:
+	if _echt() and was >= 0 and was <= Geschoss.WEG and _ort_gut(ort) and normale.is_finite():
+		ende_da.emit(kennung, was, ort, normale.normalized() if normale.length() > 0.01 else Vector3.UP)
+
+
+@rpc("any_peer", "call_remote", "reliable", 3)
+func _wahl(runde: int, reihe: int) -> void:
+	if _echt() and gastgeber and reihe >= 0 and reihe < 3:
+		wahl_da.emit(runde, reihe)
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)
 func _schaden(runde: int, sch: float, kopf: bool) -> void:
-	if not _echt() or not is_finite(sch) or sch <= 0.0 or sch > MAX_SCHADEN:
+	if not _echt() or not is_finite(sch) or sch <= 0.0 or sch > 210.0:
 		return
 	# Mehr Treffer pro Sekunde, als die Waffe schießen kann, zählen nicht
 	var jetzt := Time.get_ticks_msec()
@@ -345,12 +401,17 @@ func _tod(runde: int) -> void:
 func _phase(p: Dictionary) -> void:
 	if not _echt() or gastgeber:
 		return
-	for k: String in ["phase", "runde", "seite", "p0", "p1", "k0", "k1", "sieger", "ziel"]:
+	for k: String in ["phase", "runde", "seite", "p0", "p1", "k0", "k1", "sieger", "ziel", "s0", "s1", "auswahl", "waehler", "opfer", "reihe"]:
 		if not p.get(k) is int:
 			return
 	if not p.get("uhr") is float or not is_finite(p["uhr"]):
 		return
-	if p["phase"] < 0 or p["phase"] > 4 or not p["seite"] in [0, 1] or not p["p0"] in [0, 1, 2] or not p["p1"] in [0, 1, 2]:
+	if p["phase"] < 0 or p["phase"] > 6 or not p["seite"] in [0, 1] or not p["p0"] in [0, 1, 2] or not p["p1"] in [0, 1, 2]:
+		return
+	for k: String in ["waehler", "opfer"]:
+		if p[k] < -1 or p[k] > 1:
+			return
+	if p["reihe"] < -1 or p["reihe"] > 2 or p["s0"] < 0 or p["s0"] > 215 or p["s1"] < 0 or p["s1"] > 215 or p["auswahl"] < 0 or p["auswahl"] > 728:
 		return
 	phase_da.emit(p)
 

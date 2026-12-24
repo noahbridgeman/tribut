@@ -29,6 +29,7 @@ func nah(a: float, b: float, tol: float) -> bool:
 func kampf(k: Karte) -> Duell:
 	var d := Duell.new(k)
 	d.zufall.seed = 7
+	d.gemischt = false
 	d.beginne()
 	d.phase = Duell.KAMPF
 	d.spieler[1].fern = true
@@ -166,8 +167,9 @@ func _runde(k: Karte) -> void:
 	pruefe(d.phase == Duell.KAMPF, "Kampf beginnt nach 2,6 s")
 	d.verletze(d.spieler[1], 500)
 	d.zaehle_tod(1)
-	pruefe(d.punkte == [1, 0] and d.phase == Duell.PAUSE, "ein Kill zählt genau einmal")
-	laufe(d, 3.4)
+	pruefe(d.punkte == [1, 0] and d.phase == Duell.WAHL, "ein Kill zählt genau einmal")
+	d.waehle(1, 1)
+	laufe(d, 1.75)
 	pruefe(d.runde == 2 and d.phase == Duell.COUNTDOWN, "nächste Runde startet")
 	laufe(d, 2.7)
 	d.verletze(d.spieler[1], 500)

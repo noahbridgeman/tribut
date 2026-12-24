@@ -1,0 +1,15 @@
+class_name Geschoss
+extends RefCounted
+## Fliegendes Messer, Bolzen oder Rakete. Messer und Bolzen bleiben stecken und lassen sich aufheben.
+
+enum { STECKT, FLEISCH, KNALL, WEG }
+
+var kennung := 0
+var nr := 0  # wer es abgeschossen hat
+var art := Werte.BOLZEN
+var ort := Vector3.ZERO
+var tempo := Vector3.ZERO
+var t := 0.0
+var steckt := false
+## true: gehört dem anderen Rechner
+var fern := false

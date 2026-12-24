@@ -1,0 +1,399 @@
+extends SceneTree
+## Prüft Stufen, tribut-Wahl, alle Waffen, Geschosse und Haken ohne Bild:
+##   Godot --headless --path . -s tests/test_kern.gd
+
+const DT := 1.0 / 120.0
+
+var fehler := 0
+var gezaehlt := 0  # bricht ein Skript ab, fehlen Prüfungen
+var k: Karte
+
+
+func _init() -> void:
+	k = Karte.lade("rom")
+	_wahl()
+	_stufen()
+	for id: String in Werte.WAFFEN:
+		_kill(id)
+	_besonderes()
+	_geschosse()
+	_haken()
+	_raten()
+	_zufallsduelle()
+	pruefe(gezaehlt >= 70, "alle Teile gelaufen (%d Prüfungen)" % gezaehlt)
+	print("FEHLER: %d" % fehler if fehler else "OK: alle Prüfungen bestanden")
+	quit(1 if fehler else 0)
+
+
+func pruefe(gut: bool, was: String) -> void:
+	gezaehlt += 1
+	if not gut:
+		fehler += 1
+	print(("ok    " if gut else "FALSCH ") + was)
+
+
+func kampf(id := "wolf", abstand := 6.0) -> Duell:
+	var d := Duell.new(k)
+	d.zufall.seed = 11
+	d.beginne()
+	d.phase = Duell.KAMPF
+	d.spieler[0].neu(Vector3(-11, 0, -4), PI)
+	d.spieler[1].neu(Vector3(-11, 0, -4 + abstand), 0.0)
+	d.spieler[0].ruesten(id)
+	return d
+
+
+func laufe(d: Duell, zeit: float, dt := DT) -> void:
+	for i in roundi(zeit / dt):
+		d.tick(dt)
+
+
+func _wahl() -> void:
+	var d := Duell.new(k)
+	d.ziel = 25
+	d.beginne()
+	pruefe(d.spieler[0].stufen == [0, 0, 0] and d.spieler[0].leben == 100.0, "Start auf Stufe 0")
+	laufe(d, 2.7)
+	d.verletze(d.spieler[1], 500)
+	pruefe(d.phase == Duell.WAHL and d.waehler == 1 and d.opfer == 0, "nach dem Kill wählt der Getötete, es trifft den Killer")
+	pruefe(not d.waehle(0, 1) and d.phase == Duell.WAHL, "der Killer darf nicht wählen")
+	pruefe(not d.waehle(1, 7), "unbekannte Reihe wird abgelehnt")
+	pruefe(d.waehle(1, 1) and d.spieler[0].stufen == [0, 1, 0] and d.phase == Duell.ENTHUELLT, "Leben gewählt")
+	pruefe(not d.waehle(1, 1), "zweite Wahl wird abgelehnt")
+	laufe(d, 1.8)
+	pruefe(d.phase == Duell.COUNTDOWN and d.runde == 2 and d.spieler[0].leben == 88.0 and d.spieler[1].leben == 100.0, "nächste Runde mit 88 HP")
+	laufe(d, 2.7)
+	d.verletze(d.spieler[1], 500)
+	laufe(d, 12.1)
+	pruefe(d.phase == Duell.ENTHUELLT and d.spieler[0].stufen.reduce(func(a: int, b: int) -> int: return a + b) == 2, "nach 12 s wählt der Zufall")
+	d.spieler[0].stufen = [5, 5, 4]
+	d.naechste_runde()
+	laufe(d, 2.7)
+	d.verletze(d.spieler[1], 500)
+	pruefe(not d.waehlbar(0) and d.waehlbar(2) and not d.waehle(1, 0), "Tiefpunkt ist gesperrt")
+	d.waehle(1, 2)
+	laufe(d, 1.8 + 2.7)
+	pruefe(d.spieler[0].waffe["nahkampf"], "Stufe 5 ist eine Nahkampfwaffe")
+	d.verletze(d.spieler[1], 500)
+	pruefe(d.phase == Duell.PAUSE and d.waehler == -1, "ganz unten entfällt die Wahl")
+	var gast := Duell.new(k)
+	gast.fuehrt = false
+	gast._setze(Duell.WAHL, 1.0)
+	laufe(gast, 2.0)
+	pruefe(gast.phase == Duell.WAHL and gast.uhr == 0.0, "der Gast entscheidet nichts selbst")
+
+
+func _stufen() -> void:
+	var erwartet := [[5.4, 8.1], [5.02, 7.53], [4.64, 6.97], [4.21, 6.32], [3.78, 5.67], [3.24, 3.24]]
+	for st in 6:
+		var d := kampf()
+		var s := d.spieler[0]
+		d.spieler[1].ort = Vector3(12, 0, 4)
+		s.stufen[0] = st
+		s.lauf = Vector2(0, 1)
+		laufe(d, 0.7)
+		var geht := s.flach()
+		s.neu(Vector3(-11, 0, -4), PI)
+		s.will_sprint = true
+		laufe(d, 0.7)
+		var rennt := s.flach()
+		s.will_ducken = true
+		d.tick(DT)
+		var rutscht := s.rutscht > 0.0
+		s.will_ducken = false
+		s.will_sprint = false
+		s.lauf = Vector2.ZERO
+		laufe(d, 0.8)
+		s.will_springen = true
+		laufe(d, 0.1)
+		var springt := s.ort.y > 0.2
+		pruefe(absf(geht - erwartet[st][0]) < 0.06 and absf(rennt - erwartet[st][1]) < 0.08 and rutscht == (st < 3) and springt == (st < 4) and s.kann_haken() == [2, 1, 0, 0, 0, 0][st],
+			"Tempo-Stufe %d: %.2f / %.2f m/s, Rutschen %s, Springen %s, Haken %d" % [st, geht, rennt, rutscht, springt, s.kann_haken()])
+		s.stufen[1] = st
+		s.neu(Vector3(-11, 0, -4), 0.0)
+		pruefe(s.leben == [100.0, 88.0, 75.0, 62.0, 49.0, 36.0][st], "Leben-Stufe %d: %d HP" % [st, s.leben])
+	var d := kampf()
+	var s := d.spieler[0]
+	s.stufen = [4, 3, 0]
+	s.neu(Vector3(-11, 0, -4), 0.0)
+	s.leben = 10.0
+	s.treffer_t = 0.0
+	laufe(d, 2.4)
+	pruefe(s.leben == 10.0, "Leben füllt sich erst nach 2,5 s")
+	laufe(d, 6.0)
+	pruefe(s.leben == 62.0, "und nur bis zum eigenen Maximum")
+	s.munition = 3
+	s.will_laden = true
+	d.tick(DT)
+	pruefe(absf(s.laden_dauer - 2.0 / 0.7) < 0.001, "Nachladen dauert auf Tempo-Stufe 4 länger (%.2f s)" % s.laden_dauer)
+
+
+## Treffer und Zeit bis zum Kill bei 100 HP auf 6 m, im Nahkampf 1,5 m
+func _kill(id: String) -> void:
+	var soll := {"wolf": [6, 0.42], "luchs": [5, 0.45], "wiesel": [7, 0.45], "falke": [3, 0.56], "gams": [2, 1.16], "hirsch": [2, 1.0], "keiler": [1, 0.16],
+		"dachs": [1, 0.0], "baer": [1, 0.0], "adler": [3, 0.73], "uhu": [1, 0.12], "marder": [2, 0.57], "karpfen": [2, 0.77]}
+	var w := Werte.waffe(id)
+	var d := kampf(id, 1.5 if w["nahkampf"] else 6.0)
+	var s := d.spieler[0]
+	var f := d.spieler[1]
+	s.will_zielen = true
+	s.pitch = atan2(0.95 - 1.64, 6.0) if not w["nahkampf"] else 0.0
+	laufe(d, 0.6)
+	var n := [0]
+	d.treffer.connect(func(_v: int, _a: int, _s: float, _k: bool) -> void: n[0] += 1)
+	var t := 0.0
+	var tipp := 0
+	while f.lebt and t < 6.0:
+		s.rueck = Vector2.ZERO
+		tipp += 1
+		s.will_feuern = w["auto"] or tipp % 2 == 1
+		d.tick(DT)
+		t += DT
+	pruefe(n[0] == soll[id][0] and absf(t - soll[id][1]) < 0.06 and d.punkte == [1, 0], "%s: Kill mit %d Treffern in %.2f s" % [w["name"], n[0], t])
+
+
+func _besonderes() -> void:
+	# Halbautomatik: Halten schießt einmal
+	for id: String in ["falke", "adler", "gams", "baer"]:
+		var d := kampf(id)
+		d.spieler[1].ort = Vector3(12, 0, 4)
+		d.spieler[0].will_feuern = true
+		laufe(d, 1.5)
+		pruefe(d.spieler[0].schuesse == 1, "%s schießt beim Halten nur einmal" % id)
+	# Luchs: ein Tipp sind drei Schüsse
+	var d := kampf("luchs")
+	d.spieler[1].ort = Vector3(12, 0, 4)
+	d.spieler[0].will_feuern = true
+	d.tick(DT)
+	d.spieler[0].will_feuern = false
+	laufe(d, 1.0)
+	pruefe(d.spieler[0].schuesse == 3, "Luchs: ein Tipp sind drei Schüsse")
+	# Schuss aus dem Sprint wird gemerkt
+	d = kampf("gams")
+	var s := d.spieler[0]
+	d.spieler[1].ort = Vector3(12, 0, 4)
+	s.lauf = Vector2(0, 1)
+	s.will_sprint = true
+	laufe(d, 0.5)
+	s.will_sprint = false
+	s.will_feuern = true
+	d.tick(DT)
+	s.will_feuern = false
+	pruefe(s.schuesse == 0, "aus dem Sprint schießt die Waffe nicht sofort")
+	laufe(d, 0.3)
+	pruefe(s.schuesse == 1, "der gemerkte Schuss kommt, wenn sie oben ist")
+	# Abfall über die Entfernung
+	d = kampf()
+	pruefe(d._abfall(Werte.waffe("wolf"), 24.0) == 1.0 and absf(d._abfall(Werte.waffe("wolf"), 60.0) - 0.72) < 1e-6 and absf(d._abfall(Werte.waffe("dachs"), 16.5) - 0.65) < 1e-6, "Schaden fällt mit der Entfernung")
+	# genau: angelegt keine zusätzliche Streuung im Laufen
+	s.anlegen = 1.0
+	s.tempo = Vector3(5, 0, 0)
+	pruefe(d.streuung(s) == 0.0004, "Gams ist angelegt punktgenau")
+	# Nahkampf trifft nur nach vorn
+	d = kampf("marder", 1.5)
+	d.spieler[0].yaw = 0.0
+	d.spieler[0].will_feuern = true
+	laufe(d, 0.4)
+	pruefe(d.spieler[0].treffer == 0, "Dolch trifft nicht nach hinten")
+	d.spieler[0].will_feuern = false
+	d.spieler[1].ort = Vector3(12, 0, 4)
+	d.spieler[0].yaw = PI
+	d.spieler[0].lauf = Vector2(0, 1)
+	laufe(d, 0.6)
+	pruefe(absf(d.spieler[0].flach() - 5.4 * 1.08) < 0.05, "mit Nahkampfwaffe 8 % schneller")
+
+
+func _geschosse() -> void:
+	# Bolzen steckt, lässt sich aufheben, ohne Vorrat kein Nachladen
+	var d := kampf("uhu")
+	var s := d.spieler[0]
+	d.spieler[1].ort = Vector3(12, 0, 4)
+	s.pitch = -0.6
+	s.vorrat = 0
+	s.will_feuern = true
+	d.tick(DT)
+	s.will_feuern = false
+	laufe(d, 1.0)
+	pruefe(d.geschosse.size() == 1 and d.geschosse[0].steckt and s.munition == 0 and s.laden <= 0.0, "Bolzen steckt, ohne Vorrat kein Nachladen")
+	s.ort = Vector3(d.geschosse[0].ort.x, 0, d.geschosse[0].ort.z)
+	laufe(d, 0.3)
+	pruefe(d.geschosse.is_empty() and s.laden > 0.0, "aufgehoben und nachgeladen")
+	laufe(d, 2.7)
+	pruefe(s.munition == 1 and s.vorrat == 0, "Bolzen eingelegt")
+	# Wurfmesser
+	d = kampf("marder", 8.0)
+	s = d.spieler[0]
+	s.pitch = -0.05
+	s.will_werfen = true
+	laufe(d, 0.5)
+	pruefe(not d.spieler[1].lebt and s.messer == 0, "Wurfmesser tötet auf 8 m")
+	# Kopftreffer mit dem Bolzen
+	d = kampf("uhu", 8.0)
+	s = d.spieler[0]
+	s.will_zielen = true
+	laufe(d, 0.4)
+	var kopf := [false, 0.0]
+	d.treffer.connect(func(_v: int, _a: int, sch: float, ko: bool) -> void:
+		kopf[0] = ko
+		kopf[1] = sch)
+	s.pitch = 0.01
+	s.will_feuern = true
+	laufe(d, 0.4)
+	pruefe(kopf[0] and kopf[1] == 160.0, "Bolzen in den Kopf: 160")
+	# Rakete: Selbstschaden nie tödlich, Raketensprung
+	d = kampf("keiler")
+	s = d.spieler[0]
+	d.spieler[1].ort = Vector3(12, 0, 4)
+	s.leben = 5.0
+	s.pitch = -1.5
+	s.will_feuern = true
+	var hoch := 0.0
+	for i in 120:
+		d.tick(DT)
+		hoch = maxf(hoch, s.ort.y)
+	pruefe(s.lebt and s.leben >= 1.0 and s.leben < 5.0 and hoch > 1.0, "Raketensprung %.2f m hoch, bleibt bei %.0f HP" % [hoch, s.leben])
+	# Rakete neben den Gegner: Explosion
+	d = kampf("keiler", 7.0)
+	s = d.spieler[0]
+	s.pitch = atan2(-1.6, 5.8)
+	s.will_feuern = true
+	laufe(d, 0.5)
+	pruefe(d.spieler[1].leben < 60.0 and d.spieler[1].leben > 0.0, "Explosion daneben trifft (%.0f HP)" % d.spieler[1].leben)
+	# fremdes Geschoss macht hier keinen Schaden
+	d = kampf("uhu", 6.0)
+	d.spieler[0].fern = true
+	d.fremdes_geschoss(5, Werte.BOLZEN, Vector3(-11, 1.2, -3), Vector3(0, 0, 50))
+	laufe(d, 0.4)
+	pruefe(d.spieler[1].leben == 100.0 and d.geschosse.size() == 1, "fremdes Geschoss schadet hier nicht")
+	d.fremdes_ende(5, Geschoss.FLEISCH, Vector3.ZERO, Vector3.UP)
+	pruefe(d.geschosse.is_empty(), "sein Ende meldet der Schütze")
+
+
+func _haken() -> void:
+	var d := kampf()
+	var s := d.spieler[0]
+	d.spieler[1].ort = Vector3(12, 0, 4)
+	# zur Außenmauer im Westen
+	s.neu(Vector3(-11, 0, 0), PI / 2)
+	s.will_haken = true
+	d.tick(DT)
+	s.will_haken = false
+	pruefe(s.haken != null and s.haken.lage == Spieler.Haken.FLIEGT and s.haken_t > 5.9, "Haken fliegt")
+	var schnell := 0.0
+	var hin := s.haken.ziel
+	for i in 90:
+		d.tick(DT)
+		schnell = maxf(schnell, s.tempo.length())
+	pruefe(schnell > 15.0 and Vector2(s.ort.x - hin.x, s.ort.z - hin.z).length() < 2.0 and s.haken == null, "Haken zieht mit %.1f m/s zum Ziel %s, steht bei %s" % [schnell, hin, s.ort])
+	s.will_haken = true
+	d.tick(DT)
+	pruefe(s.haken == null, "Abklingzeit sperrt den nächsten Haken")
+	s.will_haken = false
+	# in den Himmel: Fehlwurf
+	s.neu(Vector3(-11, 0, 0), PI / 2)
+	s.pitch = 1.3
+	d.tick(DT)
+	s.will_haken = true
+	d.tick(DT)
+	s.will_haken = false
+	pruefe(s.haken and s.haken.lage == Spieler.Haken.DANEBEN and s.haken_t < 0.81, "Fehlwurf kostet 0,8 s")
+	# Kante: hinauf auf eine Mauer unter 1,25 m über dem Treffpunkt
+	var oben := 0.0
+	for i in k.fest:
+		var h := k.bis[i].y
+		if k.arten[i] == "luft" or h < 1.4 or h > 2.4 or k.von[i].y > 0.1 or k.bis[i].z - k.von[i].z < 1.0:
+			continue
+		var z := (k.von[i].z + k.bis[i].z) * 0.5
+		var x := k.von[i].x - 5.0
+		if k.hoechste(x, 0.01, z, 1.8) >= 0.0 or not k.frei(Vector3(x, 1.64, z), Vector3(k.von[i].x - 0.05, h - 0.3, z)):
+			continue
+		s.neu(Vector3(x, 0, z), -PI / 2)
+		s.pitch = atan2(h - 0.3 - 1.64, 5.0)
+		s.will_haken = true
+		laufe(d, 0.05)
+		s.will_haken = false
+		laufe(d, 1.2)
+		oben = s.ort.y - h
+		if absf(oben) < 0.02:
+			pruefe(true, "Haken zieht auf die Mauer (%.2f m)" % h)
+			break
+	pruefe(absf(oben) < 0.02, "steht oben auf der Kante")
+	# zum Gegner
+	d = kampf("wolf", 9.0)
+	s = d.spieler[0]
+	s.pitch = -0.05
+	s.will_haken = true
+	laufe(d, 0.9)
+	var weit := s.ort.distance_to(d.spieler[1].ort)
+	pruefe(weit < 1.8, "Haken zieht zum Gegner (%.1f m)" % weit)
+	# Stufe 1: einmal pro Runde. Stufe 2: gar nicht
+	s.stufen[0] = 1
+	s.neu(Vector3(-11, 0, 0), PI / 2)
+	s.will_haken = false
+	d.tick(DT)
+	s.will_haken = true
+	d.tick(DT)
+	pruefe(s.haken_weg, "Stufe 1: ein Haken pro Runde")
+	s.stufen[0] = 2
+	s.neu(Vector3(-11, 0, 0), PI / 2)
+	s.will_haken = false
+	d.tick(DT)
+	s.will_haken = true
+	d.tick(DT)
+	pruefe(s.haken == null, "Stufe 2: kein Haken")
+
+
+func _raten() -> void:
+	for id: String in ["luchs", "wiesel", "marder"]:
+		var n: Array[int] = []
+		for hz: float in [30.0, 60.0, 144.0, 240.0]:
+			var d := kampf(id)
+			d.spieler[1].ort = Vector3(12, 0, 4)
+			d.spieler[0].will_feuern = true
+			laufe(d, 1.2, 1.0 / hz)
+			n.append(d.spieler[0].schuesse)
+		pruefe(n.max() - n.min() <= 1, "%s: gleiche Rate bei 30 bis 240 Hz %s" % [id, n])
+
+
+## Ganze Duelle mit zufälligen Eingaben: Nichts darf hängen bleiben oder die Karte verlassen
+func _zufallsduelle() -> void:
+	var gut := true
+	var waffen := {}
+	var kills := 0
+	for n in 6:
+		seed(n)
+		var d := Duell.new(k)
+		d.zufall.seed = n
+		d.ziel = 12
+		d.beginne()
+		var letzte := 0.0
+		for i in 60 * 60 * 6:
+			if d.phase == Duell.ENDE:
+				break
+			if d.phase == Duell.WAHL and d.uhr < 11.5:
+				d.waehle(d.waehler, randi() % 3)
+			letzte = letzte + 1.0 / 60 if d.phase == Duell.KAMPF else 0.0
+			for s in d.spieler:
+				var f := d.spieler[1 - s.nr]
+				var z := f.ort - s.ort
+				s.yaw = atan2(-z.x, -z.z) + randf_range(-0.03, 0.03)
+				s.pitch = atan2(f.ort.y - s.ort.y - 0.5, maxf(1.0, z.length()))
+				if i % 20 == s.nr * 7:
+					s.lauf = Vector2(randf_range(-1, 1), randf_range(-0.2, 1))
+					s.will_sprint = randf() < 0.5
+					s.will_springen = randf() < 0.3
+					s.will_ducken = randf() < 0.2
+					s.will_haken = randf() < 0.3
+					s.will_werfen = randf() < 0.3
+					s.will_zielen = randf() < 0.6
+				s.will_feuern = k.frei(s.auge(), f.brust()) and i % 3 > 0
+				waffen[s.waffe["id"]] = true
+				gut = gut and s.ort.is_finite() and absf(s.ort.x) <= k.halb_x and absf(s.ort.z) <= k.halb_z and s.ort.y >= 0.0 and s.ort.y < 14.0
+			if letzte > 12.0:  # Bots ohne Wegsuche: Runde entscheiden
+				d.verletze(d.spieler[i % 2], 999)
+			d.tick(1.0 / 60.0)
+		if d.phase != Duell.ENDE or not gut:
+			print("  Duell %d: Phase %d Punkte %s gut %s Orte %s %s" % [n, d.phase, d.punkte, gut, d.spieler[0].ort, d.spieler[1].ort])
+		gut = gut and d.phase == Duell.ENDE
+		kills += d.punkte[0] + d.punkte[1]
+	pruefe(gut and waffen.size() >= 11, "6 Zufallsduelle zu Ende gespielt, %d Kills, %d Waffen im Einsatz" % [kills, waffen.size()])

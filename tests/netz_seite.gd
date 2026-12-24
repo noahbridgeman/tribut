@@ -41,16 +41,12 @@ func _ready() -> void:
 			duell.zaehle_tod(1))
 	duell.phase_neu.connect(func(_p: int) -> void:
 		if ich == 0:
-			Netz.sende_phase(duell_als_phase()))
-	Netz.phase_da.connect(func(p: Dictionary) -> void:
-		duell.runde = p["runde"]
-		duell.seite = p["seite"]
-		duell.plaetze = [p["p0"], p["p1"]]
-		duell.punkte = [p["k0"], p["k1"]]
-		duell.sieger = p["sieger"]
-		if p["phase"] == Duell.COUNTDOWN:
-			duell.aufstellen()
-		duell._setze(p["phase"], p["uhr"]))
+			Netz.sende_phase(duell.als_nachricht()))
+	Netz.phase_da.connect(duell.uebernimm)
+	Netz.wahl_da.connect(func(r: int, reihe: int) -> void:
+		if r == duell.runde:
+			duell.waehle(1, reihe))
+	duell.gemischt = false
 	duell.treffer.connect(func(_v: int, _a: int, s: float, k: bool) -> void: Netz.sende_schaden(duell.runde, s, k))
 	duell.tod.connect(func(nr: int) -> void:
 		if ich == 1 and nr == 1:
@@ -63,12 +59,6 @@ func _ready() -> void:
 		Netz.eroeffnen()
 	else:
 		Netz.beitreten(FileAccess.get_file_as_string(a[1]))
-
-
-func duell_als_phase() -> Dictionary:
-	return {"phase": duell.phase, "uhr": duell.uhr, "runde": duell.runde, "seite": duell.seite,
-		"p0": duell.plaetze[0], "p1": duell.plaetze[1], "k0": duell.punkte[0], "k1": duell.punkte[1],
-		"sieger": duell.sieger, "ziel": duell.ziel}
 
 
 func schluss(t: String, code: int) -> void:
@@ -100,12 +90,17 @@ func _process(dt: float) -> void:
 		s.pitch = atan2(z.y, Vector2(z.x, z.z).length())
 		s.will_zielen = true
 		s.will_feuern = duell.uhr > (0.6 if ich == duell.runde % 2 else 1.6)
+	if duell.phase == Duell.WAHL and duell.waehler == ich and duell.uhr < 11.5:
+		if ich == 0:
+			duell.waehle(0, 1)
+		else:
+			Netz.sende_wahl(duell.runde, 1)
 	duell.tick(dt)
 	takt += dt
 	if takt > 1.0 / 60.0:
 		takt = 0.0
 		Netz.sende_stand([Time.get_ticks_usec() / 1e6, s.ort.x, s.ort.y, s.ort.z, s.tempo.x, s.tempo.y, s.tempo.z,
-			s.yaw, s.pitch, s.duck, s.anlegen, s.leben, 0.0, duell.runde])
+			s.yaw, s.pitch, s.duck, s.anlegen, s.leben, 0.0, duell.runde, 0.0, 0.0, 0.0])
 	if duell.phase == Duell.ENDE and duell.sieger >= 0:
 		gestartet = false
-		schluss("FERTIG Sieger %d Punkte %s Runden %d Stände %d" % [duell.sieger, duell.punkte, duell.runde, staende], 0)
+		schluss("FERTIG Sieger %d Punkte %s Runden %d Stufen %s %s Stände %d" % [duell.sieger, duell.punkte, duell.runde, duell.spieler[0].stufen, duell.spieler[1].stufen, staende], 0)

@@ -14,7 +14,7 @@ func leere() -> void:
 	_versatz = INF
 
 
-## w: [Senderzeit, x, y, z, vx, vy, vz, yaw, pitch, ducken, anlegen, leben, flaggen, runde]
+## w: [Senderzeit, x, y, z, vx, vy, vz, yaw, pitch, ducken, anlegen, leben, flaggen, runde, Haken x, y, z]
 func dazu(w: PackedFloat64Array, jetzt: float) -> void:
 	if _puffer and w[0] <= _puffer[-1][0]:
 		return

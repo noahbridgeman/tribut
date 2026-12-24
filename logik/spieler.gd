@@ -15,6 +15,12 @@ var will_springen := false
 var will_feuern := false
 var will_zielen := false
 var will_laden := false
+var will_werfen := false  # Wurfmesser, nur mit Nahkampfwaffe
+var will_haken := false
+
+## Stufen für Tempo, Leben und Waffe (0 = beste, 5 = schlechteste)
+var stufen: Array[int] = [0, 0, 0]
+var waffe: Dictionary = Werte.waffe("wolf")
 
 var ort := Vector3.ZERO
 var tempo := Vector3.ZERO
@@ -28,11 +34,20 @@ var sprintet := false
 var anlegen := 0.0
 var lebt := true
 var leben := Werte.LEBEN
+var max_leben := Werte.LEBEN
 var treffer_t := 99.0
 var hub := 0.0  # weicht Stufen für die Kamera auf
 var rueck := Vector2.ZERO  # x = hoch, y = seitlich
 var pause := 0.0
 var laden := 0.0
+var laden_dauer := 1.0
+var salve := 0  # noch ausstehende Schüsse
+var vorrat := 0
+var messer := 1
+var haken: Haken
+var haken_t := 0.0  # Abklingzeit
+var haken_weg := false  # auf Stufe 1 nur einmal pro Runde
+var schwung := 0.0  # kurz nach dem Haken: Fahrt behalten statt bremsen
 var streu := 0.0
 var schuss_t := 99.0
 var hebt := 0.0  # 1 = Waffe unten vom Sprint
@@ -44,6 +59,21 @@ var tod_t := 0.0
 var _feuer_alt := false
 var _sprung_alt := false
 var _duck_alt := false
+var _haken_alt := false
+var _wurf_alt := false
+
+
+class Haken:
+	enum { FLIEGT, ZIEHT, DANEBEN }
+	var lage := FLIEGT
+	var ort := Vector3.ZERO
+	var ziel := Vector3.ZERO
+	var normale := Vector3.ZERO
+	var t := 0.0
+	var alter := 0.0
+	var steht := 0.0
+	var kante := false
+	var gegner := false
 
 # Statistik
 var schuesse := 0
@@ -68,7 +98,8 @@ func neu(p: Vector3, y: float) -> void:
 	sprintet = false
 	anlegen = 0.0
 	lebt = true
-	leben = Werte.LEBEN
+	max_leben = Werte.LEBEN_STUFEN[stufen[Werte.LEBENSPUNKTE]]
+	leben = max_leben
 	treffer_t = 99.0
 	hub = 0.0
 	rueck = Vector2.ZERO
@@ -78,8 +109,57 @@ func neu(p: Vector3, y: float) -> void:
 	schuss_t = 99.0
 	hebt = 0.0
 	gemerkt = false
-	munition = Werte.WOLF["magazin"]
 	tod_t = 0.0
+	messer = 1
+	haken = null
+	haken_t = 0.0
+	haken_weg = false
+	schwung = 0.0
+	ruesten(waffe["id"])
+
+
+func ruesten(id: String) -> void:
+	waffe = Werte.waffe(id)
+	munition = waffe["magazin"]
+	vorrat = waffe["vorrat"]
+	laden = 0.0
+	salve = 0
+	streu = 0.0
+	gemerkt = false
+
+
+## Faktor der Tempo-Stufe. Er wirkt auf Laufen, Anlegen und Nachladen.
+func tempo_wert() -> float:
+	return Werte.TEMPO_STUFEN[stufen[Werte.TEMPO]]
+
+
+func grundtempo() -> float:
+	return Werte.GEHEN * tempo_wert() * (1.08 if waffe["nahkampf"] else 1.0)
+
+
+## Haken: 2 = lädt nach, 1 = einmal pro Runde, 0 = keiner
+func kann_haken() -> int:
+	return maxi(0, 2 - stufen[Werte.TEMPO])
+
+
+func kann_rutschen() -> bool:
+	return stufen[Werte.TEMPO] < 3
+
+
+func kann_springen() -> bool:
+	return stufen[Werte.TEMPO] < 4
+
+
+func kann_sprinten() -> bool:
+	return stufen[Werte.TEMPO] < 5
+
+
+func haken_zieht() -> bool:
+	return haken != null and haken.lage == Haken.ZIEHT
+
+
+func brust() -> Vector3:
+	return ort + Vector3(0, hoehe() * 0.66, 0)
 
 
 func hoehe() -> float:
@@ -101,14 +181,14 @@ func blick(dp := 0.0, dy := 0.0) -> Vector3:
 
 
 ## Trefferzonen: Kopf als Kugel, Körper als Zylinder. { t, kopf } oder leer
-func getroffen(o: Vector3, d: Vector3, weit: float) -> Dictionary:
+func getroffen(o: Vector3, d: Vector3, weit: float, dick := 0.0) -> Dictionary:
 	var best := weit
 	var da := false
 	var kopf := false
 	var h := hoehe()
 	var c := o - (ort + Vector3(0, h - 0.17, 0))
 	var b := c.dot(d)
-	var q := b * b - (c.length_squared() - 0.19 * 0.19)
+	var q := b * b - (c.length_squared() - (0.19 + dick) * (0.19 + dick))
 	if q > 0.0:
 		var t := -b - sqrt(q)
 		if t > 0.0 and t < best:
@@ -118,7 +198,7 @@ func getroffen(o: Vector3, d: Vector3, weit: float) -> Dictionary:
 	var a := d.x * d.x + d.z * d.z
 	if a > 1e-8:
 		var bb := c.x * d.x + c.z * d.z
-		var w := bb * bb - a * (c.x * c.x + c.z * c.z - 0.31 * 0.31)
+		var w := bb * bb - a * (c.x * c.x + c.z * c.z - (0.31 + dick) * (0.31 + dick))
 		if w > 0.0:
 			var t := (-bb - sqrt(w)) / a
 			var y := o.y + d.y * t
