@@ -1,7 +1,7 @@
 # tribut: Regeln für die Zusammenarbeit
 
 tribut ist ein 3D-Ego-Shooter für genau zwei Spieler. Er wird mit Godot 4.8 und GDScript als
-Programm zum Herunterladen für Mac und Windows gebaut. Vorläufer war ein Browserspiel in einer HTML-Datei.
+Programm zum Herunterladen für den Mac gebaut, eine Windows-Version ist nicht geplant. Vorläufer war ein Browserspiel in einer HTML-Datei.
 
 ## Was zählt
 
