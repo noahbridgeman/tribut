@@ -56,12 +56,9 @@ static func _haenge(netze: Array, an: Node3D, schatten: bool) -> void:
 static func stoffe(in_hand: bool) -> Dictionary:
 	if not _stoffe.has(in_hand):
 		var s := {
-			"gun": _stoff("4d565e", 0.36, 0.75), "schwarz": _stoff("24282c", 0.5, 0.45), "eisen": _stoff("3f454a", 0.42, 0.7),
-			"hell": _stoff("9aa2a8", 0.25, 0.95), "messing": _stoff("d0a04a", 0.26, 0.95), "loch": _stoff("060708", 1.0, 0.0, "metall", 0.2, 0.0),
-			"holz": _stoff("6b3f24", 0.42, 0.0, "holz", 0.34, 0.35, "a8764a"), "dunkel": _stoff("412819", 0.42, 0.0, "holz", 0.34, 0.35, "8a6040"),
-			"birke": _stoff("b98d58", 0.5, 0.0, "holz", 0.34, 0.35, "d8b482"), "oliv": _stoff("596040", 0.6, 0.1), "sand": _stoff("a38c5a", 0.6, 0.1),
-			"ziegel": _stoff("9c3b28", 0.62, 0.0, "tuch", 0.12, 0.2), "seil": _stoff("bda97c", 0.95, 0.0, "tuch", 0.05, 0.0),
-			"weiss": _stoff("e6e2d8", 0.6, 0.0, "putz", 0.3, 0.2), "glas": _stoff("1d3044", 0.06, 0.6, "metall", 0.3, 0.0),
+			"gun": _stoff("5c6379"), "schwarz": _stoff("3d4358"), "eisen": _stoff("515870"), "hell": _stoff("8d97ad"), "messing": _stoff("e6a93a"), "loch": _stoff("10121c"),
+			"holz": _stoff("9a5532"), "dunkel": _stoff("753e2a"), "birke": _stoff("c98d54"), "oliv": _stoff("6f7a4a"), "sand": _stoff("c2a468"),
+			"ziegel": _stoff("b9472e"), "seil": _stoff("d3bd8b"), "weiss": _stoff("efe8da"), "glas": _stoff("2b5a78"),
 		}
 		if in_hand:
 			for m: ShaderMaterial in s.values():
@@ -70,16 +67,12 @@ static func stoffe(in_hand: bool) -> Dictionary:
 	return _stoffe[in_hand]
 
 
-## Metall glänzt an den Kanten heller durch, Holz ist dort abgegriffen
-static func _stoff(farbe: String, rau: float, metall: float, bild := "metall", mass := 0.3, abrieb := 1.0, blank := "b9bfc4") -> ShaderMaterial:
+## Schlichte Farbflächen, nur die Kanten sind heller
+static func _stoff(farbe: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://grafik/waffe.gdshader")
 	m.set_shader_parameter("farbe", Color(farbe))
-	m.set_shader_parameter("rau", rau)
-	m.set_shader_parameter("metall", metall)
-	m.set_shader_parameter("abrieb", abrieb)
-	m.set_shader_parameter("blank", Color(blank) if metall < 0.9 else Color(farbe).lightened(0.4))
-	return Kartenbild._bild(m, bild, mass, 0.6 if bild == "holz" else 0.35)
+	return m
 
 
 ## Dasselbe für fertige Stoffe von Godot, etwa das Mündungsfeuer

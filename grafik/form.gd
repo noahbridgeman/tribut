@@ -1,3 +1,4 @@
+class_name Form
 extends RefCounted
 ## Baut die Formen des neuen Stils: leicht schiefe Blöcke mit weichen Kanten, Ziegel, Blätter, Gras.
 ## Farbe steckt in den Ecken, es gibt keine Bilder. Alle Fasen liegen innerhalb der Form, nie außerhalb.
@@ -48,6 +49,45 @@ func tri(id: String, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector
 func platt(id: String, p: PackedVector3Array, n: Vector3, c: Color) -> void:
 	for i in range(1, p.size() - 1):
 		tri(id, p[0], p[i], p[i + 1], n, n, n, c, c, c)
+
+
+## Zerlegt große Netze in Kacheln, damit wegfällt, was hinter dem Rücken liegt. Schlüssel: Stoff_x_z
+func kacheln(weit: float) -> Dictionary:
+	var alt := [_p, _n, _c]
+	_p = {}
+	_n = {}
+	_c = {}
+	for id: String in alt[0]:
+		var p: PackedVector3Array = alt[0][id]
+		var n: PackedVector3Array = alt[1][id]
+		var c: PackedColorArray = alt[2][id]
+		for i in range(0, p.size(), 3):
+			var m := (p[i] + p[i + 1] + p[i + 2]) / 3.0
+			var k := "%s_%d_%d" % [id, floori(m.x / weit), floori(m.z / weit)]
+			if not _p.has(k):
+				_p[k] = PackedVector3Array()
+				_n[k] = PackedVector3Array()
+				_c[k] = PackedColorArray()
+			for j in range(i, i + 3):
+				_p[k].append(p[j])
+				_n[k].append(n[j])
+				_c[k].append(c[j])
+	return netze()
+
+
+## Färbt nach, was unter einem Dach liegt. unter(Ort) -> 0..1
+func daempfe(unter: Callable, ton: Color) -> void:
+	for id: String in _p:
+		var p: PackedVector3Array = _p[id]
+		var n: PackedVector3Array = _n[id]
+		var c: PackedColorArray = _c[id]
+		for i in p.size():
+			var u: float = unter.call(p[i] + n[i] * 0.2)
+			if u > 0.0:
+				var a := c[i].a
+				c[i] = c[i] * Color.WHITE.lerp(ton, u)
+				c[i].a = a
+		_c[id] = c
 
 
 func netze() -> Dictionary:
@@ -270,7 +310,7 @@ func rohr(id: String, punkte: Array, radien: Array, seiten: int, unten: Color, o
 # --- Pflanzen ---
 
 ## Laubballen aus großen, überlappenden Blättern wie Schindeln
-func krone(id: String, m: Vector3, r: Vector3, anzahl: int, blatt: float, tief: Color, hell: Color, haengen := 0.75) -> void:
+func krone(id: String, m: Vector3, r: Vector3, anzahl: int, blatt: float, tief: Color, hell: Color, haengen := 0.75, grob := false) -> void:
 	for i in 5:
 		for k in 7:  # kleiner dunkler Kern, nur gegen Durchblicke
 			var f := func(a: int, b: int) -> Vector3:
@@ -293,16 +333,16 @@ func krone(id: String, m: Vector3, r: Vector3, anzahl: int, blatt: float, tief: 
 			var d := (runter.normalized() * haengen + n * 0.5 + Vector3(z(-0.3, 0.3), z(-0.15, 0.15), z(-0.3, 0.3))).normalized()
 			var c := tief.lerp(hell, clampf(smoothstep(-0.7, 0.75, y) + z(-0.12, 0.12) - (0.0 if lage_ else 0.3), 0, 1))
 			var g := blatt * z(0.85, 1.2) * (1.0 if lage_ else 1.25)
-			blatt_an(id, o, d, n, g, g * 0.72, c.darkened(0.12), c.lightened(0.08))
+			blatt_an(id, o, d, n, g, g * 0.72, c.darkened(0.12), c.lightened(0.08), grob)
 
 
 ## Ein gewölbtes Blatt mit gezacktem Rand
-func blatt_an(id: String, o: Vector3, d: Vector3, n: Vector3, lang: float, breit: float, innen: Color, aussen: Color) -> void:
+func blatt_an(id: String, o: Vector3, d: Vector3, n: Vector3, lang: float, breit: float, innen: Color, aussen: Color, grob := false) -> void:
 	var s := d.cross(n).normalized()
 	var auf := s.cross(d).normalized()
 	if auf.dot(n) < 0:
 		auf = -auf
-	var form := [[0.0, 0.12], [0.28, 0.46], [0.36, 0.40], [0.6, 0.38], [0.66, 0.28], [1.0, 0.0]]
+	var form := [[0.0, 0.12], [0.45, 0.45], [1.0, 0.0]] if grob else [[0.0, 0.12], [0.33, 0.45], [0.66, 0.31], [1.0, 0.0]]
 	for i in form.size() - 1:
 		var a: Array = form[i]
 		var b: Array = form[i + 1]
@@ -316,7 +356,8 @@ func blatt_an(id: String, o: Vector3, d: Vector3, n: Vector3, lang: float, breit
 			var nn := (n * 1.6 + s * v * 0.35 + auf * 0.3).normalized()
 			var nm := (n * 1.6 + auf * 0.4).normalized()
 			tri(id, ma, mb, ra, nm, nm, nn, ca, cb, ca)
-			tri(id, mb, rb, ra, nm, nn, nn, cb, cb, ca)
+			if b[1] > 0.0:
+				tri(id, mb, rb, ra, nm, nn, nn, cb, cb, ca)
 
 
 func grasbueschel(id: String, m: Vector3, halme: int, hoch: float, radius: float, unten: Color, oben: Color) -> void:
@@ -407,7 +448,7 @@ static func _dicht(l: Array, schritt: float) -> Array:
 
 
 ## Walmdach: ein geschlossener Körper, darauf je Seite wenige breite Lagen. b, t: Traufe, hoch: First über der Traufe
-func dach(b: float, t: float, y: float, hoch: float, ziegel: Color, dunkel: Color, holz: Color) -> void:
+func dach(b: float, t: float, y: float, hoch: float, ziegel: Color, dunkel: Color, holz: Color, fern := false) -> void:
 	var hb := b * 0.5
 	var ht := t * 0.5
 	var first := maxf(hb - ht, 0.0)
@@ -425,11 +466,11 @@ func dach(b: float, t: float, y: float, hoch: float, ziegel: Color, dunkel: Colo
 		if n.y < 0:
 			n = -n
 		platt("matt", PackedVector3Array([s[0], s[1], s[2], s[3]]), n, dunkel)
-		var reihen := maxi(3, roundi(lang / 0.75))
+		var reihen := 3 if fern else maxi(3, roundi(lang / 0.75))
 		for k in reihen:
 			var v0 := float(k) / reihen
 			var v1 := minf((k + 1.25) / reihen, 0.995)
-			var teile := maxi(1, roundi(s[0].distance_to(s[1]) * (1.0 - v0 * 0.6) / 1.5))
+			var teile := maxi(1, roundi(s[0].distance_to(s[1]) * (1.0 - v0 * 0.6) / (3.0 if fern else 1.5)))
 			var schnitt := [0.0]
 			for i in range(1, teile):
 				schnitt.append((i + z(-0.22, 0.22) + (0.25 if k % 2 else -0.1)) / teile)
@@ -446,13 +487,19 @@ func dach(b: float, t: float, y: float, hoch: float, ziegel: Color, dunkel: Colo
 				for m in 4:
 					fl.append(PackedVector3Array([q[m], q[(m + 1) % 4], o[(m + 1) % 4], o[m]]))
 				var c := ziegel.lerp(dunkel, z(0, 0.22)) if wuerfel.randf() > 0.3 else ziegel.lightened(z(0.03, 0.1))
-				koerper("matt", fl, 0.025, c, c.lightened(0.06), 0.0)
+				if fern:  # nur Oberseite und Vorderkante
+					platt("matt", fl[1], n, c)
+					platt("matt", fl[2], -auf, c.darkened(0.25))
+				else:
+					koerper("matt", fl, 0.025, c, c.lightened(0.06), 0.0)
 	for k: Array in [[e[0], f0], [e[1], f1], [e[2], f1], [e[3], f0], [f0, f1]]:  # Grate und First als glatte Balken
 		if k[0].distance_to(k[1]) < 0.1:
 			continue
 		var d: Vector3 = (k[1] - k[0]).normalized()
 		var n := (Vector3.UP - d * d.y).normalized()
 		balken("matt", k[0] - d * 0.08 + n * 0.09, k[1] + d * 0.06 + n * 0.09, 0.24, 0.15, ziegel.darkened(0.08), n, 0.04)
+	if fern:
+		return
 	for i in ceili(b / 0.75):  # Sparrenköpfe
 		var x := -hb + 0.3 + i * (b - 0.6) / maxf(ceili(b / 0.75) - 1, 1)
 		for s: float in [-1.0, 1.0]:
