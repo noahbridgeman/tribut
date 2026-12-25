@@ -203,9 +203,7 @@ func _lager() -> void:
 		var tore := [[-2.4, 1.3], [1.5, 1.3]] if w[0] == 0 else [[0.0, 1.2]]
 		for t: Array in tore:
 			var loch := [t[0], t[1], 0.0, 1.8, t[1] * 0.5, "tor"]
-			for i in 5:  # Bretter, oben rund
-				var x: float = t[0] - t[1] * 0.5 + (i + 0.5) * t[1] / 5.0
-				f.balken("matt", Vector3(x, 0.01, 0.105), Vector3(x, _bogen(loch, (absf(x - t[0]) - t[1] * 0.06)), 0.105), t[1] / 5.0 - 0.012, 0.05, HOLZ.darkened(f.z(0, 0.2)), Vector3.BACK)
+			_bogentuer(loch, 0.01, 0.145, 5, HOLZ)
 			_steinbogen(loch, 0.0, 0.2, 0.26)
 		if w[0] == 0:
 			_fenster([-0.45, 0.7, 1.0, 1.75, 0.0, "blind"], 0.2, LADEN[0], 0, true)
@@ -412,9 +410,7 @@ func _haeuschen(q: Array, nr: int) -> void:
 		_lochwand(-w[3], w[3], 0.0, 1.92, 0.2, [], ton.lerp(PUTZ_UNTEN, 0.6), ton, ton)
 		if w[0] == 0:
 			var loch := [0.0, 0.85, 0.0, 1.5, 0.42, "tor"]
-			for i in 4:
-				var x := -0.425 + (i + 0.5) * 0.2125
-				f.balken("matt", Vector3(x, 0.01, 0.105), Vector3(x, _bogen(loch, absf(x) - 0.05), 0.105), 0.2, 0.05, HOLZ.darkened(f.z(0, 0.2)), Vector3.BACK)
+			_bogentuer(loch, 0.01, 0.145, 4, HOLZ)
 			_steinbogen(loch, 0.0, 0.2, 0.24)
 		else:
 			_fenster([0.0, 0.62, 0.85, 1.55, 0.0, "blind"], 0.2, LADEN[nr % 2], 0, true)

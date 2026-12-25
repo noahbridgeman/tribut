@@ -426,6 +426,27 @@ func _lochwand(x0: float, x1: float, y0: float, y1: float, dick: float, loecher:
 
 
 ## Steinbogen um ein Tor, durch die ganze Wand
+## Bohlentür, deren Bretter dem Bogen folgen. Der Rand steckt unter den Steinen von _steinbogen, so bleibt kein Spalt.
+## vorn = Tiefe der Vorderseite, muss hinter der Vorderseite der Bogensteine liegen
+func _bogentuer(l: Array, y0: float, vorn: float, bretter: int, farbe: Color) -> void:
+	var ganz: float = l[1] + 0.1
+	var groesser := [l[0], ganz, l[2], l[3] + 0.05, l[4] + 0.05, l[5]]  # Rand liegt unter den Bogensteinen
+	var breit := ganz / bretter
+	for i in bretter:
+		var x0 := -ganz * 0.5 + breit * i
+		var ton := farbe.darkened(f.z(0, 0.2))
+		var z := vorn - 0.004 * (i % 2)
+		var teile := 4
+		for k in teile:
+			var a := x0 + 0.014 + (breit - 0.028) * k / teile
+			var b := x0 + 0.014 + (breit - 0.028) * (k + 1) / teile
+			f.platt("matt", PackedVector3Array([Vector3(l[0] + a, y0, z), Vector3(l[0] + b, y0, z), Vector3(l[0] + b, _bogen(groesser, b), z), Vector3(l[0] + a, _bogen(groesser, a), z)]), Vector3.BACK, ton)
+		for s: float in [-1.0, 1.0]:  # abgeschrägte Kanten bilden die Fuge
+			var innen := x0 + breit * 0.5 + s * (breit * 0.5 - 0.014)
+			var aussen := x0 + breit * 0.5 + s * breit * 0.5
+			f.platt("matt", PackedVector3Array([Vector3(l[0] + innen, y0, z), Vector3(l[0] + aussen, y0, vorn - 0.013), Vector3(l[0] + aussen, _bogen(groesser, aussen), vorn - 0.013), Vector3(l[0] + innen, _bogen(groesser, innen), z)]), Vector3(s, 0, 1).normalized(), ton.lightened(0.12) if s < 0.0 else ton.darkened(0.35))
+
+
 func _steinbogen(l: Array, y0: float, dick: float, breit := 0.3) -> void:
 	var hb: float = l[1] * 0.5
 	var fuss: float = l[3] - l[4]
