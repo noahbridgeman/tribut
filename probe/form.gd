@@ -1,0 +1,473 @@
+extends RefCounted
+## Baut die Formen des neuen Stils: leicht schiefe Blöcke mit weichen Kanten, Ziegel, Blätter, Gras.
+## Farbe steckt in den Ecken, es gibt keine Bilder. Alle Fasen liegen innerhalb der Form, nie außerhalb.
+
+var lage := Transform3D.IDENTITY
+var biegen := Callable()  # verbiegt alles, was danach kommt, etwa ein ganzes Haus
+var wuerfel := RandomNumberGenerator.new()
+var _p := {}
+var _n := {}
+var _c := {}
+
+
+func _init() -> void:
+	wuerfel.seed = 11
+
+
+func z(a: float, b: float) -> float:
+	return wuerfel.randf_range(a, b)
+
+
+func _ort(v: Vector3) -> Vector3:
+	v = lage * v
+	return biegen.call(v) if biegen.is_valid() else v
+
+
+## Dreht sich selbst so, dass es zu seinen Normalen zeigt
+func tri(id: String, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3, ca: Color, cb: Color, cc: Color) -> void:
+	if not _p.has(id):
+		_p[id] = PackedVector3Array()
+		_n[id] = PackedVector3Array()
+		_c[id] = PackedColorArray()
+	if (c - a).cross(b - a).dot(na + nb + nc) < 0.0:
+		var t := b
+		b = c
+		c = t
+		t = nb
+		nb = nc
+		nc = t
+		var k := cb
+		cb = cc
+		cc = k
+	_p[id].append_array(PackedVector3Array([_ort(a), _ort(b), _ort(c)]))
+	var g := lage.basis
+	_n[id].append_array(PackedVector3Array([(g * na).normalized(), (g * nb).normalized(), (g * nc).normalized()]))
+	_c[id].append_array(PackedColorArray([ca, cb, cc]))
+
+
+func platt(id: String, p: PackedVector3Array, n: Vector3, c: Color) -> void:
+	for i in range(1, p.size() - 1):
+		tri(id, p[0], p[i], p[i + 1], n, n, n, c, c, c)
+
+
+func netze() -> Dictionary:
+	var r := {}
+	for id: String in _p:
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = _p[id]
+		a[Mesh.ARRAY_NORMAL] = _n[id]
+		a[Mesh.ARRAY_COLOR] = _c[id]
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		r[id] = m
+	return r
+
+
+# --- Blöcke aus Schnittebenen ---
+
+static func _schnitt(fl: Array, n: Vector3, d: float) -> Array:
+	var neu := []
+	var kante := PackedVector3Array()
+	for f: PackedVector3Array in fl:
+		var q := PackedVector3Array()
+		for i in f.size():
+			var a := f[i]
+			var b := f[(i + 1) % f.size()]
+			var da := n.dot(a) - d
+			var db := n.dot(b) - d
+			if da <= 0.0:
+				q.append(a)
+			if (da < 0.0 and db > 0.0) or (da > 0.0 and db < 0.0):
+				var s := a.lerp(b, da / (da - db))
+				q.append(s)
+				kante.append(s)
+		if q.size() > 2:
+			neu.append(q)
+	if kante.size() > 2:
+		var m := Vector3.ZERO
+		for k in kante:
+			m += k / kante.size()
+		var u := (kante[0] - m).normalized()
+		var v := n.cross(u)
+		var l := Array(kante)
+		l.sort_custom(func(a: Vector3, b: Vector3) -> bool: return atan2((a - m).dot(v), (a - m).dot(u)) < atan2((b - m).dot(v), (b - m).dot(u)))
+		var q := PackedVector3Array()
+		for k: Vector3 in l:
+			if q.is_empty() or (k.distance_to(q[-1]) > 0.002 and k.distance_to(q[0]) > 0.002):
+				q.append(k)
+		if q.size() > 2:
+			neu.append(q)
+	return neu
+
+
+static func _quader(a: Vector3, b: Vector3) -> Array:
+	var r := []
+	for ax in 3:
+		for s in 2:
+			var q := PackedVector3Array()
+			for e: Array in [[0, 0], [1, 0], [1, 1], [0, 1]]:
+				var v := Vector3.ZERO
+				v[ax] = b[ax] if s else a[ax]
+				v[(ax + 1) % 3] = b[(ax + 1) % 3] if e[0] else a[(ax + 1) % 3]
+				v[(ax + 2) % 3] = b[(ax + 2) % 3] if e[1] else a[(ax + 2) % 3]
+				q.append(v)
+			r.append(q)
+	return r
+
+
+## Vielflächner mit weichen Kanten. oben: Farbe der nach oben zeigenden Flächen
+func koerper(id: String, fl: Array, fase: float, farbe: Color, oben: Color, streu := 0.05) -> void:
+	var mitte := Vector3.ZERO
+	var anz := 0
+	for f: PackedVector3Array in fl:
+		for v in f:
+			mitte += v
+			anz += 1
+	mitte /= anz
+	var kanten := {}
+	var ecken := {}
+	for f: PackedVector3Array in fl:
+		var n := Vector3.ZERO
+		for i in f.size():
+			n += (f[i] - f[0]).cross(f[(i + 1) % f.size()] - f[0])
+		if n.length() < 0.0000001:
+			continue
+		n = n.normalized()
+		if n.dot(f[0] - mitte) < 0.0:
+			n = -n
+		var c := farbe.lerp(oben, smoothstep(0.35, 0.9, (lage.basis * n).normalized().y))
+		c = c.lightened(z(0, streu)) if wuerfel.randf() > 0.5 else c.darkened(z(0, streu))
+		var q := PackedVector3Array()
+		for i in f.size():
+			var v := f[i]
+			var a := f[(i + f.size() - 1) % f.size()] - v
+			var b := f[(i + 1) % f.size()] - v
+			var la := a.length()
+			var lb := b.length()
+			var s := maxf(a.normalized().cross(b.normalized()).length(), 0.25)
+			q.append(v + (a / la + b / lb) * minf(fase / s, minf(la, lb) * 0.42))
+		platt(id, q, n, c)
+		for i in f.size():
+			var j := (i + 1) % f.size()
+			var ka := f[i].snapped(Vector3.ONE * 0.004)
+			var kb := f[j].snapped(Vector3.ONE * 0.004)
+			var kk := [ka, kb] if ka < kb else [kb, ka]
+			var e := [q[i], q[j], n, c] if ka < kb else [q[j], q[i], n, c]
+			if kanten.has(kk):
+				var g: Array = kanten[kk]
+				var stark := 0.5 * smoothstep(0.92, 0.5, n.dot(g[2]))  # nur echte Kanten sind heller
+				var hell := func(x: Color) -> Color: return x.lerp(oben.lightened(0.25), stark)
+				var c1: Color = hell.call(g[3])
+				var c2: Color = hell.call(c)
+				tri(id, g[0], g[1], e[1], g[2], g[2], n, c1, c1, c2)
+				tri(id, g[0], e[1], e[0], g[2], n, n, c1, c2, c2)
+			else:
+				kanten[kk] = e
+			if not ecken.has(ka):
+				ecken[ka] = []
+			ecken[ka].append([q[i], n, c])
+	for k: Vector3 in ecken:
+		var l: Array = ecken[k]
+		if l.size() < 3:
+			continue
+		var n := Vector3.ZERO
+		var m := Vector3.ZERO
+		for e: Array in l:
+			n += e[1]
+			m += e[0] / l.size()
+		n = n.normalized()
+		var u := n.cross(Vector3(0.31, 0.77, 0.55)).normalized()
+		var v := n.cross(u)
+		l.sort_custom(func(a: Array, b: Array) -> bool: return atan2((a[0] - m).dot(v), (a[0] - m).dot(u)) < atan2((b[0] - m).dot(v), (b[0] - m).dot(u)))
+		for i in range(1, l.size() - 1):
+			tri(id, l[0][0], l[i][0], l[i + 1][0], l[0][1], l[i][1], l[i + 1][1], l[0][2], l[i][2], l[i + 1][2])
+
+
+## Behauener Stein im Kasten a bis b: schiefe Seiten, abgeschlagene Ecken und Kanten
+func stein(id: String, a: Vector3, b: Vector3, farbe: Color, oben: Color, schief := 0.06, schnitte := 4, fase := 0.03) -> void:
+	var m := (a + b) * 0.5
+	var h := (b - a) * 0.5
+	var fl := _quader(a, b)
+	var kl := minf(h.x, minf(h.y, h.z))
+	for ax in 3:
+		for s: float in [-1.0, 1.0]:
+			if ax == 1 and s < 0.0:
+				continue
+			var n := Vector3(z(-schief, schief), z(-schief, schief), z(-schief, schief))
+			n[ax] = s
+			n = n.normalized()
+			var e := Vector3(signf(n.x) * h.x, signf(n.y) * h.y, signf(n.z) * h.z)
+			fl = _schnitt(fl, n, n.dot(m + e) - (absf(n.x) * h.x + absf(n.y) * h.y + absf(n.z) * h.z - h[ax]) * 0.9)
+	for i in schnitte:
+		var e := Vector3(1 if wuerfel.randf() > 0.5 else -1, 1 if wuerfel.randf() > 0.3 else -1, 1 if wuerfel.randf() > 0.5 else -1)
+		var n := Vector3(e.x * z(0.1, 1.0), e.y * z(0.2, 1.0), e.z * z(0.1, 1.0))
+		if wuerfel.randf() > 0.5:
+			n[wuerfel.randi() % 3] *= 0.12
+		n = n.normalized()
+		fl = _schnitt(fl, n, n.dot(m + e * h) - kl * z(0.12, 0.5))
+	koerper(id, fl, minf(fase, kl * 0.3), farbe, oben)
+
+
+## Balken oder Brett von a nach b
+func balken(id: String, a: Vector3, b: Vector3, breit: float, hoch: float, farbe: Color, auf := Vector3.UP, fase := 0.015) -> void:
+	var alt := lage
+	var y := (b - a).normalized()
+	var x := auf.cross(y).normalized()
+	if x.length() < 0.5:
+		x = Vector3.RIGHT
+	lage = alt * Transform3D(Basis(x, y, x.cross(y)), (a + b) * 0.5)
+	var l := a.distance_to(b) * 0.5
+	koerper(id, _quader(Vector3(-breit * 0.5, -l, -hoch * 0.5), Vector3(breit * 0.5, l, hoch * 0.5)), fase, farbe, farbe.lightened(0.12), 0.08)
+	lage = alt
+
+
+# --- runde Formen ---
+
+func dreh(id: String, profil: Array, seiten: int, farben: Array) -> void:
+	for i in profil.size() - 1:
+		var a: Vector2 = profil[i]
+		var b: Vector2 = profil[i + 1]
+		var t := (b - a).normalized()
+		var n := Vector2(t.y, -t.x)
+		var ca: Color = farben[mini(i, farben.size() - 1)]
+		for k in seiten:
+			var w0 := TAU * k / seiten
+			var w1 := TAU * (k + 1) / seiten
+			var r0 := Vector3(cos(w0), 0, sin(w0))
+			var r1 := Vector3(cos(w1), 0, sin(w1))
+			var p := [r0 * a.x + Vector3.UP * a.y, r1 * a.x + Vector3.UP * a.y, r1 * b.x + Vector3.UP * b.y, r0 * b.x + Vector3.UP * b.y]
+			var n0 := r0 * n.x + Vector3.UP * n.y
+			var n1 := r1 * n.x + Vector3.UP * n.y
+			tri(id, p[0], p[1], p[2], n0, n1, n1, ca, ca, ca)
+			tri(id, p[0], p[2], p[3], n0, n1, n0, ca, ca, ca)
+
+
+func rohr(id: String, punkte: Array, radien: Array, seiten: int, unten: Color, oben: Color) -> void:
+	var ringe := []
+	for i in punkte.size():
+		var t: Vector3 = (punkte[mini(i + 1, punkte.size() - 1)] - punkte[maxi(i - 1, 0)]).normalized()
+		var x := t.cross(Vector3(0.2, 0.1, 1.0)).normalized()
+		var y := t.cross(x)
+		var r := []
+		for k in seiten:
+			var d := x * cos(TAU * k / seiten) + y * sin(TAU * k / seiten)
+			r.append([punkte[i] + d * radien[i], d])
+		ringe.append(r)
+	for i in ringe.size() - 1:
+		var c0 := unten.lerp(oben, float(i) / (ringe.size() - 1))
+		var c1 := unten.lerp(oben, float(i + 1) / (ringe.size() - 1))
+		for k in seiten:
+			var l := (k + 1) % seiten
+			var a: Array = ringe[i][k]
+			var b: Array = ringe[i][l]
+			var c: Array = ringe[i + 1][l]
+			var d: Array = ringe[i + 1][k]
+			tri(id, a[0], b[0], c[0], a[1], b[1], c[1], c0, c0, c1)
+			tri(id, a[0], c[0], d[0], a[1], c[1], d[1], c0, c1, c1)
+
+
+# --- Pflanzen ---
+
+## Laubballen aus großen, überlappenden Blättern wie Schindeln
+func krone(id: String, m: Vector3, r: Vector3, anzahl: int, blatt: float, tief: Color, hell: Color, haengen := 0.75) -> void:
+	for i in 10:
+		for k in 14:  # dunkler Kern
+			var f := func(a: int, b: int) -> Vector3:
+				var h := PI * a / 10.0
+				var w := TAU * b / 14.0
+				return Vector3(sin(h) * cos(w), cos(h), sin(h) * sin(w))
+			var p := [f.call(i, k), f.call(i, k + 1), f.call(i + 1, k + 1), f.call(i + 1, k)]
+			for t: Array in [[0, 1, 2], [0, 2, 3]]:
+				tri(id, m + p[t[0]] * r * 0.8, m + p[t[1]] * r * 0.8, m + p[t[2]] * r * 0.8, p[t[0]], p[t[1]], p[t[2]], tief, tief, tief)
+	for i in anzahl:
+		var y := 1.0 - 1.9 * (i + 0.5) / anzahl
+		var w := i * 2.39996 + z(-0.25, 0.25)
+		var n := Vector3(sqrt(1 - y * y) * cos(w), y, sqrt(1 - y * y) * sin(w))
+		var o := m + n * r * z(0.84, 0.97)
+		var runter := (Vector3.DOWN - n * n.dot(Vector3.DOWN))
+		if runter.length() < 0.2:
+			runter = Vector3(cos(w), 0, sin(w))
+		var d := (runter.normalized() * haengen + n * 0.55 + Vector3(z(-0.3, 0.3), z(-0.15, 0.15), z(-0.3, 0.3))).normalized()
+		var c := tief.lerp(hell, clampf(smoothstep(-0.7, 0.75, y) + z(-0.12, 0.12), 0, 1))
+		blatt_an(id, o, d, n, blatt * z(0.8, 1.2), blatt * 0.62, c.darkened(0.18), c.lightened(0.1))
+
+
+## Ein gewölbtes Blatt mit gezacktem Rand
+func blatt_an(id: String, o: Vector3, d: Vector3, n: Vector3, lang: float, breit: float, innen: Color, aussen: Color) -> void:
+	var s := d.cross(n).normalized()
+	var auf := s.cross(d).normalized()
+	if auf.dot(n) < 0:
+		auf = -auf
+	var form := [[0.0, 0.12], [0.28, 0.46], [0.36, 0.40], [0.6, 0.38], [0.66, 0.28], [1.0, 0.0]]
+	for i in form.size() - 1:
+		var a: Array = form[i]
+		var b: Array = form[i + 1]
+		var ma: Vector3 = o + d * a[0] * lang + auf * sin(a[0] * 2.4) * lang * 0.16
+		var mb: Vector3 = o + d * b[0] * lang + auf * sin(b[0] * 2.4) * lang * 0.16
+		var ca := innen.lerp(aussen, a[0])
+		var cb := innen.lerp(aussen, b[0])
+		for v: float in [-1.0, 1.0]:
+			var ra: Vector3 = ma + s * v * a[1] * breit - auf * a[1] * breit * 0.35
+			var rb: Vector3 = mb + s * v * b[1] * breit - auf * b[1] * breit * 0.35
+			var nn := (n * 1.6 + s * v * 0.35 + auf * 0.3).normalized()
+			var nm := (n * 1.6 + auf * 0.4).normalized()
+			tri(id, ma, mb, ra, nm, nm, nn, ca, cb, ca)
+			tri(id, mb, rb, ra, nm, nn, nn, cb, cb, ca)
+
+
+func grasbueschel(id: String, m: Vector3, halme: int, hoch: float, radius: float, unten: Color, oben: Color) -> void:
+	for i in halme:
+		var w := z(0, TAU)
+		var r := Vector3(cos(w), 0, sin(w))
+		var o := m + r * z(0, radius)
+		var s := Vector3(-r.z, 0, r.x).rotated(Vector3.UP, z(-0.8, 0.8)) * hoch * 0.075
+		var h := hoch * z(0.55, 1.1)
+		var p1 := o + Vector3.UP * h * 0.55 + r * h * 0.13
+		var p2 := o + Vector3.UP * h + r * h * z(0.35, 0.65)
+		var n := (Vector3.UP * 1.5 + r * 0.6).normalized()
+		var mitte := unten.lerp(oben, 0.6)
+		tri(id, o - s, o + s, p1 + s * 0.8, n, n, n, unten, unten, mitte)
+		tri(id, o - s, p1 + s * 0.8, p1 - s * 0.8, n, n, n, unten, mitte, mitte)
+		tri(id, p1 - s * 0.8, p1 + s * 0.8, p2, n, n, n, mitte, mitte, oben)
+
+
+# --- Haus ---
+
+## Putzwände mit runden Ecken. loecher: [Wand 0 vorn(+z) 1 rechts(+x) 2 hinten 3 links, Mitte, unten, breit, hoch]
+func waende(id: String, b: float, t: float, h: float, r: float, loecher: Array, unten: Color, oben: Color, innen: Color) -> void:
+	var ecken := [Vector3(-b, 0, t) * 0.5, Vector3(b, 0, t) * 0.5, Vector3(b, 0, -t) * 0.5, Vector3(-b, 0, -t) * 0.5]
+	var farbe := func(y: float) -> Color: return unten.lerp(oben, smoothstep(0.0, 1.0, y / h))
+	for w in 4:
+		var a: Vector3 = ecken[w]
+		var e: Vector3 = ecken[(w + 1) % 4]
+		var d := (e - a).normalized()
+		var n := Vector3(-d.z, 0, d.x)
+		if n.dot(a + e) < 0:
+			n = -n
+		var l := a.distance_to(e)
+		var us := [r, l - r]
+		var ys := [0.0, h]
+		var hier := []
+		for q: Array in loecher:
+			if q[0] == w:
+				var g := [l * 0.5 + q[1] - q[3] * 0.5, l * 0.5 + q[1] + q[3] * 0.5, q[2], q[2] + q[4]]
+				hier.append(g)
+				us.append_array([g[0], g[1]])
+				ys.append_array([g[2], g[3]])
+		us = _dicht(us, 0.6)
+		ys = _dicht(ys, 0.6)
+		for i in us.size() - 1:
+			for k in ys.size() - 1:
+				var um: float = (us[i] + us[i + 1]) * 0.5
+				var ym: float = (ys[k] + ys[k + 1]) * 0.5
+				if hier.any(func(g: Array) -> bool: return um > g[0] and um < g[1] and ym > g[2] and ym < g[3]):
+					continue
+				var p := func(u: float, y: float) -> Vector3: return a + d * u + Vector3.UP * y
+				var c0: Color = farbe.call(ys[k])
+				var c1: Color = farbe.call(ys[k + 1])
+				tri(id, p.call(us[i], ys[k]), p.call(us[i + 1], ys[k]), p.call(us[i + 1], ys[k + 1]), n, n, n, c0, c0, c1)
+				tri(id, p.call(us[i], ys[k]), p.call(us[i + 1], ys[k + 1]), p.call(us[i], ys[k + 1]), n, n, n, c0, c1, c1)
+		for g: Array in hier:  # Laibung und dunkle Rückwand
+			var tief := -n * 0.28
+			var q := [a + d * g[0] + Vector3.UP * g[2], a + d * g[1] + Vector3.UP * g[2], a + d * g[1] + Vector3.UP * g[3], a + d * g[0] + Vector3.UP * g[3]]
+			var nn := [Vector3.UP, -d, Vector3.DOWN, d]
+			var lc := oben.darkened(0.08)
+			for i in 4:
+				platt(id, PackedVector3Array([q[i], q[(i + 1) % 4], q[(i + 1) % 4] + tief, q[i] + tief]), nn[i], lc)
+			platt("matt", PackedVector3Array([q[0] + tief, q[1] + tief, q[2] + tief, q[3] + tief]), n, innen)
+		var m := e - d * r - n * r  # runde Ecke am Ende der Wand
+		for k in 5:
+			var n0 := (n * cos(PI * 0.1 * k) + d * sin(PI * 0.1 * k))
+			var n1 := (n * cos(PI * 0.1 * (k + 1)) + d * sin(PI * 0.1 * (k + 1)))
+			for i in ys.size() - 1:
+				var y0: Vector3 = Vector3.UP * ys[i]
+				var y1: Vector3 = Vector3.UP * ys[i + 1]
+				var c0: Color = farbe.call(ys[i])
+				var c1: Color = farbe.call(ys[i + 1])
+				tri(id, m + n0 * r + y0, m + n1 * r + y0, m + n1 * r + y1, n0, n1, n1, c0, c0, c1)
+				tri(id, m + n0 * r + y0, m + n1 * r + y1, m + n0 * r + y1, n0, n1, n0, c0, c1, c1)
+
+
+static func _dicht(l: Array, schritt: float) -> Array:
+	l.sort()
+	var r := [l[0]]
+	for i in range(1, l.size()):
+		var a: float = r[-1]
+		var b: float = l[i]
+		if b - a < 0.001:
+			continue
+		var n := ceili((b - a) / schritt)
+		for k in range(1, n + 1):
+			r.append(a + (b - a) * k / n)
+	return r
+
+
+## Walmdach mit Hohlziegeln. b, t: Traufe, hoch: First über der Traufe
+func dach(b: float, t: float, y: float, hoch: float, ziegel: Color, dunkel: Color, holz: Color) -> void:
+	var hb := b * 0.5
+	var ht := t * 0.5
+	var first := maxf(hb - ht, 0.0)
+	var e := [Vector3(-hb, y, ht), Vector3(hb, y, ht), Vector3(hb, y, -ht), Vector3(-hb, y, -ht)]
+	var f0 := Vector3(-first, y + hoch, 0)
+	var f1 := Vector3(first, y + hoch, 0)
+	var seiten := [[e[0], e[1], f1, f0], [e[1], e[2], f1, f1], [e[2], e[3], f0, f1], [e[3], e[0], f0, f0]]
+	for s: Array in seiten:
+		var d: Vector3 = (s[1] - s[0]).normalized()
+		var mitte: Vector3 = (s[0] + s[1]) * 0.5
+		var oben: Vector3 = (s[2] + s[3]) * 0.5
+		var auf: Vector3 = (oben - mitte)
+		auf = (auf - d * auf.dot(d))
+		var lang := auf.length()
+		auf /= lang
+		var n := d.cross(auf).normalized()
+		if n.y < 0:
+			n = -n
+		platt("matt", PackedVector3Array([s[0], s[1], s[2], s[3]]), n, dunkel)
+		platt("matt", PackedVector3Array([s[0], s[1], s[2], s[3]]), -n, holz.darkened(0.3))
+		var br: float = s[0].distance_to(s[1])
+		var obr: float = s[2].distance_to(s[3])
+		var reihen := ceili(lang / 0.42)
+		var spalten := ceili(br / 0.27)
+		for i in spalten:
+			for k in reihen:
+				var u := (i + 0.5) / spalten * br - br * 0.5
+				var v := (k as float) / reihen * lang
+				if absf(u) > lerpf(br, obr, (v + 0.12) / lang) * 0.5 + 0.02:
+					continue
+				var o := mitte + d * (u + z(-0.012, 0.012)) + auf * (v - 0.07 + z(-0.03, 0.03)) + n * (0.03 + z(0, 0.02))
+				var c := ziegel.lerp(dunkel, z(0, 0.35)) if wuerfel.randf() > 0.2 else ziegel.lightened(z(0.05, 0.18))
+				_ziegel(o, (auf + d * z(-0.04, 0.04)).normalized(), n, 0.5, 0.135, c)
+	for k: Array in [[e[0], f0], [e[1], f1], [e[2], f1], [e[3], f0], [f0, f1]]:  # Grate und First
+		var l: float = k[0].distance_to(k[1])
+		if l < 0.1:
+			continue
+		var d: Vector3 = (k[1] - k[0]) / l
+		var n := (Vector3.UP - d * d.y).normalized()
+		for i in ceili(l / 0.4):
+			_ziegel(k[0] + d * (i * 0.4 - 0.05) + n * 0.09, d, n, 0.48, 0.16, ziegel.darkened(z(0, 0.15)))
+	for i in ceili(b / 0.75):  # Sparrenköpfe
+		var x := -hb + 0.3 + i * (b - 0.6) / maxf(ceili(b / 0.75) - 1, 1)
+		for s: float in [-1.0, 1.0]:
+			balken("matt", Vector3(x, y - 0.09, s * (ht - 0.7)), Vector3(x, y - 0.09, s * (ht - 0.06)), 0.12, 0.14, holz)
+	for i in ceili(t / 0.75):
+		var x := -ht + 0.3 + i * (t - 0.6) / maxf(ceili(t / 0.75) - 1, 1)
+		for s: float in [-1.0, 1.0]:
+			balken("matt", Vector3(s * (hb - 0.7), y - 0.09, x), Vector3(s * (hb - 0.06), y - 0.09, x), 0.12, 0.14, holz)
+
+
+func _ziegel(o: Vector3, d: Vector3, n: Vector3, lang: float, r: float, c: Color) -> void:
+	var s := d.cross(n).normalized()
+	n = s.cross(d).normalized() * signf(s.cross(d).dot(n))
+	var ende := o + d * lang - n * 0.05
+	for i in 5:
+		var w0 := PI * i / 5.0
+		var w1 := PI * (i + 1) / 5.0
+		var n0 := s * cos(w0) + n * sin(w0)
+		var n1 := s * cos(w1) + n * sin(w1)
+		var c1 := c.darkened(0.12)
+		tri("matt", o + n0 * r, o + n1 * r, ende + n1 * r * 0.8, n0, n1, n1, c, c, c1)
+		tri("matt", o + n0 * r, ende + n1 * r * 0.8, ende + n0 * r * 0.8, n0, n1, n0, c, c1, c1)
+		var cr := c.lightened(0.12)
+		platt("matt", PackedVector3Array([o + n0 * r, o + n1 * r, o + n1 * r * 0.72, o + n0 * r * 0.72]), -d, cr)
+	platt("matt", PackedVector3Array([o + s * r * 0.72, o + n * r * 0.72, o - s * r * 0.72]), -d, c.darkened(0.6))
