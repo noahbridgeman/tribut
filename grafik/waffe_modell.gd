@@ -56,19 +56,26 @@ static func _haenge(netze: Array, an: Node3D, schatten: bool) -> void:
 static func stoffe(in_hand: bool) -> Dictionary:
 	if not _stoffe.has(in_hand):
 		var s := {
-			"gun": Bau.matt(Color("5b6770"), 0.42, 0.55), "schwarz": Bau.matt(Color("2b3035"), 0.55, 0.25), "eisen": Bau.matt(Color("454b50"), 0.5, 0.5),
-			"hell": Bau.matt(Color("98a2a9"), 0.3, 0.8), "messing": Bau.matt(Color("d6a548"), 0.3, 0.85), "loch": Bau.matt(Color("08090a"), 1.0),
-			"holz": Bau.matt(Color("7a4b2c"), 0.5), "dunkel": Bau.matt(Color("4a2f20"), 0.5), "birke": Bau.matt(Color("c9a068"), 0.55),
-			"oliv": Bau.matt(Color("69704a"), 0.6, 0.15), "sand": Bau.matt(Color("b39a63"), 0.6, 0.1), "ziegel": Bau.matt(Color("a8412c"), 0.7),
-			"seil": Bau.matt(Color("cdb98c"), 0.95), "weiss": Bau.matt(Color("efece4"), 0.6), "glas": Bau.matt(Color("28435c"), 0.08, 0.6),
+			"gun": _stoff("5c6379"), "schwarz": _stoff("3d4358"), "eisen": _stoff("515870"), "hell": _stoff("8d97ad"), "messing": _stoff("e6a93a"), "loch": _stoff("10121c"),
+			"holz": _stoff("9a5532"), "dunkel": _stoff("753e2a"), "birke": _stoff("c98d54"), "oliv": _stoff("6f7a4a"), "sand": _stoff("c2a468"),
+			"ziegel": _stoff("b9472e"), "seil": _stoff("d3bd8b"), "weiss": _stoff("efe8da"), "glas": _stoff("2b5a78"),
 		}
 		if in_hand:
-			for m: StandardMaterial3D in s.values():
-				handsicht(m)
+			for m: ShaderMaterial in s.values():
+				m.set_shader_parameter("in_hand", true)
 		_stoffe[in_hand] = s
 	return _stoffe[in_hand]
 
 
+## Schlichte Farbflächen, nur die Kanten sind heller
+static func _stoff(farbe: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://grafik/waffe.gdshader")
+	m.set_shader_parameter("farbe", Color(farbe))
+	return m
+
+
+## Dasselbe für fertige Stoffe von Godot, etwa das Mündungsfeuer
 static func handsicht(m: StandardMaterial3D) -> void:
 	m.use_fov_override = true
 	m.fov_override = 58.0

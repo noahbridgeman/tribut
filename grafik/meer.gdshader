@@ -1,0 +1,17 @@
+shader_type spatial;
+render_mode specular_disabled;
+varying vec3 w;
+float z(vec2 p) { return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); }
+float weich(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(z(i), z(i + vec2(1,0)), f.x), mix(z(i + vec2(0,1)), z(i + vec2(1,1)), f.x), f.y);
+}
+void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	float d = length(w - CAMERA_POSITION_WORLD);
+	vec3 c = mix(vec3(0.08, 0.50, 0.55), vec3(0.03, 0.20, 0.48), smoothstep(35.0, 110.0, d));
+	float l = weich(vec2(w.x * 0.25 + TIME * 0.2, w.z * 1.1));
+	c = mix(c, vec3(0.65, 0.88, 0.90), smoothstep(0.80, 0.84, l) * smoothstep(160.0, 50.0, d) * 0.7);
+	ALBEDO = c;
+	ROUGHNESS = 1.0;
+}

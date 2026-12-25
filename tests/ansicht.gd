@@ -1,6 +1,6 @@
 extends SceneTree
 ## Bilder einer Karte: Godot --path . -s tests/ansicht.gd -- <Ordner> <Karte> …
-## Von beiden Starts, aus der Mitte und von oben. Meldet Zeichenaufrufe und Dreiecke.
+## Von beiden Starts, aus der Mitte und von oben. Meldet Zeichenaufrufe und Dreiecke. LOOK=<0|1> davor wählt den Look.
 
 
 func _init() -> void:
@@ -13,7 +13,7 @@ func _los() -> void:
 	# eigenes Bild statt des Fensters: macOS zeichnet verdeckte Fenster nicht neu
 	var blick := SubViewport.new()
 	blick.size = Vector2i(1600, 900)
-	blick.msaa_3d = root.msaa_3d
+	Guete.stelle(Guete.VORLAGEN["hoch"][1], blick, int(OS.get_environment("LOOK")))
 	blick.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(blick)
 	for id in OS.get_cmdline_user_args().slice(1):

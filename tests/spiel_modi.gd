@@ -1,6 +1,7 @@
 extends Node
 ## Spielt das echte Spiel mit Bild von selbst: jeder Modus auf jeder Karte ein Stück, samt Laden, Serie und Siegerehrung.
 ## Misst dabei jedes Bild im Kampf. Godot --path . [--disable-vsync] res://tests/spiel_modi.tscn -- <Ordner> [Sekunden je Karte] [Karte …]
+## LOOK=<0|1> wählt den Look, WECHSEL=1 schaltet ihn mitten in jeder Karte einmal um
 
 var main: Node3D
 var ordner := ""
@@ -28,6 +29,9 @@ func _ready() -> void:
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	var e: Einstellungen = main.einst
 	e.bot = "mittel"
+	if OS.has_environment("LOOK"):
+		e.look = int(OS.get_environment("LOOK"))
+		main._wende_an()
 	e.regeln = Regeln.new()
 	var i := 0
 	for id: String in karten:
@@ -47,8 +51,15 @@ func _ready() -> void:
 		_lang = 0
 		_letzte = 0
 		var bild := 0
+		var programme := _programme()
+		var offen := OS.has_environment("WECHSEL")
 		while _t < je:
 			await get_tree().process_frame
+			if offen and _t > je * 0.5:
+				offen = false
+				print("   Look umgeschaltet bei %.2f s" % _t)
+				e.look = 1 - e.look
+				main._wende_an()
 			if main.duell.phase == Duell.WAFFENWAHL and main.duell.arena[0] < 0:
 				main.duell.waehle_waffe(0, main.duell.freie_waffen(0).size() - 1 if main.duell.waffe_frei(0, main.duell.freie_waffen(0).size() - 1) else 0)
 			elif main.duell.phase == Duell.WAHL and main.duell.waehler == 0 and main.duell.uhr < 9.5:
@@ -63,6 +74,11 @@ func _ready() -> void:
 				_t += dt / 1000.0
 				if dt > 16.7:
 					_lang += 1
+					print("   %.0f ms bei %.2f s, Phase %d, neu übersetzte Zeichenprogramme: %d" % [dt, _t, main.duell.phase, _programme() - programme])
+					var bild_rid := get_viewport().get_viewport_rid()
+					print("      %s.%03d Uhr, Skripte %.1f ms, Physik %.1f ms, Zeichnen vorbereiten %.1f + %.1f ms, Grafik %.1f ms, Effekte seit %s ms" % [Time.get_time_string_from_system(), int(fmod(Time.get_unix_time_from_system(), 1.0) * 1000.0), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+						RenderingServer.viewport_get_measured_render_time_cpu(bild_rid), RenderingServer.get_frame_setup_time_cpu(), RenderingServer.viewport_get_measured_render_time_gpu(bild_rid), main.effekte._zeichen_t.filter(func(z: Vector2) -> bool: return z.x < z.y).map(func(z: Vector2) -> int: return int(z.x * 1000))])
+				programme = _programme()
 			_letzte = jetzt
 			if not OS.has_environment("KURZ") and _t > (bild + 0.6) * je / 2.0:
 				_knipse("%s_%d" % [id, bild])
@@ -113,6 +129,14 @@ func _ready() -> void:
 	await get_tree().create_timer(4.0).timeout
 	print("Revanche läuft: Phase ", main.duell.phase, " auf ", main.karte.id, ", Bild ", main._bild.karte.id, " sichtbar ", main._bild.is_inside_tree())
 	main.beende()
+
+
+## So viele Zeichenprogramme hat Godot bisher übersetzt. Im Kampf darf keines dazukommen.
+func _programme() -> int:
+	var n := 0
+	for w: int in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW]:
+		n += RenderingServer.get_rendering_info(w)
+	return n
 
 
 func _knipse(n: String) -> void:

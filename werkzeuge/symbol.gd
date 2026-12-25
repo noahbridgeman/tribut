@@ -42,7 +42,7 @@ func _los() -> void:
 	l.rotation = Vector3(-0.7, 0.75, 0)
 	l.light_energy = 0.62
 	v.add_child(l)
-	var f := Figur.new(Color("e0b02c"), false, true, "hoplit")
+	var f := Figur.new(Color("e0b02c"), false, "hoplit")
 	f.rotation.y = PI + 0.55
 	v.add_child(f)
 	var c := Camera3D.new()

@@ -21,7 +21,7 @@ func _los() -> void:
 	var i := 0
 	for z in 2:
 		for id: String in Figur.GESTALTEN:
-			var g := Figur.new(f[i % f.size()], true, true, id)
+			var g := Figur.new(f[i % f.size()], true, id)
 			w.add_child(g)
 			var s := Spieler.new(0)
 			s.neu(Vector3((i % 5 - 2) * 1.35, 50.0 + z * 0.0, -z * 2.6), PI + 0.35 if z == 0 else 0.5)

@@ -19,8 +19,8 @@ const RUTSCH_PAUSE := 1.1
 const RUTSCH_SCHUB := 1.28
 
 const LEBEN := 100.0
-const REGEN_WARTEN := 2.5
-const REGEN := 0.28
+const REGEN_WARTEN := 4.0
+const REGEN := 0.12
 const KOPF := 1.6
 
 const COUNTDOWN := 2.6
@@ -109,6 +109,12 @@ const WAFFEN := {
 	"karpfen": {"name": "Karpfen", "nahkampf": true, "auto": true, "schaden": 80.0, "rpm": 78.0, "stoss": 0.02, "seite": 0.01, "nah": 2.7},
 }
 
+const ART := {
+	"wolf": "Sturmgewehr", "luchs": "Sturmgewehr, 3er-Salve", "wiesel": "Maschinenpistole", "falke": "Selbstlader", "gams": "Repetierer mit Fernrohr",
+	"hirsch": "Repetierer", "keiler": "Raketenrohr", "dachs": "Schrotflinte", "baer": "Doppelflinte", "adler": "Pistole",
+	"uhu": "Armbrust, lautlos", "marder": "Dolch", "karpfen": "Bratpfanne",
+}
+
 static var _voll := {}
 
 
@@ -128,3 +134,14 @@ static func hoechstschaden(w: Dictionary) -> float:
 	if w["nahkampf"]:
 		return maxf(w["schaden"], FLUG[GRANATE]["schaden"])
 	return maxf(FLUG[GRANATE]["schaden"], float(w["schaden"]) * KOPF * int(w["kugeln"]))
+
+
+## Für die Waffentafel: Schaden am Kopf (0 = zählt nicht extra), Treffer bis zum Kill bei vollem Leben aus der Nähe und die reine Feuerzeit dafür
+static func kennwerte(id: String) -> Dictionary:
+	var w := waffe(id)
+	var schuss := float(w["schaden"]) * int(w["kugeln"])
+	var n := ceili(LEBEN / schuss)
+	var salve := int(w["salve"])
+	var pausen := (n - 1) / salve if salve > 1 else 0
+	var zeit := (n - 1 - pausen) * 60.0 / float(w["rpm"]) + pausen * float(w["salven_pause"])
+	return {"kopf": 0.0 if w["nahkampf"] or w["flug"] == RAKETE else float(w["schaden"]) * KOPF, "treffer": n, "zeit": zeit}

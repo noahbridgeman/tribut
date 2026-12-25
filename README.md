@@ -2,7 +2,7 @@
 
 Duell-Shooter für zwei Spieler in antiken Arenen. Neubau mit Godot 4.8 und GDScript.
 
-Stand: alle 12 Karten, 13 Waffen, vier Modi, Bots in drei Stärken und Online-Duelle per Code. `werkzeuge/app_bauen.sh` baut daraus `build/tribut-mac.zip` zum Verschicken.
+Stand: alle 11 Karten, 13 Waffen, vier Modi, Bots in drei Stärken und Online-Duelle per Code. `werkzeuge/app_bauen.sh` baut daraus `build/tribut-mac.zip` zum Verschicken.
 
 Nach jedem Kill wird der Sieger schwächer: Der Getötete wählt, ob er Tempo, Leben oder Waffe eine Stufe verliert.
 
@@ -15,7 +15,7 @@ Nach jedem Kill wird der Sieger schwächer: Der Getötete wählt, ob er Tempo, L
 
 Mit „Unfair“ hilft die Wahl dem Führenden statt dem Verlierer. Unter „Regeln“ stehen Siegkills, Serien, Kartenwechsel, Haken und Waffen.
 
-![Alle zwölf Karten](bilder/karten.jpg)
+![Die Karten in einem älteren Stand](bilder/karten.jpg)
 
 ## Starten
 
@@ -46,6 +46,10 @@ Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen.
 | Mausrad | nur beim Übungsziel: Waffe wechseln |
 | Esc, F3 | Pause, Bildrate |
 
+## Grafik einstellen
+
+Unter Einstellungen, Grafik (auch in der Pause) stehen zwei Looks zur Wahl: Gezeichnet (Tuschelinien, Schraffur, kräftige Farben) und Realistisch (Fotooberflächen, echte Himmel). Für beide gibt es vier Vorlagen: Sparsam, Mittel, Hoch und Ultra. Darunter lässt sich alles einzeln stellen: Auflösung, Bildrate, Schatten, Oberflächen, Kantenglättung, 3D-Schärfe, Eckenschatten, Spiegelungen, Lichtstrahlen, Streulicht und Leuchten. Im gezeichneten Look glättet ein Filter zusätzlich die Linien, dafür ist die Kantenglättung dort eine Stufe niedriger (8× rechnet mit 4×, 4× mit 2×, 2× nur mit SMAA). Im Vollbild darf macOS den Spielmodus einschalten, der Hintergrundarbeit zurückhält und so kurze Hänger seltener macht. Beim ersten Start schlägt das Spiel eine Vorlage passend zum Mac vor, danach ändert sich nichts von selbst.
+
 ## Online spielen
 
 Ein Spieler eröffnet, der andere gibt den Code ein. Das Duell läuft auf dem Rechner des Gastgebers.
@@ -61,9 +65,12 @@ Ein Spieler eröffnet, der andere gibt den Code ein. Das Duell läuft auf dem Re
 
 - `logik/`: Regeln, Bewegung, Waffen. Läuft ohne Bild.
 - `netz/`: Verbindung und Glättung der Gegnerbewegung.
-- `grafik/`: Figuren, Waffen, Effekte, Geräusche, Siegerehrung. `kartenbild.gd` ist die Grundlage aller Karten, jede hat eine eigene Datei (`forum.gd`, `orte/`).
+- `grafik/`: Figuren, Waffen, Effekte, Geräusche, Siegerehrung. `kartenbild.gd` ist die Grundlage aller Karten, manche haben eine eigene Datei in `orte/`, alle nach Vorlagen neu gebauten nutzen vorerst `orte/schlicht.gd`.
 - `oberflaeche/`: Menüs, Anzeige, Einstellungen. Farben, Schriften und Muster stehen nur in `stil.gd`.
-- `schriften/`: Almendra für Titel und Knöpfe, Alegreya Sans für alles Kleine.
+- `schriften/`: Almendra für Titel und Hauptknöpfe, Alegreya Sans für die übrigen Menüs. Im Spiel steht alles in `tribut_spiel.ttf`, das ist Almendra mit eigenen Ziffern (`werkzeuge/ziffern_bauen.py`). `oberflaeche/zeichen.gd` zeichnet die Sinnbilder und Banner.
+- `grafik/stoffe/`: Oberflächen und Blätter als Bilder. Sie entstehen mit `werkzeuge/stoffe_packen.gd`, `stoffe_malen.gd` und `blaetter_malen.gd`. Die Statuen baut `grafik/statue.gd` beim Start.
+- `grafik/gemalt/`: dieselben Oberflächen für den gezeichneten Look (`werkzeuge/stoffe_bemalen.gd`), `grafik/himmel/`: Himmel für den realistischen (`werkzeuge/himmel_packen.gd`). `grafik/tusche.gdshaderinc` zeichnet die Linien, `grafik/zeichen.gdshader` die gezeichneten Effekte.
+- `grafik/guete.gd`: alle Grafikstufen und der Look. In den Shadern steht er als `LOOK` (0 realistisch, 1 gezeichnet). `grafik/lichtraum.gd` rechnet beim Laden das Umgebungslicht einer Karte aus.
 - `main.gd`: setzt alles zusammen.
 
 ## Prüfen
@@ -73,6 +80,8 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `godot --headless --path . -s tests/test_logik.gd`: Regeln, Bewegung, Feuerrate
 - `godot --headless --path . -s tests/test_kern.gd`: Stufen, tribut-Wahl, alle Waffen, Geschosse, Haken
 - `godot --headless --path . -s tests/test_bots.gd [-- <Karte>]`: Bots kämpfen auf jeder Karte, prüft auch Wege und Startplätze
+- `godot --headless --path . -s tests/test_karten.gd`: Kartendaten, störende Kleinteile, schräge Wände
+- `godot --headless --path . -s tests/test_floesse.gd`: Floßketten, Mitfahren, Umsteigen, Ertrinken
 - `godot --headless --path . -s tests/test_modi.gd`: Modi, Serien, Kartenwechsel, Arena-Wahl, Übertragung an den Gast
 - `godot --headless --path . -s tests/test_flimmern.gd [-- <Karte>]`: sucht Flächen, die genau aufeinander liegen
 - `tests/netz.sh`: Duell direkt, weitergeleitet und per Adresse
@@ -80,13 +89,23 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `godot --headless --path . -s tests/test_treff.gd`: Unsinn und Angriffe von Fremden auf Liste und Verbindungsaufbau
 - `tests/netz_internet.sh`: Duell per Code und aus der Liste über die echten öffentlichen Dienste. `tests/netz_spiel.sh offen` spielt es mit allen Menüs
 - `godot --headless --path . -s tests/test_schaerfe.gd`: Auflösung aus den Einstellungen (`grafik/schaerfe.gd`)
-- `godot --resolution 480x270 --path . res://tests/kosten.tscn -- [zerlege] [Karte]`: Grafikzeit in voller Bildschirmgröße. Rechnet unsichtbar, das Fenster darf klein sein. Kleine Fenster allein sagen nichts über das Vollbild
+- `HOME=<leerer Ordner> TESTHEIM=1 godot --headless --path . -s tests/test_guete.gd`: Grafikstufen prüfen, speichern und laden
+- `STUFE=<Vorlage> ZEILEN=1080 godot --resolution 480x270 --path . res://tests/kosten.tscn -- [zerlege] [Karte]`: Grafikzeit in voller Bildschirmgröße. Rechnet unsichtbar, das Fenster darf klein sein. Kleine Fenster allein sagen nichts über das Vollbild
 - `HOME=<leerer Ordner> godot --resolution 1600x1000 --path . res://tests/klick.tscn`: Mausklicks treffen auch bei fester Auflösung
 - `tests/netz_abbruch.sh`: ein Spieler geht mitten im Duell
 - `godot --path . res://tests/messen.tscn -- 20`: Bildrate mit allen Waffen. Mit `--disable-vsync` vor der Szene ohne Bildschirmtakt
 - `godot --path . res://tests/menue_bild.tscn -- <Ordner>`: Bilder aller Menüs
 - `godot --path . res://tests/spiel_modi.tscn -- <Ordner> [Sekunden] [Karte]`: spielt jede Karte an, misst die Bildrate und macht Bilder
 - `godot --path . -s tests/ansicht.gd -- <Ordner> <Karte>`: Bilder einer Karte
+- `godot --resolution 320x200 --path . -s tests/anzeige_bild.gd -- <Ordner> <Bild einer Karte>`: Anzeige im Spiel, tribut-Wahl und Waffenwahl
+- `godot --resolution 320x200 --path . -s tests/ehrung_bild.gd -- <Datei>`: Bild der Siegerehrung
+- `godot --resolution 320x200 --path . -s tests/hand.gd -- <Datei> <Waffe> …`: Waffen in der eigenen Hand. `tests/figur_nah.gd` zeigt die Figuren aus der Nähe, `tests/blick.gd` Karten auf jeder Grafikstufe, `tests/effekte_bild.gd` die Effekte. `LOOK=<0|1>` davor wählt bei allen den Look
 - `godot --path . res://tests/waffen_ansicht.tscn -- <Ordner>`: Bilder aller Waffen
 
+Tests, die ein Fenster öffnen, mit `--audio-driver Dummy` starten, dann bleiben sie stumm.
+
 Wer mitarbeitet, liest zuerst [CLAUDE.md](CLAUDE.md).
+
+## Symbole
+
+Die Symbole im Spiel stammen von [game-icons.net](https://game-icons.net), Lizenz [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Icons made by Skoll, Lorc, DarkZaitzev and Delapouite. Einzelheiten stehen in `symbole/LIZENZ.txt`.

@@ -12,8 +12,8 @@ func _grund() -> Dictionary:
 
 func _stoffe() -> void:
 	super()
-	_b.stoff("kachel", stein("4f97a4", "dfe8dc", Vector2(0.24, 0.24), 0.16, 0.009, 0.35))
-	_b.stoff("wiese", stein("aab56a", "97a45c", Vector2(9, 9), 0.05, 0.001, 1.0))
+	_b.stoff("kachel", stein("4f97a4", "dfe8dc", Vector2(0.24, 0.24), 0.16, 0.009, 0.2, "marmor", 1.5, 0.5))
+	_b.stoff("wiese", stein("aab56a", "97a45c", Vector2(9, 9), 0.05, 0.001, 1.0, "sand", 1.2, 1.0))
 
 
 func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
@@ -123,21 +123,7 @@ func _palme(p: Vector3, h: float, r: float) -> void:
 		var y0 := h * k / 9.0
 		_b.dreh("stamm", [Vector2(r * 0.95, y0), Vector2(r * 1.08, y0 + h / 9.0 - 0.02), Vector2(r * 0.8, y0 + h / 9.0)], 8, _ort(p, k * 0.3))
 	var o := p + Vector3(0, h, 0)
-	for k in 11:
-		var w := TAU * k / 11.0 + _z.randf() * 0.3
-		var d := Vector3(cos(w), 0, sin(w))
-		var q := d.cross(Vector3.UP)
-		var vor := o
-		var br := 0.0
-		var c := Color("6f9a4c").lerp(Color("54803f"), _z.randf())
-		for e in range(1, 6):
-			var u := e / 5.0
-			var n := o + d * (1.75 * u) + Vector3(0, 0.62 * sin(u * 2.3) - u * u * 0.75, 0)
-			var bn := 0.26 * sin(minf(1.0, u * 1.02) * PI) + 0.03
-			_b.viereck("laub", vor - q * br - Vector3(0, br * 0.5, 0), vor, n, n - q * bn - Vector3(0, bn * 0.5, 0), c)
-			_b.viereck("laub", vor, vor + q * br - Vector3(0, br * 0.5, 0), n + q * bn - Vector3(0, bn * 0.5, 0), n, c.lightened(0.05))
-			vor = n
-			br = bn
+	Gruen.palmwedel(_b, o, _z)
 
 
 func _ring(id: String, r0: float, r1: float, y0: float, y1: float, n := 40, ton := Color.WHITE) -> void:

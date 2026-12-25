@@ -11,5 +11,6 @@ var ort := Vector3.ZERO
 var tempo := Vector3.ZERO
 var t := 0.0
 var steckt := false
+var mit := 0.0  # steckt oder liegt auf etwas, das so schnell entlang x fährt
 ## true: gehört dem anderen Rechner
 var fern := false

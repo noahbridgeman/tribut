@@ -25,12 +25,12 @@ func _licht(_s: Dictionary) -> void:
 func stelle(sieger: String, farbe: Color, verlierer: String, farbe2: Color) -> void:
 	for f in _beide:
 		f.queue_free()
-	var a := Figur.new(farbe, false, true, sieger)
+	var a := Figur.new(farbe, false, sieger)
 	a.position = PLATZ
 	a.rotation.y = PI
 	a.siegerpose()
 	add_child(a)
-	var b := Figur.new(farbe2, false, false, verlierer)
+	var b := Figur.new(farbe2, false, verlierer)
 	_lege(b, Vector3(-6.2, 0, -3.0), 1.2)
 	add_child(b)
 	_beide = [a, b]
@@ -149,7 +149,7 @@ func _umgebung() -> void:
 			_blatt(Vector3(x, 1.35, -5.7) + d * 0.42, d, 0.12)
 	# Die Gefallenen und ihr Blut
 	for q: Array in LEUTE:
-		var f := Figur.new(Figur.FARBEN.get(q[1], Color("8f6fc0")), false, false, q[0])
+		var f := Figur.new(Figur.FARBEN.get(q[1], Color("8f6fc0")), false, q[0])
 		_lege(f, Vector3(q[2], 0, q[3]), q[4])
 		add_child(f)
 		_backe(f)

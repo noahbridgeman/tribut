@@ -10,7 +10,7 @@ var k: Karte
 
 
 func _init() -> void:
-	k = Karte.lade("rom")
+	k = Karte.lade("siegerplatz")
 	_wahl()
 	_stufen()
 	for id: String in Werte.WAFFEN:
@@ -118,9 +118,9 @@ func _stufen() -> void:
 	s.neu(Vector3(-11, 0, -4), 0.0)
 	s.leben = 10.0
 	s.treffer_t = 0.0
-	laufe(d, 2.4)
-	pruefe(s.leben == 10.0, "Leben füllt sich erst nach 2,5 s")
-	laufe(d, 6.0)
+	laufe(d, 3.9)
+	pruefe(s.leben == 10.0, "Leben füllt sich erst nach 4 s")
+	laufe(d, 8.0)
 	pruefe(s.leben == 62.0, "und nur bis zum eigenen Maximum")
 	s.munition = 3
 	s.will_laden = true

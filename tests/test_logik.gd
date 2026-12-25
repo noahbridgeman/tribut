@@ -6,11 +6,13 @@ var fehler := 0
 
 
 func _init() -> void:
-	var k := Karte.lade("rom")
+	var k := Karte.lade("siegerplatz")
 	_karte(k)
 	_bewegung(k)
 	_waffe(k)
 	_runde(k)
+	_waffentafel()
+	_regeneration(k)
 	_bildraten(k)
 	print("FEHLER: %d" % fehler if fehler else "OK: alle Prüfungen bestanden")
 	quit(1 if fehler else 0)
@@ -193,3 +195,23 @@ func _bildraten(k: Karte) -> void:
 		kugeln.append(30 - s.munition)
 	pruefe(wege.max() - wege.min() < 0.05, "gleicher Weg bei 30 bis 240 Hz %s" % [wege])
 	pruefe(kugeln.max() - kugeln.min() <= 1, "gleiche Feuerrate bei 30 bis 240 Hz %s" % [kugeln])
+
+
+## Die Waffentafel rechnet dieselben Zahlen aus, die in der Anforderungsanalyse stehen
+func _waffentafel() -> void:
+	var soll := {"wolf": [6, 0.42], "wiesel": [7, 0.45], "falke": [3, 0.56], "adler": [3, 0.73], "gams": [2, 1.15], "hirsch": [2, 1.0],
+		"keiler": [1, 0.0], "dachs": [1, 0.0], "baer": [1, 0.0], "uhu": [1, 0.0], "marder": [2, 0.57], "karpfen": [2, 0.77], "luchs": [5, 0.42]}
+	for id: String in Werte.WAFFEN:
+		var k := Werte.kennwerte(id)
+		pruefe(k["treffer"] == soll[id][0] and absf(k["zeit"] - soll[id][1]) < 0.006, "%s: %s" % [id, Waffentafel.zellen(id).map(func(z: Array) -> String: return z[0])])
+
+
+## Erst nach 4 s ohne Treffer kommt das Leben zurück, mit 12 % je Sekunde
+func _regeneration(k: Karte) -> void:
+	var d := kampf(k)
+	var s := d.spieler[0]
+	d.verletze(s, 60.0)
+	laufe(d, 3.8)
+	pruefe(s.leben == 40.0, "vor 4 s heilt nichts")
+	laufe(d, 2.2)
+	pruefe(absf(s.leben - 64.0) < 1.5, "danach 12 %% je Sekunde: %.1f" % s.leben)

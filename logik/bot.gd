@@ -27,6 +27,7 @@ var _schau := 0.0
 var _weiss := Vector3.INF  # wo der Gegner zuletzt war
 var _weg: PackedVector3Array = []
 var _wi := 0
+var _drueben := false  # das Ziel liegt auf der anderen Floßkette
 var _plan := 0.0
 var _ziel := Vector3.INF
 var _variante := 0
@@ -127,16 +128,27 @@ func _sieht_ihn() -> bool:
 
 
 func _geh(p: Vector3) -> void:
-	_weg = netz.weg(ich.ort, p, _variante)
+	_weg = netz.weg(ich.ort, p, _variante, d.karte.zeit)
+	_drueben = d.karte.einheiten and (p.z < 0.0) != (ich.ort.z < 0.0)
 	_wi = 1
 
 
+## Der i-te Wegpunkt in der Welt
+func _punkt(i: int) -> Vector3:
+	return netz.wo(_weg[i], d.karte.zeit)
+
+
 func _folge() -> Vector2:
-	while _wi < _weg.size() and Vector2(_weg[_wi].x - ich.ort.x, _weg[_wi].z - ich.ort.z).length() < 0.38:
+	while _wi < _weg.size():
+		var w := _punkt(_wi) - ich.ort
+		if Vector2(w.x, w.z).length() >= 0.38:
+			return Vector2(w.x, w.z).normalized()
 		_wi += 1
-	if _wi >= _weg.size():
-		return Vector2.ZERO
-	return Vector2(_weg[_wi].x - ich.ort.x, _weg[_wi].z - ich.ort.z).normalized()
+	if _drueben and absf(ich.ort.z) < 1.4:  # auf die andere Floßkette, sobald dort etwas schwimmt
+		var s := -1.0 if ich.ort.z > 0.0 else 1.0
+		if d.karte.hoechste(ich.ort.x, 1.02, s * 0.75, Werte.HOEHE) < 0.0 and not d.karte.abgrund(ich.ort.x, 1.0, s * 0.75):
+			return Vector2(0, s)
+	return Vector2.ZERO
 
 
 ## tribut-Karte oder Arena-Waffe, nach etwas Bedenkzeit
@@ -227,7 +239,7 @@ func denke(h: float) -> void:
 		soll = Vector2(genau + _vorhalt + _fehler.x * f * 1.3 - s.rueck.y * klug, senk + _fehler.y * f * 0.8 - s.rueck.x * (0.35 + 0.55 * klug))
 		dreht *= 1.6
 	elif _weg.size() > _wi:
-		var p := _weg[mini(_wi + 5, _weg.size() - 1)]
+		var p := _punkt(mini(_wi + 5, _weg.size() - 1))
 		if kennt and _verloren < 4.0 and Vector2(_weiss.x - s.ort.x, _weiss.z - s.ort.z).length() < 9.0:
 			p = _weiss
 		soll.x = atan2(-(p.x - s.ort.x), -(p.z - s.ort.z))
@@ -329,7 +341,7 @@ func _suche_deckung() -> void:
 	var best := INF
 	var ort := Vector3.INF
 	for i in 26:
-		var p := netz.punkte[_z.randi() % netz.punkte.size()]
+		var p := netz.wo(netz.punkte[_z.randi() % netz.punkte.size()], d.karte.zeit)
 		var w := p.distance_to(ich.ort)
 		if w > 13.0 or d.karte.frei(auge, p + Vector3(0, 1.4, 0)):
 			continue
@@ -348,10 +360,10 @@ func _suche_ziel() -> void:
 		_geh(_weiss)
 		return
 	if not _ziel.is_finite() or _ziel.distance_to(ich.ort) < 1.5 or _weg.is_empty():
-		_ziel = netz.punkte[_z.randi() % netz.punkte.size()]
+		_ziel = netz.wo(netz.punkte[_z.randi() % netz.punkte.size()], d.karte.zeit)
 		if _alter < 3.0:  # zuerst grob dorthin, wo der andere startet
 			_ziel = Vector3(-signf(ich.ort.x) * d.karte.halb_x * 0.45, 0, _z.randf_range(-0.7, 0.7) * d.karte.halb_z)
-	_ziel = netz.punkte[netz.nah(_ziel)]  # nie mitten in einem Kasten
+	_ziel = netz.wo(netz.punkte[netz.nah(_ziel, d.karte.zeit)], d.karte.zeit)  # nie mitten in einem Kasten
 	_geh(_ziel)
 
 
@@ -369,7 +381,7 @@ func _meide_abgrund(lauf: Vector2, was: int) -> Array:
 		if d.karte.abgrund(v.x, o.y, v.z):
 			_seite = -_seite
 			_seite_t = 0.35
-			var n := netz.punkte[netz.nah(o)]
+			var n := netz.wo(netz.punkte[netz.nah(o, d.karte.zeit)], d.karte.zeit)
 			var e := Vector2(n.x - o.x, n.z - o.z)
 			if was == KAEMPFEN or e.length() > 0.2:
 				lauf = e.normalized() * 0.7 if e.length() > 0.08 else Vector2.ZERO
@@ -481,8 +493,8 @@ func _benutze_haken(h: float, weit: float, was: int, klug: float) -> void:
 	elif was != KAEMPFEN and _z.randf() < 0.25 + klug * 0.6:
 		var i := mini(_weg.size() - 1, _wi + 34)
 		while i > _wi + 13:
-			if d.karte.frei(s.auge(), _weg[i] + Vector3(0, 0.25, 0)):
-				ziel = _weg[i] + Vector3(0, 0.02, 0)
+			if d.karte.frei(s.auge(), _punkt(i) + Vector3(0, 0.25, 0)):
+				ziel = _punkt(i) + Vector3(0, 0.02, 0)
 				break
 			i -= 5
 	if not ziel.is_finite():
@@ -497,7 +509,7 @@ func _benutze_haken(h: float, weit: float, was: int, klug: float) -> void:
 	_haken_t = _z.randf_range(1.0, 4.0) / (0.3 + klug)
 
 
-## Im Tempel stehen Standbilder, die wie Spieler aussehen. Manchmal schießt er auf eins.
+## Auf manchen Karten stehen Standbilder, die wie Spieler aussehen. Manchmal schießt er auf eins.
 func _teste_attrappe(h: float, dreht: float) -> void:
 	var s := ich
 	if _attrappe_rest > 0.0:

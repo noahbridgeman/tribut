@@ -1,5 +1,5 @@
 class_name Stil
-## Das Aussehen aller Menüs und Anzeigen an einer Stelle: rote Wand mit Kanneluren, Knochenweiß, dazu eine Zierschrift für Titel und Knöpfe und eine schlichte für Zahlen und alles Kleine.
+## Das Aussehen aller Menüs und Anzeigen an einer Stelle: rote Wand mit Kanneluren, Knochenweiß, dazu eine Zierschrift für Titel und Hauptknöpfe und eine schlichte für alles andere.
 
 const KNOCHEN := Color("f6efe1")
 const TINTE := Color("1c1411")
@@ -12,6 +12,7 @@ const DUNKEL := Color(0.08, 0.05, 0.04, 0.62)  # hinter Zahlen im Kampf
 
 static var fett: Font = _schrift(preload("res://schriften/almendra_700.ttf"))
 static var halb: Font = _schrift(preload("res://schriften/alegreya_sans_800.ttf"))
+static var spiel: Font = _schrift(preload("res://schriften/tribut_spiel.ttf"))  # im Kampf: wie die Titel, Ziffern alle gleich hoch
 static var text: Font = _schrift(preload("res://schriften/alegreya_sans_700.ttf"))
 const MASS := 0.95  # Größe der Zierschrift im Verhältnis zu den Angaben in den Menüs
 static var _thema: Theme
@@ -55,9 +56,9 @@ static func zweig(c: CanvasItem, p: Vector2, laenge: float, farbe: Color) -> voi
 			c.draw_colored_polygon(PackedVector2Array([stiel[i], stiel[i] + d * g * 0.35 + q, stiel[i] + d * g * 0.7 + q * 0.8, stiel[i] + d * g, stiel[i] + d * g * 0.7 - q * 0.8, stiel[i] + d * g * 0.35 - q]), farbe)
 
 
-## Großes steht in der Zierschrift, Kleines und alles mit Ziffern schlicht: Almendras 0 und 1 liest man im Kampf zu schlecht
+## Die Zierschrift bleibt großen Wörtern vorbehalten, sonst wirkt alles überladen. Ziffern stehen immer schlicht: Almendras 0 und 1 liest man zu schlecht
 static func fuer(groesse: int, t: String) -> Font:
-	if groesse < 30:
+	if groesse < 36:
 		return halb
 	for i in t.length():
 		if t.unicode_at(i) >= 48 and t.unicode_at(i) <= 57:
@@ -118,7 +119,7 @@ static func thema() -> Theme:
 		return _thema
 	var t := Theme.new()
 	t.default_font = halb
-	t.default_font_size = 20
+	t.default_font_size = 19
 	for z: Array in [["normal", MULDE], ["hover", Color(MULDE, 0.8)], ["pressed", TIEF], ["disabled", Color(MULDE, 0.3)]]:
 		t.set_stylebox(z[0], "Button", kasten(z[1]))
 	t.set_stylebox("focus", "Button", rahmen())

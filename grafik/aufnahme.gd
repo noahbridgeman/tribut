@@ -6,13 +6,14 @@ const LANG := 1.9
 const LUPE := 0.3  # der letzte Moment läuft halb so schnell
 const MERKT := 2.6
 const FELDER: Array[StringName] = [&"ort", &"yaw", &"pitch", &"duck", &"anlegen", &"hub", &"hebt", &"rueck", &"tempo", &"laden", &"laden_dauer", &"rutscht",
-	&"sprintet", &"boden", &"will_zielen", &"munition", &"messer", &"holt_aus", &"waffe", &"lebt", &"schuss_t"]
+	&"sprintet", &"boden", &"will_zielen", &"munition", &"messer", &"holt_aus", &"waffe", &"lebt", &"schuss_t", &"stufen"]
 const GLATT := 8  # so viele der Felder gleiten zwischen zwei Bildern
 
 ## Die beiden Spieler im abgespielten Moment
 var koerper: Array[Spieler] = [Spieler.new(0), Spieler.new(1)]
 var geschosse: Array[Geschoss] = []
 var wolken: Array[Array] = []
+var karten_zeit := 0.0  # wo die Flöße in diesem Moment waren
 var seile := []
 var killer := 0
 var t := 0.0
@@ -34,12 +35,12 @@ func nimm(zeit: float, d: Duell, seil: Array) -> void:
 	for s in d.spieler:
 		var w := []
 		for f in FELDER:
-			w.append(s.get(f))
+			w.append(s.stufen.duplicate() if f == &"stufen" else s.get(f))
 		b.append(w)
 	var g := []
 	for q in d.geschosse:
 		g.append([q.ort, q.tempo, q.art, q.t, q.steckt, q.nr])
-	_bilder.append([zeit, b, g, d.wolken.duplicate(true), seil])
+	_bilder.append([zeit, b, g, d.wolken.duplicate(true), seil, d.karte.zeit])
 	while _bilder[0][0] < zeit - MERKT:
 		_bilder.pop_front()
 	while _ereignisse and _ereignisse[0][0] < zeit - MERKT:
@@ -65,9 +66,14 @@ func beginne(wer: int) -> bool:
 	return true
 
 
+## So schnell läuft der Film gerade
+func gang() -> float:
+	return 0.5 if bis - t < LUPE and t < bis else 1.0
+
+
 ## Gibt false zurück, sobald der tödliche Moment erreicht ist.
 func lauf(dt: float) -> bool:
-	t += dt * (0.5 if bis - t < LUPE else 1.0)
+	t += dt * gang()
 	_stelle()
 	while _e < _ereignisse.size() and minf(_ereignisse[_e][0], bis) <= t:
 		(_ereignisse[_e][1] as Callable).call()
@@ -106,3 +112,4 @@ func _stelle() -> void:
 		geschosse.append(n)
 	wolken.assign(p[3])
 	seile = p[4]
+	karten_zeit = lerpf(p[5], q[5], u)

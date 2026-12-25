@@ -52,8 +52,8 @@ func _gui_input(e: InputEvent) -> void:
 				return
 
 
-func _mitte(t: String, x: float, y: float, g: int, f: Color) -> void:
-	draw_string(Stil.fuer(g, t), Vector2(x - 320, y), t, HORIZONTAL_ALIGNMENT_CENTER, 640, g, f)
+func _mitte(t: String, x: float, y: float, g: int, f: Color, rand := 0) -> void:
+	Zeichen.schrift(self, Vector2(x, y), t, g, f, HORIZONTAL_ALIGNMENT_CENTER, rand)
 
 
 func _draw() -> void:
@@ -61,8 +61,8 @@ func _draw() -> void:
 		return
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.05, 0.04, 0.6))
 	var x := size.x / 2.0
-	_mitte("Waffe wählen" if fertig < 0 else "%s wählt noch …" % gegner, x, size.y / 2.0 - 198, 52, Anzeige.HELL)
-	_mitte("%d" % ceili(maxf(0.0, duell.uhr)), x, size.y / 2.0 + 272, 38, Anzeige.HELL)
+	_mitte("Waffe wählen" if fertig < 0 else "%s wählt noch …" % gegner, x, size.y / 2.0 - 198, 56, Anzeige.HELL, -1)
+	_mitte("%d" % ceili(maxf(0.0, duell.uhr)), x, size.y / 2.0 + 274, 44, Anzeige.HELL, -1)
 	var alle: Array = Werte.WAFFEN.keys()
 	for i in alle.size():
 		var frei := duell.waffe_frei(ich, i)
@@ -72,9 +72,8 @@ func _draw() -> void:
 			f = f.grow(5.0)
 		var a := 1.0 if (frei and fertig < 0) or i == fertig else 0.35
 		var an := i == fertig
-		draw_rect(f, Color(Stil.WAND if an else Stil.KNOCHEN, a))
-		draw_rect(Rect2(f.position, Vector2(f.size.x, 6)), Color(Stil.TIEF if an else (Stil.TON if drauf else Stil.WAND), a))
+		Zeichen.karte(self, f, Color(Stil.WAND if an else Stil.KNOCHEN, a), Color(Stil.KNOCHEN if an else (Stil.TON if drauf else Stil.WAND), a * 0.7))
 		if bilder.has(alle[i]):
 			var b := f.size.x - 22.0
-			draw_texture_rect(bilder[alle[i]], Rect2(f.position + Vector2(11, 10), Vector2(b, b * 0.5)), false, Color(1, 1, 1, a))
-		_mitte(Werte.WAFFEN[alle[i]]["name"] if frei else "Verbraucht", f.get_center().x, f.end.y - 12, 23, Color(Stil.KNOCHEN if an else Stil.TINTE, a))
+			Zeichen.umriss(self, bilder[alle[i]], Rect2(f.position + Vector2(11, 10), Vector2(b, b * 0.5)), Color(Stil.KNOCHEN if an else Stil.TINTE, a))
+		_mitte(Werte.WAFFEN[alle[i]]["name"] if frei else "Verbraucht", f.get_center().x, f.end.y - 14, 25, Color(Stil.KNOCHEN if an else Stil.TINTE, a))

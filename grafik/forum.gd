@@ -52,14 +52,16 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 			if art == "sockel":
 				_schale(Vector3(m.x, h, m.z))
 			else:
-				var f := Figur.new(Color("d2cab8"), false, false)
+				var f := Figur.new(Color("d2cab8"), false, "hoplit")
 				f.position = Vector3(m.x, h, m.z)
 				f.rotation.y = atan2(m.x, m.z + 3.0)
 				f.scale = Vector3.ONE * 1.08
 				add_child(f)
 		"trommel":
 			var r := g.x * 0.5
-			_b.dreh("glatt", [Vector2(0, 0), Vector2(r, 0), Vector2(r, h - 0.05), Vector2(r * 0.95, h), Vector2(0, h)], 32, Transform3D(Basis.IDENTITY, Vector3(m.x, 0, m.z)), false, 0.05)
+			var t := Transform3D(Basis.IDENTITY, Vector3(m.x, 0, m.z))
+			_b.kehlen("glatt", [Vector2(r, 0), Vector2(r, h - 0.05)], 20, 0.06, t)
+			_b.dreh("glatt", [Vector2(0, h - 0.05), Vector2(r * 0.99, h - 0.05), Vector2(r, h - 0.035), Vector2(r * 0.985, h - 0.008), Vector2(r * 0.95, h), Vector2(0, h)], 48, t, true)
 		"topf":
 			var r := g.x * 0.5
 			_b.dreh("ton", [Vector2(0, 0), Vector2(r * 0.55, 0), Vector2(r * 0.95, h * 0.45), Vector2(r, h * 0.62), Vector2(r * 0.72, h * 0.86), Vector2(r * 0.86, h * 0.93), Vector2(r * 0.86, h), Vector2(r * 0.6, h - 0.05), Vector2(0, h - 0.08)], 14, Transform3D(Basis.IDENTITY, Vector3(m.x, 0, m.z)))
@@ -165,3 +167,8 @@ func _umgebung() -> void:
 		elif rand == 3:
 			p = Vector3(19.9, 0, _z.randf_range(-8, 12.5))
 		_gras(p + Vector3(_z.randf_range(-0.12, 0.12), 0, _z.randf_range(-0.12, 0.12)))
+
+
+## Vor dem linken Tempel steht der Sieger
+func _im_weg(a: Vector3, c: Vector3) -> bool:
+	return a.x < -4.0 and c.x > -8.7 and a.z < 1.5 and c.z > -5.0

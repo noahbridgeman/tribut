@@ -9,7 +9,7 @@ func _ready() -> void:
 	var gut := true
 	for z: int in [720, 600, 0]:
 		main.schaerfe.stelle(z, false)
-		main.menue.einstellungen(main.menue.haupt)
+		main.menue.grafik(main.menue.haupt)
 		for i in 5:
 			await get_tree().process_frame
 		for text: String in ["Fest 60", "Maximal"]:

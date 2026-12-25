@@ -8,7 +8,7 @@ const NAH := 0.0015
 func _init() -> void:
 	var karten := OS.get_cmdline_user_args()
 	if karten.is_empty():
-		karten = JSON.parse_string(FileAccess.get_file_as_string(Karte.DATEI))["karten"].keys()
+		karten = Karte.alle()
 	var summe := 0
 	for id in karten:
 		summe += _karte(id)
@@ -81,6 +81,6 @@ func _karte(id: String) -> int:
 ## Liegt die Stelle im Inneren eines anderen Kastens, sieht sie niemand.
 func _verdeckt(k: Karte, p: Vector3) -> bool:
 	for i in k.fest:
-		if k.arten[i] != "luft" and p.x > k.von[i].x and p.x < k.bis[i].x and p.y > k.von[i].y and p.y < k.bis[i].y and p.z > k.von[i].z and p.z < k.bis[i].z:
+		if k.arten[i] != "luft" and p.x > k.von[i].x and p.x < k.bis[i].x and p.y > k.von[i].y and p.y < k.bis[i].y and p.z > k.von[i].z and p.z < k.bis[i].z and k._trifft(i, p.x, p.z, 0.0):
 			return true
 	return p.y < 0.0

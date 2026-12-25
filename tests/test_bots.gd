@@ -9,7 +9,7 @@ var _fehler := 0
 func _init() -> void:
 	var karten := OS.get_cmdline_user_args()
 	if karten.is_empty():
-		karten = JSON.parse_string(FileAccess.get_file_as_string(Karte.DATEI))["karten"].keys()
+		karten = Karte.alle()
 	for id in karten:
 		_karte(id)
 	for paar: Array in [["leicht", "mittel"], ["mittel", "schwer"], ["leicht", "schwer"]]:

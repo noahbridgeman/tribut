@@ -8,6 +8,7 @@ var rolle := ""
 var datei := ""
 var ordner := ""
 var geht := ""  # diese Rolle verlässt das Duell in Runde 2
+var zoom := OS.has_environment("ZOOM")
 const BESONDERE := ["uhu", "keiler", "karpfen", "marder", "dachs"]
 var waffen := false
 var modi := false
@@ -36,7 +37,7 @@ func _ready() -> void:
 		ordner = "" if geht or waffen or modi or offen else a[2]
 	if a.size() > 3:
 		ordner = a[3]
-	get_tree().create_timer(105.0 if waffen else 70.0).timeout.connect(func() -> void:
+	get_tree().create_timer(180.0 if OS.get_environment("LAUFEN") else 105.0 if waffen or modi else 70.0).timeout.connect(func() -> void:
 		var x: Spieler = main.duell.spieler[main.ich]
 		var y: Spieler = main.duell.spieler[1 - main.ich]
 		_schluss(1, "Zeit abgelaufen: Partie %d Runde %d Phase %d Uhr %.1f, ich %s Leben %.0f Munition %d Schüsse %d, Gegner %s, freie Sicht %s" % [partien, main.duell.runde, main.duell.phase, main.duell.uhr, x.ort, x.leben, x.munition, x.schuesse, y.ort, main.karte.frei(x.auge(), y.ort + Vector3.UP)]))
@@ -46,7 +47,7 @@ func _ready() -> void:
 	await main.bereit
 	main.einst.vermittler = "" if offen else "127.0.0.1"
 	main.einst.name = {"host": "Ajax", "gast": "Hektor", "dritter": "Paris"}[rolle]
-	main.einst.karte = "hafen" if modi else "rom"
+	main.einst.karte = OS.get_environment("KARTE") if OS.has_environment("KARTE") else ("hafen" if modi else "rom")
 	main.einst.regeln.nimm(PackedInt32Array([Regeln.ARENA, 0, 2, 1, 3, Regeln.RUNDE, 1, 1, 1] if modi and rolle == "host" else [0, 0, 3 if waffen else 2, 1, 1, 0, 1, 1, 1]))
 	Netz.getrennt.connect(func(g: String) -> void:
 		if rolle == "dritter":
@@ -94,6 +95,11 @@ func _knipse(n: String) -> void:
 
 func _phase(p: int) -> void:
 	var s: Spieler = main.duell.spieler[main.ich]
+	if p in [Duell.COUNTDOWN, Duell.KAMPF, Duell.WAHL, Duell.WAFFENWAHL]:
+		if main.anzeige.spieler != s or main.anzeige.duell != main.duell or not main.anzeige.is_visible_in_tree():
+			_schluss(1, "Runde %d, Phase %d: Anzeige fehlt" % [main.duell.runde, p])
+		if main.figuren[1 - main.ich].gestalt != Netz.seine_figur[0]:
+			_schluss(1, "Runde %d, Phase %d: Gegner sieht falsch aus" % [main.duell.runde, p])
 	if p == Duell.KAMPF and geht == rolle and main.duell.runde == 2:
 		await get_tree().create_timer(0.3).timeout
 		print("geht")
@@ -112,11 +118,15 @@ func _phase(p: int) -> void:
 		karten[main.duell.karte.id] = true
 		if main.karte.id != main.duell.karte.id or main._bild.karte.id != main.karte.id or not main._bild.is_inside_tree():
 			_schluss(1, "falsche Karte im Bild")
+	if p == Duell.KAMPF and zoom:
+		_t = 0.0
+		for x: Spieler in main.duell.spieler:
+			x.ruesten("gams")
 	if p == Duell.KAMPF and waffen:
 		_t = 0.0
 		for x: Spieler in main.duell.spieler:
 			x.ruesten(BESONDERE[(main.duell.runde - 1) % BESONDERE.size()])
-	if p == Duell.KAMPF and modi:
+	if p == Duell.KAMPF and (modi or main.karte.einheiten):
 		_t = 0.0
 		var netz := Wegenetz.von(main.karte)
 		s.ort = _freier_platz(netz, main.ich)
@@ -153,7 +163,7 @@ func _phase(p: int) -> void:
 				main.menue.nochmal.emit()
 				return
 			await get_tree().create_timer(2.5).timeout
-			geehrt = int(main._ehrt > 0.0 and main._rom.is_inside_tree())
+			geehrt = int(main._ehrt > 0.0 and main._siegerplatz.is_inside_tree())
 			var g: Spieler = main.duell.spieler[1 - main.ich]
 			print("Serie ", main.duell.duelle, " Karten ", karten.keys(), " Werte des Gegners ", [g.schuesse, g.treffer, roundi(g.schaden)])
 			fertig = true
@@ -176,17 +186,54 @@ func _freier_platz(n: Wegenetz, wer: int) -> Vector3:
 		for j in range(i + 1, n.punkte.size()):
 			var a: Vector3 = n.punkte[i]
 			var b: Vector3 = n.punkte[j]
-			if a.distance_to(b) > 4.0 and a.distance_to(b) < 6.0 and absf(a.y - b.y) < 0.1 and main.karte.frei(a + Vector3(0, 0.4, 0), b + Vector3(0, 0.4, 0)) and main.karte.frei(a + Vector3(0, 1.6, 0), b + Vector3(0, 1.6, 0)):
+			if maxf(absf(a.x), absf(b.x)) < main.karte.halb_x and a.distance_to(b) > 4.0 and a.distance_to(b) < 6.0 and absf(a.y - b.y) < 0.1 and main.karte.frei(a + Vector3(0, 0.4, 0), b + Vector3(0, 0.4, 0)) and main.karte.frei(a + Vector3(0, 1.6, 0), b + Vector3(0, 1.6, 0)):
 				return b if wer else a
 	return Vector3.ZERO
 
 
 func _schluss(code: int, t: String) -> void:
+	if zoom:
+		print("Killcams durchs Fernrohr: eigene %d, fremde %d" % _filme)
+		if code == 0 and rolle != "dritter" and _filme[0] + _filme[1] == 0:
+			code = 1
 	print(t)
 	main.beende(code)
 
 
+## Mit ZOOM=1: Jede Killcam muss so gezoomt sein wie der Schütze, bei eigenen und fremden Kills
+var _filme := [0, 0]  # Killcams mit Blick durchs Fernrohr: eigene, fremde
+var _im_film := false
+var _rohr := false
+var _schief := 0.0
+
+
+func _process(dt: float) -> void:
+	if not zoom or not is_instance_valid(main) or main.duell == null:
+		return
+	var k: int = main._aufnahme.killer
+	if main._kc and not _im_film:
+		_rohr = false
+		_schief = 0.0
+	if main._kc:
+		var s: Spieler = main._aufnahme.koerper[k]
+		_rohr = _rohr or main.sicht.im_rohr and main.anzeige.fernrohr and main.sicht.fov < 25.0
+		_schief = _schief + dt if s.will_zielen and s.anlegen > 0.99 and not main.sicht.im_rohr or s.anlegen < 0.01 and main.sicht.im_rohr else 0.0
+		if _schief > 0.3:
+			_schluss(1, "Killcam ist nicht gezoomt wie der Schütze")
+	elif _im_film:
+		_filme[int(k != main.ich)] += int(_rohr)
+	_im_film = main._kc
+
+
+var _bot: Bot
+
+
 func _lenke(s: Spieler) -> void:
+	if OS.get_environment("LAUFEN"):  # auf großen Karten sehen sich zwei Stehende nie
+		if _bot == null or _bot.d != main.duell:
+			_bot = Bot.new(main.duell, main.ich, "schwer")
+		_bot.denke(get_process_delta_time())
+		return
 	var g: Spieler = main.duell.spieler[1 - main.ich]
 	var z := g.ort + Vector3(0, 1.2, 0) - s.auge()
 	s.yaw = rotate_toward(s.yaw, atan2(-z.x, -z.z), 0.05)
@@ -200,6 +247,10 @@ func _lenke(s: Spieler) -> void:
 		s.will_haken = fmod(_t, 2.0) < 0.2
 		s.will_werfen = (s.waffe["id"] == "marder" or _t > 3.0) and fmod(_t, 1.0) < 0.5
 		s.will_rauch = _t > 1.0 and _t < 1.2
+	if zoom:  # rein und raus, geschossen wird nur gezoomt
+		s.will_zielen = fmod(_t, 2.0) > 0.7
+		s.will_feuern = g.lebt and s.anlegen > 0.9 and fmod(_t, 2.0) > 1.6
+		return
 	s.will_feuern = g.lebt and _t > 0.0 and fmod(_t, 1.0) < 0.6
 	if ordner and int(_t / 2.0) > _bild:
 		_bild = int(_t / 2.0)

@@ -19,7 +19,13 @@ func _draw() -> void:
 	for i in _k.fest:
 		if _k.arten[i] == "luft" or _k.von[i].y > 2.0:
 			continue
-		var a := Vector2(maxf(_k.von[i].x, -_k.halb_x), maxf(_k.von[i].z, -_k.halb_z))
-		var b := Vector2(minf(_k.bis[i].x, _k.halb_x), minf(_k.bis[i].z, _k.halb_z))
-		if b.x > a.x and b.y > a.y:
-			draw_rect(Rect2(m + a * g, (b - a) * g), Color(_farbe, lerpf(0.25, 0.95, clampf(_k.bis[i].y / 3.0, 0.0, 1.0))))
+		var a := _k.kern_von[i]
+		var b := _k.kern_bis[i]
+		var p := (a + b) * 0.5
+		var ecken := PackedVector2Array()
+		for q: Vector2 in [Vector2(a.x, a.z), Vector2(b.x, a.z), Vector2(b.x, b.z), Vector2(a.x, b.z)]:
+			var o := (q - Vector2(p.x, p.z)).rotated(-_k.winkel[i]) + Vector2(p.x, p.z)
+			ecken.append(m + o.clamp(-Vector2(_k.halb_x, _k.halb_z), Vector2(_k.halb_x, _k.halb_z)) * g)
+		var flaeche := absf((ecken[2] - ecken[0]).cross(ecken[3] - ecken[1])) * 0.5
+		if flaeche > 0.05:
+			draw_colored_polygon(ecken, Color(_farbe, lerpf(0.25, 0.95, clampf(b.y / 3.0, 0.0, 1.0))))

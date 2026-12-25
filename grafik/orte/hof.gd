@@ -3,7 +3,7 @@ extends Kartenbild
 
 
 func _stimmung() -> Dictionary:
-	return {"hoch": -30.0, "seite": -128.0, "sonne": "ffdcb0", "kraft": 1.65, "oben": "6f9cc4", "mitte": "bcd4de", "rand": "f4e6d2", "grund": "cfd9de", "wolken": 0.5,
+	return {"himmel": "klar", "hoch": -30.0, "seite": -128.0, "sonne": "ffdcb0", "kraft": 1.65, "oben": "6f9cc4", "mitte": "bcd4de", "rand": "f4e6d2", "grund": "cfd9de", "wolken": 0.5,
 		"nebel": "dbe4e6", "nebel_ab": 30.0, "nebel_bis": 230.0, "umlicht": 1.05, "satt": 1.15}
 
 

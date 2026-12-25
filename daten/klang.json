@@ -1,0 +1,252 @@
+{
+ "varianten": {
+  "schuss_wolf": 4,
+  "schuss_luchs": 4,
+  "schuss_wiesel": 5,
+  "schuss_falke": 3,
+  "schuss_gams": 2,
+  "schuss_hirsch": 3,
+  "schuss_dachs": 2,
+  "schuss_baer": 2,
+  "schuss_adler": 2,
+  "schuss_keiler": 2,
+  "schuss_uhu": 3,
+  "lade_wolf0": 1,
+  "lade_wolf1": 1,
+  "lade_wolf2": 1,
+  "lade_wolf3": 1,
+  "lade_luchs0": 1,
+  "lade_luchs1": 1,
+  "lade_luchs2": 1,
+  "lade_wiesel0": 1,
+  "lade_wiesel1": 1,
+  "lade_wiesel2": 1,
+  "lade_falke0": 1,
+  "lade_falke1": 1,
+  "lade_falke2": 1,
+  "lade_adler0": 1,
+  "lade_adler1": 1,
+  "lade_adler2": 1,
+  "lade_gams0": 1,
+  "lade_gams1": 1,
+  "lade_gams2": 1,
+  "lade_hirsch0": 1,
+  "lade_hirsch1": 1,
+  "lade_hirsch2": 1,
+  "lade_hirsch3": 1,
+  "lade_dachs0": 1,
+  "lade_dachs1": 1,
+  "lade_dachs2": 1,
+  "lade_dachs3": 1,
+  "lade_baer0": 1,
+  "lade_baer1": 1,
+  "lade_baer2": 1,
+  "lade_baer3": 1,
+  "lade_keiler0": 1,
+  "lade_keiler1": 1,
+  "lade_uhu0": 1,
+  "lade_uhu1": 1,
+  "leer": 2,
+  "kammer": 2,
+  "pumpe": 2,
+  "hieb": 3,
+  "klonk": 2,
+  "stift": 1,
+  "abprall": 3,
+  "knall": 2,
+  "zischen": 1,
+  "haken": 2,
+  "haken_fest": 2,
+  "steckt": 2,
+  "fleisch": 2,
+  "aufheben": 1,
+  "schritt_stein": 6,
+  "schritt_sand": 6,
+  "schritt_holz": 5,
+  "schritt_erde": 5,
+  "schritt_wasser": 5,
+  "landung": 3,
+  "rutschen": 2,
+  "platsch": 2,
+  "treffer": 1,
+  "kopf": 1,
+  "kill": 1,
+  "schmerz": 3,
+  "bruch": 2,
+  "stein": 4,
+  "holz": 3,
+  "metall": 3,
+  "weich": 2,
+  "klick": 1,
+  "tick": 1,
+  "los": 1,
+  "karte": 1,
+  "upgrade": 1,
+  "sieg": 1,
+  "niederlage": 1
+ },
+ "laden": {
+  "wolf": [
+   [
+    0.06,
+    "lade_wolf0"
+   ],
+   [
+    0.42,
+    "lade_wolf1"
+   ],
+   [
+    0.7,
+    "lade_wolf2"
+   ],
+   [
+    0.84,
+    "lade_wolf3"
+   ]
+  ],
+  "luchs": [
+   [
+    0.06,
+    "lade_luchs0"
+   ],
+   [
+    0.4,
+    "lade_luchs1"
+   ],
+   [
+    0.78,
+    "lade_luchs2"
+   ]
+  ],
+  "wiesel": [
+   [
+    0.06,
+    "lade_wiesel0"
+   ],
+   [
+    0.42,
+    "lade_wiesel1"
+   ],
+   [
+    0.76,
+    "lade_wiesel2"
+   ]
+  ],
+  "falke": [
+   [
+    0.06,
+    "lade_falke0"
+   ],
+   [
+    0.42,
+    "lade_falke1"
+   ],
+   [
+    0.78,
+    "lade_falke2"
+   ]
+  ],
+  "adler": [
+   [
+    0.06,
+    "lade_adler0"
+   ],
+   [
+    0.45,
+    "lade_adler1"
+   ],
+   [
+    0.8,
+    "lade_adler2"
+   ]
+  ],
+  "gams": [
+   [
+    0.05,
+    "lade_gams0"
+   ],
+   [
+    0.32,
+    "lade_gams1"
+   ],
+   [
+    0.6,
+    "lade_gams2"
+   ]
+  ],
+  "hirsch": [
+   [
+    0.04,
+    "lade_hirsch0"
+   ],
+   [
+    0.28,
+    "lade_hirsch1"
+   ],
+   [
+    0.52,
+    "lade_hirsch2"
+   ],
+   [
+    0.84,
+    "lade_hirsch3"
+   ]
+  ],
+  "dachs": [
+   [
+    0.03,
+    "lade_dachs0"
+   ],
+   [
+    0.27,
+    "lade_dachs1"
+   ],
+   [
+    0.5,
+    "lade_dachs2"
+   ],
+   [
+    0.82,
+    "lade_dachs3"
+   ]
+  ],
+  "baer": [
+   [
+    0.04,
+    "lade_baer0"
+   ],
+   [
+    0.25,
+    "lade_baer1"
+   ],
+   [
+    0.52,
+    "lade_baer2"
+   ],
+   [
+    0.84,
+    "lade_baer3"
+   ]
+  ],
+  "keiler": [
+   [
+    0.1,
+    "lade_keiler0"
+   ],
+   [
+    0.78,
+    "lade_keiler1"
+   ]
+  ],
+  "uhu": [
+   [
+    0.08,
+    "lade_uhu0"
+   ],
+   [
+    0.72,
+    "lade_uhu1"
+   ]
+  ]
+ }
+}
