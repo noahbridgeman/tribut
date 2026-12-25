@@ -94,6 +94,13 @@ void fragment() {
 	vec2 uv = stelle + (fugenbreite > 0.0035 ? zufall2(z + 5.0) : vec2(0.0));
 	vec2 dx = dFdx(stelle);
 	vec2 dy = dFdy(stelle);
+#if STUFE > 1 && LOOK == 0
+	vec3 blick = normalize(CAMERA_POSITION_WORLD - welt);
+	vec2 schub = vec2(dot(blick, ax), -dot(blick, ay)) / max(dot(blick, nn), 0.35) * 0.045 * tief / mass;
+	float da = textureGrad(bild_f, uv, dx, dy).a - 0.6;
+	da = mix(da, textureGrad(bild_f, uv + schub * da, dx, dy).a - 0.6, 0.6);
+	uv += schub * da;
+#endif
 	vec4 bf = textureGrad(bild_f, uv, dx, dy);
 	vec3 rel = bf.rgb * 2.0;
 #if STUFE > 0

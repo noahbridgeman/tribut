@@ -172,12 +172,16 @@ vec4 male(vec2 u) { // rgb, Höhe
 		vec4 z = zellen(v, vec2(8), 0.78);
 		float g = fbm(u, vec2(12), 6);
 		float korn = fbm(u, vec2(220), 3);
-		vec4 y = zellen(u, vec2(150), 1.0);
-		float loch = (1.0 - smoothstep(0.1, 0.4, y.x)) * step(0.8, y.z) * smoothstep(0.45, 0.6, fbm(u + 0.7, vec2(9), 3));
-		float kante = smoothstep(0.006, 0.03, z.y + (g - 0.5) * 0.026);
-		h = kante * (0.72 + 0.12 * (z.z - 0.5) + (g - 0.5) * 0.12 + (korn - 0.5) * 0.05 - loch * 0.12) + (1.0 - kante) * (0.2 + 0.16 * korn);
-		c = vec3(0.5) * (0.82 + 0.3 * z.w) * (0.86 + 0.28 * g) * (0.95 + 0.1 * korn) * mix(vec3(1.0), vec3(1.05, 1.0, 0.93), z.z) * (1.0 - 0.35 * loch);
-		c = mix(vec3(0.36, 0.33, 0.27) * (0.7 + 0.7 * korn), c, kante);
+		float loch = 0.0;
+		float riss = ader(u, vec2(7), 0.35, 0.006) * smoothstep(0.52, 0.62, fbm(u + 0.7, vec2(6), 3));
+		float abplatz = smoothstep(0.6, 0.72, fbm(u + 0.21, vec2(26), 5)); // abgeplatzte Stellen
+		float flecken = fbm(u + 0.4, vec2(5), 6);
+		float kante = smoothstep(0.004, 0.03, z.y + (g - 0.5) * 0.05 + (fbm(u, vec2(70), 3) - 0.5) * 0.02);
+		h = kante * (0.72 + 0.16 * (z.z - 0.5) + (g - 0.5) * 0.26 + (korn - 0.5) * 0.09 - abplatz * 0.1 - riss * 0.2) + (1.0 - kante) * (0.12 + 0.16 * korn);
+		c = vec3(0.5) * (0.66 + 0.52 * z.w) * (0.72 + 0.56 * g) * (0.86 + 0.28 * korn) * mix(vec3(0.94, 0.98, 1.04), vec3(1.1, 1.0, 0.86), z.z);
+		c = mix(c, c * vec3(0.6, 0.55, 0.48), smoothstep(0.52, 0.7, flecken) * 0.7 + riss * 0.5);
+		c = mix(c, c * 1.18, abplatz * 0.6);
+		c = mix(vec3(0.27, 0.25, 0.19) * (0.6 + 0.8 * korn), c, kante);
 	} else { // Pflasterstein: rundliche Köpfe
 		vec4 z = zellen(u + 0.004 * vec2(fbm(u, vec2(30), 3)), vec2(9, 11), 0.55);
 		float g = fbm(u, vec2(14), 6);

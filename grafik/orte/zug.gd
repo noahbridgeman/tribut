@@ -7,7 +7,7 @@ var _tiere: Array[Node3D] = []
 
 
 func _stimmung() -> Dictionary:
-	return {"hoch": -34.0, "seite": -62.0, "sonne": "ffd49a", "kraft": 1.8, "oben": "5790c0", "mitte": "b6cfd2", "rand": "fadfae", "grund": "8f9a62", "nebel": "e8d3aa", "nebel_ab": 45.0, "nebel_bis": 300.0}
+	return {"himmel": "abend", "hoch": -34.0, "seite": -62.0, "sonne": "ffd49a", "kraft": 1.8, "oben": "5790c0", "mitte": "b6cfd2", "rand": "fadfae", "grund": "8f9a62", "nebel": "e8d3aa", "nebel_ab": 45.0, "nebel_bis": 300.0}
 
 
 func _grund() -> Dictionary:

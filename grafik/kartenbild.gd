@@ -984,6 +984,10 @@ func _licht(s: Dictionary) -> void:
 	for k: String in ["oben", "mitte", "rand", "grund", "wolke"]:
 		if s.has(k):
 			sm.set_shader_parameter(k, Color(s[k]))
+	var foto: String = "nacht" if s.has("nacht") else w.call("himmel", "tag")
+	sm.set_shader_parameter("foto", load("res://grafik/himmel/%s.webp" % foto))
+	sm.set_shader_parameter("foto_hell", 1.35 if foto != "nacht" else 1.0)
+	sm.set_shader_parameter("foto_ton", Color(w.call("himmelston", "ffffff")))
 	sm.set_shader_parameter("nacht", w.call("nacht", 0.0))
 	sm.set_shader_parameter("dicht", w.call("wolken", 0.62))
 	var himmel := Sky.new()
@@ -1065,5 +1069,7 @@ func _stil() -> void:
 	e.tonemap_exposure = _grundwerte[0] * (0.66 if gez else 0.72)
 	e.adjustment_saturation = _grundwerte[1] * (1.3 if gez else 1.0)
 	e.adjustment_contrast = 1.12 if gez else 1.1
+	e.ssao_intensity = 1.5 if gez else 2.4
+	e.ssao_radius = 0.7 if gez else 1.0
 	for q in _tusche:
 		q.visible = gez

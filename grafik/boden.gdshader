@@ -60,6 +60,13 @@ void fragment() {
 			kante = (r.x < r.y ? vec2(sign(f.x - g.x * 0.5), 0.0) : vec2(0.0, sign(f.y - g.y * 0.5))) * rund;
 			uv += zufall2(z + 5.0);
 		}
+#if STUFE > 1 && LOOK == 0
+		vec3 blick = normalize(CAMERA_POSITION_WORLD - welt);
+		vec2 schub = blick.xz / max(blick.y, 0.3) * 0.05 * tief / mass * (art == 4 ? 0.0 : 1.0);
+		float da = textureGrad(bild_f, uv, dx / mass, dy / mass).a - 0.6;
+		da = mix(da, textureGrad(bild_f, uv + schub * da, dx / mass, dy / mass).a - 0.6, 0.6);
+		uv += schub * da;
+#endif
 		vec4 bf = textureGrad(bild_f, uv, dx / mass, dy / mass);
 		vec3 rel = bf.rgb * 2.0;
 #if STUFE > 0

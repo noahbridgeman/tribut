@@ -9,6 +9,9 @@ uniform vec3 grund : source_color = vec3(0.62, 0.60, 0.46);
 uniform float nacht = 0.0; // 1 = Sterne und Mond statt Sonnenschein
 uniform float dicht = 0.62; // Deckkraft der Wolken
 uniform vec3 wolke : source_color = vec3(0.97, 0.94, 0.90);
+uniform sampler2D foto : repeat_enable, filter_linear; // grafik/himmel, gepackt mit werkzeuge/himmel_packen.gd
+uniform float foto_hell = 1.0;
+uniform vec3 foto_ton : source_color = vec3(1.0);
 uniform sampler2D wolken : repeat_enable, filter_linear_mipmap;
 
 float dichte(vec2 p) {
@@ -39,11 +42,27 @@ vec4 gezeichnet(vec3 blick, vec3 zur) {
 }
 #endif
 
+#if LOOK == 0
+vec3 rundum(vec3 blick, vec3 zur) {
+	float w = atan(blick.x, -blick.z) / 6.283185;
+	float ws = atan(zur.x, -zur.z) / 6.283185;
+	vec2 u = vec2(w - ws + 0.597, acos(clamp(max(blick.y, 0.004), 0.0, 1.0)) / 1.570796);
+	vec3 y = textureLod(foto, u, 0.0).rgb; // ohne Bildstufen, sonst steht an der Naht ein Strich
+	y *= y;
+	return y / max(1.0 - y, vec3(0.03)) * foto_ton * foto_hell;
+}
+#endif
+
 void sky() {
 	float h = EYEDIR.y;
 	vec3 c = mix(rand, mitte, smoothstep(0.0, 0.22, h));
 	c = mix(c, oben, smoothstep(0.15, 0.85, h));
 	float s = max(dot(EYEDIR, LIGHT0_DIRECTION), 0.0);
+#if LOOK == 0
+	c = rundum(EYEDIR, LIGHT0_DIRECTION);
+	c = mix(mix(rand * 0.7, c, 0.35), c, smoothstep(0.0, 0.12, h)); // Dunst am Horizont, passend zum Nebel der Karte
+	if (nacht < 0.5) c += vec3(1.0, 0.92, 0.75) * smoothstep(0.9993, 0.9997, s) * 6.0;
+#else
 #if LOOK == 1
 	c = mix(rand, mitte, smoothstep(0.0, 0.16, h));
 	c = mix(c, oben, smoothstep(0.08, 0.5, h));
@@ -80,6 +99,7 @@ void sky() {
 		float stern = step(0.985, r.x) * (1.0 - smoothstep(0.05, 0.28, length(fract(g) - 0.3 - 0.4 * r)));
 		c += vec3(0.8, 0.9, 1.0) * stern * smoothstep(0.05, 0.3, h) * (0.4 + r.y);
 	}
+#endif
 	c = mix(c, grund, smoothstep(0.0, -0.06, h));
 	COLOR = c;
 }
