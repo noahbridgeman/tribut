@@ -223,6 +223,54 @@ func _lager() -> void:
 	f.lage = Transform3D.IDENTITY
 
 
+## Pizza auf dem Schieber, sie liegt im Ofenmaul. Der Stiel zeigt nach vorn und endet kurz hinter der Steinplatte.
+func _pizza(o: Transform3D) -> void:
+	var alt := f.lage
+	f.lage = o
+	var holz := Color("d9a566")
+	var blatt := PackedVector3Array()
+	for k in 13:  # rundes Blatt, zum Stiel hin schmaler
+		var w := PI + PI * k / 12.0
+		blatt.append(Vector3(cos(w) * 0.25, 0.0, sin(w) * 0.25))
+	blatt.append_array([Vector3(0.25, 0, 0.12), Vector3(0.05, 0, 0.27), Vector3(-0.05, 0, 0.27), Vector3(-0.25, 0, 0.12)])
+	var unten := PackedVector3Array()
+	for p in blatt:
+		unten.append(p - Vector3(0, 0.022, 0))
+	f.platt("matt", blatt, Vector3.UP, holz)
+	for i in blatt.size():
+		var j := (i + 1) % blatt.size()
+		f.platt("matt", PackedVector3Array([unten[i], unten[j], blatt[j], blatt[i]]), (blatt[i] + blatt[j]).normalized(), holz.darkened(0.25))
+	f.balken("matt", Vector3(0, -0.005, 0.24), Vector3(0, 0.0, 0.66), 0.05, 0.035, holz.darkened(0.08))
+	# Teig mit dickem Rand, Tomate, Käse, Basilikum. Leuchtet leicht im Feuerschein.
+	var teig := Color("d08a42", 0.0)
+	var n := 16
+	for k in n:
+		var u0 := TAU * k / n
+		var u1 := TAU * (k + 1) / n
+		var a := Vector3(cos(u0), 0, sin(u0))
+		var b := Vector3(cos(u1), 0, sin(u1))
+		var fleck := teig.darkened(f.z(0.0, 0.28))
+		var hoch := Vector3(0, 0.042, 0)
+		f.platt("glut", PackedVector3Array([a * 0.215, b * 0.215, b * 0.205 + hoch * 0.8, a * 0.205 + hoch * 0.8]), a + b, fleck.darkened(0.25))
+		f.platt("glut", PackedVector3Array([a * 0.205 + hoch * 0.8, b * 0.205 + hoch * 0.8, b * 0.185 + hoch, a * 0.185 + hoch]), Vector3.UP, fleck)
+		f.platt("glut", PackedVector3Array([a * 0.185 + hoch, b * 0.185 + hoch, b * 0.165 + hoch * 0.5, a * 0.165 + hoch * 0.5]), Vector3.UP, fleck.darkened(0.1))
+		f.tri("glut", hoch * 0.5, a * 0.166 + hoch * 0.5, b * 0.166 + hoch * 0.5, Vector3.UP, Vector3.UP, Vector3.UP, Color("c0301a", 0.0), Color("b02814", 0.0), Color("b02814", 0.0))
+	for q: Array in [[0.0, 0.01, 0.052], [0.1, 0.03, 0.045], [-0.09, 0.05, 0.048], [0.03, -0.1, 0.046], [-0.08, -0.07, 0.04], [0.02, 0.11, 0.042], [0.1, -0.06, 0.032]]:  # Mozzarella
+		var c := Color("f3dc9c", 0.0).darkened(f.z(0.0, 0.08))
+		var y := 0.0265 + f.z(0.0, 0.003)
+		for k in 7:
+			var a := Vector3(q[0] + cos(TAU * k / 7.0) * q[2], y - 0.006, q[1] + sin(TAU * k / 7.0) * q[2] * 0.85)
+			var b := Vector3(q[0] + cos(TAU * (k + 1) / 7.0) * q[2], y - 0.006, q[1] + sin(TAU * (k + 1) / 7.0) * q[2] * 0.85)
+			f.tri("glut", Vector3(q[0], y + 0.004, q[1]), a, b, Vector3.UP, Vector3.UP, Vector3.UP, c, c.darkened(0.1), c.darkened(0.1))
+	for q: Array in [[0.05, 0.05, 0.4], [-0.04, -0.02, 2.2], [0.06, -0.03, 4.0], [-0.03, 0.1, 5.3], [-0.12, -0.01, 1.2]]:  # Basilikum
+		var d := Vector3(cos(q[2]), 0.0, sin(q[2])) * 0.045
+		var s := Vector3(-d.z, 0, d.x) * 0.45
+		var m := Vector3(q[0], 0.041, q[1])
+		f.tri("glut", m - d, m + s, m + d + Vector3(0, 0.008, 0), Vector3.UP, Vector3.UP, Vector3.UP, Color("2f7a26", 0.0), Color("4f9e35", 0.0), Color("3f8c2c", 0.0))
+		f.tri("glut", m - d, m - s, m + d + Vector3(0, 0.008, 0), Vector3.UP, Vector3.UP, Vector3.UP, Color("266a20", 0.0), Color("3f8c2c", 0.0), Color("357f28", 0.0))
+	f.lage = alt
+
+
 ## Pizzaofen: gemauerter Sockel, verputzter Aufbau mit rundem Maul, Kuppel aus Ziegelringen und Schornstein mit Rauch
 func _ofen(hin: Transform3D) -> void:
 	var mund := [0.0, 1.14, 0.8, 1.56, 0.5, "tor"]
@@ -293,14 +341,15 @@ func _ofen(hin: Transform3D) -> void:
 	_steinbogen(mund, 0.8, 0.2, 0.2)
 	_ton = [STEIN, SAND, STEIN_OBEN]
 	f.stein("matt", Vector3(-0.82, 0.66, 0.0), Vector3(0.82, 0.805, 0.3), STEIN.lerp(SAND, 0.4), STEIN_OBEN, 0.02, 2, 0.03)
-	for q: Array in [[-0.34, -0.42, 0.24, -0.62], [-0.2, -0.7, 0.36, -0.44], [-0.05, -0.36, 0.05, -0.8]]:  # Scheite
+	for q: Array in [[-0.46, -0.52, -0.02, -0.72], [-0.4, -0.8, 0.08, -0.6], [-0.28, -0.46, -0.16, -0.88]]:  # Scheite
 		f.rohr("matt", [Vector3(q[0], 0.86, q[1]), Vector3(q[2], 0.9, q[3])], [0.055, 0.05], 6, Color("4a2a1c"), Color("7a4426"))
 	for k in 14:  # Glut
-		var o := Vector3(f.z(-0.36, 0.36), 0.8, f.z(-0.78, -0.3))
+		var o := Vector3(f.z(-0.46, 0.12), 0.8, f.z(-0.86, -0.45))
 		f.rohr("glut", [o, o + Vector3(f.z(-0.02, 0.02), f.z(0.04, 0.08), 0)], [0.05, 0.02], 5, Color("e8481a", 0.0), Color("ffc04a", 0.0))
-	_flamme(Vector3(-0.17, 0.86, -0.58), 0.2)
-	_flamme(Vector3(0.13, 0.86, -0.55), 0.25)
-	_flamme(Vector3(0.0, 0.85, -0.38), 0.13, 3)
+	_flamme(Vector3(-0.34, 0.86, -0.68), 0.2)
+	_flamme(Vector3(-0.1, 0.86, -0.72), 0.25)
+	_flamme(Vector3(-0.2, 0.85, -0.5), 0.13, 3)
+	_pizza(f.lage * Transform3D(Basis(Vector3.UP, 0.2) * Basis(Vector3.RIGHT, 0.1), Vector3(0.13, 0.85, -0.14)))
 	_rauch(hin * Vector3(4.77, 3.55, 0))
 
 
