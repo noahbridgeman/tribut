@@ -378,7 +378,7 @@ const HOLZ := ["hutwall", "budenwand", "counter", "hutroof", "gable", "crate", "
 	"brett", "pfosten", "strebe", "schindel", "stufe", "huettendach", "fass", "fass3", "kiste", "karren", "wagen", "palisade", "bett", "zugtier",
 	"planke", "tritt", "faesser", "kiel", "rumpf", "ramme", "deck", "heck", "reling", "mast", "aufbau", "balliste", "schildwand", "bruecke", "regal",
 	"baum", "tisch", "gift", "van", "cont", "contside", "controof", "kranbein", "carroof", "post", "roof", "thron", "strebe",
-	"muelle", "cont_klein", "planwagen", "schuppen", "huettenboden", "huettenwand", "boden", "aussentreppe", "floss", "stamm", "fracht", "gebaelk"]
+	"muelle", "cont_klein", "planwagen", "schuppen", "huettenboden", "huettenwand", "boden", "schwelle", "aussentreppe", "floss", "stamm", "fracht", "gebaelk"]
 const METALL := ["speaker", "kohlebecken", "wanne", "kultbild", "gitter", "laterne"]
 ## Karten, deren Boden nicht aus Stein ist
 const BODEN := {"Wald": "erde", "Kolosseum": "sand"}
