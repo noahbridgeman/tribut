@@ -813,7 +813,7 @@ func _steinplatte(pkt: Dictionary, x: int, z: int, g: Vector2i) -> void:
 		ton = PORPHYR.lerp(PLATTE, f.z(0.0, 0.35))
 	elif weg < 5.9 or absf(absf(o.x) - 14.8) < 0.85:
 		ton = Color("eed6b4").darkened(f.z(0, 0.1))
-	ton = ton.lerp(Color("93a052"), clampf(maxf(0.42 - rand * 0.16, rau * 0.9), 0.0, 0.42) * f.z(0.3, 1.0))  # bemoost
+	ton = ton.lerp(Color("93a052"), clampf(maxf(0.42 - rand * 0.16, rau * 0.3), 0.0, 0.42) * f.z(0.3, 1.0))  # bemoost
 	for i in q.size():
 		var a := q[i]
 		var b := q[(i + 1) % q.size()]
@@ -871,7 +871,7 @@ static func _flaeche(q: PackedVector2Array) -> float:
 	return absf(fl)
 
 
-## Fehlende Ecke: ein paar Splitter und Gras
+## Fehlende Ecke: ein paar Splitter, ganz selten ein Büschel Gras
 func _loch(q: PackedVector2Array) -> void:
 	var m := _mitte(q)
 	for k in 3:
@@ -882,13 +882,13 @@ func _loch(q: PackedVector2Array) -> void:
 		for e in 5:
 			stein.append(p + Vector2.from_angle(w + TAU * e / 5.0) * r * f.z(0.7, 1.2))
 		_bruchstueck(stein, f.z(-0.016, 0.0), PLATTE.darkened(f.z(0.0, 0.15)), 0.004)
-	for k in 3:
-		var p := m.lerp(q[wuerfel(q.size())], f.z(0.0, 0.7))
+	for k in 2 if f.wuerfel.randf() < 0.2 else 0:
+		var p := m.lerp(q[wuerfel(q.size())], f.z(0.0, 0.5))
 		if _platz(Vector3(p.x, 0, p.y), 0.05):
 			f.grasbueschel("blatt", Vector3(p.x, 0, p.y), 5, f.z(0.09, 0.16), 0.07, HALMGRUEN[0], HALMGRUEN[1])
 
 
-## Niedriges Gras und Klee in Fugen und Rissen, in Flecken. Bleibt unter Knöchelhöhe, damit es keine Sicht nimmt
+## Niedriges Gras und Klee in den Fugen dicht an Mauern und Sockeln. Wo viel gelaufen wird, wächst nichts. Bleibt unter Knöchelhöhe, damit es keine Sicht nimmt
 func _fugengras() -> void:
 	for fuge in _fugen:
 		var a: Vector3 = fuge[0]
@@ -897,7 +897,7 @@ func _fugengras() -> void:
 		for i in n:
 			var o := a.lerp(b, (i + f.z(0.1, 0.9)) / n) + Vector3(f.z(-0.03, 0.03), 0, f.z(-0.03, 0.03))
 			var dicht := _rauschen.get_noise_2d(o.x * 2.2 + 40.0, o.z * 2.2) + clampf(0.35 - _zum_rand(o) * 0.12, 0.0, 0.3)
-			if dicht < 0.12 + f.z(0.0, 0.12) or not _platz(o, 0.05):
+			if (_zum_rand(o) > 1.5 and _platz(o, 0.4)) or dicht < 0.05 + f.z(0.0, 0.12) or not _platz(o, 0.05):
 				continue
 			if i % 3:
 				f.grasbueschel("blatt", o, 5, f.z(0.09, 0.12) + minf(dicht, 0.4) * 0.2, 0.05, HALMGRUEN[0], HALMGRUEN[1])
@@ -951,7 +951,8 @@ func _bruchstueck(q: PackedVector2Array, hoch: float, ton: Color, klein := 0.03)
 		var n := (oben[i] - g).cross(oben[j] - g).normalized()
 		if n.y < 0.0:
 			n = -n
-		var c := ton.darkened(f.z(0.0, 0.035))
+		n = n.lerp(Vector3.UP, 0.5).normalized()  # sonst sieht man einen Stern
+		var c := ton.darkened(f.z(0.0, 0.012))
 		f.tri("matt", g, oben[i], oben[j], n, n, n, c, c, c)
 		var aus := Vector3(rand[i].x + rand[j].x - 2.0 * m.x, 0, rand[i].y + rand[j].y - 2.0 * m.y).normalized()
 		f.platt("matt", PackedVector3Array([unten[i], unten[j], oben[j], oben[i]]), (aus + Vector3.UP * 0.8).normalized(), ton.darkened(0.24))
@@ -1038,7 +1039,7 @@ func _gelaende() -> void:
 		var innen := absf(p.x) < 25.0 and absf(p.z) < 17.0
 		var c := Color("e2b98a").lerp(Color("c99a70"), clampf(0.5 + g, 0.0, 1.0))
 		var rand := _zum_rand(p) if innen else 0.0
-		c.a = clampf((0.34 + g * 0.55 + smoothstep(2.6, 0.2, rand) * 0.3) if innen else 0.75 + g * 0.8, 0.0, 1.0)
+		c.a = clampf((g * 0.55 + smoothstep(2.6, 0.2, rand) * 0.64) if innen else 0.75 + g * 0.8, 0.0, 1.0)
 		return c
 	for fein in 2:
 		var ziel := fern if fein else f
