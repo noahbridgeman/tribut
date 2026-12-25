@@ -100,39 +100,74 @@ func _umgebung() -> void:
 	_saum(["zwand", "dusche", "pfeiler"], [Color("4f5f38"), Color("90a058"), Color("5c7a40")], null, 0.42)
 
 
-## Alte Platten, unregelmäßig gebrochen und eng verlegt. Rau wirken sie durch Kanten, kleine Höhenunterschiede und Farben,
-## nicht durch breite Fugen. Gelaufen wird auf der glatten Ebene y = 0.
+## Alte Platten, grob rechteckig, verschieden groß und eng im wilden Verband verlegt, manche gesprungen. Rau wirken sie durch
+## Kanten, kleine Höhenunterschiede und Farben, nicht durch breite Fugen. Gelaufen wird auf der glatten Ebene y = 0.
 func _pflaster() -> void:
 	f.platt("matt", PackedVector3Array([Vector3(-27, -0.03, -10), Vector3(27, -0.03, -10), Vector3(27, -0.03, 10), Vector3(-27, -0.03, 10)]), Vector3.UP, PLATTE.lerp(FUGE, 0.6))
-	var weit := Vector2(1.35, 1.12)
-	var nx := 21
-	var nz := 10
-	var pkt := {}
-	for x in range(-nx - 2, nx + 3):
-		for z in range(-nz - 2, nz + 3):
-			pkt[Vector2i(x, z)] = Vector2(x + 0.5 * posmod(z, 2) + f.z(-0.27, 0.27), z + f.z(-0.27, 0.27)) * weit
-	for x in range(-nx, nx + 1):
-		for z in range(-nz, nz + 1):
-			var o: Vector2 = pkt[Vector2i(x, z)]
-			if absf(o.x) > 26.8 or absf(o.y) > 10.2:
+	var zelle := 0.54
+	var nx := 100
+	var nz := 38
+	var pkt := {}  # verschobenes Raster: Nachbarn teilen sich die Ecken, so bleiben die Fugen überall gleich schmal
+	for x in nx + 1:
+		for z in nz + 1:
+			pkt[Vector2i(x, z)] = Vector2(x - nx * 0.5 + f.z(-0.055, 0.055), z - nz * 0.5 + f.z(-0.055, 0.055)) * zelle
+	var belegt := {}
+	var formen := [Vector2i(3, 2), Vector2i(2, 3), Vector2i(4, 2), Vector2i(3, 3), Vector2i(2, 2), Vector2i(3, 2), Vector2i(2, 4), Vector2i(3, 2)]
+	var rest := [Vector2i(2, 2), Vector2i(3, 1), Vector2i(1, 3), Vector2i(2, 1), Vector2i(1, 2), Vector2i(1, 1)]
+	for z in nz:
+		for x in nx:
+			if belegt.has(Vector2i(x, z)):
 				continue
-			var q := PackedVector2Array([o + Vector2(-2, -2), o + Vector2(2, -2), o + Vector2(2, 2), o + Vector2(-2, 2)])
-			for dx in range(-2, 3):
-				for dz in range(-2, 3):
-					if dx or dz:
-						var p: Vector2 = pkt[Vector2i(x + dx, z + dz)]
-						q = _halb(q, (o + p) * 0.5, (o - p).normalized())
-			var ton := PLATTE.lerp(PLATTE_HELL, f.z(0, 1.0)).darkened(f.z(0, 0.16))
-			if f.wuerfel.randf() < 0.12:
-				ton = ton.lerp(MOOS, f.z(0.2, 0.45))
-			var hoehe := f.z(-0.008, 0.014)
-			if f.wuerfel.randf() < 0.35:  # gesprungen
-				var r := Vector2.from_angle(f.z(0, TAU))
-				var m := o + Vector2(f.z(-0.15, 0.15), f.z(-0.15, 0.15))
-				for s: float in [-1.0, 1.0]:
-					_bruchstueck(_halb(q, m, r * s), hoehe + f.z(-0.007, 0.007), ton)
-			else:
-				_bruchstueck(q, hoehe, ton)
+			var i := wuerfel(formen.size())
+			var liste: Array = [formen[i], formen[(i + 3) % formen.size()], formen[(i + 5) % formen.size()]] + rest
+			for g: Vector2i in liste:
+				if _platz(belegt, x, z, g, nx, nz):
+					_steinplatte(pkt, x, z, g)
+					break
+
+
+## Passt eine Platte der Größe g hierher? Wenn ja, ist der Platz danach belegt.
+func _platz(belegt: Dictionary, x: int, z: int, g: Vector2i, nx: int, nz: int) -> bool:
+	if x + g.x > nx or z + g.y > nz:
+		return false
+	for u in g.x:
+		for v in g.y:
+			if belegt.has(Vector2i(x + u, z + v)):
+				return false
+	for u in g.x:
+		for v in g.y:
+			belegt[Vector2i(x + u, z + v)] = true
+	return true
+
+
+func _steinplatte(pkt: Dictionary, x: int, z: int, g: Vector2i) -> void:
+	var q := PackedVector2Array()
+	for u in g.x:
+		q.append(pkt[Vector2i(x + u, z)])
+	for v in g.y:
+		q.append(pkt[Vector2i(x + g.x, z + v)])
+	for u in g.x:
+		q.append(pkt[Vector2i(x + g.x - u, z + g.y)])
+	for v in g.y:
+		q.append(pkt[Vector2i(x, z + g.y - v)])
+	var ton := PLATTE.lerp(PLATTE_HELL, f.z(0, 1.15)).darkened(f.z(0, 0.2))
+	if f.wuerfel.randf() < 0.12:
+		ton = ton.lerp(MOOS, f.z(0.2, 0.45))
+	var hoehe := f.z(-0.008, 0.014)
+	if g.x * g.y < 4 or f.wuerfel.randf() < 0.45:
+		_bruchstueck(q, hoehe, ton)
+		return
+	# Gesprungen: eine Ecke ist abgebrochen oder ein Riss läuft quer zur langen Seite
+	var m := (q[0] + q[g.x + g.y]) * 0.5
+	var r := Vector2.from_angle(f.z(-0.45, 0.45) + (0.0 if g.x >= g.y else PI * 0.5))
+	if f.wuerfel.randf() < 0.55:
+		var ecke: Vector2 = q[[0, g.x, g.x + g.y, 2 * g.x + g.y][wuerfel(4)]]
+		m = ecke.lerp(m, f.z(0.5, 0.75))
+		r = (ecke - m).normalized().rotated(f.z(-0.3, 0.3))
+	else:
+		m += Vector2(f.z(-0.25, 0.25), f.z(-0.2, 0.2))
+	for s: float in [-1.0, 1.0]:
+		_bruchstueck(_halb(q, m, r * s), hoehe + f.z(-0.008, 0.006), ton.darkened(f.z(0.0, 0.08)))
 
 
 ## Der Teil des Vielecks auf der Seite von m, in die n zeigt
@@ -165,7 +200,7 @@ func _bruchstueck(q: PackedVector2Array, hoch: float, ton: Color) -> void:
 		var n := maxi(1, roundi(a.distance_to(b) / 0.42))
 		for k in n:
 			var p := a.lerp(b, (k + (f.z(-0.25, 0.25) if k else 0.0)) / n)
-			rand.append(p + (m - p).normalized() * f.z(0.003, 0.02 if k == 0 else 0.011))
+			rand.append(p + (m - p).normalized() * f.z(0.006, 0.02 if k == 0 else 0.014))
 	var kipp := Vector2(f.z(-0.015, 0.015), f.z(-0.015, 0.015))
 	var oben := PackedVector3Array()
 	var unten := PackedVector3Array()
