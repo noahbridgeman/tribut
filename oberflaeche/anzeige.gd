@@ -19,6 +19,7 @@ var serie := ""
 var uhr := ""
 var bilder := ""
 var selbst_geortet := false
+var pfanne := Vector2.INF  # wo die eigene, geworfene Pfanne im Bild liegt
 var ortung := Vector2.INF  # wo der geortete Gegner im Bild ist
 var nebel := 0.0  # 1 = mitten im Rauch
 ## Siegerehrung: [Name, [[Beschriftung, Wert], …]], sonst leer
@@ -149,10 +150,14 @@ func _draw() -> void:
 		var hinweis := "Geortet" if selbst_geortet else ""
 		if spieler.lebt and w["nahkampf"] and spieler.messer == 0 and liegt.call(Werte.MESSER):
 			hinweis = "Messer aufheben"
+		elif spieler.lebt and spieler.nur_faeuste() and liegt.call(Werte.PFANNE):
+			hinweis = "Pfanne aufheben"
 		elif spieler.lebt and int(w["vorrat"]) > 0 and spieler.vorrat == 0 and spieler.munition == 0 and spieler.laden <= 0.0 and liegt.call(Werte.BOLZEN):
 			hinweis = "Bolzen aufheben"
 		Zeichen.schrift(self, Vector2(m.x, size.y - 84), hinweis, 22)
 
+	if pfanne.is_finite() and spieler.lebt:
+		Zeichen.bild(self, Zeichen.PFANNE, pfanne, 26.0, HELL)
 	if ortung.is_finite() and spieler.lebt:  # Raute über dem georteten Gegner, auch durch Wände
 		var puls := 9.0 + 2.0 * sin(Time.get_ticks_msec() / 160.0)
 		var form := PackedVector2Array([ortung + Vector2(0, -puls), ortung + Vector2(puls, 0), ortung + Vector2(0, puls), ortung + Vector2(-puls, 0), ortung + Vector2(0, -puls)])
@@ -238,7 +243,7 @@ func _waffe() -> void:
 	var knapp: bool = not laedt and spieler.munition * 5 <= magazin
 	var farbe := Color("ff6a55") if knapp else HELL
 	if w["nahkampf"]:
-		Zeichen.schrift(self, r + Vector2(0, 8), w["name"], 28, HELL, HORIZONTAL_ALIGNMENT_RIGHT)
+		Zeichen.schrift(self, r + Vector2(0, 8), "Fäuste" if spieler.nur_faeuste() else w["name"], 28, HELL, HORIZONTAL_ALIGNMENT_RIGHT)
 	else:
 		var rest := "+%d" % spieler.vorrat if int(w["vorrat"]) > 0 else "/%d" % magazin
 		var zahl := "…" if laedt else str(spieler.munition)
@@ -257,7 +262,7 @@ func _waffe() -> void:
 		links -= 42.0
 	_schild(links, tasten["rauch"], spieler.rauch > 0, Zeichen.RAUCH, 0.0)
 	if w["nahkampf"]:
-		_schild(links - 42.0, tasten["granate"], spieler.messer > 0, Zeichen.MESSER, 0.0)
+		_schild(links - 42.0, tasten["granate"], spieler.messer > 0, Zeichen.PFANNE if w["id"] == "karpfen" else Zeichen.MESSER, 0.0)
 	else:
 		_schild(links - 42.0, tasten["granate"], spieler.granaten > 0, Zeichen.GRANATE, 0.0)
 

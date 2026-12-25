@@ -229,7 +229,7 @@ func denke(h: float) -> void:
 		if int(w["flug"]) != Werte.KUGEL:
 			flug = Werte.FLUG[w["flug"]]
 		elif nahkampf and s.messer > 0:
-			flug = Werte.FLUG[Werte.MESSER]
+			flug = Werte.FLUG[Werte.PFANNE if s.hat_pfanne() else Werte.MESSER]
 		_vorhalt = 0.0
 		var genau := atan2(-(feind.ort.x - a.x), -(feind.ort.z - a.z))
 		var senk := atan2(hoch - a.y, weit)
@@ -313,6 +313,8 @@ func denke(h: float) -> void:
 		s.will_ducken = true
 	_benutze_haken(h, weit, was, klug)
 	s.will_zielen = was == KAEMPFEN and weit > (2.5 if genau_w else 5.5) and not schrot
+	if s.hat_pfanne():  # hinter der Pfanne heran, im Wechsel mit schnellem Laufen
+		s.will_zielen = _sieht and not feind.waffe["nahkampf"] and weit > 3.2 and weit < 16.0 and _wirft <= 0.0 and klug > 0.4 and sin(_alter * 1.9) > 0.1
 	_schiesse(h, heiss, leer, weit, bremse, klug, genau_w, schrot, nahkampf)
 	_wirf(h, weit, leer, verletzt, klug, nahkampf)
 	if not nahkampf and _sieht and weit < Werte.SCHLAG_WEIT - 0.2 and _gesehen > float(staerke["reagiert"]) and (leer or s.pause > 0.25):
@@ -357,6 +359,11 @@ func _suche_deckung() -> void:
 
 
 func _suche_ziel() -> void:
+	if ich.nur_faeuste() and (not _sieht or ich.ort.distance_to(feind.ort) > 3.0):  # erst die Pfanne holen
+		for g in d.geschosse:
+			if g.nr == ich.nr and g.art == Werte.PFANNE and g.steckt:
+				_geh(g.ort)
+				return
 	if _weiss.is_finite() and _verloren > 0.5 and Vector2(_weiss.x - ich.ort.x, _weiss.z - ich.ort.z).length() < 1.6:
 		_weiss = Vector3.INF
 	if _weiss.is_finite():
@@ -394,7 +401,7 @@ func _meide_abgrund(lauf: Vector2, was: int) -> Array:
 func _schiesse(h: float, heiss: bool, leer: bool, weit: float, bremse: float, klug: float, genau_w: bool, schrot: bool, nahkampf: bool) -> void:
 	var s := ich
 	if nahkampf:
-		s.will_feuern = _sieht and weit < 2.4
+		s.will_feuern = _sieht and weit < (Werte.SCHLAG_WEIT - 0.1 if s.nur_faeuste() else 2.4)
 		return
 	if not heiss or leer:
 		return
@@ -444,7 +451,7 @@ func _wirf(h: float, weit: float, leer: bool, verletzt: bool, klug: float, nahka
 	var s := ich
 	if _wirft > 0.0:  # ausholen, zielen, loslassen
 		_wirft -= h
-		if _wurf_art == Werte.MESSER:
+		if _wurf_art in [Werte.MESSER, Werte.PFANNE]:
 			s.will_werfen = _wirft > 0.0
 			return
 		s.yaw = _wurf_ziel.x
@@ -457,9 +464,9 @@ func _wirf(h: float, weit: float, leer: bool, verletzt: bool, klug: float, nahka
 	s.will_werfen = false
 	s.will_rauch = false
 	var hin := atan2(-(feind.ort.x - s.ort.x), -(feind.ort.z - s.ort.z))
-	if nahkampf and s.messer > 0 and _sieht and _gesehen > float(staerke["reagiert"]) and weit > 3.0 and weit < 17.0 \
+	if nahkampf and s.messer > 0 and _sieht and _gesehen > float(staerke["reagiert"]) and weit > 3.0 and weit < (8.0 if s.hat_pfanne() else 17.0) \
 			and absf(wrapf(hin + _vorhalt - s.yaw, -PI, PI)) < 0.04 + 0.5 / weit:
-		_hole_aus(Werte.MESSER, 0.0, 0.0)
+		_hole_aus(Werte.PFANNE if s.hat_pfanne() else Werte.MESSER, 0.0, 0.0)
 		_wirft = 0.12
 		return
 	_rauch_t -= h

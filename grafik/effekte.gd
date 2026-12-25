@@ -259,7 +259,12 @@ func _baue_geschosse() -> void:
 		_flug[art] = []
 		for i in (2 if art >= Werte.RAKETE else GESCHOSSE):
 			var n: Node3D = WaffeModell.new("marder", false) if art == Werte.MESSER else Node3D.new()
-			if art != Werte.MESSER:
+			if art == Werte.PFANNE:
+				var pfanne := WaffeModell.new("karpfen", false)
+				pfanne.scale = Vector3.ONE * Figur.PFANNE_GROSS
+				pfanne.position = Vector3(0, 0.02, 0.24)  # dreht sich um die Platte, nicht um den Griff
+				n.add_child(pfanne)
+			elif art != Werte.MESSER:
 				WaffeModell._haenge(netze[art], n, true)
 			n.visible = false
 			add_child(n)
@@ -306,6 +311,10 @@ func zeige_geschosse(liste: Array[Geschoss]) -> void:
 			m.position -= r * 0.1
 			if not g.steckt:
 				m.rotate_object_local(Vector3.RIGHT, -g.t * 19.0)
+		elif g.art == Werte.PFANNE:  # überschlägt sich im Flug, liegt danach flach
+			var gier := Basis(Vector3.UP, atan2(-r.x, -r.z) if Vector2(r.x, r.z).length() > 0.05 else 0.0)
+			m.basis = gier if g.steckt else gier * Basis(Vector3.RIGHT, -g.t * 15.0)
+			m.position = g.ort + Vector3(0, 0.02 if g.steckt else 0.0, 0)
 		elif g.art == Werte.GRANATE or g.art == Werte.RAUCH:  # trudelt im Flug, liegt am Boden
 			var dreh := minf(g.t, 1.4) * 9.0
 			m.basis = Basis(Vector3.UP, atan2(-r.x, -r.z) if Vector2(r.x, r.z).length() > 0.1 else 0.0) * Basis(Vector3.RIGHT, -dreh * clampf(g.tempo.length() / 4.0, 0.0, 1.0))

@@ -9,6 +9,9 @@ const GESTALTEN := {"hoplit": "Hoplit", "athene": "Athene", "caesar": "Cäsar", 
 const FARBEN := {"orange": Color("e07a2c"), "blau": Color("3f7fd0"), "rot": Color("cf3f34"), "gelb": Color("e0b02c"),
 	"gruen": Color("4f9e4a"), "hellblau": Color("5cc0d8"), "flieder": Color("b98fd8"), "lila": Color("7a48b0")}
 
+const PFANNE_GROSS := 1.35  # von außen etwas größer, damit man den Schild gut erkennt
+const SCHILD_GRIFF := Vector3(0.03, -0.1, -0.4)
+
 var akzent: Color
 var gestalt: String
 var _stoff: ShaderMaterial
@@ -26,6 +29,7 @@ var _rechts := {}  # rechter Arm je Handform: offen am Schaft oder als Faust am 
 var _links := []  # linker Arm: an der Waffe, frei
 var _hieb := 9.0
 var _schlag := 9.0
+var _schildarm: Node3D  # hält die Pfanne vor die Brust
 var _schlagarm: Node3D  # linker Arm gestreckt, nur beim Schlag zu sehen
 var _schulter_l := Vector3.ZERO
 var _phase := 0.0
@@ -87,12 +91,16 @@ func _init(farbe: Color, mit_waffe := true, wer := "hoplit", nur_waffe := "") ->
 		_schulter_l = Vector3(-0.21 * breit, 0.45, 0)
 		_schlagarm = _arm(_schulter_l, _schulter_l + Vector3(0.01, -0.03, -0.26), _schulter_l + Vector3(0.1, 0.0, -0.52))
 		_schlagarm.visible = false
+		_schildarm = _arm(schulter_r, Vector3(0.25, 0.1, -0.16), SCHILD_GRIFF)
+		_schildarm.visible = false
 		for id: String in ([nur_waffe] if nur_waffe else Werte.WAFFEN.keys()):
 			var w := WaffeModell.new(id, false)
 			w.position = griff
 			if w.daten.has("nahkampf"):  # aufrecht in der Faust
 				w.position += Vector3(0, -0.045, 0.02)
 				w.rotation = Vector3(0.75, 0, 0)
+				if id == "karpfen":
+					w.scale = Vector3.ONE * PFANNE_GROSS
 			w.visible = false
 			_halt.add_child(w)
 			_waffen[id] = w
@@ -187,6 +195,20 @@ func nimm(id: String) -> void:
 	_links[1].visible = kurz
 
 
+## In der Faust, als Schild vor der Brust oder gerade geworfen
+func _zeige_pfanne(s: Spieler) -> void:
+	if waffe.id != "karpfen":
+		if _schildarm:
+			_schildarm.visible = false
+		return
+	var e := smoothstep(0.0, 1.0, s.anlegen) if s.hat_pfanne() else 0.0
+	waffe.visible = s.hat_pfanne()
+	waffe.position = Vector3(0.1, 0.255, -0.28).lerp(SCHILD_GRIFF, e)
+	waffe.rotation = Vector3(lerpf(0.75, PI / 2.0, e), 0, 0)
+	_schildarm.visible = e > 0.35
+	_rechts[""].visible = e <= 0.35
+
+
 func stoss() -> void:
 	_stoss = 1.0
 
@@ -231,6 +253,7 @@ func zeige(s: Spieler, dt: float) -> void:
 	if waffe:
 		nimm(s.waffe["id"])
 		waffe.bewege(s, -1.0)
+		_zeige_pfanne(s)
 	position = s.ort - Vector3(0, s.hub * 0.7, 0)
 	rotation.y = s.yaw
 	var si := sin(s.yaw)

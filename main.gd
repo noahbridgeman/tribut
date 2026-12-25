@@ -488,8 +488,11 @@ func _menueduell() -> void:
 	duell.schlag.connect(_zeige_schlag)
 	duell.wurf.connect(func(g: Geschoss) -> void: _zeige_wurf(g.nr, g.art))
 	duell.geschoss_ende.connect(func(g: Geschoss, was: int, n: Vector3) -> void:
-		if was != Geschoss.WEG:
+		if g.art == Werte.PFANNE and was == Geschoss.STECKT:
+			_zeige_klonk(g.nr, g.ort, n, 0.5)
+		elif was != Geschoss.WEG:
 			_zeige_einschlag(g.nr, g.ort, was, n, g.art == Werte.GRANATE))
+	duell.geblockt.connect(_block)
 	duell.tod.connect(func(nr: int) -> void: _zerspringt(duell.spieler[nr]))
 	duell.phase_neu.connect(func(p: int) -> void:
 		if p == Duell.COUNTDOWN:
@@ -532,7 +535,15 @@ func _starte(m: int) -> void:
 	duell.schlag.connect(_schlag)
 	duell.wurf.connect(_wurf)
 	duell.geschoss_ende.connect(_geschoss_ende)
-	duell.abprall.connect(func(g: Geschoss) -> void: Ton.spiele("abprall", 0.6, g.ort))
+	duell.abprall.connect(func(g: Geschoss) -> void:
+		if g.art == Werte.PFANNE:
+			_zeige_klonk(g.nr, g.ort, Vector3.UP, 0.6)
+		else:
+			Ton.spiele("abprall", 0.6, g.ort))
+	duell.geblockt.connect(_block)
+	duell.pfanne_da.connect(func(nr: int) -> void:
+		if nr == ich:
+			Ton.spiele("aufheben", 0.8))
 	duell.haken_los.connect(func(nr: int) -> void: _ton(nr, "haken", 0.6))
 	duell.platsch.connect(func(nr: int, stark: bool) -> void: _ton(nr, "platsch", 0.9 if stark else 0.5))
 	duell.bricht.connect(func(nr: int, von: int) -> void:
@@ -875,6 +886,11 @@ func _anzeige(s: Spieler) -> void:
 	anzeige.fernrohr = sicht.im_rohr and s.lebt
 	anzeige.selbst_geortet = duell.geortet(ich)
 	anzeige.ortung = Vector2.INF
+	anzeige.pfanne = Vector2.INF
+	if s.nur_faeuste():  # wo die eigene Pfanne liegt
+		for g in duell.geschosse:
+			if g.nr == ich and g.art == Werte.PFANNE and g.steckt and sicht.is_position_in_frustum(g.ort):
+				anzeige.pfanne = sicht.unproject_position(g.ort + Vector3(0, 0.35, 0)) * anzeige.size / Vector2(get_viewport().get_visible_rect().size)
 	if duell.geortet(1 - ich):
 		var p := duell.spieler[1 - ich].brust()
 		var r := sicht.global_transform.affine_inverse() * p
@@ -905,7 +921,7 @@ func _sende(s: Spieler, dt: float) -> void:
 	if _takt < SENDETAKT * 0.9:
 		return
 	_takt = 0.0
-	var fl := int(s.boden) | int(s.sprintet) << 1 | int(s.rutscht > 0.0) << 2 | int(s.laden > 0.0) << 3 | int(s.haken != null) << 4 | int(s.will_zielen) << 5
+	var fl := int(s.boden) | int(s.sprintet) << 1 | int(s.rutscht > 0.0) << 2 | int(s.laden > 0.0) << 3 | int(s.haken != null) << 4 | int(s.will_zielen) << 5 | int(s.messer > 0) << 6
 	var h := _haken_spitze(s)
 	Netz.sende_stand([_jetzt(), s.ort.x, s.ort.y, s.ort.z, s.tempo.x, s.tempo.y, s.tempo.z, s.yaw, s.pitch + s.rueck.x * 0.5,
 		s.duck, s.anlegen, s.leben if s.lebt else 0.0, fl, duell.runde, h.x, h.y, h.z])
@@ -939,6 +955,7 @@ func _zeige_gegner(g: Spieler) -> void:
 		g.laden = maxf(0.001, g.laden - get_process_delta_time())
 	_seil_gegner = fl & 16
 	g.will_zielen = fl & 32  # für die Killcam
+	g.messer = 1 if fl & 64 else 0
 	_seil_ort = Vector3(w[14], w[15], w[16]).limit_length(120.0)
 	if g.lebt and g.leben > 0.0:
 		_gegner_toene(g, war, fiel)
@@ -1311,7 +1328,7 @@ func _huelse(id: String) -> void:
 		effekte.huelse(sicht.global_transform * (sicht.modell.position + sicht.modell.basis * sicht.modell.huelse), sicht.basis, _koerper(_augen()).tempo)
 
 
-## enden: je Kugel [Ort, Normale, Art]. Art: 0 = Wand, 1 = Spieler, 2 = Himmel
+## enden: je Kugel [Ort, Normale, Art]. Art: 0 = Wand, 1 = Spieler, 2 = Himmel, 3 = von der Pfanne abgewehrt
 func _zeige_schuss(nr: int, enden: Array) -> void:
 	_merke(nr, _zeige_schuss.bind(nr, enden))
 	var von := _abschuss(nr)
@@ -1327,6 +1344,31 @@ func _zeige_schuss(nr: int, enden: Array) -> void:
 				Ton.spiele("weich" if ende.y < 0.03 and karte.tritt_bei(ende) != "stein" else stoff, 0.5, ende)
 		elif e[2] == 1 and nr == _augen():
 			effekte.blut(ende, (von - ende).normalized())
+		elif e[2] == 3:
+			effekte.einschlag(ende, e[1], false, "metall")
+			if toene < 1:
+				toene += 1
+				_pfanne_klingt(1 - nr, ende, 0.9)
+
+
+## Etwas prallt an der Pfanne von nr ab
+func _pfanne_klingt(nr: int, ort: Vector3, laut: float) -> void:
+	Ton.spiele("klonk", laut, ort)
+	if nr == _augen():
+		sicht.getroffen(9.0)
+
+
+func _block(nr: int, ort: Vector3, n: Vector3) -> void:
+	_merke(1 - nr, _block.bind(nr, ort, n))
+	effekte.einschlag(ort, n, false, "metall")
+	_pfanne_klingt(nr, ort, 0.9)
+
+
+## Die geworfene Pfanne schlägt irgendwo auf
+func _zeige_klonk(nr: int, ort: Vector3, n: Vector3, laut: float) -> void:
+	_merke(nr, _zeige_klonk.bind(nr, ort, n, laut))
+	effekte.einschlag(ort, n, false, "metall")
+	Ton.spiele("klonk", laut, ort)
 
 
 func _stich(nr: int, trifft: bool) -> void:
@@ -1392,6 +1434,9 @@ func _geschoss_ende(g: Geschoss, was: int, n: Vector3) -> void:
 	if was == Geschoss.WEG:
 		if g.steckt and g.nr == ich:
 			Ton.spiele("aufheben", 0.8)
+		return
+	if g.art == Werte.PFANNE and was == Geschoss.STECKT:
+		_zeige_klonk(g.nr, g.ort, n, 0.5)
 		return
 	_zeige_einschlag(g.nr, g.ort, was, n, g.art == Werte.GRANATE)
 

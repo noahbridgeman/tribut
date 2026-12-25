@@ -10,6 +10,7 @@ const GRANATE := preload("res://symbole/granate.svg")
 const RAUCH := preload("res://symbole/rauch.svg")
 const HAKEN := preload("res://symbole/haken.svg")
 const MESSER := preload("res://symbole/messer.svg")
+const PFANNE := preload("res://symbole/pfanne.svg")
 const SCHATTEN := 0.32
 
 

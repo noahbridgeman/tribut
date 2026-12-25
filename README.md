@@ -37,11 +37,11 @@ Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen.
 | Umschalt | Sprinten |
 | Leertaste | Springen |
 | C oder Strg | Ducken, im Sprint rutschen |
-| Linke, rechte Maustaste | Schießen, Zielen |
+| Linke, rechte Maustaste | Schießen, Zielen. Mit der Bratpfanne rechts halten: Schild für den Oberkörper |
 | R | Nachladen |
 | V | Schlagen: schwach, geht mit jeder Waffe und beim Nachladen |
 | E oder Q | Enterhaken, nochmal drücken löst ihn. Links, rechts und Umsehen lenken den Schwung |
-| G oder mittlere Maustaste | Granate, mit Nahkampfwaffe das Messer: halten und loslassen |
+| G oder mittlere Maustaste | Granate, mit Dolch das Messer, mit Bratpfanne die Pfanne selbst: halten und loslassen |
 | F | Rauch: halten und loslassen |
 | 1, 2, 3 oder Klick | tribut wählen |
 | Mausrad | nur beim Übungsziel: Waffe wechseln |

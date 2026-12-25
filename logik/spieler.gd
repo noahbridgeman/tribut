@@ -15,7 +15,7 @@ var will_springen := false
 var will_feuern := false
 var will_zielen := false
 var will_laden := false
-var will_werfen := false  # Granate, mit Nahkampfwaffe das Messer. Geworfen wird beim Loslassen
+var will_werfen := false  # Granate, mit Nahkampfwaffe das Messer oder die Pfanne. Geworfen wird beim Loslassen
 var will_rauch := false
 var will_schlagen := false
 var will_haken := false
@@ -45,10 +45,11 @@ var laden := 0.0
 var laden_dauer := 1.0
 var salve := 0  # noch ausstehende Schüsse
 var vorrat := 0
-var messer := 1
+var messer := 1  # mit der Pfanne: 1 = in der Hand, 0 = geworfen
+var pfanne_t := 0.0  # so lange ist sie schon nicht mehr zu holen
 var granaten := 1
 var rauch := 1
-var holt_aus := 0  # Werte.GRANATE, RAUCH oder MESSER, solange die Taste gehalten wird
+var holt_aus := 0  # Werte.GRANATE, RAUCH, MESSER oder PFANNE, solange die Taste gehalten wird
 var haken: Haken
 var haken_erlaubt := true
 var haken_t := 0.0  # Abklingzeit
@@ -131,6 +132,7 @@ func neu(p: Vector3, y: float) -> void:
 	im_wasser = false
 	ertrunken = false
 	messer = 1
+	pfanne_t = 0.0
 	granaten = 1
 	rauch = 1
 	holt_aus = 0
@@ -154,6 +156,21 @@ func ruesten(id: String) -> void:
 ## Faktor der Tempo-Stufe. Er wirkt auf Laufen, Anlegen und Nachladen.
 func tempo_wert() -> float:
 	return Werte.TEMPO_STUFEN[stufen[Werte.TEMPO]]
+
+
+func hat_pfanne() -> bool:
+	return waffe["id"] == "karpfen" and messer > 0
+
+
+## Pfanne geworfen: Bis sie wieder da ist, bleiben nur die Fäuste
+func nur_faeuste() -> bool:
+	return waffe["id"] == "karpfen" and messer <= 0
+
+
+## Hält die Pfanne einen Treffer am Ort p auf, der in Richtung d fliegt?
+func schild_haelt(p: Vector3, d: Vector3) -> bool:
+	return lebt and hat_pfanne() and anlegen > Werte.SCHILD_AB and p.y - ort.y > hoehe() * Werte.SCHILD_UNTEN \
+			and Vector2(d.x, d.z).dot(Vector2(-sin(yaw), -cos(yaw))) < -Werte.SCHILD_WINKEL
 
 
 func grundtempo() -> float:

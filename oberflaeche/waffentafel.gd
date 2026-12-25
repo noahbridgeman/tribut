@@ -2,7 +2,7 @@ class_name Waffentafel
 extends Control
 ## Alle Waffen mit ihren Werten untereinander. Der Strich unter einer Zahl zeigt den Vergleich: länger ist besser.
 
-const ZEILE := 32.0
+const ZEILE := 30.0
 const KOPF := 30.0
 const BREITE := 1040.0
 ## Beschriftung und rechte Kante der Spalte

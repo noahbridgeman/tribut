@@ -181,6 +181,18 @@ func nah(p: Vector3, _zeit := 0.0) -> int:
 	return best if best >= 0 else 0
 
 
+## Liegt etwas hier so, dass man es im Vorbeilaufen aufheben kann? Grenzen wie in Duell._hebe_auf, etwas enger.
+func greifbar(p: Vector3) -> bool:
+	var c := _welche(p.x, p.z)
+	for x in range(-2, 3):
+		for z in range(-2, 3):
+			for n: int in _zelle.get(c + Vector2i(x, z), []):
+				var q := punkte[n]
+				if Vector2(q.x - p.x, q.z - p.z).length() < 1.1 and p.y - q.y > -0.5 and p.y - q.y < 2.5:
+					return true
+	return false
+
+
 func weg(a: Vector3, b: Vector3, variante := 0, _zeit := 0.0) -> PackedVector3Array:
 	return _netz[variante].get_point_path(nah(a), nah(b))
 

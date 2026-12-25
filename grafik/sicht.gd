@@ -4,6 +4,7 @@ extends Camera3D
 
 const HUEFTE := Vector3(0.175, -0.17, -0.4)
 const VISIER_Z := -0.27
+const SCHILD := Vector3(0.05, -0.44, -0.4)  # Griff der Pfanne, wenn sie schützt
 
 var sichtfeld := 105.0  # waagerecht bei 16:9
 var im_rohr := false
@@ -13,6 +14,7 @@ var _waffen := {}
 var _hieb := 9.0
 var _wurf := 9.0
 var _schlag := 9.0
+var _faust_rechts := false  # ohne Pfanne schlagen beide Fäuste im Wechsel
 var _wechsel := 1.0
 var _wurfding := {}  # Granate und Rauch in der Hand
 var _halten := 0.0
@@ -117,6 +119,7 @@ func hieb() -> void:
 
 func schlag() -> void:
 	_schlag = 0.0
+	_faust_rechts = not _faust_rechts
 
 
 func wirf() -> void:
@@ -241,9 +244,13 @@ func _zeige_nahkampf(s: Spieler, dt: float, maus: Vector2) -> void:
 	else:
 		o += Vector3(-0.13, 0.05, -0.22) * aus + Vector3(-0.06, 0.06, -0.2) * hol
 		modell.rotation = Vector3(0.55 - aus * 0.6 - hol * 0.9 + _sprint * 0.25, 0.42 - aus * 0.3, -0.3 + aus * 0.5)
+	if pfanne and s.anlegen > 0.0:  # als Schild vor dem Oberkörper, der Blick darüber bleibt frei
+		var e := smoothstep(0.0, 1.0, s.anlegen)
+		o = o.lerp(SCHILD + Vector3(sin(_wipp) * 0.008 * v + _zug.x, -absf(cos(_wipp)) * 0.01 * v + _zug.y, 0), e)
+		modell.rotation = modell.rotation.lerp(Vector3(PI / 2.0 - 0.12, 0.0, 0.08), e)
 	modell.position = o
-	modell.visible = s.lebt and (pfanne or s.messer > 0 or _wurf < 0.12)
-	if s.holt_aus == Werte.MESSER and not pfanne:  # ausholen
+	modell.visible = s.lebt and (s.messer > 0 or not pfanne and _wurf < 0.12)
+	if s.holt_aus in [Werte.MESSER, Werte.PFANNE]:  # ausholen
 		modell.position += Vector3(0.05, 0.08, 0.08) * _halten
 		modell.rotation.x += 0.8 * _halten
 	elif s.holt_aus == Werte.RAUCH:
@@ -259,7 +266,7 @@ func _kamera(s: Spieler, dt: float, e: float) -> void:
 	var faust := Figur.schlagkurve(_schlag) if s.lebt else 0.0
 	modell.position += Vector3(0.05, -0.035, 0.05) * faust  # die Waffe macht der Faust Platz
 	modell.rotation.z -= 0.18 * faust
-	arme.folge(modell, 1.0 - s.laden / s.laden_dauer if s.laden > 0.0 else 0.0, ding, faust)
+	arme.folge(modell, 1.0 - s.laden / s.laden_dauer if s.laden > 0.0 else 0.0, ding, faust, s.lebt and s.nur_faeuste(), _faust_rechts)
 	_blitz_t -= dt
 	_blitz.visible = _blitz_t > 0.0
 	_wackeln = maxf(0.0, _wackeln - dt * 3.5)

@@ -55,14 +55,20 @@ const HAKEN_LADEN := 6.0
 const HAKEN_LEER := 0.8
 
 ## Fliegende Geschosse
-enum { KUGEL, MESSER, BOLZEN, RAKETE, GRANATE, RAUCH }
+enum { KUGEL, MESSER, BOLZEN, RAKETE, GRANATE, RAUCH, PFANNE }
 const FLUG := {
 	MESSER: {"tempo": 31.0, "fall": 9.0, "dick": 0.07, "schaden": 100.0, "hoch": 0.035},
 	BOLZEN: {"tempo": 50.0, "fall": 7.0, "dick": 0.035, "schaden": 100.0, "hoch": 0.005},
 	RAKETE: {"tempo": 36.0, "fall": 2.2, "dick": 0.15, "schaden": 150.0, "hoch": 0.008},
 	GRANATE: {"tempo": 24.0, "fall": 13.0, "dick": 0.07, "schaden": 200.0, "hoch": 0.13},
 	RAUCH: {"tempo": 24.0, "fall": 13.0, "dick": 0.07, "schaden": 0.0, "hoch": 0.13},
+	PFANNE: {"tempo": 22.0, "fall": 9.0, "dick": 0.12, "schaden": 100.0, "hoch": 0.05},
 }
+## Die Pfanne als Schild: hält Kugeln von vorn vom Oberkörper ab. Kopf, Beine, Seiten und Rücken bleiben frei.
+const SCHILD_AB := 0.7  # so weit muss sie oben sein
+const SCHILD_UNTEN := 0.42  # Anteil der Körperhöhe, darunter sind die Beine
+const SCHILD_WINKEL := 0.5  # Kosinus: bis 60 Grad schräg von vorn
+const PFANNE_ZURUECK := 2.0  # liegt sie unerreichbar, hat man sie nach dieser Zeit wieder
 const WURF := 14.5
 const GRANATE_ZEIT := 2.1
 const GRANATE_TOD := 3.5  # so nah und ohne Deckung ist man sicher tot, auch der Werfer
