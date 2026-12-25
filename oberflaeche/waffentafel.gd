@@ -55,7 +55,7 @@ func _draw() -> void:
 			var t: Texture2D = bilder[id]
 			var hoch := ZEILE + 6.0
 			var ganz := t.get_size()
-			draw_texture_rect(t, Rect2(Vector2(8, y - 4.0), Vector2(hoch * ganz.x / ganz.y, hoch)), false)
+			Zeichen.umriss(self, t, Rect2(Vector2(8, y - 4.0), Vector2(hoch * ganz.x / ganz.y, hoch)), Stil.TINTE)
 		draw_string(Stil.fett, Vector2(98, y + 22), Werte.WAFFEN[id]["name"], HORIZONTAL_ALIGNMENT_LEFT, 90, 22, Stil.TINTE)
 		draw_string(Stil.text, Vector2(188, y + 21), Werte.ART[id], HORIZONTAL_ALIGNMENT_LEFT, 200, 15, Color(Stil.TINTE, 0.75))
 		var z := zellen(id)

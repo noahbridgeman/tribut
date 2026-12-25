@@ -200,14 +200,14 @@ func _grund() -> void:
 	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, 76), Vector2(0, 76)]), PackedColorArray([Color(da, 0.24), Color(da, 0.24), weg, weg]))
 
 
-## Unten links: Herz, Zahl und ein schmaler Balken
+## Unten links: Amphore, Zahl und ein schmaler Balken
 func _leben() -> void:
 	var teil := clampf(spieler.leben / Werte.LEBEN, 0.0, 1.0)
 	var grenze := spieler.max_leben / Werte.LEBEN
 	var knapp := clampf(1.4 - teil / grenze * 2.0, 0.0, 1.0)
 	var puls := 1.0 + 0.08 * sin(Time.get_ticks_msec() / 110.0) * knapp
 	var farbe := HELL.lerp(Color("ff6a55"), knapp)
-	Zeichen.herz(self, Vector2(41, size.y - 43), 27.0 * puls, teil / grenze, ROT, Color(HELL, 0.4))
+	Zeichen.amphore(self, Vector2(42, size.y - 46), 38.0 * puls, teil / grenze, HELL, Color("3d1d16"), ROT)
 	Zeichen.schrift(self, Vector2(62, size.y - 32), str(ceili(spieler.leben)), 40, farbe, HORIZONTAL_ALIGNMENT_LEFT)
 	var u := Vector2(28, size.y - 23)
 	Zeichen.flaeche(self, _klinge(u, 0.0, grenze), Color(Stil.TINTE, 0.45))
@@ -319,8 +319,8 @@ func _stufen(mitte: float, s: Spieler, seite: float) -> void:
 		if duell.phase == Duell.ENTHUELLT and duell.opfer == s.nr and duell.reihe == r:
 			a = 0.3 + 0.7 * absf(sin(Time.get_ticks_msec() / 90.0))
 		var tot := s.stufen[r] >= Werte.TIEFSTE
-		var was: Texture2D = {Werte.TEMPO: Zeichen.SANDALE, Werte.LEBENSPUNKTE: Zeichen.HERZ, Werte.WAFFE: Zeichen.GEWEHR}[r]
-		Zeichen.bild(self, was, p, {Werte.TEMPO: 29.0, Werte.LEBENSPUNKTE: 21.0, Werte.WAFFE: 34.0}[r], Color(farbe, a * (0.4 if tot else 1.0)))
+		var was: Texture2D = {Werte.TEMPO: Zeichen.SANDALE, Werte.LEBENSPUNKTE: Zeichen.AMPHORE, Werte.WAFFE: Zeichen.GEWEHR}[r]
+		Zeichen.bild(self, was, p, {Werte.TEMPO: 29.0, Werte.LEBENSPUNKTE: 27.0, Werte.WAFFE: 34.0}[r], Color(farbe, a * (0.4 if tot else 1.0)))
 		for i in Werte.TIEFSTE:
 			var k := i if seite > 0.0 else Werte.TIEFSTE - 1 - i
 			draw_rect(Rect2(p.x + (k - 2) * 7.0 - 2.5, 39, 5, 4), Color(farbe, a) if i < Werte.TIEFSTE - s.stufen[r] else Color(Stil.TINTE, 0.45))

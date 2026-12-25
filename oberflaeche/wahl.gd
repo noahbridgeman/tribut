@@ -147,8 +147,8 @@ func _karte(r: int, f: Rect2, a: float, drauf: bool) -> void:
 	var mitte := Vector2(x, f.position.y + 112)
 	match r:
 		Werte.TEMPO: Zeichen.bild(self, Zeichen.SANDALE, mitte, 88.0, Color(tinte, a), false)
-		Werte.LEBENSPUNKTE: Zeichen.herz(self, mitte, 82.0, 1.0 - float(stufe if tief else stufe + ri) / Werte.TIEFSTE, Color(PAPIER if gewaehlt_ else ton, a), Color(tinte, a * 0.2), false)
-		Werte.WAFFE: _waffe(mitte, f.size.x - 22, stufe if tief else stufe + ri, a)
+		Werte.LEBENSPUNKTE: Zeichen.amphore(self, mitte, 96.0, 1.0 - float(stufe if tief else stufe + ri) / Werte.TIEFSTE, Color(tinte, a), Color(grund, a), Color(Stil.TIEF if gewaehlt_ else ton, a), false)
+		Werte.WAFFE: _waffe(mitte, f.size.x - 22, stufe if tief else stufe + ri, Color(tinte, a))
 	var y := f.position.y + 208
 	if tief:
 		_mitte("Maximum" if ri < 0 else "Tiefpunkt", x, y, 32, Color(tinte, a))
@@ -171,14 +171,14 @@ func _karte(r: int, f: Rect2, a: float, drauf: bool) -> void:
 		Zeichen.stein(self, p, Vector2(12, 13), Color(tinte, a * (0.95 if i < rest else 0.18)), 0.0)
 
 
-func _waffe(m: Vector2, breit: float, stufe: int, a: float) -> void:
+func _waffe(m: Vector2, breit: float, stufe: int, farbe: Color) -> void:
 	var id := duell.waffe_der_stufe(stufe)
 	if bilder.has(id):
 		var h := breit * 0.5
-		draw_texture_rect(bilder[id], Rect2(m - Vector2(breit, h) / 2.0, Vector2(breit, h)), false, Color(1, 1, 1, a))
+		Zeichen.umriss(self, bilder[id], Rect2(m - Vector2(breit, h) / 2.0, Vector2(breit, h)), farbe)
 
 
-## Nimmt jede Waffe einmal für ihre Karte auf. Läuft hinter der Ladedecke.
+## Nimmt von jeder Waffe einmal den Umriss auf, weiß zum Einfärben. Läuft hinter der Ladedecke.
 func nimm_bilder_auf() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -189,16 +189,9 @@ func nimm_bilder_auf() -> void:
 	v.msaa_3d = Viewport.MSAA_4X
 	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(v)
-	var w := WorldEnvironment.new()
-	w.environment = Environment.new()
-	w.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	w.environment.ambient_light_color = Color("fff1dc")
-	w.environment.ambient_light_energy = 0.75
-	v.add_child(w)
-	var l := DirectionalLight3D.new()
-	l.rotation = Vector3(-0.9, 0.9, 0)
-	l.light_energy = 1.5
-	v.add_child(l)
+	var weiss := StandardMaterial3D.new()
+	weiss.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	weiss.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var c := Camera3D.new()
 	c.projection = Camera3D.PROJECTION_ORTHOGONAL
 	v.add_child(c)
@@ -210,6 +203,7 @@ func nimm_bilder_auf() -> void:
 		var bis := -Vector3.INF
 		for n: Node in g.find_children("*", "MeshInstance3D", true, false):
 			if (n as MeshInstance3D).is_visible_in_tree():
+				(n as MeshInstance3D).material_override = weiss
 				var b: AABB = g.global_transform.affine_inverse() * (n as MeshInstance3D).global_transform * (n as MeshInstance3D).get_aabb()
 				von = von.min(b.position)
 				bis = bis.max(b.end)
@@ -222,6 +216,11 @@ func nimm_bilder_auf() -> void:
 		c.look_at(mitte)
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		bilder[id] = ImageTexture.create_from_image(v.get_texture().get_image())
+		var bild := v.get_texture().get_image()
+		bild.convert(Image.FORMAT_RGBA8)
+		bild.adjust_bcs(255.0, 1.0, 1.0)  # auch der weiche Rand wird ganz weiß, nur die Deckkraft bleibt
+		bild.fix_alpha_edges()
+		bild.generate_mipmaps()
+		bilder[id] = ImageTexture.create_from_image(bild)
 		g.queue_free()
 	v.queue_free()

@@ -2,7 +2,8 @@ class_name Zeichen
 ## Formen und Symbole für alles, was während des Spiels zu sehen ist. Leicht und klein, höchstens ein weicher Schatten, nie ein grauer Kasten.
 
 const TINTE := Stil.TINTE
-const HERZ := preload("res://symbole/herz.svg")
+const AMPHORE := preload("res://symbole/amphore.svg")
+const AMPHORE_INNEN := preload("res://symbole/amphore_innen.svg")
 const SANDALE := preload("res://symbole/sandale.svg")
 const GEWEHR := preload("res://symbole/gewehr.svg")
 const GRANATE := preload("res://symbole/granate.svg")
@@ -51,15 +52,22 @@ static func bild(c: CanvasItem, was: Texture2D, m: Vector2, g: float, farbe: Col
 	c.draw_texture_rect(was, f, false, farbe)
 
 
-## Herz, von unten bis voll (0 bis 1) gefüllt
-static func herz(c: CanvasItem, m: Vector2, g: float, voll: float, farbe: Color, leer: Color, schatten := true) -> void:
-	bild(c, HERZ, m, g, leer, schatten)
+## Amphore, deren Bauch von unten bis voll (0 bis 1) gefüllt ist
+static func amphore(c: CanvasItem, m: Vector2, g: float, voll: float, ton: Color, leer: Color, wein: Color, schatten := true) -> void:
+	bild(c, AMPHORE, m, g, ton, schatten)
+	bild(c, AMPHORE_INNEN, m, g, leer, false)
 	voll = clampf(voll, 0.0, 1.0)
 	if voll <= 0.0:
 		return
-	var ab := lerpf(0.97, 0.03, voll)  # das Herz füllt sein Bild fast ganz
-	var tg := HERZ.get_size()
-	c.draw_texture_rect_region(HERZ, Rect2(m.x - g / 2.0, m.y - g / 2.0 + g * ab, g, g * (1.0 - ab)), Rect2(0, tg.y * ab, tg.x, tg.y * (1.0 - ab)), farbe)
+	var ab := lerpf(93.0, 17.0, voll) / 112.0  # Boden und Hals des Hohlraums im Bild
+	var tg := AMPHORE_INNEN.get_size()
+	c.draw_texture_rect_region(AMPHORE_INNEN, Rect2(m.x - g / 2.0, m.y - g / 2.0 + g * ab, g, g * (1.0 - ab)), Rect2(0, tg.y * ab, tg.x, tg.y * (1.0 - ab)), wein)
+
+
+## Umriss einer Waffe. Leicht verbreitert, damit dünne Läufe und Schäfte kräftig stehen.
+static func umriss(c: CanvasItem, was: Texture2D, f: Rect2, farbe: Color) -> void:
+	for d: Vector2 in [Vector2(-0.45, 0), Vector2(0.45, 0), Vector2(0, -0.45), Vector2(0, 0.45)] if farbe.a >= 1.0 else [Vector2.ZERO]:
+		c.draw_texture_rect(was, Rect2(f.position + d, f.size), false, farbe)
 
 
 ## Schräger Stein einer Stufenreihe

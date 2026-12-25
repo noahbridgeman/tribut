@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dhldtpnrpynje"
-path="res://.godot/imported/herz.svg-9e42f61a3c2e9f8302509e0c55c99ed0.ctex"
+uid="uid://05uypqp5yyih"
+path="res://.godot/imported/amphore_innen.svg-c00d069b0d6ab17811ed0f1aa8136280.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://symbole/herz.svg"
-dest_files=["res://.godot/imported/herz.svg-9e42f61a3c2e9f8302509e0c55c99ed0.ctex"]
+source_file="res://symbole/amphore_innen.svg"
+dest_files=["res://.godot/imported/amphore_innen.svg-c00d069b0d6ab17811ed0f1aa8136280.ctex"]
 
 [params]
 
@@ -41,6 +41,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=0.375
+svg/scale=1.8
 editor/scale_with_editor_scale=false
 editor/convert_colors_with_editor_theme=false

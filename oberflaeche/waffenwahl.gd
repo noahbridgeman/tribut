@@ -75,5 +75,5 @@ func _draw() -> void:
 		Zeichen.karte(self, f, Color(Stil.WAND if an else Stil.KNOCHEN, a), Color(Stil.KNOCHEN if an else (Stil.TON if drauf else Stil.WAND), a * 0.7))
 		if bilder.has(alle[i]):
 			var b := f.size.x - 22.0
-			draw_texture_rect(bilder[alle[i]], Rect2(f.position + Vector2(11, 10), Vector2(b, b * 0.5)), false, Color(1, 1, 1, a))
+			Zeichen.umriss(self, bilder[alle[i]], Rect2(f.position + Vector2(11, 10), Vector2(b, b * 0.5)), Color(Stil.KNOCHEN if an else Stil.TINTE, a))
 		_mitte(Werte.WAFFEN[alle[i]]["name"] if frei else "Verbraucht", f.get_center().x, f.end.y - 14, 25, Color(Stil.KNOCHEN if an else Stil.TINTE, a))
