@@ -88,7 +88,7 @@ func _feld(r: int) -> Rect2:
 
 
 func _mitte(t: String, x: float, y: float, groesse: int, farbe: Color) -> void:
-	draw_string(Stil.fuer(groesse, t), Vector2(x - 320, y), t, HORIZONTAL_ALIGNMENT_CENTER, 640, groesse, farbe)
+	draw_string(Stil.fuer(t), Vector2(x - 320, y), t, HORIZONTAL_ALIGNMENT_CENTER, 640, groesse, farbe)
 
 
 func _draw() -> void:

@@ -73,7 +73,7 @@ func _neu(titel: String, breite := 420.0, spalte := 104.0) -> VBoxContainer:
 func _titel(v: Control, t: String, g: int) -> Label:
 	var l := Label.new()
 	l.text = Stil.gross(t)
-	l.add_theme_font_override("font", Stil.fuer(g, t) if g > 30 else Stil.fett)
+	l.add_theme_font_override("font", Stil.fuer(t))
 	l.add_theme_font_size_override("font_size", roundi(g * Stil.MASS))
 	l.add_theme_constant_override("line_spacing", 0)
 	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.25))
@@ -98,6 +98,7 @@ func _name(h: Container, t: String, breite: float) -> Label:
 	var l := Label.new()
 	l.text = t
 	l.custom_minimum_size.x = breite
+	l.add_theme_font_override("font", Stil.fuer(t))
 	h.add_child(l)
 	return l
 
@@ -132,8 +133,6 @@ func _weiter(v: Container, name_: String, wert: String, f: Callable) -> void:
 	_name(h, name_, _spalte)
 	var b := _knopf(h, wert, f)
 	b.text = wert
-	b.add_theme_font_override("font", Stil.halb)
-	b.add_theme_font_size_override("font_size", 20)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	Stil.knopf(b, false, 6.0, 12.0)
 	b.draw.connect(func() -> void:
@@ -201,7 +200,7 @@ func karten() -> void:
 		b.add_child(p)
 		var l := Label.new()
 		l.text = Karte.name_von(id)
-		l.add_theme_font_size_override("font_size", 19)
+		l.add_theme_font_size_override("font_size", roundi(22 * Stil.MASS))
 		l.add_theme_color_override("font_color", Stil.TINTE if an else Stil.KNOCHEN)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.position = Vector2(0, 91)
@@ -218,7 +217,7 @@ func karten() -> void:
 
 
 func regeln() -> void:
-	var v := _neu("Regeln", 560, 142)
+	var v := _neu("Regeln", 580, 162)
 	var r := einst.regeln
 	_regler(v, "Siegkills", 3, 25, 1, r.ziel, "%d", func(x: float) -> void: r.ziel = int(x))
 	if r.waehlt():
@@ -310,7 +309,8 @@ func _auswahl(v: Container, name_: String, werte: Dictionary, wert: Variant, f: 
 		b.button_group = gruppe
 		b.button_pressed = k == wert
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 19)
+		b.add_theme_font_override("font", Stil.fuer(b.text))
+		b.add_theme_font_size_override("font_size", roundi(22 * Stil.MASS))
 		Stil.knopf(b, false, 6.0, 5.0)
 		b.pressed.connect(func() -> void:
 			Ton.spiele("klick", 0.6)
@@ -498,6 +498,8 @@ func _regler(v: Container, name_: String, von: float, bis: float, schritt: float
 	h.add_child(s)
 	var z := Label.new()
 	z.text = form % wert
+	z.add_theme_font_override("font", Stil.halb)
+	z.add_theme_font_size_override("font_size", 20)
 	z.custom_minimum_size.x = 64
 	z.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	h.add_child(z)

@@ -53,7 +53,7 @@ func _gui_input(e: InputEvent) -> void:
 
 
 func _mitte(t: String, x: float, y: float, g: int, f: Color) -> void:
-	draw_string(Stil.fuer(g, t), Vector2(x - 320, y), t, HORIZONTAL_ALIGNMENT_CENTER, 640, g, f)
+	draw_string(Stil.fuer(t), Vector2(x - 320, y), t, HORIZONTAL_ALIGNMENT_CENTER, 640, g, f)
 
 
 func _draw() -> void:

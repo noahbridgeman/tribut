@@ -89,5 +89,5 @@ func _ready() -> void:
 func _bild(n: String, warten: int) -> void:
 	for i in warten:
 		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
+	RenderingServer.force_draw(false)  # macOS zeichnet verdeckte Fenster nicht
 	get_viewport().get_texture().get_image().save_jpg(OS.get_cmdline_user_args()[0] + "/m_%s.jpg" % n, 0.9)
