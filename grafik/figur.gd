@@ -22,6 +22,7 @@ var _bein: Array[Node3D] = []
 var _knie: Array[Node3D] = []
 var waffe: WaffeModell
 var _waffen := {}
+var _rechts := {}  # rechter Arm je Handform: offen am Schaft oder als Faust am Griff
 var _links := []  # linker Arm: an der Waffe, frei
 var _hieb := 9.0
 var _phase := 0.0
@@ -70,7 +71,13 @@ func _init(farbe: Color, mit_waffe := true, wer := "hoplit", nur_waffe := "") ->
 	if not mit_waffe:
 		hand_r = Vector3(0.27, -0.02, -0.08)
 		hand_l = Vector3(-0.27, -0.02, -0.08)
-	_arm(Vector3(0.21 * breit, 0.45, 0), Vector3(0.27, 0.2, -0.06), hand_r)
+	var schulter_r := Vector3(0.21 * breit, 0.45, 0)
+	var ellbogen_r := Vector3(0.27, 0.2, -0.06)
+	_rechts[""] = _arm(schulter_r, ellbogen_r, hand_r)
+	if mit_waffe:
+		for f: String in ["rund", "flach"]:
+			_rechts[f] = _arm(schulter_r, ellbogen_r, griff + Statue.handgelenk(f), "armstumpf")
+			_teil("faust_" + f, _rechts[f], Transform3D(Basis.IDENTITY, griff))
 	_links.append(_arm(Vector3(-0.21 * breit, 0.45, 0), Vector3(-0.2 if mit_waffe else -0.27, 0.2, -0.2 if mit_waffe else -0.06), hand_l))
 	if mit_waffe:
 		_links.append(_arm(Vector3(-0.21 * breit, 0.45, 0), Vector3(-0.29, 0.2, -0.05), Vector3(-0.2, 0.1, -0.26)))
@@ -147,11 +154,11 @@ func gliedere(u: float, v: float) -> void:
 
 
 ## Die Netze laufen entlang +y, Oberarm 0,265 und Unterarm bis zur Faust 0,27 lang. rechts: gespiegelt, der Daumen liegt immer oben.
-func _arm(schulter: Vector3, e: Vector3, h: Vector3) -> Node3D:
+func _arm(schulter: Vector3, e: Vector3, h: Vector3, unterarm := "unterarm") -> Node3D:
 	var n := Node3D.new()
 	_halt.add_child(n)
 	var rechts := schulter.x > 0.0
-	for q: Array in [["oberarm", schulter, e, 0.265], ["unterarm", e, h, 0.27]]:
+	for q: Array in [["oberarm", schulter, e, 0.265], [unterarm, e, h, 0.27]]:
 		var y: Vector3 = (q[2] - q[1]).normalized()
 		var oben := Vector3.UP if absf(y.y) < 0.8 else Vector3.FORWARD
 		var z := (oben.cross(y).cross(y)).normalized()  # vom Daumen weg
@@ -167,6 +174,8 @@ func nimm(id: String) -> void:
 		waffe.visible = false
 	waffe = _waffen[id]
 	waffe.visible = true
+	for f: String in _rechts:
+		_rechts[f].visible = f == waffe.daten.get("faust", "")
 	var kurz: bool = waffe.daten.has("kurz")
 	_links[0].visible = not kurz
 	_links[1].visible = kurz

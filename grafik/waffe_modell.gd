@@ -134,9 +134,7 @@ func bewege(s: Spieler, rp: float) -> void:
 		"knick":
 			dreh.x = -_hin_her(rp, 0.06, 0.24, 0.74, 0.92) * 0.62
 		"rakete":
-			da = s.munition > 0 or rp > 0.35
-			if rp > 0.35:
-				o.z -= (1.0 - smoothstep(0.35, 0.8, rp)) * 0.3
+			da = rp > 0.5 if rp >= 0.0 else s.munition > 0 and s.laden <= 0.0  # erscheint, während das Rohr unter dem Bild ist
 		"bolzen":
 			da = s.munition > 0 or rp > 0.7
 			_sehne.visible = not da

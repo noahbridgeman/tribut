@@ -6,7 +6,7 @@ extends RefCounted
 const TON := {
 	"a": Color("fdf4e1"), "b": Color("e9dcc5"), "m": Color("dccbab"), "d": Color("2b2a28"),
 	"x": Color(1, 1, 1, 0), "g": Color("6aa43f")}
-const TEILE := ["rumpf", "kopf", "huefte", "schenkel", "wade", "oberarm", "unterarm", "lorbeer", "schild", "helm"]
+const TEILE := ["rumpf", "kopf", "huefte", "schenkel", "wade", "oberarm", "unterarm", "armstumpf", "faust_rund", "faust_flach", "lorbeer", "schild", "helm"]
 const H := PI / 2.0
 
 static var _lager := {}
@@ -368,11 +368,52 @@ func _oberarm() -> void:
 
 
 func _unterarm() -> void:
+	_armstumpf()
+	_klotz("a", 0.062, 0.085, 0.075, 0, 0.27, 0)
+
+
+## Unterarm ohne Hand, für die Faust am Griff
+func _armstumpf() -> void:
 	var k := _dick()
 	_brocken("a", 0.054 * k, 0, 0, 0)
 	_stab("a", Vector3.ZERO, Vector3(0, 0.27, 0), 0.05 * k, 0.036 * k)
 	_stab("m" if id in ["medusa", "caesar"] else "b", Vector3(0, 0.108, 0), Vector3(0, 0.232, 0), 0.053 * k, 0.046 * k)
-	_klotz("a", 0.062, 0.085, 0.075, 0, 0.27, 0)
+
+
+func _faust_rund() -> void:
+	_faust(0.0425, 0.0165)
+
+
+func _faust_flach() -> void:
+	_faust(0.029, 0.024)
+
+
+## Rechte Hand um einen Pistolengriff, in den Maßen der Waffe (Lauf nach -z, Ursprung oben am Griff).
+## z = Mitte des Griffs in Handhöhe, tief = halbe Tiefe des Griffs. Der Zeigefinger liegt am Abzug.
+func _faust(z: float, tief: float) -> void:
+	var t := Transform3D(Basis(Vector3.RIGHT, -0.23), Vector3(0, -0.03, z))  # geneigt wie der Griff
+	var teil := func(w: float, h: float, l: float, x: float, y: float, vor: float) -> void:
+		_quader(t * Transform3D(Basis.IDENTITY, Vector3(x, y, -vor)), "a", w, h, l)
+	teil.call(0.021, 0.07, tief * 2.0 + 0.012, 0.0255, 0.001, -0.002)  # Handfläche rechts
+	teil.call(0.056, 0.062, 0.018, 0.008, 0.004, -tief - 0.006)  # Ballen hinten
+	for i in 3:  # Finger vorn herum, die Spitzen liegen links
+		var y := 0.0135 - i * 0.0215
+		var kurz := i * 0.002
+		teil.call(0.064 - kurz, 0.0195, 0.019, 0.003, y, tief + 0.0075 - kurz)
+		teil.call(0.016, 0.019, tief + 0.012, -0.0235 + kurz * 0.5, y, tief * 0.5 + 0.004 - kurz)
+	var ballen := Vector3(-0.016, 0.006, z + tief - 0.004)
+	_stab("a", ballen, Vector3(-0.024, 0.007, z - tief * 0.5), 0.0125, 0.0105)  # Daumen
+	_stab("a", Vector3(-0.024, 0.007, z - tief * 0.5), Vector3(-0.0225, 0.003, z - tief - 0.016), 0.0105, 0.008)
+	var knoechel := Vector3(0.0275, -0.004, z - tief)
+	var gelenk := Vector3(0.0215, -0.004, -0.032)
+	_stab("a", knoechel + Vector3(0, -0.004, 0.012), knoechel, 0.0115, 0.0105)  # Zeigefinger
+	_stab("a", knoechel, gelenk, 0.0105, 0.009)
+	_stab("a", gelenk, Vector3(-0.006, -0.004, -0.0475), 0.0085, 0.007)
+
+
+## Wo der Unterarm in die Faust übergeht, in den Maßen der Waffe
+static func handgelenk(_faust_art: String) -> Vector3:
+	return Vector3(0.016, -0.034, 0.066)
 
 
 # Für die Siegerehrung
