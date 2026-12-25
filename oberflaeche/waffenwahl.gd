@@ -13,7 +13,6 @@ var gegner := ""
 var bilder := {}
 var fertig := -1
 var _t := 0.0
-var _fett := Stil.fett
 
 
 func _init() -> void:
@@ -54,7 +53,7 @@ func _gui_input(e: InputEvent) -> void:
 
 
 func _mitte(t: String, x: float, y: float, g: int, f: Color) -> void:
-	draw_string(_fett, Vector2(x - 320, y), t, HORIZONTAL_ALIGNMENT_CENTER, 640, g, f)
+	draw_string(Stil.fuer(g, t), Vector2(x - 320, y), t, HORIZONTAL_ALIGNMENT_CENTER, 640, g, f)
 
 
 func _draw() -> void:
@@ -62,7 +61,7 @@ func _draw() -> void:
 		return
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.05, 0.04, 0.6))
 	var x := size.x / 2.0
-	_mitte("Waffe wählen" if fertig < 0 else "%s wählt noch …" % gegner, x, size.y / 2.0 - 198, 54, Anzeige.HELL)
+	_mitte("Waffe wählen" if fertig < 0 else "%s wählt noch …" % gegner, x, size.y / 2.0 - 198, 52, Anzeige.HELL)
 	_mitte("%d" % ceili(maxf(0.0, duell.uhr)), x, size.y / 2.0 + 272, 38, Anzeige.HELL)
 	var alle: Array = Werte.WAFFEN.keys()
 	for i in alle.size():
@@ -78,4 +77,4 @@ func _draw() -> void:
 		if bilder.has(alle[i]):
 			var b := f.size.x - 22.0
 			draw_texture_rect(bilder[alle[i]], Rect2(f.position + Vector2(11, 10), Vector2(b, b * 0.5)), false, Color(1, 1, 1, a))
-		_mitte(Werte.WAFFEN[alle[i]]["name"] if frei else "Verbraucht", f.get_center().x, f.end.y - 12, 27, Color(Stil.KNOCHEN if an else Stil.TINTE, a))
+		_mitte(Werte.WAFFEN[alle[i]]["name"] if frei else "Verbraucht", f.get_center().x, f.end.y - 12, 23, Color(Stil.KNOCHEN if an else Stil.TINTE, a))

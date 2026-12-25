@@ -69,7 +69,7 @@ Ein Spieler eröffnet, der andere gibt den Code ein. Das Duell läuft auf dem Re
 - `oberflaeche/`: Menüs, Anzeige, Einstellungen. Farben, Schriften und Muster stehen nur in `stil.gd`.
 - `grafik/stoffe/`: Oberflächen und Blätter als Bilder, `grafik/figuren/`: fertige Netze der Figuren. Beides entsteht mit `werkzeuge/stoffe_packen.gd`, `stoffe_malen.gd`, `blaetter_malen.gd` und `figuren_bauen.gd`.
 - `grafik/guete.gd`: alle Grafikstufen. `grafik/lichtraum.gd` rechnet beim Laden das Umgebungslicht einer Karte aus.
-- `schriften/`: Sofia Sans, schon im Browserspiel benutzt.
+- `schriften/`: Almendra für Titel und Knöpfe, Alegreya Sans für alles Kleine.
 - `main.gd`: setzt alles zusammen.
 
 ## Prüfen

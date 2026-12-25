@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://dtalad2u701nc"
-path="res://.godot/imported/sofia_eng_800.woff2-4996e510dd9713b9cfd9a45f1d34461b.fontdata"
+uid="uid://bqc40y6puvnu2"
+path="res://.godot/imported/almendra_700.ttf-5b134cd7156cadbecb18f83c9db4ba75.fontdata"
 
 [deps]
 
-source_file="res://schriften/sofia_eng_800.woff2"
-dest_files=["res://.godot/imported/sofia_eng_800.woff2-4996e510dd9713b9cfd9a45f1d34461b.fontdata"]
+source_file="res://schriften/almendra_700.ttf"
+dest_files=["res://.godot/imported/almendra_700.ttf-5b134cd7156cadbecb18f83c9db4ba75.fontdata"]
 
 [params]
 

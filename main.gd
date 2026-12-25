@@ -94,7 +94,7 @@ func _ready() -> void:
 	menue = Menue.new(einst)
 	flaeche.add_child(menue)
 	_decke.color = Stil.WAND
-	_decke.draw.connect(func() -> void: Stil.wand(_decke, Rect2(Vector2.ZERO, _decke.size), 44.0))
+	_decke.draw.connect(func() -> void: Stil.wand(_decke, Rect2(Vector2.ZERO, _decke.size)))
 	_decke.set_anchors_preset(Control.PRESET_FULL_RECT)
 	flaeche.add_child(_decke)
 	_verbinde_signale()
@@ -246,7 +246,7 @@ func _waerme_auf(erstes: bool) -> void:
 func _beschrifte_decke() -> void:
 	_schild.text = "tribut"
 	_schild.add_theme_font_override("font", Stil.fett)
-	_schild.add_theme_font_size_override("font_size", 150)
+	_schild.add_theme_font_size_override("font_size", 140)
 	_schild.add_theme_color_override("font_color", Stil.KNOCHEN)
 	_schild.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_schild.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -260,7 +260,7 @@ func _lade_karte(id: String) -> bool:
 	var l := _lauf
 	_laedt = true
 	_ehrung_aus()
-	_schild.text = Karte.name_von(id)
+	_schild.text = Stil.gross(Karte.name_von(id))
 	_decke.show()
 	for i in 2:
 		await get_tree().process_frame
@@ -788,6 +788,11 @@ func _verfolge(dt: float) -> void:
 	var p := z + r * weit
 	var sprung := sicht.position.distance_to(p) > 7.0
 	sicht.position = p if sprung else sicht.position.lerp(p, 1.0 - exp(-4.0 * dt))
+	# Die Kamera hinkt nach: steht inzwischen eine Wand dazwischen, rückt sie davor
+	var ab := sicht.position - z
+	var wand := karte.strahl(z, ab.normalized(), ab.length() + 0.3)
+	if wand["i"] != -2:
+		sicht.position = z + ab.normalized() * maxf(0.5, float(wand["t"]) - 0.3)
 	var blick := (z + s.blick() * 5.0 - sicht.position).normalized()
 	var vorn := -sicht.basis.z
 	blick = blick if sprung else vorn.lerp(blick, 1.0 - exp(-4.0 * dt)).normalized()
@@ -1125,7 +1130,7 @@ func _ehrung_an(s: Spieler, serie: bool) -> void:
 
 func _ehrungsbild(t: float) -> void:
 	var u := smoothstep(0.0, 1.0, minf(1.0, t / 6.0))
-	sicht.position = Vector3(lerpf(-7.5, -7.35, u), lerpf(1.75, 1.6, u), lerpf(1.4, 0.35, u))
+	sicht.position = Vector3(lerpf(-7.5, -7.35, u), lerpf(1.75, 1.6, u), lerpf(1.4, 0.35, u))  # die Mauern davor sind solange ausgeblendet
 	sicht.look_at(Vector3(-7.45, 1.95, -6.2))
 	sicht.fov = 38.0
 

@@ -2277,11 +2277,12 @@ misrepresented as being the original software.
 3. This notice may not be removed or altered from any source distribution.
 
 
-== Sofia Sans, Sofia Sans Extra Condensed ==
+== Almendra, Alegreya Sans ==
 
-Copyright 2019 The Sofia Sans Project Authors (https://github.com/lettersoup/Sofia-Sans)
+Copyright (c) 2011-2012, Ana Sanfelippo (anasanfe@gmail.com), with Reserved Font Name 'Almendra'
+Copyright 2013 The Alegreya Sans Project Authors (https://github.com/huertatipografica/Alegreya-Sans)
 
-This Font Software is licensed under the SIL Open Font License, Version 1.1.
+These fonts are licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
 https://openfontlicense.org
 

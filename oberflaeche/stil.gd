@@ -1,19 +1,19 @@
 class_name Stil
-## Das Aussehen aller Menüs und Anzeigen an einer Stelle: rote Wand mit Kanneluren, Mäanderband, Knochenweiß, enge schwere Schrift.
+## Das Aussehen aller Menüs und Anzeigen an einer Stelle: rote Wand mit Kanneluren, Knochenweiß, dazu eine Zierschrift für Titel und Knöpfe und eine schlichte für Zahlen und alles Kleine.
 
 const KNOCHEN := Color("f6efe1")
 const TINTE := Color("1c1411")
 const WAND := Color("a63a28")  # Pompejanisch Rot
 const TIEF := Color("74241a")
-const TON := Color("e07d4a")  # Terrakotta auf Schwarz, wie auf rotfigurigen Vasen
+const TON := Color("e07d4a")  # Terrakotta
 const GEGNER := Color("ff6b3d")
 const MULDE := Color(0.125, 0.03, 0.012, 0.52)  # Knöpfe in der Wand
 const DUNKEL := Color(0.08, 0.05, 0.04, 0.62)  # hinter Zahlen im Kampf
-const FRIES := 24.0
 
-static var fett: Font = _schrift(preload("res://schriften/sofia_eng_900.woff2"))
-static var halb: Font = _schrift(preload("res://schriften/sofia_eng_800.woff2"))
-static var text: Font = _schrift(preload("res://schriften/sofia_700.woff2"))
+static var fett: Font = _schrift(preload("res://schriften/almendra_700.ttf"))
+static var halb: Font = _schrift(preload("res://schriften/alegreya_sans_800.ttf"))
+static var text: Font = _schrift(preload("res://schriften/alegreya_sans_700.ttf"))
+const MASS := 0.95  # Größe der Zierschrift im Verhältnis zu den Angaben in den Menüs
 static var _thema: Theme
 
 
@@ -21,37 +21,12 @@ static func _schrift(f: FontFile) -> Font:
 	var v := FontVariation.new()
 	v.base_font = f
 	v.fallbacks = [ThemeDB.fallback_font]
+	v.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("lnum"): 1}  # Ziffern alle gleich hoch
 	return v
 
 
-## Laufender Mäander von links nach rechts, in ganzen Schlägen und mittig. h = Höhe des Bandes
-static func maeander(c: CanvasItem, r: Rect2, farbe: Color) -> void:
-	var e := r.size.y / 7.0
-	var n := floori((r.size.x / e - 1.0) / 7.0)
-	var x := r.position.x + (r.size.x - (n * 7.0 + 1.0) * e) / 2.0
-	var y := r.position.y
-	c.draw_rect(Rect2(x, y + 6.0 * e, (n * 7.0 + 1.0) * e, e), farbe)
-	c.draw_rect(Rect2(x + n * 7.0 * e, y, e, 6.0 * e), farbe)
-	for i in n:
-		c.draw_rect(Rect2(x, y, e, 6.0 * e), farbe)
-		c.draw_rect(Rect2(x + e, y, 5.0 * e, e), farbe)
-		c.draw_rect(Rect2(x + 5.0 * e, y + e, e, 4.0 * e), farbe)
-		c.draw_rect(Rect2(x + 2.0 * e, y + 4.0 * e, 3.0 * e, e), farbe)
-		c.draw_rect(Rect2(x + 2.0 * e, y + 2.0 * e, e, 2.0 * e), farbe)
-		x += 7.0 * e
-
-
-## Schwarzes Band mit Mäander in Ton, darüber und darunter eine helle Linie
-static func fries(c: CanvasItem, r: Rect2) -> void:
-	c.draw_rect(r, TINTE)
-	var rand := roundf(r.size.y * 0.22)
-	maeander(c, r.grow_individual(-rand, -rand, -rand, -rand), TON)
-	c.draw_rect(Rect2(r.position, Vector2(r.size.x, 2)), Color(KNOCHEN, 0.75))
-	c.draw_rect(Rect2(r.position + Vector2(0, r.size.y - 2), Vector2(r.size.x, 2)), Color(KNOCHEN, 0.75))
-
-
-## Rote Wand mit Kanneluren wie an einer Säule, oben und unten ein Fries
-static func wand(c: CanvasItem, r: Rect2, band := FRIES) -> void:
+## Rote Wand mit Kanneluren wie an einer Säule
+static func wand(c: CanvasItem, r: Rect2) -> void:
 	c.draw_rect(r, WAND)
 	var x := r.position.x
 	while x < r.end.x:
@@ -61,8 +36,6 @@ static func wand(c: CanvasItem, r: Rect2, band := FRIES) -> void:
 				c.draw_rect(Rect2(x + s[0], r.position.y, b, r.size.y), s[2])
 		x += 28.0
 	c.draw_rect(r.grow(-3.0), TIEF, false, 6.0)
-	fries(c, Rect2(r.position, Vector2(r.size.x, band)))
-	fries(c, Rect2(r.position + Vector2(0, r.size.y - band), Vector2(r.size.x, band)))
 
 
 ## Lorbeerzweig von p aus nach rechts (oder links bei negativer Länge)
@@ -80,6 +53,21 @@ static func zweig(c: CanvasItem, p: Vector2, laenge: float, farbe: Color) -> voi
 			var g := 21.0 * (1.0 - 0.4 * i / n)
 			var q := Vector2(-d.y, d.x) * g * 0.2
 			c.draw_colored_polygon(PackedVector2Array([stiel[i], stiel[i] + d * g * 0.35 + q, stiel[i] + d * g * 0.7 + q * 0.8, stiel[i] + d * g, stiel[i] + d * g * 0.7 - q * 0.8, stiel[i] + d * g * 0.35 - q]), farbe)
+
+
+## Großes steht in der Zierschrift, Kleines und alles mit Ziffern schlicht: Almendras 0 und 1 liest man im Kampf zu schlecht
+static func fuer(groesse: int, t: String) -> Font:
+	if groesse < 30:
+		return halb
+	for i in t.length():
+		if t.unicode_at(i) >= 48 and t.unicode_at(i) <= 57:
+			return halb
+	return fett
+
+
+## Überschriften und Knöpfe stehen in Großbuchstaben, nur der Name des Spiels bleibt klein
+static func gross(t: String) -> String:
+	return t if t == "tribut" else t.to_upper()
 
 
 static func kasten(f: Color, seite := 16.0, hoch := 7.0) -> StyleBoxFlat:
@@ -130,7 +118,7 @@ static func thema() -> Theme:
 		return _thema
 	var t := Theme.new()
 	t.default_font = halb
-	t.default_font_size = 22
+	t.default_font_size = 20
 	for z: Array in [["normal", MULDE], ["hover", Color(MULDE, 0.8)], ["pressed", TIEF], ["disabled", Color(MULDE, 0.3)]]:
 		t.set_stylebox(z[0], "Button", kasten(z[1]))
 	t.set_stylebox("focus", "Button", rahmen())

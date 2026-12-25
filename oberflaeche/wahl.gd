@@ -10,7 +10,6 @@ const PAPIER := Stil.KNOCHEN
 const TINTE := Stil.TINTE
 const ROT := Stil.WAND
 const GRUEN := Color("1f6a4b")  # im Reverse-Modus geht es aufwärts
-const HELL_AN := Color("ffb184")
 const VORLAUF := 0.9  # erst der Kill, dann die Karten
 const SPERRE := 0.35  # so lange zählen Klicks nicht, damit kein Schuss wählt
 
@@ -24,7 +23,6 @@ var bilder := {}
 var klein := false
 var _k := 0.0
 
-var _fett := Stil.fett
 var _t := 0.0
 var _seit := 0.0
 
@@ -90,7 +88,7 @@ func _feld(r: int) -> Rect2:
 
 
 func _mitte(t: String, x: float, y: float, groesse: int, farbe: Color) -> void:
-	draw_string(_fett, Vector2(x - 320, y), t, HORIZONTAL_ALIGNMENT_CENTER, 640, groesse, farbe)
+	draw_string(Stil.fuer(groesse, t), Vector2(x - 320, y), t, HORIZONTAL_ALIGNMENT_CENTER, 640, groesse, farbe)
 
 
 func _draw() -> void:
@@ -101,7 +99,7 @@ func _draw() -> void:
 	draw_set_transform_matrix(_lage())
 	var m := size / 2.0
 	var oben := _feld(0).position.y
-	_mitte(titel, m.x, oben - 26, 56, Color(Anzeige.HELL, auf))
+	_mitte(titel, m.x, oben - 26, 52, Color(Anzeige.HELL, auf))
 	var maus := _lage().affine_inverse() * get_local_mouse_position()
 	for r in 3:
 		var a := auf
@@ -121,6 +119,7 @@ func _draw() -> void:
 
 
 func _karte(r: int, f: Rect2, a: float, drauf: bool) -> void:
+	f = f.grow_individual(0, -16, 0, 0)
 	var stufe: int = duell.spieler[duell.opfer].stufen[r]
 	var ri := -1 if duell.besser() else 1  # im Reverse-Modus geht es aufwärts
 	var ende := 0 if ri < 0 else Werte.TIEFSTE
@@ -139,35 +138,33 @@ func _karte(r: int, f: Rect2, a: float, drauf: bool) -> void:
 	var betont := PAPIER if gewaehlt_ else ton
 	draw_rect(Rect2(f.position + Vector2(0, 7), f.size).grow(5.0), Color(0, 0, 0, 0.22 * a))
 	draw_rect(f, Color(grund, a))
-	draw_rect(Rect2(f.position, Vector2(f.size.x, 26)), Color(TINTE, a))
-	Stil.maeander(self, Rect2(f.position + Vector2(6, 6), Vector2(f.size.x - 12, 14)), Color(HELL_AN if drauf else Stil.TON, a))
 	if drauf:
 		draw_rect(f.grow(3.0), PAPIER, false, 3.0)
 	var x := f.get_center().x
-	_mitte(Werte.REIHEN[r], x, f.position.y + 66, 42, Color(tinte, a))
+	_mitte(Stil.gross(Werte.REIHEN[r]), x, f.position.y + 46, 36, Color(tinte, a))
 	if darf and not tief:
-		_mitte(str(r + 1), f.end.x - 20, f.position.y + 52, 22, Color(tinte, a * 0.55))
-	var mitte := Vector2(x, f.position.y + 128)
+		_mitte(str(r + 1), f.end.x - 20, f.position.y + 34, 22, Color(tinte, a * 0.55))
+	var mitte := Vector2(x, f.position.y + 112)
 	match r:
 		Werte.TEMPO: _sandale(mitte, tinte, Stil.TIEF if gewaehlt_ else ton, a)
 		Werte.LEBENSPUNKTE: _amphore(mitte, 1.0 - float(stufe if tief else stufe + ri) / Werte.TIEFSTE, tinte, Stil.TIEF if gewaehlt_ else ton, a)
 		Werte.WAFFE: _waffe(mitte, f.size.x - 22, stufe if tief else stufe + ri, a)
-	var y := f.position.y + 224
+	var y := f.position.y + 208
 	if tief:
 		_mitte("Maximum" if ri < 0 else "Tiefpunkt", x, y, 32, Color(tinte, a))
 	else:
 		var neu := stufe + ri
 		match r:
 			Werte.TEMPO:
-				_mitte("%d → %d %%" % [roundi(Werte.TEMPO_STUFEN[stufe] * 100), roundi(Werte.TEMPO_STUFEN[neu] * 100)], x, y, 34, Color(betont, a))
+				_mitte("%d → %d %%" % [roundi(Werte.TEMPO_STUFEN[stufe] * 100), roundi(Werte.TEMPO_STUFEN[neu] * 100)], x, y, 32, Color(betont, a))
 				if minf(stufe, neu) >= 2 or duell.regeln.haken:
-					_mitte(Werte.TEMPO_WEG[stufe] if ri > 0 else Werte.TEMPO_DAZU[neu], x, y + 25, 21, Color(tinte, a))
+					_mitte(Werte.TEMPO_WEG[stufe] if ri > 0 else Werte.TEMPO_DAZU[neu], x, y + 25, 19, Color(tinte, a))
 			Werte.LEBENSPUNKTE:
-				_mitte("%d → %d" % [int(Werte.LEBEN_STUFEN[stufe]), int(Werte.LEBEN_STUFEN[neu])], x, y, 34, Color(betont, a))
-				_mitte("Lebenspunkte", x, y + 25, 21, Color(tinte, a))
+				_mitte("%d → %d" % [int(Werte.LEBEN_STUFEN[stufe]), int(Werte.LEBEN_STUFEN[neu])], x, y, 32, Color(betont, a))
+				_mitte("Lebenspunkte", x, y + 25, 19, Color(tinte, a))
 			Werte.WAFFE:
-				_mitte(Werte.waffe(duell.waffe_der_stufe(neu))["name"], x, y, 34, Color(betont, a))
-				_mitte("statt " + str(Werte.waffe(duell.waffe_der_stufe(stufe))["name"]), x, y + 25, 21, Color(tinte, a))
+				_mitte(Werte.waffe(duell.waffe_der_stufe(neu))["name"], x, y, 32, Color(betont, a))
+				_mitte("statt " + str(Werte.waffe(duell.waffe_der_stufe(stufe))["name"]), x, y + 25, 19, Color(tinte, a))
 	for i in Werte.TIEFSTE:
 		var p := Vector2(x + (i - 2) * 17.0, f.end.y - 24)
 		var rest := Werte.TIEFSTE - stufe
