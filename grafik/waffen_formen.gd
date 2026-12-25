@@ -2,6 +2,7 @@ class_name WaffenFormen
 ## Formen der 13 Waffen. Maße in Metern: f = nach vorn, y = nach oben, Ursprung oben am Griff.
 ## Jede Funktion füllt b (fest) und m (beweglich: Magazin, Verschluss, Läufe) und nennt die wichtigen Punkte:
 ## visier = Höhe der Visierlinie, mund = Mündung [f, y], teil = Ursprung des beweglichen Teils [f, y],
+## faust = Form des Pistolengriffs für die geschlossene Hand (rund, flach),
 ## laden = Art des Nachladens, huelse = Auswurf [x, y, f]
 
 
@@ -43,11 +44,12 @@ static func _griff(b: Bau, id: String) -> void:
 	p(b, id, [[-0.026, 0.012], [0.016, 0.012], [0.01, -0.011], [-0.005, -0.036], [-0.014, -0.08], [-0.06, -0.076], [-0.051, -0.025], [-0.036, 0.001]], 0.029, 0.005)
 
 
-static func _abzug(b: Bau, f := 0.0) -> void:
-	p(b, "schwarz", [[f + 0.01, 0.018], [f + 0.014, 0.018], [f + 0.014, -0.018], [f + 0.01, -0.018]], 0.0085, 0.0)
+## oben: bis hierhin reicht der Bügel, muss im Gehäuse stecken, sonst schwebt er
+static func _abzug(b: Bau, f := 0.0, oben := 0.018) -> void:
+	p(b, "schwarz", [[f + 0.01, oben], [f + 0.014, oben], [f + 0.014, -0.018], [f + 0.01, -0.018]], 0.0085, 0.0)
 	p(b, "schwarz", [[f + 0.0142, -0.014], [f + 0.0618, -0.014], [f + 0.0618, -0.018], [f + 0.0142, -0.018]], 0.0083, 0.0)
-	p(b, "schwarz", [[f + 0.062, 0.018], [f + 0.066, 0.018], [f + 0.066, -0.018], [f + 0.062, -0.018]], 0.0085, 0.0)
-	p(b, "hell", [[f + 0.032, 0.018], [f + 0.039, 0.018], [f + 0.037, 0.0], [f + 0.041, -0.009], [f + 0.036, -0.009], [f + 0.031, 0.0]], 0.005, 0.0)
+	p(b, "schwarz", [[f + 0.062, oben], [f + 0.066, oben], [f + 0.066, -0.018], [f + 0.062, -0.018]], 0.0085, 0.0)
+	p(b, "hell", [[f + 0.032, oben], [f + 0.039, oben], [f + 0.037, 0.0], [f + 0.041, -0.009], [f + 0.036, -0.009], [f + 0.031, 0.0]], 0.005, 0.0)
 
 
 ## Kimme mit offener Kerbe und schlankes Korn mit kleinem Messingpunkt, ohne Ring. fuss = Oberkante, auf der sie stehen
@@ -83,7 +85,7 @@ static func _wolf(b: Bau, m: Bau) -> Dictionary:
 	k(b, "hell", 0.008, 0.006, 0.016, 0.023, 0.064, 0.0)
 	_visier(b, 0.104, 0.105, 0.088, 0.45, 0.088)
 	p(m, "eisen", [[0.074, 0.04], [0.12, 0.04], [0.123, -0.03], [0.138, -0.09], [0.157, -0.142], [0.113, -0.158], [0.091, -0.1], [0.077, -0.035]], 0.023, 0.002)
-	return {"visier": 0.104, "mund": [0.58, 0.056], "huelse": [0.024, 0.062, 0.02], "laden": "magazin"}
+	return {"visier": 0.104, "mund": [0.58, 0.056], "huelse": [0.024, 0.062, 0.02], "laden": "magazin", "faust": "flach"}
 
 
 static func _luchs(b: Bau, m: Bau) -> Dictionary:
@@ -114,7 +116,7 @@ static func _luchs(b: Bau, m: Bau) -> Dictionary:
 	_visier(b, 0.106, 0.1, 0.08, 0.45, 0.064)
 	m.kasten("eisen", Vector3(-0.142, 0.0415, -0.09), Vector3(-0.02, 0.0665, -0.031), Transform3D.IDENTITY, 0.002)
 	m.kasten("schwarz", Vector3(-0.147, 0.0395, -0.092), Vector3(-0.1405, 0.0685, -0.029), Transform3D.IDENTITY, 0.001)
-	return {"visier": 0.106, "mund": [0.605, 0.056], "huelse": [0.024, 0.064, 0.0], "laden": "seite"}
+	return {"visier": 0.106, "mund": [0.605, 0.056], "huelse": [0.024, 0.064, 0.0], "laden": "seite", "faust": "flach"}
 
 
 static func _wiesel(b: Bau, m: Bau) -> Dictionary:
@@ -139,7 +141,7 @@ static func _wiesel(b: Bau, m: Bau) -> Dictionary:
 	_visier(b, 0.1, 0.13, 0.075, 0.395, 0.066)
 	p(m, "eisen", [[0.101, 0.0], [0.131, 0.0], [0.133, -0.2], [0.103, -0.2]], 0.0225, 0.002)
 	p(m, "schwarz", [[0.0995, -0.194], [0.1345, -0.194], [0.1345, -0.203], [0.0995, -0.203]], 0.0265, 0.001)
-	return {"visier": 0.1, "mund": [0.415, 0.056], "huelse": [0.022, 0.066, 0.09], "laden": "magazin"}
+	return {"visier": 0.1, "mund": [0.415, 0.056], "huelse": [0.022, 0.066, 0.09], "laden": "magazin", "faust": "flach"}
 
 
 static func _schaft(b: Bau, id: String, vorn: float) -> void:
@@ -222,7 +224,7 @@ static func _keiler(b: Bau, m: Bau) -> Dictionary:
 	r(m, "sand", 0.056, 0.55, 0.66, 0.045, 0.0, 0.014)
 	r(m, "schwarz", 0.014, 0.66, 0.672, 0.045)
 	r(m, "ziegel", 0.0568, 0.515, 0.53, 0.045)
-	return {"visier": 0.111, "mund": [0.46, 0.045], "laden": "rakete", "wucht": 1.6}
+	return {"visier": 0.111, "mund": [0.46, 0.045], "laden": "rakete", "wucht": 1.6, "faust": "flach"}
 
 
 static func _dachs(b: Bau, m: Bau) -> Dictionary:
@@ -247,7 +249,7 @@ static func _dachs(b: Bau, m: Bau) -> Dictionary:
 static func _baer(b: Bau, m: Bau) -> Dictionary:
 	p(b, "hell", [[-0.08, 0.022], [0.05, 0.016], [0.062, 0.03], [0.05, 0.036], [0.05, 0.07], [-0.03, 0.076], [-0.08, 0.056]], 0.042, 0.004)
 	k(b, "schwarz", 0.009, 0.008, 0.034, 0, 0.0765, -0.035)
-	_abzug(b, -0.02)
+	_abzug(b, -0.02, 0.024)
 	k(b, "hell", 0.004, 0.024, 0.005, 0.0, 0.0, 0.03)
 	p(b, "holz", [[-0.076, 0.056], [-0.14, 0.036], [-0.33, 0.036], [-0.348, 0.026], [-0.355, -0.072], [-0.338, -0.082], [-0.17, -0.016], [-0.12, -0.026], [-0.095, -0.012], [-0.07, 0.022]], 0.036, 0.008)
 	p(b, "schwarz", [[-0.342, 0.036], [-0.36, 0.026], [-0.367, -0.072], [-0.35, -0.084]], 0.035, 0.002)
@@ -270,7 +272,7 @@ static func _adler(b: Bau, m: Bau) -> Dictionary:
 	r(b, "gun", 0.0076, 0.13, 0.285, 0.058)
 	_muendung(b, 0.2855, 0.058, 0.0048)
 	p(b, "gun", [[0.066, 0.03], [0.104, 0.03], [0.104, -0.004], [0.066, -0.004]], 0.0225, 0.002)
-	_abzug(b, -0.002)
+	_abzug(b, -0.002, 0.034)
 	p(b, "schwarz", [[-0.05, 0.05], [-0.07, 0.062], [-0.078, 0.078], [-0.07, 0.084], [-0.058, 0.074], [-0.045, 0.066]], 0.008, 0.001)
 	s(b, "holz", [0, 0.034, -0.03], [0, -0.076, -0.056], 0.0135, 0.0178, 14)  # Besenstielgriff
 	for i in 5:
@@ -281,7 +283,7 @@ static func _adler(b: Bau, m: Bau) -> Dictionary:
 	_visier(b, 0.09, 0.05, 0.073, 0.276, 0.0645)
 	p(m, "eisen", [[0.068, 0.02], [0.102, 0.02], [0.102, -0.034], [0.068, -0.034]], 0.0205, 0.002)
 	p(m, "schwarz", [[0.0665, -0.031], [0.1035, -0.031], [0.1035, -0.038], [0.0665, -0.038]], 0.0225, 0.001)
-	return {"visier": 0.09, "mund": [0.29, 0.058], "huelse": [0.0, 0.08, 0.02], "laden": "magazin", "wucht": 1.4, "kurz": true}
+	return {"visier": 0.09, "mund": [0.29, 0.058], "huelse": [0.0, 0.08, 0.02], "laden": "magazin", "wucht": 1.4, "kurz": true, "faust": "rund"}
 
 
 static func _uhu(b: Bau, m: Bau) -> Dictionary:

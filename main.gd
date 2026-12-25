@@ -923,7 +923,13 @@ func _zeige_gegner(g: Spieler) -> void:
 	g.boden = fl & 1
 	g.sprintet = fl & 2
 	g.rutscht = 1.0 if fl & 4 else 0.0
-	g.laden = 1.0 if fl & 8 else 0.0
+	if not fl & 8:
+		g.laden = 0.0
+	elif g.laden <= 0.0:  # übertragen wird nur, dass er lädt. Den Fortschritt für die Killcam rechnen wir selbst mit
+		g.laden_dauer = maxf(0.1, float(g.waffe["nachladen"]) / g.tempo_wert())
+		g.laden = g.laden_dauer
+	else:
+		g.laden = maxf(0.001, g.laden - get_process_delta_time())
 	_seil_gegner = fl & 16
 	g.will_zielen = fl & 32  # für die Killcam
 	_seil_ort = Vector3(w[14], w[15], w[16]).limit_length(120.0)

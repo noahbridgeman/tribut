@@ -79,6 +79,7 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 
 - `godot --headless --path . -s tests/test_logik.gd`: Regeln, Bewegung, Feuerrate
 - `godot --headless --path . -s tests/test_kern.gd`: Stufen, tribut-Wahl, alle Waffen, Geschosse, Haken
+- `godot --headless --path . -s tests/test_waffen.gd`: Hand am Griff, Abzug fest am Gehäuse, Raketenrohr beim Laden aus dem Bild
 - `godot --headless --path . -s tests/test_bots.gd [-- <Karte>]`: Bots kämpfen auf jeder Karte, prüft auch Wege und Startplätze
 - `godot --headless --path . -s tests/test_karten.gd`: Kartendaten, störende Kleinteile, schräge Wände
 - `godot --headless --path . -s tests/test_floesse.gd`: Floßketten, Mitfahren, Umsteigen, Ertrinken

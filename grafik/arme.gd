@@ -3,10 +3,12 @@ extends Node3D
 ## Die eigenen Unterarme an der Waffe, aus denselben Netzen wie die Figur. Sie folgen dem Modell, das Sicht bewegt.
 
 const ELLBOGEN_R := Vector3(0.3, -0.44, 0.02)  # in der Kamera, dorthin zeigt der Arm
+const UNTEN := Vector3(-0.1, -0.6, -0.34)  # unter dem Bild
 const ELLBOGEN_L := Vector3(-0.26, -0.46, -0.12)
 
 var _rechts: MeshInstance3D
 var _links: MeshInstance3D
+var _faust := MeshInstance3D.new()  # rechte Hand am Pistolengriff
 var _gestalt := ""
 
 
@@ -19,17 +21,19 @@ func _init() -> void:
 			_links = m
 		else:
 			_rechts = m
+	_faust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_faust)
 
 
 func setze(gestalt: String, farbe: Color) -> void:
 	if gestalt != _gestalt:
 		_gestalt = gestalt
-		_rechts.mesh = Statue.netze(gestalt)["unterarm"]
-		_links.mesh = _rechts.mesh
+		_links.mesh = Statue.netze(gestalt)["unterarm"]
 	var m := Figur.stoff(farbe)
 	m.set_shader_parameter("in_hand", true)
 	_rechts.material_override = m
 	_links.material_override = m
+	_faust.material_override = m
 
 
 static func _lege(m: MeshInstance3D, hand: Vector3, ellbogen: Vector3, oben: Vector3, rechts: bool) -> void:
@@ -44,15 +48,25 @@ func folge(w: WaffeModell, laedt: float, ding: Node3D) -> void:
 	visible = w.visible or ding != null
 	_rechts.visible = w.visible
 	var t := w.transform
+	var netze := Statue.netze(_gestalt)
+	var faust: String = w.daten.get("faust", "")
+	_rechts.mesh = netze["armstumpf" if faust else "unterarm"]
+	_faust.visible = w.visible and faust != ""
 	if w.daten.has("nahkampf"):  # die Faust umschließt den Stiel
 		_lege(_rechts, t * Vector3(0.012, 0, 0), ELLBOGEN_R, -t.basis.z, true)
+	elif faust:
+		_faust.mesh = netze["faust_" + faust]
+		_faust.transform = t
+		_lege(_rechts, t * Statue.handgelenk(faust), ELLBOGEN_R, t.basis.y, true)
 	else:
 		_lege(_rechts, t * Vector3(0.004, -0.043, 0.03), ELLBOGEN_R, t.basis.y, true)
-	_links.visible = ding != null or not w.daten.has("kurz") or (laedt > 0.1 and not w.daten.has("nahkampf"))
+	_links.visible = ding != null or not w.daten.has("kurz") or (laedt > 0.0 and not w.daten.has("nahkampf"))
 	if ding:
 		_lege(_links, ding.position, ELLBOGEN_L, Vector3.UP, false)
 		return
-	var hand := Vector3(-0.006, 0.0, -0.235)
-	if laedt > 0.0:
-		hand = hand.lerp(w.teil.position + Vector3(-0.01, -0.05, -0.08), smoothstep(0.02, 0.12, laedt) * (1.0 - smoothstep(0.76, 0.9, laedt)))
-	_lege(_links, t * hand, ELLBOGEN_L, (t.basis * Vector3(-0.75, 0.65, 0)).normalized(), false)
+	var hand := t * Vector3(-0.006, 0.0, -0.235)
+	if w.daten.has("kurz"):  # einhändig gehalten: die linke Hand kommt von unten und geht wieder
+		hand = UNTEN
+	if laedt > 0.0 and w.daten["laden"] != "rakete":
+		hand = hand.lerp(t * (w.teil.position + Vector3(-0.01, -0.05, -0.08)), smoothstep(0.02, 0.12, laedt) * (1.0 - smoothstep(0.76, 0.9, laedt)))
+	_lege(_links, hand, ELLBOGEN_L, (t.basis * Vector3(-0.75, 0.65, 0)).normalized(), false)

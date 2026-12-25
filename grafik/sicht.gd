@@ -181,12 +181,17 @@ func zeige(s: Spieler, dt: float, maus: Vector2) -> void:
 	var b := v * (1.0 - e * 0.9)
 	var rp := 1.0 - s.laden / s.laden_dauer if s.laden > 0.0 else 0.0
 	var rl := pow(maxf(0.0, sin(PI * clampf(rp * 1.08, 0.0, 1.0))), 0.6) if s.laden > 0.0 else 0.0
+	# Das Raketenrohr geht zum Laden ganz nach unten aus dem Bild und kommt geladen wieder hoch
+	var weg := 0.0
+	if modell.daten["laden"] == "rakete":
+		rl = 0.0
+		weg = smoothstep(0.0, 0.2, rp) * (1.0 - smoothstep(0.8, 1.0, rp))
 	modell.position = Vector3(
 		lerpf(HUEFTE.x, 0.0, e) + sin(_wipp) * 0.011 * b + _zug.x * (1.0 - e * 0.7),
-		lerpf(HUEFTE.y, -modell.visier, e) - (1.0 - _wechsel) * 0.2 - absf(cos(_wipp)) * 0.012 * b + sin(_zeit * 1.1) * 0.0016 * (1.0 - e) + _zug.y * (1.0 - e * 0.7) - rl * 0.05 - _sprint * 0.045 - wende * 0.016 - _halten * 0.13,
+		lerpf(HUEFTE.y, -modell.visier, e) - (1.0 - _wechsel) * 0.2 - absf(cos(_wipp)) * 0.012 * b + sin(_zeit * 1.1) * 0.0016 * (1.0 - e) + _zug.y * (1.0 - e * 0.7) - rl * 0.05 - _sprint * 0.045 - wende * 0.016 - _halten * 0.13 - weg * 0.55,
 		lerpf(HUEFTE.z, VISIER_Z, e) + _stoss * lerpf(0.05, 0.026, e))
 	modell.rotation = Vector3(
-		_stoss * lerpf(0.085, 0.02, e) - _sprint * 0.22 + rl * 0.34 + wende * 0.045 + _zug.y * 1.4 * (1.0 - e * 0.6),
+		_stoss * lerpf(0.085, 0.02, e) - _sprint * 0.22 + rl * 0.34 - weg * 0.6 + wende * 0.045 + _zug.y * 1.4 * (1.0 - e * 0.6),
 		lerpf(0.035, 0.0, e) + _sprint * 0.72 + _zug.x * 1.5 * (1.0 - e * 0.6) + _stoss * _kipp * 0.012,
 		_stoss * _kipp * 0.03 * (1.0 - e) - rl * 0.5 + _sprint * 0.2 - wende * (0.17 if ziel > 0.5 else 0.09) - _zug.x * 1.6 * (1.0 - e * 0.6))
 	modell.bewege(s, rp if s.laden > 0.0 else -1.0)
