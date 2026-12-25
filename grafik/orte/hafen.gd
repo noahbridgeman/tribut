@@ -103,8 +103,9 @@ func _seite(a: Vector3, b: Vector3, s: int) -> Array:
 func _frachtkasten(a: Vector3, b: Vector3, farbe: Color) -> void:
 	var hin := f.lage
 	var h := b.y - a.y
+	var eng := (int(absf(a.x + b.x) + absf(a.z + b.z) + a.y) % 4) * 0.0022  # Nachbarkästen liegen nie genau gleich
 	_glatt("matt", a + Vector3(0.1, 0.02, 0.1), b - Vector3(0.1, 0.08, 0.1), farbe.darkened(0.6), farbe.darkened(0.6))
-	_bohlen(Vector3(a.x + 0.05, b.y - 0.08, a.z + 0.05), Vector3(b.x - 0.05, b.y - 0.012, b.z - 0.05), 2, 0.36, BRETT.lerp(farbe, 0.3))
+	_bohlen(Vector3(a.x + 0.05, b.y - 0.08, a.z + 0.05), Vector3(b.x - 0.05, b.y - 0.018, b.z - 0.05), 2, 0.36, BRETT.lerp(farbe, 0.3))
 	for s in 4:
 		var q := _seite(a, b, s)
 		var l: float = q[1]
@@ -119,7 +120,7 @@ func _frachtkasten(a: Vector3, b: Vector3, farbe: Color) -> void:
 			_block(Vector3(x + 0.006, 0.1, -0.14), Vector3(x1 - 0.006, h - 0.1, -0.06 + f.z(-0.012, 0.012)), ton, ton.lightened(0.1), 0.012)
 		var felder := maxi(1, roundi(l * 2.0 / 2.0))
 		var rahmen := farbe.darkened(0.3).lerp(HOLZ, 0.35)
-		for y: Array in [[0.0, 0.24], [h - 0.22, h - 0.004]]:
+		for y: Array in [[0.0, 0.24], [h - 0.22, h - 0.007 - (s % 2) * 0.003]]:
 			_block(Vector3(-l + 0.03, y[0], -0.16), Vector3(l - 0.03, y[1], -0.012), rahmen, rahmen.lightened(0.18), 0.03)
 		for i in range(1, felder):
 			var x := lerpf(-l, l, float(i) / felder)
@@ -139,7 +140,7 @@ func _frachtkasten(a: Vector3, b: Vector3, farbe: Color) -> void:
 		for x: float in [-1.0, 1.0]:  # Eckpfosten mit Eisen
 			_block(Vector3(minf(x * l, x * (l - 0.17)), 0.23, -0.17), Vector3(maxf(x * l, x * (l - 0.17)), h - 0.21, -0.004), rahmen, rahmen.lightened(0.15), 0.03)
 			for y: float in [0.0, h - 0.34]:
-				_block(Vector3(minf(x * (l + 0.012), x * (l - 0.32)), y, -0.18), Vector3(maxf(x * (l + 0.012), x * (l - 0.32)), y + 0.34, 0.012), EISEN, EISEN.lightened(0.25), 0.02)
+				_block(Vector3(minf(x * (l + 0.0025), x * (l - 0.32)), y, -0.18), Vector3(maxf(x * (l + 0.0025), x * (l - 0.32)), y + 0.34 - (s % 2) * 0.003, 0.012 - eng), EISEN, EISEN.lightened(0.25), 0.02)
 	f.lage = hin
 
 
@@ -408,18 +409,18 @@ func _torhaus(a: Vector3, b: Vector3) -> void:
 			_blumenkasten(l_[0], l_[2] - 0.08, s + 1)
 		f.lage = (q[0] as Transform3D)
 		_block(Vector3(-l - 0.03, 2.53, -0.2), Vector3(l + 0.03, 2.74, 0.04), HOLZ, HOLZ.lightened(0.15), 0.03)
-		var x := -l - 0.04
+		var x := -l - 0.032
 		while x < l:  # Gesims
-			var w := minf(f.z(0.9, 1.4), l + 0.04 - x)
-			if l + 0.04 - x - w < 0.5:
-				w = l + 0.04 - x
+			var w := minf(f.z(0.9, 1.4), l + 0.032 - x)
+			if l + 0.032 - x - w < 0.5:
+				w = l + 0.032 - x
 			f.quader("matt", Vector3(x + 0.005, 4.93, -0.45), Vector3(x + w - 0.005, 5.178 - s * 0.003, 0.04), KALK[1], KALK[2], 0.008, 0.03)
 			x += w
 	f.lage = Transform3D.IDENTITY
 	_bohlen(Vector3(a.x + 0.4, 5.05, a.z + 0.4), Vector3(b.x - 0.4, 5.16, b.z - 0.4), 0, 0.34, BRETT)
 	for s: int in [1, 3]:  # Steinbogen an beiden Enden des Durchgangs
-		f.lage = (_seite(Vector3(a.x, 0, 0.78), Vector3(b.x, 5, 3.22), s)[0] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.18))
-		_steinbogen([0.0, 2.12, 0.0, 2.5, 0.4, "tor"], 0.0, 0.32, 0.2)
+		f.lage = (_seite(Vector3(a.x, 0, 0.78), Vector3(b.x, 5, 3.22), s)[0] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.165))
+		_steinbogen([0.0, 2.12, 0.0, 2.5, 0.4, "tor"], 0.0, 0.33, 0.2)
 	f.lage = _seite(a, b, 0)[0] * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.1))
 	_blindtor(-1.5, 1.4, 2.05, BLAU)
 	_blindtor(1.6, 1.4, 2.05, OCKER.darkened(0.2))
@@ -456,14 +457,14 @@ func _fassade(a: Vector3, b: Vector3, nr: int) -> void:
 			_fenster([x, 0.8, 5.35, 6.2, 0.0, "blind"], 0.2, laden, 0, (i + nr) % 2 == 0)
 		f.lage = hin * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.07))
 		if i % 2 == 0:
-			_blindtor(x, 1.5, 2.15, laden.darkened(0.05))
+			_blindtor(x, 1.52, 2.15, laden.darkened(0.05))
 	for x: float in [-1.0, 1.0]:  # Ecksteine zum Nachbarn
 		var y := 0.0
 		while y < h - 0.3:
 			var w := f.z(0.22, 0.5)
 			var hoch := f.z(0.34, 0.5)
 			f.lage = hin
-			f.quader("matt", Vector3(minf(x * l, x * (l - w)), y, -0.1), Vector3(maxf(x * l, x * (l - w)), minf(y + hoch, h - 0.05) - 0.01, 0.17), KALK[0].lerp(KALK[1], f.z(0.2, 0.8)), KALK[2], 0.01, 0.025)
+			f.quader("matt", Vector3(minf(x * l, x * (l - w)), y, -0.1), Vector3(maxf(x * l, x * (l - w)), minf(y + hoch, h - 0.05) - 0.01, 0.185), KALK[0].lerp(KALK[1], f.z(0.2, 0.8)), KALK[2], 0.01, 0.025)
 			y += hoch
 	f.lage = hin * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.17))  # Ranken zwischen den Toren
 	for i in range(1, n):
