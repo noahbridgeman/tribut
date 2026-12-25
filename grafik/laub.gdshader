@@ -7,7 +7,6 @@ render_mode cull_disabled;
 uniform float wind = 1.0;
 uniform float kraeftig = 0.0; // 1 = Farben so satt, wie sie angegeben sind (Tuch)
 
-varying vec3 welt;
 varying vec3 wn;
 
 void vertex() {

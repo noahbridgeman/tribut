@@ -5,7 +5,6 @@
 uniform sampler2D bild : repeat_disable, filter_linear_mipmap;
 uniform float wind = 1.0;
 
-varying vec3 welt;
 varying vec3 wn;
 varying vec4 licht; // je Ecke statt je Punkt, das reicht bei Blättern
 

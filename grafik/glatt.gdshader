@@ -13,7 +13,6 @@ uniform bool faser = false; // Holz: UV.x nennt die Achse der Maserung, UV.y ver
 uniform sampler2D bild_f : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D bild_n : repeat_enable, filter_linear_mipmap_anisotropic;
 
-varying vec3 welt;
 varying vec3 wn;
 
 void vertex() {

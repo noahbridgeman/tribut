@@ -48,7 +48,7 @@ func _los() -> void:
 		c.far = 700.0
 		bild.add_child(c)
 		c.make_current()
-		if Guete.look == 2:
+		if Guete.look == 1:
 			var q2 := MeshInstance3D.new()
 			q2.mesh = QuadMesh.new()
 			q2.extra_cull_margin = 9999.0

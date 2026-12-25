@@ -18,7 +18,6 @@ uniform float moos = 0.0;
 uniform sampler2D bild_f : repeat_enable, filter_linear_mipmap_anisotropic; // Farbe um Grau 0,5, Höhe
 uniform sampler2D bild_n : repeat_enable, filter_linear_mipmap_anisotropic; // Normale, Rauheit, Verdeckung
 
-varying vec3 welt;
 varying vec3 wn;
 
 void vertex() {

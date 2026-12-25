@@ -22,7 +22,7 @@ const VORLAGEN := {
 	"ultra": ["Ultra", {"schatten": 3, "flaechen": 2, "kanten": 4, "ecken": 2, "streulicht": 1, "spiegel": 1, "luft": 1, "schein": 1, "skala": 100, "hochrechnen": 2}],
 }
 
-## 0 = realistisch, 1 = gemalt, 2 = Tusche
+## 0 = realistisch, 1 = gezeichnet
 static var look := int(OS.get_environment("LOOK"))
 static var _werte: Dictionary = VORLAGEN["hoch"][1].duplicate()
 static var _kopf: ShaderInclude

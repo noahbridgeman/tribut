@@ -10,7 +10,6 @@ uniform float saum = 1.0; // heller Rand in Spielerfarbe, damit man den Gegner a
 uniform sampler2D bild_f : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D bild_n : repeat_enable, filter_linear_mipmap_anisotropic;
 
-varying vec3 welt;
 varying vec3 wn;
 varying vec3 eigen;
 varying vec3 en;

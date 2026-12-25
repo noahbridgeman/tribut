@@ -1021,13 +1021,11 @@ func _licht(s: Dictionary) -> void:
 	e.adjustment_saturation = w.call("satt", 1.12) * 0.9
 	e.adjustment_contrast = 1.1
 	if Guete.look == 1:
-		e.adjustment_saturation *= 1.12
-		e.tonemap_exposure *= 0.86
-		e.ambient_light_energy *= 0.9
-	elif Guete.look == 2:
+		e.tonemap_mode = Environment.TONE_MAPPER_FILMIC  # hält die Farben kräftig
+		e.tonemap_white = 5.0
+		e.tonemap_exposure *= 0.66
 		e.adjustment_saturation *= 1.3
-		e.adjustment_contrast = 1.16
-		e.tonemap_exposure *= 0.8
+		e.adjustment_contrast = 1.12
 	else:
 		e.tonemap_exposure *= 0.72
 	_umwelt = e

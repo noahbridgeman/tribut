@@ -15,7 +15,6 @@ uniform sampler2D bild_n : repeat_enable, filter_linear_mipmap_anisotropic;
 
 varying vec3 eigen;
 varying vec3 en;
-varying vec3 welt;
 varying mat3 dreh;
 
 void vertex() {

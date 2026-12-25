@@ -64,6 +64,10 @@ lr_mass={
 "type": "vec3",
 "value": Vector3(1, 1, 1)
 }
+schattenton={
+"type": "vec3",
+"value": Vector3(0.62, 0.66, 1.25)
+}
 lr_an={
 "type": "float",
 "value": 0.0

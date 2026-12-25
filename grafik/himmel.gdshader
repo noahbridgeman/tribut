@@ -1,4 +1,5 @@
 shader_type sky;
+#include "res://grafik/guete.gdshaderinc"
 // Weicher Verlauf mit ruhigen Wolken und warmem Schein um die Sonne
 
 uniform vec3 oben : source_color = vec3(0.36, 0.60, 0.80);
@@ -16,11 +17,43 @@ float dichte(vec2 p) {
 	return a * 0.56 + texture(wolken, p * 2.7 + 0.3).r * 0.27 + texture(wolken, p * 7.3 + 0.6).r * 0.12 + texture(wolken, p * 19.0).r * 0.05;
 }
 
+#if LOOK == 1
+// Wolken wie mit Pinsel und Tusche: drei Töne, feste Kanten, eine Linie darum
+vec4 gezeichnet(vec3 blick, vec3 zur) {
+	float h = blick.y;
+	vec2 p = blick.xz / (h + 0.22) * 0.075 + vec2(TIME * 0.0005, 0.0);
+	vec2 q = p + (vec2(texture(wolken, p * 1.3 + 0.2).r, texture(wolken, p * 1.3 + 0.7).r) - 0.5) * 0.14;
+	float d = texture(wolken, q).r * 0.72 + texture(wolken, q * 3.1 + 0.4).r * 0.28;
+	vec2 z = normalize(zur.xz + 1e-4) * 0.02;
+	float e = texture(wolken, q + z).r * 0.72 + texture(wolken, (q + z) * 3.1 + 0.4).r * 0.28;
+	float w = max(fwidth(d), 0.002);
+	float rand_ = 0.545;
+	float da = smoothstep(rand_ - w, rand_ + w, d);
+	float druck = 0.006 + 0.016 * texture(wolken, p * 5.0).r;
+	float linie = da * (1.0 - smoothstep(rand_ + druck - w, rand_ + druck + w, d));
+	float licht = d - e;
+	vec3 c = mix(mitte * vec3(0.55, 0.55, 0.8), wolke, smoothstep(-0.012, -0.006, licht));
+	c = mix(c, vec3(1.25, 1.14, 0.95) * wolke, smoothstep(0.016, 0.022, licht));
+	c = mix(c, vec3(0.03, 0.025, 0.07), linie * 0.9);
+	return vec4(c, da);
+}
+#endif
+
 void sky() {
 	float h = EYEDIR.y;
 	vec3 c = mix(rand, mitte, smoothstep(0.0, 0.22, h));
 	c = mix(c, oben, smoothstep(0.15, 0.85, h));
 	float s = max(dot(EYEDIR, LIGHT0_DIRECTION), 0.0);
+#if LOOK == 1
+	c = mix(rand, mitte, smoothstep(0.0, 0.16, h));
+	c = mix(c, oben, smoothstep(0.08, 0.5, h));
+	c = mix(c, oben * vec3(0.45, 0.42, 0.75), smoothstep(0.4, 1.0, h));
+	c = mix(vec3(dot(c, vec3(0.33))), c, 1.35);
+	if (h > 0.0) {
+		vec4 g = gezeichnet(EYEDIR, LIGHT0_DIRECTION);
+		c = mix(c, g.rgb, g.a * smoothstep(0.03, 0.1, h) * min(1.0, dicht * 1.6));
+	}
+#else
 	if (h > 0.02) {
 		vec2 p = EYEDIR.xz / (h + 0.18) * 0.11 + vec2(TIME * 0.0006, 0.0);
 		float roh = dichte(p);
@@ -34,6 +67,7 @@ void sky() {
 		wc += vec3(1.0, 0.85, 0.6) * pow(s, 6.0) * (1.0 - w) * 0.6 * (1.0 - nacht); // Silberrand vor der Sonne
 		c = mix(c, wc, w * smoothstep(0.02, 0.22, h) * min(1.0, dicht * 1.35));
 	}
+#endif
 	if (nacht < 0.5) {
 		c += vec3(1.0, 0.80, 0.50) * (pow(s, 8.0) * 0.16 + pow(s, 90.0) * 0.35);
 		c += vec3(1.0, 0.92, 0.75) * smoothstep(0.9993, 0.9997, s) * 4.0;

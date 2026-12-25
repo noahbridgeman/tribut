@@ -10,7 +10,6 @@ uniform float deckt = 1.0;
 uniform float wellen = 1.0;
 uniform vec2 strom = vec2(0.25, 0.1);
 
-varying vec3 welt;
 
 float hoehe(vec2 p) {
 	return rauschen(p * 0.55 + strom * TIME) * 0.6 + rauschen(p * 1.7 - strom.yx * TIME * 1.6) * 0.28 + rauschen(p * 4.1 + strom * TIME * 2.2) * 0.12
