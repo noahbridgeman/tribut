@@ -103,3 +103,7 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 Tests, die ein Fenster öffnen, mit `--audio-driver Dummy` starten, dann bleiben sie stumm.
 
 Wer mitarbeitet, liest zuerst [CLAUDE.md](CLAUDE.md).
+
+## Symbole
+
+Die Symbole im Spiel stammen von [game-icons.net](https://game-icons.net), Lizenz [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Icons made by Skoll, Lorc, DarkZaitzev and Delapouite. Einzelheiten stehen in `symbole/LIZENZ.txt`.

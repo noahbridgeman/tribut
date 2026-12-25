@@ -28,6 +28,7 @@ var _seit := 0.0
 
 
 func _init() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	hide()
 
@@ -145,8 +146,8 @@ func _karte(r: int, f: Rect2, a: float, drauf: bool) -> void:
 		_mitte(str(r + 1), f.end.x - 20, f.position.y + 34, 22, Color(tinte, a * 0.55))
 	var mitte := Vector2(x, f.position.y + 112)
 	match r:
-		Werte.TEMPO: Zeichen.sandale(self, mitte, Color(tinte, a), Color(Stil.TIEF if gewaehlt_ else ton, a))
-		Werte.LEBENSPUNKTE: Zeichen.amphore(self, mitte, 1.0 - float(stufe if tief else stufe + ri) / Werte.TIEFSTE, Color(tinte, a), Color(Stil.TIEF if gewaehlt_ else ton, a))
+		Werte.TEMPO: Zeichen.bild(self, Zeichen.SANDALE, mitte, 88.0, Color(tinte, a), false)
+		Werte.LEBENSPUNKTE: Zeichen.herz(self, mitte, 82.0, 1.0 - float(stufe if tief else stufe + ri) / Werte.TIEFSTE, Color(PAPIER if gewaehlt_ else ton, a), Color(tinte, a * 0.2), false)
 		Werte.WAFFE: _waffe(mitte, f.size.x - 22, stufe if tief else stufe + ri, a)
 	var y := f.position.y + 208
 	if tief:
