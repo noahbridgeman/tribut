@@ -2,7 +2,7 @@
 
 Duell-Shooter für zwei Spieler in antiken Arenen. Neubau mit Godot 4.8 und GDScript.
 
-Stand: alle 12 Karten, 13 Waffen, vier Modi, Bots in drei Stärken und Online-Duelle per Code. `werkzeuge/app_bauen.sh` baut daraus `build/tribut-mac.zip` zum Verschicken.
+Stand: alle 11 Karten, 13 Waffen, vier Modi, Bots in drei Stärken und Online-Duelle per Code. `werkzeuge/app_bauen.sh` baut daraus `build/tribut-mac.zip` zum Verschicken.
 
 Nach jedem Kill wird der Sieger schwächer: Der Getötete wählt, ob er Tempo, Leben oder Waffe eine Stufe verliert.
 
@@ -15,7 +15,7 @@ Nach jedem Kill wird der Sieger schwächer: Der Getötete wählt, ob er Tempo, L
 
 Mit „Unfair“ hilft die Wahl dem Führenden statt dem Verlierer. Unter „Regeln“ stehen Siegkills, Serien, Kartenwechsel, Haken und Waffen.
 
-![Alle zwölf Karten](bilder/karten.jpg)
+![Die Karten in einem älteren Stand](bilder/karten.jpg)
 
 ## Starten
 
@@ -65,7 +65,7 @@ Ein Spieler eröffnet, der andere gibt den Code ein. Das Duell läuft auf dem Re
 
 - `logik/`: Regeln, Bewegung, Waffen. Läuft ohne Bild.
 - `netz/`: Verbindung und Glättung der Gegnerbewegung.
-- `grafik/`: Figuren, Waffen, Effekte, Geräusche, Siegerehrung. `kartenbild.gd` ist die Grundlage aller Karten, jede hat eine eigene Datei (`forum.gd`, `orte/`).
+- `grafik/`: Figuren, Waffen, Effekte, Geräusche, Siegerehrung. `kartenbild.gd` ist die Grundlage aller Karten, manche haben eine eigene Datei in `orte/`, alle nach Vorlagen neu gebauten nutzen vorerst `orte/schlicht.gd`.
 - `oberflaeche/`: Menüs, Anzeige, Einstellungen. Farben, Schriften und Muster stehen nur in `stil.gd`.
 - `schriften/`: Almendra für Titel und Hauptknöpfe, Alegreya Sans für die übrigen Menüs. Im Spiel steht alles in `tribut_spiel.ttf`, das ist Almendra mit eigenen Ziffern (`werkzeuge/ziffern_bauen.py`). `oberflaeche/zeichen.gd` zeichnet die Sinnbilder und Banner.
 - `grafik/stoffe/`: Oberflächen und Blätter als Bilder, `grafik/figuren/`: fertige Netze der Figuren. Beides entsteht mit `werkzeuge/stoffe_packen.gd`, `stoffe_malen.gd`, `blaetter_malen.gd` und `figuren_bauen.gd`.
@@ -80,6 +80,8 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `godot --headless --path . -s tests/test_logik.gd`: Regeln, Bewegung, Feuerrate
 - `godot --headless --path . -s tests/test_kern.gd`: Stufen, tribut-Wahl, alle Waffen, Geschosse, Haken
 - `godot --headless --path . -s tests/test_bots.gd [-- <Karte>]`: Bots kämpfen auf jeder Karte, prüft auch Wege und Startplätze
+- `godot --headless --path . -s tests/test_karten.gd`: Kartendaten, störende Kleinteile, schräge Wände
+- `godot --headless --path . -s tests/test_floesse.gd`: Floßketten, Mitfahren, Umsteigen, Ertrinken
 - `godot --headless --path . -s tests/test_modi.gd`: Modi, Serien, Kartenwechsel, Arena-Wahl, Übertragung an den Gast
 - `godot --headless --path . -s tests/test_flimmern.gd [-- <Karte>]`: sucht Flächen, die genau aufeinander liegen
 - `tests/netz.sh`: Duell direkt, weitergeleitet und per Adresse

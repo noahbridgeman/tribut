@@ -377,11 +377,12 @@ func _schraeg_getroffen(i: int, o: Vector3, d: Vector3) -> Vector4:
 const HOLZ := ["hutwall", "budenwand", "counter", "hutroof", "gable", "crate", "table", "barrel", "woodstep", "carfloor", "carwall", "pallet", "desk",
 	"brett", "pfosten", "strebe", "schindel", "stufe", "huettendach", "fass", "fass3", "kiste", "karren", "wagen", "palisade", "bett", "zugtier",
 	"planke", "tritt", "faesser", "kiel", "rumpf", "ramme", "deck", "heck", "reling", "mast", "aufbau", "balliste", "schildwand", "bruecke", "regal",
-	"baum", "tisch", "gift", "van", "cont", "contside", "controof", "kranbein", "carroof", "post", "roof", "thron", "strebe"]
-const METALL := ["speaker", "kohlebecken", "wanne", "kultbild"]
+	"baum", "tisch", "gift", "van", "cont", "contside", "controof", "kranbein", "carroof", "post", "roof", "thron", "strebe",
+	"muelle", "cont_klein", "planwagen", "schuppen", "huettenboden", "huettenwand", "boden", "aussentreppe", "floss", "stamm", "fracht"]
+const METALL := ["speaker", "kohlebecken", "wanne", "kultbild", "gitter"]
 ## Karten, deren Boden nicht aus Stein ist
 const BODEN := {"Wald": "erde", "Kolosseum": "sand"}
-const WEICH := ["tree", "sand", "zelt", "reben", "heu", "heuwagen", "plane", "planedach", "segel", "taue", "olive", "planter", "pflanztrog", "palmstamm", "cane"]
+const WEICH := ["tree", "sand", "zelt", "reben", "heu", "heuwagen", "plane", "planedach", "segel", "taue", "olive", "planter", "pflanztrog", "palmstamm", "cane", "hecke", "ballen"]
 
 
 ## Woraus besteht die Stelle? stein, holz, metall oder weich. Bestimmt Staub, Funken und Klang.

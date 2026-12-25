@@ -13,6 +13,7 @@ const GLATT := 8  # so viele der Felder gleiten zwischen zwei Bildern
 var koerper: Array[Spieler] = [Spieler.new(0), Spieler.new(1)]
 var geschosse: Array[Geschoss] = []
 var wolken: Array[Array] = []
+var karten_zeit := 0.0  # wo die Flöße in diesem Moment waren
 var seile := []
 var killer := 0
 var t := 0.0
@@ -39,7 +40,7 @@ func nimm(zeit: float, d: Duell, seil: Array) -> void:
 	var g := []
 	for q in d.geschosse:
 		g.append([q.ort, q.tempo, q.art, q.t, q.steckt, q.nr])
-	_bilder.append([zeit, b, g, d.wolken.duplicate(true), seil])
+	_bilder.append([zeit, b, g, d.wolken.duplicate(true), seil, d.karte.zeit])
 	while _bilder[0][0] < zeit - MERKT:
 		_bilder.pop_front()
 	while _ereignisse and _ereignisse[0][0] < zeit - MERKT:
@@ -106,3 +107,4 @@ func _stelle() -> void:
 		geschosse.append(n)
 	wolken.assign(p[3])
 	seile = p[4]
+	karten_zeit = lerpf(p[5], q[5], u)

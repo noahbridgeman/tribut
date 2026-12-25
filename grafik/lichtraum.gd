@@ -38,7 +38,7 @@ func rechne(k: Karte, s: Dictionary, lampen: Array) -> void:
 	var kaesten := PackedFloat32Array()
 	var zahl := 0
 	for i in k.arten.size():
-		if k.arten[i] == "luft":
+		if k.arten[i] == "luft" or k.tempo_von(i) != 0.0:
 			continue
 		var c := _farbe(k, i, s)
 		var rund := 1.0 if k._form[i] == Karte.ZYLINDER_Y else 0.0

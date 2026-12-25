@@ -204,7 +204,7 @@ func _fassaden(a: Vector3, b: Vector3, i: int) -> void:
 func _umgebung() -> void:
 	_beidseitig(func() -> void:
 		# Lichterketten quer über die Gassen
-		for q: Array in [[Vector3(0, 6.0, 0), Vector3(-15.9, 3.4, -4.1)], [Vector3(0, 6.0, 0), Vector3(-9.4, 3.2, 7.4)], [Vector3(-15.9, 3.4, -4.1), Vector3(-22.9, 5.5, 3)], [Vector3(-6.8, 3.2, -6.1), Vector3(3.0, 5.0, -15.4)]]:
+		for q: Array in [[Vector3(0, 6.0, 0), Vector3(-22.9, 5.5, 3)], [Vector3(0, 6.0, 0), Vector3(-9.4, 3.2, 7.4)], [Vector3(-6.8, 3.2, -6.1), Vector3(3.0, 5.0, -15.4)]]:
 			_kette(q[0], q[1], 1.1, 22, true)
 		# Tor mit Aufschrift an der Stirnseite
 		var t := _ort(Vector3(-22.98, 0, 5.5), PI / 2)

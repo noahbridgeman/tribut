@@ -751,6 +751,7 @@ func _killcam(dt: float) -> bool:
 	var k := _aufnahme.killer
 	var alt := _aufnahme.koerper[k].yaw
 	var laeuft := _aufnahme.lauf(dt)
+	_bild.film = _aufnahme.karten_zeit
 	var s := _aufnahme.koerper[k]
 	var o := _aufnahme.koerper[1 - k]
 	if not laeuft:
@@ -780,6 +781,7 @@ func _killcam(dt: float) -> bool:
 
 func _kc_aus() -> void:
 	_kc = false
+	_bild.film = -1.0
 	_kc_warte = 0.0
 	anzeige.kino = ""
 	wahl.klein = false
@@ -1300,7 +1302,7 @@ func _zeige_schuss(nr: int, enden: Array) -> void:
 		effekte.spur(von, ende)
 		if e[2] == 0:
 			var stoff := karte.stoff_bei(ende - e[1] * 0.02)
-			effekte.einschlag(ende, e[1], stoff != "weich", stoff)
+			effekte.einschlag(ende, e[1], stoff != "weich" and karte.tempo_bei(ende, 0.05) == 0.0, stoff)
 			if toene < 2 and ende.distance_to(sicht.position) < 14.0:
 				toene += 1
 				Ton.spiele("weich" if ende.y < 0.03 and karte.tritt_bei(ende) != "stein" else stoff, 0.5, ende)
