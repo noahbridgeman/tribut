@@ -65,22 +65,22 @@ static func laubbaum(b: Bau, p: Vector3, h: float, r: float, ton: Color, z: Rand
 static func tanne(b: Bau, p: Vector3, h: float, ton: Color, schnee: float, z: RandomNumberGenerator) -> void:
 	ton = ton.srgb_to_linear()
 	b.stab("stamm", p, p + Vector3(0, h * 0.92, 0), h * 0.02, h * 0.004, 8, Transform3D.IDENTITY, true)
-	var reihen := 13
+	var reihen := 17
 	for k in reihen:
 		var u := (k + 0.3) / reihen
-		var l := h * (0.235 * pow(1.0 - u, 0.85) + 0.012)
+		var l := h * (0.225 * pow(1.0 - u, 0.8) + 0.03)
 		var y := h * (0.12 + 0.86 * u)
-		var zahl := 9 if k < 5 else (7 if k < 9 else 5)
+		var zahl := 9 if k < 7 else (7 if k < 13 else 6)
 		for e in zahl:
 			var w := TAU * (e + 0.5 * (k % 2)) / zahl + z.randf_range(-0.2, 0.2)
 			var d := Vector3(cos(w), 0, sin(w))
 			var q := d.cross(Vector3.UP)
-			var sink := lerpf(0.42, -0.25, u) + z.randf_range(-0.1, 0.1)
+			var sink := lerpf(0.6, 0.35, u) + z.randf_range(-0.1, 0.1)
 			var lang := l * z.randf_range(0.85, 1.12)
 			var a := p + Vector3(0, y, 0)
 			var m := a + d * lang * 0.55 - Vector3(0, lang * sink * 0.45, 0)
 			var s := a + d * lang - Vector3(0, lang * sink * 0.7, 0)
-			var br := lang * 0.42
+			var br := lang * 0.46
 			var hell := z.randf_range(0.8, 1.12)
 			var innen := ton * 0.45 * hell
 			var aussen := ton * 1.15 * hell
@@ -88,7 +88,7 @@ static func tanne(b: Bau, p: Vector3, h: float, ton: Color, schnee: float, z: Ra
 			innen = innen.lerp(weiss, schnee * 0.35)
 			aussen = aussen.lerp(weiss, schnee * 0.8)
 			var na := (d * 0.8 + Vector3.UP * 0.6).normalized()
-			var hang := Vector3(0, br * 0.35, 0)
+			var hang := Vector3(0, br * 0.55, 0)
 			viereck(b, TANNE, [[a - q * br - hang, 0.0, 0.0, na - q * 0.6, 0.0], [m - q * br - hang, 0.55, 0.0, na - q * 0.6, 0.3], [m, 0.55, 0.5, na, 0.3], [a, 0.0, 0.5, na, 0.0]], innen.lerp(aussen, 0.35))
 			viereck(b, TANNE, [[a, 0.0, 0.5, na, 0.0], [m, 0.55, 0.5, na, 0.3], [m + q * br - hang, 0.55, 1.0, na + q * 0.6, 0.3], [a + q * br - hang, 0.0, 1.0, na + q * 0.6, 0.0]], innen.lerp(aussen, 0.35))
 			viereck(b, TANNE, [[m - q * br - hang, 0.55, 0.0, na - q * 0.6, 0.3], [s - q * br - hang, 1.0, 0.0, na - q * 0.6, 0.7], [s, 1.0, 0.5, na, 0.7], [m, 0.55, 0.5, na, 0.3]], aussen)

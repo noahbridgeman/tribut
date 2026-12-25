@@ -213,7 +213,7 @@ func _dach(id: String, a: Vector3, b: Vector3, y0: float, y1: float, laengs_z :=
 func _blatt(p: Vector3, n: Vector3, r: float) -> void:
 	n = (n + Vector3(_z.randf_range(-0.4, 0.4), _z.randf_range(-0.2, 0.4), _z.randf_range(-0.4, 0.4))).normalized()
 	var x := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized().rotated(n, _z.randf_range(-0.7, 0.7)) * r * 1.7
-	Gruen.karte(_b, Gruen.EFEU, p, x, x.cross(n), n, Color("7fae4a").lerp(Color("4f7f3a"), _z.randf()).srgb_to_linear() * _z.randf_range(0.6, 1.0), 0.12)
+	Gruen.karte(_b, Gruen.EFEU, p, x, x.cross(n), n, Color("7fae4a").lerp(Color("4f7f3a"), _z.randf()).srgb_to_linear() * _z.randf_range(0.42, 0.75), 0.12)
 
 
 func _schale(p: Vector3, weit := 5.5) -> void:

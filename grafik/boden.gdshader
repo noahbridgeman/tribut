@@ -78,7 +78,7 @@ void fragment() {
 			SPECULAR = 0.5;
 		} else if (art == 2) {
 			float m = smoothstep(0.42, 0.62, gross * 0.7 + mittel * 0.3);
-			c = bf.rgb * mix(vec3(1.0), platte * 1.7, 0.55) * 0.8;
+			c = bf.rgb * mix(vec3(1.0), platte * 1.3, 0.5) * 0.62;
 			c = mix(c, fleck * (0.45 + 0.8 * bf.a) * (0.8 + 0.4 * rauschen(q * 19.0)), m * 0.8);
 		} else if (art == 3) {
 			c = mix(platte, ritze, smoothstep(0.4, 0.75, gross * 0.6 + mittel * 0.4) * 0.6) * rel;
