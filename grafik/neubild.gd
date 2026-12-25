@@ -654,5 +654,5 @@ func _trittstein(o: Vector3, g: float) -> void:
 	_tritte.append(Vector4(o.x, g, o.z, frei))
 	var alt := f.lage
 	f.lage = Transform3D(Basis(Vector3.UP, f.z(0, TAU)), o)
-	f.stein("matt", Vector3(-g, -0.08, -g * 0.8), Vector3(g, 0.028 + frei * 0.005, g * 0.8), STEIN.lerp(SAND, 0.5), STEIN_OBEN, 0.02, 4, 0.02)
+	f.stein("matt", Vector3(-g, -0.08, -g * 0.8), Vector3(g, 0.028 + frei * 0.006, g * 0.8), STEIN.lerp(SAND, 0.5), STEIN_OBEN, 0.004, 4, 0.02)
 	f.lage = alt
