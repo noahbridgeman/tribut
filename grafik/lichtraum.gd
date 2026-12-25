@@ -11,6 +11,9 @@ const RAND := 3.0
 const LEER := preload("res://grafik/leer3d.res")
 
 static var _gilt := 0
+static var _zaehler := 0
+
+var _nr := 0
 
 var _texte: Array[Texture3DRD] = []
 var _rids: Array[RID] = []
@@ -23,6 +26,8 @@ func rechne(k: Karte, s: Dictionary, lampen: Array) -> void:
 	var rd := RenderingServer.get_rendering_device()
 	if rd == null:
 		return
+	_zaehler += 1
+	_nr = _zaehler
 	var hoch := 5.0
 	for i in k.fest:
 		if k.arten[i] != "luft":
@@ -137,7 +142,7 @@ func an() -> void:
 	if _texte.is_empty():
 		aus()
 		return
-	_gilt = get_instance_id()
+	_gilt = _nr
 	RenderingServer.global_shader_parameter_set(&"lr_r", _texte[0])
 	RenderingServer.global_shader_parameter_set(&"lr_g", _texte[1])
 	RenderingServer.global_shader_parameter_set(&"lr_b", _texte[2])
@@ -156,8 +161,8 @@ static func aus() -> void:
 
 func _notification(was: int) -> void:
 	if was == NOTIFICATION_PREDELETE and _rids:
-		if _gilt == get_instance_id():
-			aus()
+		if _gilt == _nr:
+			Lichtraum.aus()
 		var rd := RenderingServer.get_rendering_device()
 		for t in _texte:
 			t.texture_rd_rid = RID()

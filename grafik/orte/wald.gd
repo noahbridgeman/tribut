@@ -121,15 +121,7 @@ func _frei_am_boden(p: Vector3, r := 0.4) -> bool:
 
 
 func _farn(p: Vector3, r: float) -> void:
-	for k in 7:
-		var w := TAU * k / 7.0 + _z.randf()
-		var d := Vector3(cos(w), 0, sin(w))
-		var q := d.cross(Vector3.UP) * r * 0.16
-		var m := p + d * r * 0.55 + Vector3(0, r * 0.5, 0)
-		var e := p + d * r + Vector3(0, r * 0.28, 0)
-		var c := Color("6f9a45").lerp(Color("4f7d3c"), _z.randf())
-		_b.dreieck("laub", p, m - q, m + q, c)
-		_b.dreieck("laub", m + q, m - q, e, c.lightened(0.06))
+	Gruen.farn(_b, p, r, _z)
 
 
 func _umgebung() -> void:

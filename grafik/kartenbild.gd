@@ -159,6 +159,7 @@ func _stoffe() -> void:
 	_b.stoff("ton", glatt(Color("b96a42"), 0.78, 0.0, "ton", 0.8, 0.8))
 	_b.stoff("fels", glatt(Color("a1988b"), 0.92, 0.0, "fels", 3.0, 1.2))
 	_b.stoff("laub", laub())
+	_b.stoff("blatt", Gruen.stoff())
 	var stamm := glatt(Color("6e523c"), 0.95, 0.0, "rinde", 1.4, 1.2)
 	_b.stoff("stamm", stamm)
 	_b.stoff("fern", Bau.matt(Color.WHITE, 1.0))
@@ -210,16 +211,9 @@ func _dach(id: String, a: Vector3, b: Vector3, y0: float, y1: float, laengs_z :=
 
 
 func _blatt(p: Vector3, n: Vector3, r: float) -> void:
-	n = (n + Vector3(_z.randf_range(-0.5, 0.5), _z.randf_range(-0.3, 0.5), _z.randf_range(-0.5, 0.5))).normalized()
-	var x := n.cross(Vector3.UP).normalized().rotated(n, _z.randf_range(-0.7, 0.7)) * r
-	var y := x.cross(n).normalized() * r
-	if y.y > 0.0:
-		y = -y
-	var ton := Color("7fae4a").lerp(Color("4f7f3a"), _z.randf())
-	_b.dreieck("laub", p - y, p + x * 0.75, p + y * 1.2, ton)
-	_b.dreieck("laub", p - y, p + y * 1.2, p - x * 0.75, ton)
-	_b.dreieck("laub", p - y, p + y * 1.2, p + x * 0.75, ton)
-	_b.dreieck("laub", p - y, p - x * 0.75, p + y * 1.2, ton)
+	n = (n + Vector3(_z.randf_range(-0.4, 0.4), _z.randf_range(-0.2, 0.4), _z.randf_range(-0.4, 0.4))).normalized()
+	var x := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized().rotated(n, _z.randf_range(-0.7, 0.7)) * r * 1.7
+	Gruen.karte(_b, Gruen.EFEU, p, x, x.cross(n), n, Color("7fae4a").lerp(Color("4f7f3a"), _z.randf()).srgb_to_linear() * _z.randf_range(0.6, 1.0), 0.12)
 
 
 func _schale(p: Vector3, weit := 5.5) -> void:
@@ -239,21 +233,11 @@ func _schale(p: Vector3, weit := 5.5) -> void:
 
 
 func _zypresse(p: Vector3, h: float) -> void:
-	var ton := Color("5d7d4a").lerp(Color("47683f"), _z.randf())
-	_b.stab("stamm", p, p + Vector3(0, h * 0.14, 0), 0.13, 0.1, 6)
-	var r := h * 0.115
-	_b.dreh("laub", [Vector2(0, h * 0.08), Vector2(r * 0.8, h * 0.14), Vector2(r, h * 0.33), Vector2(r * 0.82, h * 0.6), Vector2(r * 0.42, h * 0.85), Vector2(0, h)], 7, Transform3D(Basis(Vector3.UP, _z.randf() * 3.0), p), false, 0.12, ton)
+	Gruen.zypresse(_b, p, h, Color("5d7d4a").lerp(Color("47683f"), _z.randf()), _z)
 
 
 func _pinie(p: Vector3, h: float) -> void:
-	var oben := p + Vector3(_z.randf_range(-0.6, 0.6), h * 0.8, _z.randf_range(-0.6, 0.6))
-	_b.stab("stamm", p, oben, 0.2, 0.13, 7)
-	for k in 5:
-		var w := TAU * k / 5.0 + _z.randf()
-		var r := h * (0.0 if k == 0 else 0.17)
-		var m := oben + Vector3(cos(w) * r, _z.randf_range(0.0, 0.5) + (0.45 if k == 0 else 0.0), sin(w) * r)
-		_b.stab("stamm", oben - Vector3(0, h * 0.12, 0), m, 0.08, 0.05, 5)
-		_b.brocken("laub", m, Vector3(h * 0.2, h * 0.075, h * 0.2), Transform3D.IDENTITY, 1, Color("86a657").lerp(Color("6b8f4b"), _z.randf()), 0.12)
+	Gruen.pinie(_b, p, h, Color("86a657").lerp(Color("6b8f4b"), _z.randf()), _z)
 
 
 func _tempel_fern(x: float, z: float, s: float) -> void:
@@ -559,38 +543,16 @@ func _haus(t: Transform3D, l: float, w: float, h: float, wand := "putz", ton := 
 
 ## Tanne aus versetzten Kegeln
 func _tanne(p: Vector3, h: float, ton := Color("4f7355"), schnee := 0.0) -> void:
-	_b.stab("stamm", p, p + Vector3(0, h * 0.2, 0), h * 0.022, h * 0.018, 6)
-	var t := _ort(p, _z.randf() * 3.0)
-	ton = ton.lerp(ton.srgb_to_linear(), 0.55)
-	for k in 5:
-		var u := 0.12 + k * 0.17
-		var r := h * 0.2 * (1.0 - u * 0.86)
-		var c := ton.lerp(Color("eef4f8"), schnee * (0.35 + 0.13 * k))
-		_b.dreh("laub", [Vector2(r * 0.25, h * u + h * 0.03), Vector2(r, h * u), Vector2(0, h * (u + 0.29))], 8, t * Transform3D(Basis(Vector3.UP, k * 0.5), Vector3.ZERO), false, 0.2, c)
+	Gruen.tanne(_b, p, h, ton, schnee, _z)
 
 
 ## Laubbaum mit hohem Stamm
 func _laubbaum(p: Vector3, h: float, r: float, ton := Color("7c9a4c")) -> void:
-	var oben := p + Vector3(0, h, 0)
-	_b.dreh("stamm", [Vector2(r * 1.5, 0), Vector2(r * 1.06, h * 0.05), Vector2(r, h * 0.12), Vector2(r * 0.7, h)], 9, _ort(p, _z.randf() * 3.0), false, 0.07)
-	for k in 6:
-		var w := TAU * k / 6.0 + _z.randf() * 0.7
-		var weit := 0.0 if k == 0 else h * _z.randf_range(0.13, 0.2)
-		var m := oben + Vector3(cos(w) * weit, (h * 0.1 if k == 0 else _z.randf_range(-0.1, 0.06) * h), sin(w) * weit)
-		if k:
-			_b.stab("stamm", p + Vector3(0, h * _z.randf_range(0.6, 0.8), 0), m, r * 0.36, r * 0.2, 5)
-		_b.brocken("laub", m, Vector3(h * 0.15, h * 0.1, h * 0.15), Transform3D.IDENTITY, 1, ton.lerp(ton.darkened(0.25), _z.randf()), 0.16)
+	Gruen.laubbaum(_b, p, h, r, ton, _z)
 
 
 func _gras(p: Vector3, h := 0.26, ton_a := Color("9dbb58"), ton_b := Color("6f9445")) -> void:
-	for e in 5:
-		var w := _z.randf() * TAU
-		var l := _z.randf_range(h * 0.45, h)
-		var r := Vector3(cos(w), 0, sin(w))
-		var q := r.cross(Vector3.UP) * 0.018
-		var ton := ton_a.lerp(ton_b, _z.randf())
-		_b.dreieck("laub", p - q, p + r * l * 0.45 + Vector3(0, l, 0), p + q, ton)
-		_b.dreieck("laub", p + q, p + r * l * 0.45 + Vector3(0, l, 0), p - q, ton)
+	Gruen.gras(_b, p, h * 1.15, ton_a.lerp(ton_b, _z.randf()), _z)
 
 
 ## Hügel rundum: [[Abstand, Höhe, Farbe], …], je weiter, desto blasser
