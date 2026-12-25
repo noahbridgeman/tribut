@@ -14,15 +14,15 @@ const PFLASTER := 0.62
 const MAUER := 6.0  # Oberkante der Arenamauer, passt zu daten/karten.json
 const BOHLE := Color("a5683a")
 const DUNKEL := Color("2c1c2a")
-const ERDE := Color("dc9c58")
-const ERDE_HELL := Color("efbd78")
-const ERDE_TIEF := Color("b86c3e")
+const STAUB: Array[Color] = [Color("bf9668"), Color("e8cea2"), Color("f8e6c0")]  # Fuge und Schatten, Arenasand, frisch verweht
+const SANDTIEF := -0.022  # der Sand liegt ganz eben, was darauf liegt, hat klare Kanten
 const RING := [Vector2(29.1, 10.6), Vector2(25.7, 15.25), Vector2(13.7, 17.7), Vector2(10.8, 17.8), Vector2(-10.8, 17.8), Vector2(-13.7, 17.7), Vector2(-25.7, 15.25), Vector2(-29.1, 10.6),
 	Vector2(-29.1, -10.6), Vector2(-25.7, -15.25), Vector2(-13.7, -17.7), Vector2(-10.8, -17.8), Vector2(10.8, -17.8), Vector2(13.7, -17.7), Vector2(25.7, -15.25), Vector2(29.1, -10.6)]
 
 
 var _klappen: Array[Vector3] = []
 var _rausch := FastNoiseLite.new()
+var _verweht := {}  # Felder von 0,3 m, auf denen schon eine Harkspur oder Verwehung liegt
 var _belegt := {}  # Felder von PFLASTER Metern, auf denen eine Platte liegt
 
 
@@ -310,36 +310,113 @@ func _frachtkiste(a: Vector3, b: Vector3) -> void:
 			_block(Vector3(x - 0.012, a.y, z - 0.012), Vector3(x + 0.142, b.y - 0.062, z + 0.142), HOLZ.darkened(0.12), HOLZ, 0.02)
 
 
-## Dicht an dicht stehende Stämme, oben angespitzt, mit Seil gebunden
+## Reihe aus einzelnen runden Stämmen, oben mit der Axt angespitzt, mit Seilen verzurrt
 func _palisade(a: Vector3, b: Vector3) -> void:
 	var lang := 0 if b.x - a.x > b.z - a.z else 2
-	var n := roundi((b[lang] - a[lang]) / 0.235)
+	var weit := b[lang] - a[lang]
+	var dick: Array[float] = []
+	var summe := 0.0
+	while summe < weit - 0.1:
+		dick.append(f.z(0.098, 0.128))
+		summe += dick[-1] * 1.78
 	var m := (a + b) * 0.5
-	var g := b
-	var k0 := a
-	k0[2 - lang] += 0.07
-	g[2 - lang] -= 0.07
-	g.y -= 0.24
-	_glatt("matt", k0, g, HOLZ.darkened(0.5), HOLZ.darkened(0.35), 0.0, 1.8)
-	for k in n:
-		var p := m
-		p[lang] = lerpf(a[lang], b[lang], (k + 0.5) / n)
-		p.y = 0.0
-		var c := Color("a06a40").darkened(f.z(0.0, 0.25))
-		var r := (b[lang] - a[lang]) / n * 0.53
-		var h := b.y - f.z(0.0, 0.05)
-		f.rohr("matt", [p - Vector3(0, 0.05, 0), p + Vector3(0, h * 0.5, 0), p + Vector3(0, h - 0.2, 0)], [r * 1.02, r * 0.98, r * 0.95], 8, c.darkened(0.2), c)
-		f.rohr("matt", [p + Vector3(0, h - 0.2, 0), p + Vector3(0, h, 0)], [r * 0.95, 0.015], 8, Color("e0ae70"), Color("f0c88c"))
-	for y: float in [0.55, 1.35]:
-		var p := a
-		var q := b
-		p[lang] -= 0.012
-		q[lang] += 0.012
-		p[2 - lang] -= 0.022
-		q[2 - lang] += 0.022
-		p.y = y - 0.055
-		q.y = y + 0.055
-		_block(p, q, Color("d9b878"), Color("f0d8a0"), 0.03)
+	m.y = 0.0
+	var kern_a := Vector3(-0.035, 0, -0.035) + m
+	var kern_b := Vector3(0.035, b.y - 0.52, 0.035) + m
+	kern_a[lang] = a[lang] + 0.13
+	kern_b[lang] = b[lang] - 0.13
+	_glatt("matt", kern_a, kern_b, HOLZ.darkened(0.5), HOLZ.darkened(0.45), 0.0, 1.8)  # nur gegen Durchblicke
+	var orte: Array[Vector3] = []
+	var x := a[lang]
+	for i in dick.size():
+		dick[i] *= weit / summe
+		var o := m
+		x += dick[i] * 0.89
+		o[lang] = x
+		x += dick[i] * 0.89
+		o[2 - lang] += f.z(-0.008, 0.008)
+		orte.append(o)
+		_stamm(o, minf(dick[i], 0.13), b.y - f.z(0.0, 0.15))
+	for y: float in [0.5, 1.28]:
+		for k in 3:
+			_seil(orte, dick, lang, y + k * 0.043)
+
+
+## Stamm mit kantiger Rinde und heller, in Flächen gehauener Spitze
+func _stamm(o: Vector3, r: float, h: float) -> void:
+	const N := 12
+	var rinde := Color("99643c").lerp(Color("bd8656"), f.z(0.0, 1.0)).darkened(f.z(0.0, 0.14))
+	var holz := Color("e9bd80").lerp(Color("f6d8a2"), f.z(0.0, 1.0))
+	var dreh := f.z(0.0, TAU)
+	var ringe := []
+	for y: float in [-0.08, h * f.z(0.25, 0.4), h * f.z(0.55, 0.68), h - 0.3]:
+		var ring := PackedVector3Array()
+		for k in N:
+			var w := dreh + TAU * k / N
+			var q := r * (f.z(0.97, 1.03) if k % 2 else f.z(0.89, 0.95))
+			ring.append(o + Vector3(cos(w) * q, y + (f.z(-0.035, 0.035) if y > h * 0.8 else 0.0), sin(w) * q))
+		ringe.append(ring)
+	for i in 3:
+		for k in N:
+			var l := (k + 1) % N
+			var w := dreh + TAU * (k + 0.5) / N
+			var c := rinde.darkened(f.z(0.0, 0.05) + (0.12 if k % 4 == 0 else 0.0))
+			f.platt("matt", PackedVector3Array([ringe[i][k], ringe[i][l], ringe[i + 1][l], ringe[i + 1][k]]), Vector3(cos(w), 0, sin(w)), c)
+	# Schmaler heller Rand, wo die Rinde aufhört, dann die gehauenen Flächen
+	var spitze := o + Vector3(f.z(-0.012, 0.012), h, f.z(-0.012, 0.012))
+	var rand := PackedVector3Array()
+	for p: Vector3 in ringe[3]:
+		rand.append(Vector3(lerpf(p.x, o.x, 0.1), p.y + 0.008, lerpf(p.z, o.z, 0.1)))
+	for k in N:
+		var l := (k + 1) % N
+		f.platt("matt", PackedVector3Array([ringe[3][k], ringe[3][l], rand[l], rand[k]]), Vector3.UP, rinde.lerp(holz, 0.45))
+	for k in range(0, N, 2):  # sechs Hiebe
+		var ton := holz.darkened(f.z(0.0, 0.1))
+		for i in 2:
+			var p := rand[(k + i) % N]
+			var q := rand[(k + i + 1) % N]
+			var n := (rand[(k + 2) % N] - rand[k]).cross(spitze - rand[k]).normalized()
+			if n.y < 0.0:
+				n = -n
+			f.tri("matt", p, q, spitze, n, n, n, ton, ton, ton.lightened(0.1))
+	if wuerfel(3) == 0:  # abgesägter Ast
+		var w := f.z(0.0, TAU)
+		var aus := Vector3(cos(w), 0.25, sin(w)).normalized()
+		var p := o + Vector3(cos(w) * r * 0.8, f.z(0.75, 1.15), sin(w) * r * 0.8)
+		f.rohr("matt", [p, p + aus * 0.055], [0.034, 0.028], 6, rinde, rinde)
+		f.rohr("matt", [p + aus * 0.05, p + aus * 0.058], [0.024, 0.004], 6, holz, holz)
+
+
+## Ein Seil rund um die ganze Reihe. Es liegt an jedem Stamm an und zieht sich dazwischen ein.
+func _seil(orte: Array[Vector3], dick: Array[float], lang: int, y: float) -> void:
+	var weg := PackedVector3Array()
+	var n := orte.size()
+	for s: float in [1.0, -1.0]:
+		for i in n:
+			var j := i if s > 0.0 else n - 1 - i
+			var von := -55.0
+			var bis := 55.0
+			if i == 0:
+				von = -90.0
+			if i == n - 1:
+				bis = 60.0
+			for w: float in [von, 0.0, bis]:
+				var p := orte[j]
+				var r := minf(dick[j], 0.13) + 0.012
+				p[lang] += sin(deg_to_rad(w)) * r * s
+				p[2 - lang] += cos(deg_to_rad(w)) * r * s
+				p.y = y + sin(j * 1.7 + y * 9.0) * 0.006
+				weg.append(p)
+	weg.append(weg[0])
+	var glatt := []
+	for p in weg:
+		if glatt.is_empty() or p.distance_to(glatt[-1]) > 0.02:
+			glatt.append(p)
+	var radien := []
+	for i in glatt.size():
+		radien.append(0.021)
+	var c := Color("cfa66c").darkened(f.z(0.0, 0.14))
+	f.rohr("matt", glatt, radien, 6, c, c)
 
 
 # --- Logen an den Langseiten ---
@@ -825,6 +902,8 @@ func _umgebung() -> void:
 	_rausch.seed = 5
 	_rausch.frequency = 0.07
 	_pflaster()
+	_harke()
+	_verwehungen()
 	_steine()
 	_ranken()
 	_saum(["amauer", "podium", "wand", "stufe", "palisade", "crate"], [Color("9a8436"), Color("ecd070"), Color("8a9a44")], null, 0.7)
@@ -842,7 +921,7 @@ func _steine() -> void:
 			for k in 3:
 				var g := f.z(0.038, 0.075)
 				var p := Vector3((k - 1) * 0.32 + f.z(-0.06, 0.06), 0, f.z(-0.4, 0.4))
-				f.quader("matt", p - Vector3(g, g * 0.5, g), p + Vector3(g, g * 0.8 + 0.008, g), ERDE_TIEF.lerp(KALK[0], f.z(0.2, 0.8)), KALK[1], g * 0.5, 0.015)
+				f.quader("matt", p - Vector3(g, g * 0.5, g), p + Vector3(g, g * 0.8 + 0.008, g), STAUB[0].lerp(KALK[0], f.z(0.2, 0.8)), KALK[1], g * 0.5, 0.015)
 	f.lage = Transform3D.IDENTITY
 
 
@@ -893,17 +972,96 @@ func _blank(x: float, z: float) -> float:
 	return smoothstep(0.1, 0.3, g + 0.14 + 0.3 * smoothstep(2.6, 0.3, podium) + 0.35 * smoothstep(1.8, 0.0, tor))
 
 
-## Höhe des Sandes in Metern. Gelaufen wird auf der Ebene y = 0, darum nur wenige Zentimeter.
-func _sandhoehe(x: float, z: float) -> float:
-	var g := _rausch.get_noise_2d(x, z)
-	var h := 0.012 * sin((x * 0.8 + z * 0.45) * 5.2 + g * 9.0) * smoothstep(-0.25, 0.3, g)  # Windwellen
-	h += 0.03 * _rausch.get_noise_2d(x * 6.0, z * 6.0)
-	var w := Vector2(x * 0.62, z).length()  # Wagenspuren, zweimal rund um das Podium
-	var fahrt := w + 0.5 * _rausch.get_noise_2d(x * 0.8, z * 0.8 + 30.0)
-	for r: float in [10.4, 11.5, 13.6, 14.7]:
-		var q := absf(fahrt - r)
-		h += 0.02 * smoothstep(0.4, 0.22, q) - 0.045 * smoothstep(0.24, 0.05, q)
-	return clampf(h, -0.04, 0.032)
+## Liegt hier nur Sand: keine Platte, keine Klappe, kein Bau?
+func _nur_sand(x: float, z: float) -> bool:
+	for e: Vector2 in [Vector2(-0.1, -0.1), Vector2(0.1, -0.1), Vector2(-0.1, 0.1), Vector2(0.1, 0.1)]:
+		if _belegt.has(Vector2i(floori((x + e.x) / PFLASTER), floori((z + e.y) / PFLASTER))):
+			return false
+	var o := Vector3(x, 0, z)
+	return _frei_um(o, 0.12) and not _klappen.any(func(k: Vector3) -> bool: return k.distance_to(o) < 1.4)
+
+
+## Flache Sandzungen, die der Wind gelegt hat: vorn ein heller Hang, hinten eine klare Kante im Schatten
+func _verwehungen() -> void:
+	for i in 900:
+		var o := Vector3(f.z(-28.5, 28.5), 0, f.z(-17.2, 17.2))
+		var laenge := f.z(1.6, 4.6)
+		var breit := laenge * f.z(0.12, 0.18)
+		var d := Vector3(1, 0, 0).rotated(Vector3.UP, 0.5 + _rausch.get_noise_2d(o.x, o.z) * 1.1)
+		var quer := Vector3(-d.z, 0, d.x)
+		var bogen := laenge * f.z(0.02, 0.07)
+		var hoch := f.z(0.018, 0.034)
+		var n := 4 + int(laenge * 1.4)
+		var vorn := PackedVector3Array()
+		var grat := PackedVector3Array()
+		var hinten := PackedVector3Array()
+		for k in n + 1:
+			var t := float(k) / n
+			var s := pow(sin(PI * t), 0.75)
+			var m := o + d * (t - 0.5) * laenge + quer * (4.0 * t * (1.0 - t) * bogen + (f.z(-0.03, 0.03) if k > 0 and k < n else 0.0))
+			m.y = SANDTIEF - 0.003
+			vorn.append(m - quer * breit * s * f.z(0.75, 1.1))
+			hinten.append(m + quer * breit * 0.2 * s)
+			grat.append(m + Vector3.UP * hoch * s)
+		var frei := true
+		for p in vorn + grat + hinten:
+			frei = frei and _nur_sand(p.x, p.z) and not _verweht.has(Vector2i(floori(p.x / 0.3), floori(p.z / 0.3)))
+		if not frei:
+			continue
+		for k in n + 1:
+			for t: float in [0.0, 0.33, 0.66, 1.0]:
+				var p := vorn[k].lerp(hinten[k], t)
+				_verweht[Vector2i(floori(p.x / 0.3), floori(p.z / 0.3))] = true
+		for k in n:
+			f.platt("matt", PackedVector3Array([vorn[k], vorn[k + 1], grat[k + 1], grat[k]]), Vector3.UP, STAUB[1].lerp(STAUB[2], 0.35))
+			f.platt("matt", PackedVector3Array([grat[k], grat[k + 1], hinten[k + 1], hinten[k]]), (Vector3.UP + quer * 0.9).normalized(), STAUB[1].lerp(STAUB[0], f.z(0.4, 0.5)))
+
+
+## Harkspuren: vor den Kämpfen wird der Sand in Bahnen rund um das Podium gezogen
+func _harke() -> void:
+	for ring: float in [8.2, 9.3, 10.4, 11.5, 12.6, 13.7, 14.8, 15.9]:
+		var w := f.z(0.0, 0.6)
+		while w < TAU:
+			var bis := w + f.z(0.25, 0.7)
+			var bahn: Array[PackedVector3Array] = []
+			for zinke in 7:
+				var r := ring + (zinke - 3) * 0.13
+				var weg := PackedVector3Array()
+				var q := w + f.z(-0.012, 0.012)
+				while q < bis + 0.03:
+					var p := Vector3(cos(q) * r * 1.55, SANDTIEF - 0.002, sin(q) * r)
+					if _nur_sand(p.x, p.z) and not _verweht.has(Vector2i(floori(p.x / 0.3), floori(p.z / 0.3))):
+						weg.append(p)
+					else:
+						if weg.size() >= 6:
+							bahn.append(weg.duplicate())
+						weg.clear()
+					q += 0.4 / Vector2(sin(q) * r * 1.55, cos(q) * r).length()
+				if weg.size() >= 6:
+					bahn.append(weg)
+			if bahn.size() >= 4:
+				for spur in bahn:
+					_rille(spur)
+			w = bis + f.z(0.1, 0.45)
+
+
+## Schmaler Grat aus Sand, an den Enden spitz
+func _rille(weg: PackedVector3Array) -> void:
+	var links := PackedVector3Array()
+	var rechts := PackedVector3Array()
+	var oben := PackedVector3Array()
+	for i in weg.size():
+		_verweht[Vector2i(floori(weg[i].x / 0.3), floori(weg[i].z / 0.3))] = true
+		var d := (weg[mini(i + 1, weg.size() - 1)] - weg[maxi(i - 1, 0)]).normalized()
+		var quer := Vector3(-d.z, 0, d.x) * (0.0 if i == 0 or i == weg.size() - 1 else 0.034)
+		links.append(weg[i] - quer)
+		rechts.append(weg[i] + quer)
+		oben.append(weg[i] + Vector3.UP * (0.016 if quer else 0.0))
+	for i in weg.size() - 1:
+		var d := (weg[i + 1] - weg[i]).normalized()
+		var n := Vector3(-d.z, 0, d.x) * 0.8
+		f.platt("matt", PackedVector3Array([links[i], links[i + 1], oben[i + 1], oben[i]]), (Vector3.UP - n).normalized(), STAUB[1].lerp(STAUB[2], 0.35))
+		f.platt("matt", PackedVector3Array([oben[i], oben[i + 1], rechts[i + 1], rechts[i]]), (Vector3.UP + n).normalized(), STAUB[1].lerp(STAUB[0], 0.3))
 
 
 ## Reste des alten Pflasters: gesprungene Platten, am Rand vom Sand verschluckt
@@ -938,7 +1096,7 @@ func _pflaster() -> void:
 				for u in form.x:
 					for v in form.y:
 						_belegt[Vector2i(x + u, z + v)] = true
-				var ton := KALK[0].lerp(HONIG[1], f.z(0.2, 0.9)).lerp(ERDE, f.z(0.0, 0.3)).darkened(f.z(0.02, 0.2))
+				var ton := KALK[0].lerp(HONIG[0], f.z(0.05, 0.45)).lerp(Color("a08c80"), f.z(0.15, 0.5)).darkened(f.z(0.04, 0.2))
 				var hoch := f.z(-0.004, 0.016)
 				if form.x * form.y > 1 and f.wuerfel.randf() < 0.5:  # Riss quer durch
 					var k := form.x + form.y
@@ -978,7 +1136,7 @@ func _scholle(q: PackedVector2Array, hoch: float, ton: Color) -> void:
 	var oben := PackedVector3Array()
 	for p in rand:
 		var i := p + (m - p).normalized() * f.z(0.016, 0.034)
-		oben.append(Vector3(i.x, clampf(hoch + kipp.dot(i - m) + f.z(-0.007, 0.005), -0.02, 0.026 + f.z(0.0, 0.006)), i.y))
+		oben.append(Vector3(i.x, clampf(hoch + kipp.dot(i - m) + f.z(-0.007, 0.005), -0.004, 0.026 + f.z(0.0, 0.006)), i.y))
 	var g := Vector3(m.x, hoch + f.z(-0.004, 0.007), m.y)
 	for i in rand.size():
 		var j := (i + 1) % rand.size()
@@ -991,7 +1149,7 @@ func _scholle(q: PackedVector2Array, hoch: float, ton: Color) -> void:
 		f.platt("matt", PackedVector3Array([Vector3(rand[i].x, -0.075, rand[i].y), Vector3(rand[j].x, -0.075, rand[j].y), oben[j], oben[i]]), (aus + Vector3.UP * 0.7).normalized(), ton.lightened(0.12))
 
 
-## Sand mit Windwellen, Wagenspuren und dunklen Flecken, an den Mauern dunkler und röter
+## Ebener, trockener Sand in ruhiger Farbe, nur an den Mauern und zwischen den Platten dunkler
 func _gelaende() -> void:
 	var dunkel := []
 	for i in karte.fest:
@@ -1001,30 +1159,21 @@ func _gelaende() -> void:
 	var punkt := func(x: int, z: int) -> Array:
 		var px := x * s
 		var pz := z * s
-		var h := _sandhoehe(px, pz)
-		var nx := _sandhoehe(px + 0.12, pz) - _sandhoehe(px - 0.12, pz)
-		var nz := _sandhoehe(px, pz + 0.12) - _sandhoehe(px, pz - 0.12)
-		var g := _rausch.get_noise_2d(px, pz) + 0.4 * _rausch.get_noise_2d(px * 3.3, pz * 3.3)
-		var c := ERDE.lerp(ERDE_HELL, smoothstep(-0.1, 0.5, g)).lerp(ERDE_TIEF, smoothstep(0.05, 0.55, -g) * 0.75)
-		c = c.lerp(ERDE_HELL, 0.45 * smoothstep(0.0, 0.03, h)).lerp(ERDE_TIEF.darkened(0.15), 0.6 * smoothstep(0.0, -0.035, h))
-		var fleck := _rausch.get_noise_2d(px * 2.3 + 200.0, pz * 2.3) + 0.35 * _rausch.get_noise_2d(px * 8.0, pz * 8.0)
-		c = c.lerp(Color("8a4a30"), 0.6 * smoothstep(0.34, 0.5, fleck))
+		var c := STAUB[1].lerp(STAUB[2], 0.3 * smoothstep(-0.3, 0.4, _rausch.get_noise_2d(px, pz)))
 		var nah := 9.0
 		for i: int in dunkel:
-			if px > karte.von[i].x - 1.5 and px < karte.bis[i].x + 1.5 and pz > karte.von[i].z - 1.5 and pz < karte.bis[i].z + 1.5:
+			if px > karte.von[i].x - 1.0 and px < karte.bis[i].x + 1.0 and pz > karte.von[i].z - 1.0 and pz < karte.bis[i].z + 1.0:
 				var q := karte._innen(i, px, pz).abs() - Vector2(karte.kern_bis[i].x - karte.kern_von[i].x, karte.kern_bis[i].z - karte.kern_von[i].z) * 0.5
 				nah = minf(nah, q.max(Vector2.ZERO).length())
-		c = c.lerp(ERDE_TIEF.darkened(0.15), 0.65 * smoothstep(1.2, 0.0, nah))
-		var blank := _blank(px, pz)
-		h = lerpf(h, -0.055, smoothstep(0.0, 0.5, blank))
-		for e: Vector2 in [Vector2(-0.16, -0.16), Vector2(0.16, -0.16), Vector2(-0.16, 0.16), Vector2(0.16, 0.16)]:  # unter Platten und an ihrem Rand tiefer
-			if _belegt.has(Vector2i(floori((px + e.x) / PFLASTER), floori((pz + e.y) / PFLASTER))):
-				h = minf(h, -0.035)
+		c = c.lerp(STAUB[0], 0.3 * smoothstep(0.5, 0.0, nah))
+		var h := SANDTIEF
+		if _belegt.has(Vector2i(floori(px / PFLASTER), floori(pz / PFLASTER))):
+			c = c.lerp(STAUB[0], 0.22)
 		for k in _klappen:
-			h = lerpf(minf(h, -0.03), h, smoothstep(1.35, 1.75, Vector2(px - k.x, pz - k.z).length()))
-		c = c.lerp(ERDE_TIEF.darkened(0.3), blank * 0.8)
+			if Vector2(px - k.x, pz - k.z).length() < 1.3:
+				h = -0.045
 		c.a = 0.0
-		return [Vector3(px, h, pz), Vector3(-nx * 9.0, 1.0, -nz * 9.0).normalized(), c]
+		return [Vector3(px, h, pz), Vector3.UP, c]
 	var alt := []
 	for x in range(-100, 101):
 		var neu := []
