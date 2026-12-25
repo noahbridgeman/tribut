@@ -331,7 +331,7 @@ func _mauerwerk(a: Vector3, b: Vector3, lang: int, lage_h := 0.46, deckel := 0.1
 		var x := a[lang] - (breit * f.z(0.25, 0.6) if r % 2 and not kappe else 0.0)
 		while x < b[lang] - 0.02:
 			var l := breit * (f.z(1.1, 1.6) if kappe else f.z(0.65, 1.3))
-			var x1 := x + l
+			var x1 := maxf(x + l, a[lang] + 0.14)  # sonst fehlt der erste Stein, und an der Ecke klafft ein Loch
 			if b[lang] - x1 < breit * 0.4:
 				x1 = b[lang]
 			var p := a
