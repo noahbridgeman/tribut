@@ -2287,6 +2287,7 @@ misrepresented as being the original software.
 == Almendra, Alegreya Sans ==
 
 Copyright (c) 2011-2012, Ana Sanfelippo (anasanfe@gmail.com), with Reserved Font Name 'Almendra'
+tribut_spiel.ttf ist daraus abgeleitet, mit geänderten Ziffern (werkzeuge/ziffern_bauen.py), und steht unter derselben Lizenz.
 Copyright 2013 The Alegreya Sans Project Authors (https://github.com/huertatipografica/Alegreya-Sans)
 
 These fonts are licensed under the SIL Open Font License, Version 1.1.

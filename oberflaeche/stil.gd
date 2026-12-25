@@ -12,6 +12,7 @@ const DUNKEL := Color(0.08, 0.05, 0.04, 0.62)  # hinter Zahlen im Kampf
 
 static var fett: Font = _schrift(preload("res://schriften/almendra_700.ttf"))
 static var halb: Font = _schrift(preload("res://schriften/alegreya_sans_800.ttf"))
+static var spiel: Font = _schrift(preload("res://schriften/tribut_spiel.ttf"))  # im Kampf: wie die Titel, Ziffern alle gleich hoch
 static var text: Font = _schrift(preload("res://schriften/alegreya_sans_700.ttf"))
 const MASS := 0.95  # Größe der Zierschrift im Verhältnis zu den Angaben in den Menüs
 static var _thema: Theme
