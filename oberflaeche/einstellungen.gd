@@ -108,6 +108,8 @@ func lade() -> void:
 	maus = clampf(float(c.get_value("maus", "empfindlichkeit", maus)), 0.1, 3.0)
 	laut = clampf(float(c.get_value("ton", "laut", laut)), 0, 1)
 	vermittler = str(c.get_value("netz", "vermittler", vermittler))
+	if vermittler == "127.0.0.1":  # früherer Standard, dort läuft bei niemandem einer
+		vermittler = ""
 
 
 func speichere() -> void:

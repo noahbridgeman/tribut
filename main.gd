@@ -93,7 +93,8 @@ func _ready() -> void:
 	flaeche.add_child(waffenwahl)
 	menue = Menue.new(einst)
 	flaeche.add_child(menue)
-	_decke.color = Color("eee1ca")
+	_decke.color = Stil.WAND
+	_decke.draw.connect(func() -> void: Stil.wand(_decke, Rect2(Vector2.ZERO, _decke.size), 44.0))
 	_decke.set_anchors_preset(Control.PRESET_FULL_RECT)
 	flaeche.add_child(_decke)
 	_verbinde_signale()
@@ -242,9 +243,9 @@ func _waerme_auf(erstes: bool) -> void:
 
 func _beschrifte_decke() -> void:
 	_schild.text = "tribut"
-	_schild.add_theme_font_override("font", Anzeige.schrift(0.35))
-	_schild.add_theme_font_size_override("font_size", 70)
-	_schild.add_theme_color_override("font_color", Menue.ROT)
+	_schild.add_theme_font_override("font", Stil.fett)
+	_schild.add_theme_font_size_override("font_size", 150)
+	_schild.add_theme_color_override("font_color", Stil.KNOCHEN)
 	_schild.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_schild.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_schild.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -816,8 +817,9 @@ func _menue_bild(dt: float) -> void:
 
 
 func _anzeige(s: Spieler) -> void:
-	anzeige.stand = "%d : %d" % [duell.punkte[ich], duell.punkte[1 - ich]]
-	anzeige.bis = "bis %d" % duell.ziel + ("   Bo%d  %d : %d" % [duell.regeln.serie, duell.duelle[ich], duell.duelle[1 - ich]] if duell.regeln.serie > 1 else "")
+	anzeige.punkte = [duell.punkte[ich], duell.punkte[1 - ich]]
+	anzeige.bis = "bis %d" % duell.ziel
+	anzeige.serie = "Best of %d\n%d : %d" % [duell.regeln.serie, duell.duelle[ich], duell.duelle[1 - ich]] if duell.regeln.serie > 1 else ""
 	anzeige.fernrohr = sicht.im_rohr and s.lebt
 	anzeige.selbst_geortet = duell.geortet(ich)
 	anzeige.ortung = Vector2.INF
@@ -829,7 +831,7 @@ func _anzeige(s: Spieler) -> void:
 			anzeige.ortung = sicht.unproject_position(p) * anzeige.size / Vector2(get_viewport().get_visible_rect().size)
 		else:  # außerhalb des Bildes: Pfeil am Rand
 			anzeige.ortung = m + Vector2(r.x, -r.y).normalized() * m.y * 0.85
-	anzeige.uhr = "%02d:%02d" % [int(duell.uhr) / 60, int(duell.uhr) % 60] if duell.phase == Duell.KAMPF else "Runde %d" % duell.runde
+	anzeige.uhr = "%d:%02d" % [int(duell.uhr) / 60, int(duell.uhr) % 60] if duell.phase == Duell.KAMPF else "Runde %d" % duell.runde
 	anzeige.streuung = duell.streuung(s)
 	anzeige.sichtfeld = sicht.fov
 	anzeige.bilder = "%d Bilder/s · %d × %d" % [Engine.get_frames_per_second(), schaerfe.groesse().x, schaerfe.groesse().y] if einst.zeig_bilder else ""

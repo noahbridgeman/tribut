@@ -13,7 +13,7 @@ var gegner := ""
 var bilder := {}
 var fertig := -1
 var _t := 0.0
-var _fett := Anzeige.schrift(0.7)
+var _fett := Stil.fett
 
 
 func _init() -> void:
@@ -60,10 +60,10 @@ func _mitte(t: String, x: float, y: float, g: int, f: Color) -> void:
 func _draw() -> void:
 	if duell == null:
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.05, 0.04, 0.55))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.05, 0.04, 0.6))
 	var x := size.x / 2.0
-	_mitte("Waffe wählen" if fertig < 0 else "%s wählt noch …" % gegner, x, size.y / 2.0 - 208, 36, Anzeige.HELL)
-	_mitte("%d" % ceili(maxf(0.0, duell.uhr)), x, size.y / 2.0 + 262, 24, Anzeige.HELL)
+	_mitte("Waffe wählen" if fertig < 0 else "%s wählt noch …" % gegner, x, size.y / 2.0 - 198, 54, Anzeige.HELL)
+	_mitte("%d" % ceili(maxf(0.0, duell.uhr)), x, size.y / 2.0 + 272, 38, Anzeige.HELL)
 	var alle: Array = Werte.WAFFEN.keys()
 	for i in alle.size():
 		var frei := duell.waffe_frei(ich, i)
@@ -72,9 +72,10 @@ func _draw() -> void:
 		if drauf or i == fertig:
 			f = f.grow(5.0)
 		var a := 1.0 if (frei and fertig < 0) or i == fertig else 0.35
-		draw_rect(f, Color(Wahl.PAPIER, a))
-		draw_rect(f.grow(-5), Color(Wahl.ROT if drauf or i == fertig else Wahl.TINTE, a * (0.95 if drauf or i == fertig else 0.3)), false, 2.5 if drauf else 1.5)
+		var an := i == fertig
+		draw_rect(f, Color(Stil.WAND if an else Stil.KNOCHEN, a))
+		draw_rect(Rect2(f.position, Vector2(f.size.x, 6)), Color(Stil.TIEF if an else (Stil.TON if drauf else Stil.WAND), a))
 		if bilder.has(alle[i]):
 			var b := f.size.x - 22.0
-			draw_texture_rect(bilder[alle[i]], Rect2(f.position + Vector2(11, 6), Vector2(b, b * 0.5)), false, Color(1, 1, 1, a))
-		_mitte(Werte.WAFFEN[alle[i]]["name"] if frei else "Verbraucht", f.get_center().x, f.end.y - 13, 17, Color(Wahl.TINTE, a))
+			draw_texture_rect(bilder[alle[i]], Rect2(f.position + Vector2(11, 10), Vector2(b, b * 0.5)), false, Color(1, 1, 1, a))
+		_mitte(Werte.WAFFEN[alle[i]]["name"] if frei else "Verbraucht", f.get_center().x, f.end.y - 12, 27, Color(Stil.KNOCHEN if an else Stil.TINTE, a))

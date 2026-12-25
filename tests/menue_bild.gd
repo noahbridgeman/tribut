@@ -31,6 +31,15 @@ func _ready() -> void:
 	await _bild("einstellungen", 5)
 	m.steuerung(m.haupt)
 	await _bild("steuerung", 5)
+	m.warten("")
+	m.zeige_code("K7XQ", false)
+	await _bild("code", 5)
+	m.pause(false)
+	await _bild("pause", 5)
+	_spiel._decke.show()
+	_spiel._schild.text = "Kolosseum"
+	await _bild("laden", 3)
+	_spiel._decke.hide()
 	_spiel.modus = _spiel.UEBUNG
 	m.hide()
 	_spiel._ehrung.stelle("minotaur", Figur.FARBEN["rot"], "athene", Figur.FARBEN["blau"])
@@ -45,6 +54,30 @@ func _ready() -> void:
 	_spiel.waffenwahl.zeige(_spiel.duell, 0, "Bot")
 	await _bild("waffenwahl", 30)
 	_spiel.waffenwahl.hide()
+	_spiel.duell.regeln.modus = Regeln.KLASSISCH
+	for fall in 3:  # tribut-Wahl: offen, aufgedeckt, fast ganz unten
+		_spiel.duell.opfer = 1
+		_spiel.duell.reihe = 1
+		_spiel.duell.uhr = 8.4
+		_spiel.duell.phase = Duell.ENTHUELLT if fall == 1 else Duell.WAHL
+		_spiel.duell.spieler[1].stufen.assign([[1, 2, 0], [1, 3, 0], [5, 4, 3]][fall])
+		_spiel.wahl.zeige(_spiel.duell, fall != 1, "Was verliert Hektor?")
+		_spiel.wahl._t = 2.0
+		if fall == 1:
+			_spiel.wahl.enthuelle("Hektor verliert Leben")
+		await _bild("wahl_%d" % fall, 40)
+	_spiel.wahl.hide()
+	_spiel.set_process(false)
+	_spiel.anzeige.spieler = _spiel.duell.spieler[0]
+	_spiel.anzeige.kino = "Killcam"
+	_spiel.anzeige.kill_marke(false)
+	await _bild("killcam", 12)
+	_spiel.anzeige.kino = ""
+	_spiel.anzeige.serie = "Best of 3\n1 : 0"
+	_spiel.anzeige.text("Getötet", "Hektor wählt", 5.0)
+	await _bild("getoetet", 12)
+	_spiel.anzeige.spieler = null
+	_spiel.set_process(true)
 	_spiel.modus = _spiel.MENUE
 	_spiel.einst.karte = "zelle"  # Figurenwahl auf einer engen Karte
 	await _spiel._menueduell()

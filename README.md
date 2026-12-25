@@ -39,7 +39,7 @@ Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen.
 | C oder Strg | Ducken, im Sprint rutschen |
 | Linke, rechte Maustaste | Schießen, Zielen |
 | R | Nachladen |
-| E oder Q | Enterhaken, nochmal drücken löst ihn |
+| E oder Q | Enterhaken, nochmal drücken löst ihn. Links, rechts und Umsehen lenken den Schwung |
 | G oder mittlere Maustaste | Granate, mit Nahkampfwaffe das Messer: halten und loslassen |
 | F | Rauch: halten und loslassen |
 | 1, 2, 3 oder Klick | tribut wählen |
@@ -62,7 +62,8 @@ Ein Spieler eröffnet, der andere gibt den Code ein. Das Duell läuft auf dem Re
 - `logik/`: Regeln, Bewegung, Waffen. Läuft ohne Bild.
 - `netz/`: Verbindung und Glättung der Gegnerbewegung.
 - `grafik/`: Figuren, Waffen, Effekte, Geräusche, Siegerehrung. `kartenbild.gd` ist die Grundlage aller Karten, jede hat eine eigene Datei (`forum.gd`, `orte/`).
-- `oberflaeche/`: Menüs, Anzeige, Einstellungen.
+- `oberflaeche/`: Menüs, Anzeige, Einstellungen. Farben, Schriften und Muster stehen nur in `stil.gd`.
+- `schriften/`: Sofia Sans, schon im Browserspiel benutzt.
 - `main.gd`: setzt alles zusammen.
 
 ## Prüfen

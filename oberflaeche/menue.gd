@@ -15,13 +15,10 @@ signal beenden
 signal figurenwahl(an: bool)
 signal karte_gewaehlt
 
-const TINTE := Color("3a2c22")
-const PAPIER := Color("f7efdf")
-const ROT := Color("b2402b")
-
 var einst: Einstellungen
 var _seite: Control
-var _mitte := CenterContainer.new()
+var _spalte := 104.0  # Breite der Beschriftungen auf dieser Seite
+var _mitte := HBoxContainer.new()  # die Tafel steht links, rechts bleibt die Karte zu sehen
 var _schleier := ColorRect.new()
 var _code: Label
 var _meldung: Label
@@ -30,104 +27,115 @@ var _meldung: Label
 func _init(e: Einstellungen) -> void:
 	einst = e
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	theme = _thema()
+	theme = Stil.thema()
 	_schleier.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_schleier.color = Color(0.16, 0.11, 0.07, 0.32)
+	_schleier.color = Color(0.1, 0.05, 0.03, 0.12)
 	add_child(_schleier)
-	_mitte.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_mitte)
+	_stelle_links()
 
 
-static func _kasten_stil(c: Color, rand := 0) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = c
-	s.set_corner_radius_all(4)
-	s.content_margin_left = 22
-	s.content_margin_right = 22
-	s.content_margin_top = 11
-	s.content_margin_bottom = 11
-	s.set_border_width_all(rand)
-	s.border_color = ROT
-	return s
+func _stelle_links() -> void:
+	_mitte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_mitte.offset_left = 34
+	_mitte.alignment = BoxContainer.ALIGNMENT_BEGIN
 
-
-static func _thema() -> Theme:
-	var t := Theme.new()
-	t.default_font = Anzeige.schrift(0.35)
-	t.default_font_size = 19
-	t.set_stylebox("normal", "Button", _kasten_stil(Color("ede0c8")))
-	t.set_stylebox("hover", "Button", _kasten_stil(Color("fffaf0")))
-	t.set_stylebox("pressed", "Button", _kasten_stil(Color("dcc9a6")))
-	t.set_stylebox("focus", "Button", _kasten_stil(Color(0, 0, 0, 0), 2))
-	for z in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		t.set_color(z, "Button", TINTE)
-	t.set_color("font_color", "Label", TINTE)
-	t.set_stylebox("normal", "LineEdit", _kasten_stil(Color("fffaf0")))
-	t.set_stylebox("focus", "LineEdit", _kasten_stil(Color(0, 0, 0, 0), 2))
-	t.set_color("font_color", "LineEdit", TINTE)
-	t.set_color("caret_color", "LineEdit", TINTE)
-	t.set_color("font_placeholder_color", "LineEdit", Color(TINTE, 0.45))
-	return t
 
 var _offene: VBoxContainer  # Liste auf der Online-Seite
 var _oeffentlich := false
 
 
-func _neu(titel: String, breite := 420.0) -> VBoxContainer:
+func _neu(titel: String, breite := 420.0, spalte := 104.0) -> VBoxContainer:
+	_spalte = spalte
 	_belegt = ""
 	if _offene:
 		_offene = null
 		liste_an.emit(false)
 	if _seite:
 		_seite.queue_free()
-		_mitte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_stelle_links()
 		_schleier.show()
 	_code = null
 	_meldung = null
-	var p := PanelContainer.new()
-	var s := _kasten_stil(Color(PAPIER, 0.96))
-	s.set_corner_radius_all(6)
-	s.set_content_margin_all(30)
-	p.add_theme_stylebox_override("panel", s)
-	p.custom_minimum_size.x = breite
+	var p := Tafel.new(breite)
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_mitte.add_child(p)
 	_seite = p
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
+	v.add_theme_constant_override("separation", 8)
 	p.add_child(v)
 	if titel:
-		_text(v, titel, 34)
+		_titel(v, titel, 50)
 	show()
 	return v
 
 
-func _text(v: Container, t: String, g := 17, farbe := TINTE) -> Label:
+func _titel(v: Control, t: String, g: int) -> Label:
 	var l := Label.new()
 	l.text = t
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_override("font", Stil.fett)
 	l.add_theme_font_size_override("font_size", g)
-	l.add_theme_color_override("font_color", farbe)
+	l.add_theme_constant_override("line_spacing", 0)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.25))
+	l.add_theme_constant_override("shadow_offset_y", 3)
 	v.add_child(l)
 	return l
 
 
-func _knopf(v: Container, t: String, f: Callable, haupt := false) -> Button:
+## Fließtext, links wie auf einer Inschrift
+func _text(v: Container, t: String, g := 16) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_override("font", Stil.text)
+	l.add_theme_font_size_override("font_size", g)
+	v.add_child(l)
+	return l
+
+
+## Beschriftung einer Zeile
+func _name(h: Container, t: String, breite: float) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.custom_minimum_size.x = breite
+	h.add_child(l)
+	return l
+
+
+func _reihe(v: Container, abstand := 8) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", abstand)
+	v.add_child(h)
+	return h
+
+
+func _knopf(v: Container, t: String, f: Callable, haupt_ := false) -> Button:
 	var b := Button.new()
 	b.text = t
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if haupt:
-		b.add_theme_stylebox_override("normal", _kasten_stil(ROT))
-		b.add_theme_stylebox_override("hover", _kasten_stil(Color("c8523b")))
-		b.add_theme_stylebox_override("pressed", _kasten_stil(Color("93301f")))
-		for z in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			b.add_theme_color_override(z, PAPIER)
-		b.add_theme_font_size_override("font_size", 25)
+	if haupt_:
+		Stil.knopf(b, true, 9.0)
+		b.add_theme_font_override("font", Stil.fett)
+		b.add_theme_font_size_override("font_size", 31)
+	else:
+		Stil.knopf(b, false, 9.0)
 	b.pressed.connect(func() -> void:
 		Ton.spiele("klick", 0.7)
 		f.call())
 	v.add_child(b)
 	return b
+
+
+## Zeile, die zu einer weiteren Seite führt: Name, Wert und Pfeil
+func _weiter(v: Container, name_: String, wert: String, f: Callable) -> void:
+	var h := _reihe(v, 3)
+	_name(h, name_, _spalte)
+	var b := _knopf(h, wert, f)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	Stil.knopf(b, false, 6.0, 12.0)
+	b.draw.connect(func() -> void:
+		var p := Vector2(b.size.x - 18.0, b.size.y / 2.0)
+		b.draw_polyline(PackedVector2Array([p + Vector2(-5, -7), p + Vector2(2, 0), p + Vector2(-5, 7)]), Stil.KNOCHEN, 3.0, true))
 
 
 func _feld(v: Container, wert: String, hinweis: String, laenge: int) -> LineEdit:
@@ -142,11 +150,15 @@ func _feld(v: Container, wert: String, hinweis: String, laenge: int) -> LineEdit
 
 
 func haupt() -> void:
-	var v := _neu("", 620)
-	_text(v, "tribut", 66, ROT)
+	var v := _neu("", 470)
+	var platz := Control.new()  # der Schriftzug braucht weniger Höhe, als die Schrift dafür frei hält
+	platz.custom_minimum_size.y = 86
+	v.add_child(platz)
+	_titel(platz, "tribut", 108).position = Vector2(-3, -24)
 	var r := einst.regeln
-	var satz: Label
+	var satz := _text(v, r.satz())
 	var frisch := func() -> void: satz.text = r.satz()
+	_weiter(v, "Karte", "Zufall" if einst.karte == "zufall" else Karte.name_von(einst.karte), karten)
 	_auswahl(v, "Modus", Regeln.MODI, r.modus, func(x: int) -> void:
 		r.modus = x
 		haupt())
@@ -154,16 +166,9 @@ func haupt() -> void:
 		_auswahl(v, "Progression", {0: "Balanced", 1: "Unfair"}, r.unfair, func(x: int) -> void:
 			r.unfair = x
 			frisch.call())
-	var z := HBoxContainer.new()
-	z.add_theme_constant_override("separation", 12)
-	v.add_child(z)
-	_knopf(z, "Karte: " + ("Zufall" if einst.karte == "zufall" else Karte.name_von(einst.karte)), karten)
-	_knopf(z, "Regeln: " + r.kurz(), regeln)
-	satz = _text(v, r.satz(), 16)
+	_weiter(v, "Regeln", r.kurz(), regeln)
 	_knopf(v, "Online", online.bind(""), true)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 12)
-	v.add_child(h)
+	var h := _reihe(v)
 	_knopf(h, "Gegen Bot", gegen_bot)
 	_knopf(h, "Figur", figur)
 	_knopf(h, "Einstellungen", einstellungen.bind(haupt))
@@ -172,11 +177,11 @@ func haupt() -> void:
 
 ## Alle Karten mit kleinem Grundriss. Die Auswahl lädt die Karte gleich in den Hintergrund.
 func karten() -> void:
-	var v := _neu("Karte", 900)
+	var v := _neu("Karte", 720)
 	var g := GridContainer.new()
 	g.columns = 4
-	g.add_theme_constant_override("h_separation", 10)
-	g.add_theme_constant_override("v_separation", 10)
+	g.add_theme_constant_override("h_separation", 6)
+	g.add_theme_constant_override("v_separation", 6)
 	v.add_child(g)
 	for id: String in Karte.alle():
 		var b := _knopf(g, "", func() -> void:
@@ -184,24 +189,24 @@ func karten() -> void:
 			geaendert.emit()
 			karte_gewaehlt.emit()
 			haupt())
-		b.custom_minimum_size = Vector2(200, 132)
-		if id == einst.karte:
-			b.add_theme_stylebox_override("normal", _kasten_stil(Color("dcc9a6"), 2))
-		var p := Grundriss.new(id)
-		p.position = Vector2(14, 10)
-		p.size = Vector2(174, 88)
+		b.custom_minimum_size = Vector2(160, 122)
+		var an := id == einst.karte
+		Stil.knopf(b, an)
+		var p := Grundriss.new(id, Stil.TINTE if an else Stil.KNOCHEN)
+		p.position = Vector2(9, 9)
+		p.size = Vector2(142, 78)
 		b.add_child(p)
 		var l := Label.new()
 		l.text = Karte.name_von(id)
-		l.add_theme_font_size_override("font_size", 16)
+		l.add_theme_font_override("font", Stil.fett)
+		l.add_theme_font_size_override("font_size", 21)
+		l.add_theme_color_override("font_color", Stil.TINTE if an else Stil.KNOCHEN)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.position = Vector2(0, 102)
-		l.size = Vector2(202, 24)
+		l.position = Vector2(0, 91)
+		l.size = Vector2(160, 26)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(l)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 12)
-	v.add_child(h)
+	var h := _reihe(v)
 	_knopf(h, "Zufall", func() -> void:
 		einst.karte = "zufall"
 		geaendert.emit()
@@ -211,7 +216,7 @@ func karten() -> void:
 
 
 func regeln() -> void:
-	var v := _neu("Regeln", 640)
+	var v := _neu("Regeln", 560, 142)
 	var r := einst.regeln
 	_regler(v, "Siegkills", 3, 25, 1, r.ziel, "%d", func(x: float) -> void: r.ziel = int(x))
 	if r.waehlt():
@@ -228,7 +233,7 @@ func regeln() -> void:
 
 ## Jede Aktion frei belegbar: Knopf drücken, dann Taste oder Mausknopf.
 func steuerung(zurueck: Callable) -> void:
-	var v := _neu("Steuerung", 760)
+	var v := _neu("Steuerung", 700)
 	var g := GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 24)
@@ -240,7 +245,7 @@ func steuerung(zurueck: Callable) -> void:
 		g.add_child(h)
 		var l := Label.new()
 		l.text = Einstellungen.TASTEN[a][0]
-		l.custom_minimum_size.x = 130
+		l.custom_minimum_size.x = 118
 		h.add_child(l)
 		var b := Button.new()
 		b.text = einst.tastenname(a)
@@ -285,7 +290,7 @@ func _input(e: InputEvent) -> void:
 
 
 func gegen_bot() -> void:
-	var v := _neu("Gegen Bot", 520)
+	var v := _neu("Gegen Bot", 480)
 	_auswahl(v, "Gegner", {"ziel": "Übungsziel", "leicht": "Leicht", "mittel": "Mittel", "schwer": "Schwer"}, einst.bot, func(x: String) -> void: einst.bot = x)
 	_knopf(v, "Start", func() -> void: ueben.emit(), true)
 	_knopf(v, "Zurück", haupt)
@@ -293,13 +298,8 @@ func gegen_bot() -> void:
 
 ## Beschriftete Reihe von Knöpfen, von denen genau einer gilt. Schlüssel dürfen Zahlen oder Texte sein.
 func _auswahl(v: Container, name_: String, werte: Dictionary, wert: Variant, f: Callable) -> HBoxContainer:
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 6)
-	v.add_child(h)
-	var l := Label.new()
-	l.text = name_
-	l.custom_minimum_size.x = 150
-	h.add_child(l)
+	var h := _reihe(v, 3)
+	_name(h, name_, _spalte)
 	var gruppe := ButtonGroup.new()
 	for k: Variant in werte:
 		var b := Button.new()
@@ -308,13 +308,8 @@ func _auswahl(v: Container, name_: String, werte: Dictionary, wert: Variant, f: 
 		b.button_group = gruppe
 		b.button_pressed = k == wert
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 16)
-		for z in ["normal", "hover", "pressed", "hover_pressed"]:
-			var s := _kasten_stil(ROT if "pressed" in z else (Color("fffaf0") if z == "hover" else Color("ede0c8")))
-			s.set_content_margin_all(7)
-			b.add_theme_stylebox_override(z, s)
-		b.add_theme_color_override("font_pressed_color", PAPIER)
-		b.add_theme_color_override("font_hover_pressed_color", PAPIER)
+		b.add_theme_font_size_override("font_size", 21)
+		Stil.knopf(b, false, 6.0, 5.0)
 		b.pressed.connect(func() -> void:
 			Ton.spiele("klick", 0.6)
 			f.call(k)
@@ -327,12 +322,12 @@ func _auswahl(v: Container, name_: String, werte: Dictionary, wert: Variant, f: 
 func figur() -> void:
 	var v := _neu("", 860)
 	_mitte.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_mitte.offset_top = -250
+	_mitte.offset_top = -258
+	_mitte.offset_bottom = -14
+	_mitte.alignment = BoxContainer.ALIGNMENT_CENTER
 	_schleier.hide()
 	figurenwahl.emit(true)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 10)
-	v.add_child(h)
+	var h := _reihe(v)
 	var gruppe := ButtonGroup.new()
 	for id: String in Figur.GESTALTEN:
 		var b := _knopf(h, Figur.GESTALTEN[id], func() -> void:
@@ -341,7 +336,9 @@ func figur() -> void:
 		b.toggle_mode = true
 		b.button_group = gruppe
 		b.button_pressed = einst.gestalt == id
-		b.add_theme_stylebox_override("pressed", _kasten_stil(Color("dcc9a6"), 2))
+		Stil.knopf(b, false, 7.0)
+		b.add_theme_font_override("font", Stil.fett)
+		b.add_theme_font_size_override("font_size", 25)
 	var f := HBoxContainer.new()
 	f.alignment = BoxContainer.ALIGNMENT_CENTER
 	f.add_theme_constant_override("separation", 12)
@@ -354,8 +351,9 @@ func figur() -> void:
 		b.button_group = farben
 		b.button_pressed = einst.farbe == id
 		for z in ["normal", "hover", "pressed", "hover_pressed"]:
-			var s := _kasten_stil(Figur.FARBEN[id], 4 if z in ["pressed", "hover_pressed"] else 0)
-			s.border_color = TINTE
+			var s := Stil.kasten(Figur.FARBEN[id])
+			s.set_border_width_all(4 if z in ["pressed", "hover_pressed"] else 3)
+			s.border_color = Stil.KNOCHEN if z in ["pressed", "hover_pressed"] else Color(0, 0, 0, 0.3)
 			s.set_corner_radius_all(23)
 			b.add_theme_stylebox_override(z, s)
 		b.pressed.connect(func() -> void:
@@ -369,25 +367,23 @@ func figur() -> void:
 
 
 func online(meldung := "") -> void:
-	var v := _neu("Online", 620)
+	var v := _neu("Online", 560)
 	var name_ := _feld(v, einst.name, "Dein Name", 12)
 	name_.text_changed.connect(func(t: String) -> void:
 		einst.name = Netz.putze(t)
 		geaendert.emit())
 	_auswahl(v, "Neues Duell", {0: "Nur mit Code", 1: "Öffentlich"}, int(_oeffentlich), func(x: int) -> void: _oeffentlich = x == 1)
 	_knopf(v, "Duell eröffnen", func() -> void: eroeffnen.emit(_oeffentlich), true)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 12)
-	v.add_child(h)
+	var h := _reihe(v)
 	var code := _feld(h, "", "Code", 15)
 	code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	code.text_submitted.connect(func(t: String) -> void: beitreten.emit(t))
 	_knopf(h, "Beitreten", func() -> void: beitreten.emit(code.text))
 	if meldung:
-		_text(v, meldung, 17, ROT)
-	_text(v, "Offene Duelle", 22)
+		_text(v, meldung, 17)
+	_titel(v, "Offene Duelle", 28)
 	var rolle := ScrollContainer.new()
-	rolle.custom_minimum_size.y = 168
+	rolle.custom_minimum_size.y = 150
 	rolle.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(rolle)
 	_offene = VBoxContainer.new()
@@ -414,17 +410,20 @@ func zeige_offene(liste: Array, da := true) -> void:
 		_offene.add_child(h)
 		var karte := "Zufall" if e["karte"] == "zufall" else Karte.name_von(e["karte"])
 		var l := _text(h, "%s · %s · %s" % [e["name"], karte, Regeln.MODI[e["modus"]]])
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.size_flags_stretch_ratio = 2.4
 		var b := _knopf(h, "Beitreten" if e["passt"] else "Andere Version", func() -> void: beitreten_offen.emit(e["kennung"]))
 		b.disabled = not e["passt"]
-		b.add_theme_color_override("font_disabled_color", Color(TINTE, 0.6))
 
 
 func warten(t: String) -> void:
 	var v := _neu("Online")
-	_code = _text(v, "", 54, ROT)
+	_code = _titel(v, "", 92)
+	_code.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_code.add_theme_color_override("font_color", Stil.TINTE)
+	_code.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+	_code.add_theme_stylebox_override("normal", Stil.kasten(Stil.KNOCHEN, 12.0, 0.0))
 	_code.hide()
 	_meldung = _text(v, t)
 	_knopf(v, "Abbrechen", func() -> void: zum_menue.emit())
@@ -437,7 +436,7 @@ func zeige_code(code: String, wlan: bool) -> void:
 		_meldung.text = "Dein Duell steht in der Liste.\nEs geht los, sobald jemand beitritt."
 		return
 	_code.text = code
-	_code.add_theme_font_size_override("font_size", 34 if wlan else 54)
+	_code.add_theme_font_size_override("font_size", 44 if wlan else 92)
 	_code.show()
 	_meldung.text = "Gerade kein Internet.\nIm selben WLAN klappt es mit dieser Adresse als Code." if wlan else "Schick deinem Gegner diesen Code."
 	var b := _knopf(_code.get_parent(), "Code kopieren", func() -> void: DisplayServer.clipboard_set(code))
@@ -445,7 +444,7 @@ func zeige_code(code: String, wlan: bool) -> void:
 
 
 func pause(online_: bool) -> void:
-	var v := _neu("Einstellungen" if online_ else "Pause", 680)
+	var v := _neu("Einstellungen" if online_ else "Pause", 600, 142)
 	_regler_alle(v)
 	_knopf(v, "Steuerung", steuerung.bind(pause.bind(online_)))
 	_knopf(v, "Weiterspielen", func() -> void: weiter.emit(), true)
@@ -453,7 +452,7 @@ func pause(online_: bool) -> void:
 
 
 func einstellungen(zurueck: Callable) -> void:
-	var v := _neu("Einstellungen", 680)
+	var v := _neu("Einstellungen", 600, 142)
 	_regler_alle(v)
 	_knopf(v, "Steuerung", steuerung.bind(einstellungen.bind(zurueck)))
 	_text(v, "Eigener Vermittler (noray), sonst leer lassen", 15)
@@ -470,9 +469,7 @@ func _regler_alle(v: Container) -> void:
 	_regler(v, "Lautstärke", 0, 100, 1, einst.laut * 100.0, "%d %%", func(x: float) -> void: einst.laut = x / 100.0)
 	_auswahl(v, "Auflösung", Schaerfe.WAHL, einst.zeilen, func(x: int) -> void: einst.zeilen = x)
 	_auswahl(v, "Bildrate", {0: "Maximal", 1: "Fest 60"}, int(einst.fest60), func(x: int) -> void: einst.fest60 = x == 1)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 12)
-	v.add_child(h)
+	var h := _reihe(v)
 	_knopf(h, "Vollbild", func() -> void:
 		var voll := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if voll else DisplayServer.WINDOW_MODE_FULLSCREEN))
@@ -486,13 +483,8 @@ func _regler_alle(v: Container) -> void:
 
 
 func _regler(v: Container, name_: String, von: float, bis: float, schritt: float, wert: float, form: String, f: Callable) -> void:
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 14)
-	v.add_child(h)
-	var l := Label.new()
-	l.text = name_
-	l.custom_minimum_size.x = 150
-	h.add_child(l)
+	var h := _reihe(v)
+	_name(h, name_, _spalte)
 	var s := HSlider.new()
 	s.min_value = von
 	s.max_value = bis
@@ -514,20 +506,16 @@ func _regler(v: Container, name_: String, von: float, bis: float, schritt: float
 
 ## werte: [[Beschriftung, Wert], …]
 func ende(titel: String, stand: String, werte: Array, knopf: String) -> void:
-	var v := _neu(titel, 480)
-	_text(v, stand, 52, ROT)
-	var g := GridContainer.new()
-	g.columns = 2
-	g.add_theme_constant_override("h_separation", 40)
-	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(g)
+	var v := _neu(titel, 440)
+	_titel(v, stand, 84)
 	for z: Array in werte:
-		for i in 2:
-			var l := Label.new()
-			l.text = z[i]
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if i else HORIZONTAL_ALIGNMENT_LEFT
-			l.custom_minimum_size.x = 130
-			g.add_child(l)
+		var linie := ColorRect.new()
+		linie.color = Color(Stil.KNOCHEN, 0.3)
+		linie.custom_minimum_size.y = 1
+		v.add_child(linie)
+		var h := _reihe(v)
+		_name(h, z[0], 0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_name(h, z[1], 0).add_theme_font_override("font", Stil.fett)
 	_meldung = _text(v, "", 15)
 	_knopf(v, knopf, func() -> void: nochmal.emit(), true)
 	_knopf(v, "Zum Menü", func() -> void: zum_menue.emit())

@@ -2,8 +2,8 @@ class_name Anzeige
 extends Control
 ## Anzeige im Spiel: Stand, Leben, Munition, Fadenkreuz, Treffermarken und Einblendungen.
 
-const HELL := Color("fbf6ea")
-const DUNKEL := Color(0.09, 0.07, 0.05, 0.62)
+const HELL := Stil.KNOCHEN
+const DUNKEL := Stil.DUNKEL
 const ROT := Color("d8412f")
 
 var spieler: Spieler
@@ -11,8 +11,9 @@ var duell: Duell
 var fernrohr := false
 var streuung := 0.0
 var sichtfeld := 72.0
-var stand := "0 : 0"
+var punkte := [0, 0]
 var bis := ""
+var serie := ""
 var uhr := ""
 var bilder := ""
 var selbst_geortet := false
@@ -32,20 +33,12 @@ var _pfeile := []
 var _gross := ""
 var _klein := ""
 var _text_t := 0.0
-var _fett: Font
+var _fett := Stil.fett
 
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fett = schrift(0.9)
-
-
-static func schrift(dicke: float) -> Font:
-	var f := FontVariation.new()
-	f.base_font = ThemeDB.fallback_font
-	f.variation_embolden = dicke
-	return f
 
 
 func getroffen_marke(kopf: bool) -> void:
@@ -93,7 +86,7 @@ func _process(dt: float) -> void:
 func _schreibe(p: Vector2, t: String, groesse: int, farbe := HELL, seite := HORIZONTAL_ALIGNMENT_CENTER) -> void:
 	var b := 600.0
 	var x := p.x - (b / 2.0 if seite == HORIZONTAL_ALIGNMENT_CENTER else (b if seite == HORIZONTAL_ALIGNMENT_RIGHT else 0.0))
-	draw_string_outline(_fett, Vector2(x, p.y), t, seite, b, groesse, maxi(3, groesse / 7), Color(0.09, 0.07, 0.05, 0.55 * farbe.a))
+	draw_string_outline(_fett, Vector2(x, p.y), t, seite, b, groesse, clampi(groesse / 7, 3, 7), Color(0.08, 0.05, 0.04, 0.6 * farbe.a))
 	draw_string(_fett, Vector2(x, p.y), t, seite, b, groesse, farbe)
 
 
@@ -118,55 +111,57 @@ func _draw() -> void:
 		_rohr(m)
 	if kino:
 		for y: float in [0.0, size.y - 54.0]:
-			draw_rect(Rect2(0, y, size.x, 54), Color(0.05, 0.04, 0.03, 0.82))
-		_schreibe(Vector2(m.x, 37), kino, 26)
+			draw_rect(Rect2(0, y, size.x, 54), Color(Stil.TINTE, 0.88))
+		var bk := _fett.get_string_size(kino, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 40.0
+		draw_rect(Rect2(m.x - bk / 2.0, 36, bk, 38), Stil.WAND)
+		draw_rect(Rect2(m.x - bk / 2.0, 36, bk, 38), Stil.TIEF, false, 3.0)
+		draw_string(_fett, Vector2(m.x - bk / 2.0, 65), kino, HORIZONTAL_ALIGNMENT_CENTER, bk, 30, HELL)
 		_marken(m)
 		return
-	_schreibe(Vector2(m.x, 46), stand, 34)
-	_schreibe(Vector2(m.x, 68), bis, 15, Color(HELL, 0.8))
-	_schreibe(Vector2(m.x, 90), uhr, 15, Color(HELL, 0.7))
+	_tafel_oben(m.x)
 	if bilder:
-		_schreibe(Vector2(size.x - 16, 26), bilder, 13, Color(HELL, 0.75), HORIZONTAL_ALIGNMENT_RIGHT)
+		_schreibe(Vector2(size.x - 16, 26), bilder, 16, Color(HELL, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
 
 	# Leben
-	var u := Vector2(34, size.y - 40)
+	var u := Vector2(28, size.y - 36)
 	var teil := clampf(spieler.leben / Werte.LEBEN, 0.0, 1.0)
 	var grenze := spieler.max_leben / Werte.LEBEN
-	draw_rect(Rect2(u - Vector2(2, 2), Vector2(224, 14)), DUNKEL)
-	draw_rect(Rect2(u, Vector2(220 * teil, 10)), HELL.lerp(ROT, clampf(1.4 - teil / grenze * 2.0, 0.0, 1.0)))
+	var knapp_l := clampf(1.4 - teil / grenze * 2.0, 0.0, 1.0)
+	var zahl := str(ceili(spieler.leben))
+	draw_rect(Rect2(u, Vector2(240, 10)), DUNKEL)
+	draw_rect(Rect2(u, Vector2(240 * teil, 10)), HELL.lerp(ROT, knapp_l))
 	if grenze < 1.0:  # verlorenes Maximum schraffiert
-		draw_rect(Rect2(u + Vector2(220 * grenze, 0), Vector2(220 * (1.0 - grenze), 10)), Color(ROT, 0.28))
-		for i in range(ceili(grenze * 27.5), 28):
-			var x := i * 8.0
-			draw_line(u + Vector2(x, 10), u + Vector2(minf(x + 6, 220), 0), Color(ROT, 0.8), 1.5)
-	_schreibe(u + Vector2(0, -12), "%d / %d" % [ceili(spieler.leben), int(spieler.max_leben)], 22, HELL, HORIZONTAL_ALIGNMENT_LEFT)
+		draw_rect(Rect2(u + Vector2(240 * grenze, 0), Vector2(240 * (1.0 - grenze), 10)), Stil.TIEF)
+		for i in range(ceili(grenze * 30.0), 30):
+			draw_line(u + Vector2(i * 8.0, 10), u + Vector2(i * 8.0 + 8.0, 0), Stil.WAND, 3.0)
+	_schreibe(u + Vector2(0, -10), zahl, 58, HELL.lerp(ROT, knapp_l), HORIZONTAL_ALIGNMENT_LEFT)
+	_schreibe(u + Vector2(_breit(zahl, 58) + 5.0, -10), "/ %d" % int(spieler.max_leben), 24, Color(HELL, 0.85), HORIZONTAL_ALIGNMENT_LEFT)
 	# Waffe
 	var w := spieler.waffe
-	var r := Vector2(size.x - 34, size.y - 30)
+	var r := Vector2(size.x - 28, size.y - 72)
 	var mun := "…" if spieler.laden > 0.0 else str(spieler.munition)
 	var knapp: bool = spieler.laden <= 0.0 and spieler.munition <= int(w["magazin"]) / 5
-	var zeile := "%s / %d" % [mun, w["magazin"]]
+	var rest := "/ %d" % w["magazin"]
 	if w["nahkampf"]:
-		zeile = "–"
-		knapp = false
+		mun = ""
+		rest = ""
 	elif int(w["vorrat"]) > 0:
-		zeile = "%s + %d" % [mun, spieler.vorrat]
-	_schreibe(r, zeile, 28, ROT if knapp else HELL, HORIZONTAL_ALIGNMENT_RIGHT)
-	_schreibe(r - Vector2(0, 34), w["name"], 18, Color(HELL, 0.85), HORIZONTAL_ALIGNMENT_RIGHT)
-	var x := size.x - 210.0
+		rest = "+ %d" % spieler.vorrat
+	_schreibe(r, rest, 24, Color(HELL, 0.85), HORIZONTAL_ALIGNMENT_RIGHT)
+	_schreibe(r - Vector2(_breit(rest, 24) + 5.0, 0), mun, 58, ROT if knapp else HELL, HORIZONTAL_ALIGNMENT_RIGHT)
+	_schreibe(r - Vector2(0, 52 if mun else 0), w["name"], 24, HELL, HORIZONTAL_ALIGNMENT_RIGHT)
+	var x := size.x - 28.0
 	if spieler.kann_haken() > 0:
 		var bereit := spieler.haken_t <= 0.0 and not (spieler.kann_haken() == 1 and spieler.haken_weg)
-		_zeichen(Vector2(x, size.y - 46), tasten["haken"], bereit, 0, spieler.haken_t / Werte.HAKEN_LADEN if spieler.kann_haken() == 2 else 0.0)
-		x -= 62.0
-	_zeichen(Vector2(x, size.y - 46), tasten["rauch"], spieler.rauch > 0, 3, 0.0)
-	x -= 62.0
+		x = _zeichen(x, tasten["haken"], bereit, 0, spieler.haken_t / Werte.HAKEN_LADEN if spieler.kann_haken() == 2 else 0.0)
+	x = _zeichen(x, tasten["rauch"], spieler.rauch > 0, 3, 0.0)
 	if w["nahkampf"]:
-		_zeichen(Vector2(x, size.y - 46), tasten["granate"], spieler.messer > 0, 1, 0.0)
+		_zeichen(x, tasten["granate"], spieler.messer > 0, 1, 0.0)
 	else:
-		_zeichen(Vector2(x, size.y - 46), tasten["granate"], spieler.granaten > 0, 2, 0.0)
+		_zeichen(x, tasten["granate"], spieler.granaten > 0, 2, 0.0)
 	if duell and duell.regeln.modus != Regeln.ARENA:
-		_stufen(Vector2(m.x - 78, 24), duell.spieler[spieler.nr], -1.0)
-		_stufen(Vector2(m.x + 78, 24), duell.spieler[1 - spieler.nr], 1.0)
+		_stufen(m.x, duell.spieler[spieler.nr], -1.0)
+		_stufen(m.x, duell.spieler[1 - spieler.nr], 1.0)
 	if duell:
 		var liegt := func(art: int) -> bool:
 			return duell.geschosse.any(func(g: Geschoss) -> bool: return g.nr == spieler.nr and g.art == art and g.steckt)
@@ -175,7 +170,7 @@ func _draw() -> void:
 			hinweis = "Messer aufheben"
 		elif spieler.lebt and int(w["vorrat"]) > 0 and spieler.vorrat == 0 and spieler.munition == 0 and spieler.laden <= 0.0 and liegt.call(Werte.BOLZEN):
 			hinweis = "Bolzen aufheben"
-		_schreibe(Vector2(m.x, size.y - 96), hinweis, 18, Color(HELL, 0.85))
+		_schreibe(Vector2(m.x, size.y - 96), hinweis, 24, HELL)
 
 	if ortung.is_finite() and spieler.lebt:  # Raute über dem georteten Gegner, auch durch Wände
 		var puls := 9.0 + 2.0 * sin(Time.get_ticks_msec() / 160.0)
@@ -203,21 +198,26 @@ func _draw() -> void:
 		draw_arc(m, 120.0, ri - 0.3, ri + 0.3, 16, Color(ROT, minf(1.0, p[1] * 1.6)), 7.0, true)
 	if _text_t > 0.0:
 		var a := minf(1.0, _text_t * 4.0)
-		_schreibe(m + Vector2(0, -118), _gross, 58, Color(HELL, a))
-		_schreibe(m + Vector2(0, -84), _klein, 20, Color(HELL, a * 0.9))
+		_schreibe(m + Vector2(0, -122), _gross, 84, Color(HELL, a))
+		_schreibe(m + Vector2(0, -86), _klein, 28, Color(HELL, a))
 
 
 ## Nur links über einem dunklen Verlauf, damit der Sieger frei steht
 func _ehre() -> void:
-	var b := size.x * 0.46
-	var d := Color(0.06, 0.04, 0.03, 0.78)
+	var b := size.x * 0.5
+	var d := Color(0.2, 0.055, 0.035, 0.85)
 	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(b, 0), Vector2(b, size.y), Vector2(0, size.y)]), PackedColorArray([d, Color(d, 0), Color(d, 0), d]))
 	var y := size.y * 0.42
-	_schreibe(Vector2(64, y), ehrung[0], 60, HELL, HORIZONTAL_ALIGNMENT_LEFT)
+	_schreibe(Vector2(76, y), ehrung[0], 96, HELL, HORIZONTAL_ALIGNMENT_LEFT)
+	y += 40.0
+	Stil.zweig(self, Vector2(236, y), -160.0, Stil.TON)
+	Stil.zweig(self, Vector2(236, y), 160.0, Stil.TON)
+	y += 14.0
 	for z: Array in ehrung[1]:
+		draw_rect(Rect2(76, y, 320, 1), Color(HELL, 0.4))
 		y += 36.0
-		_schreibe(Vector2(66, y), z[0], 19, Color(HELL, 0.75), HORIZONTAL_ALIGNMENT_LEFT)
-		_schreibe(Vector2(236, y), z[1], 19, HELL, HORIZONTAL_ALIGNMENT_LEFT)
+		_schreibe(Vector2(76, y - 9), z[0], 26, Color(HELL, 0.9), HORIZONTAL_ALIGNMENT_LEFT)
+		_schreibe(Vector2(396, y - 9), z[1], 26, HELL, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 ## Treffer- und Killmarke
@@ -238,42 +238,60 @@ func _marken(m: Vector2) -> void:
 		draw_arc(m, 44.0 + zeit * 40.0, 0, TAU, 48, Color(1, 1, 1, a * 0.4 * _kill), 2.0, true)
 
 
-## Drei Reihen mit je fünf Punkten: gefüllt = noch übrig. seite -1 = links vom Stand, 1 = rechts
-func _stufen(p: Vector2, s: Spieler, seite: float) -> void:
+func _breit(t: String, g: int) -> float:
+	return _fett.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, g).x
+
+
+## Stand: ich knochenweiß, der Gegner orange, dazwischen Uhr und Ziel
+func _tafel_oben(x: float) -> void:
+	for i in 2:
+		var f := Rect2(x - 92.0 + i * 130.0, 8, 54, 48)
+		draw_rect(f, Stil.GEGNER if i else HELL)
+		draw_string(_fett, Vector2(f.position.x, 47), str(punkte[i]), HORIZONTAL_ALIGNMENT_CENTER, 54, 43, Stil.TINTE)
+	draw_rect(Rect2(x - 38, 8, 76, 48), Color(Stil.TINTE, 0.82))
+	draw_string(_fett, Vector2(x - 38, 30), uhr, HORIZONTAL_ALIGNMENT_CENTER, 76, 21, HELL)
+	draw_string(_fett, Vector2(x - 38, 49), bis, HORIZONTAL_ALIGNMENT_CENTER, 76, 18, Color(HELL, 0.8))
+	if serie:
+		for i in serie.get_slice_count("\n"):  # schmal genug für die Lücke zwischen den Stufen
+			_schreibe(Vector2(x, 78 + i * 21), serie.get_slice("\n", i), 19, HELL)
+
+
+## Drei Reihen mit je fünf Steinen: gefüllt = noch übrig. seite -1 = links vom Stand, 1 = rechts
+func _stufen(mitte: float, s: Spieler, seite: float) -> void:
 	for r in 3:
-		var y := p.y + r * 19.0
-		var a := 0.95
+		var f := Rect2(mitte + 40.0 if seite > 0.0 else mitte - 164.0, 61 + r * 23.0, 124, 20)
+		draw_rect(f, DUNKEL)
+		draw_string(_fett, f.position + Vector2(6, 16), Werte.REIHEN[r], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, HELL)
+		var a := 1.0
 		if duell.phase == Duell.ENTHUELLT and duell.opfer == s.nr and duell.reihe == r:
-			a = 0.35 + 0.65 * absf(sin(Time.get_ticks_msec() / 90.0))
+			a = 0.3 + 0.7 * absf(sin(Time.get_ticks_msec() / 90.0))
 		for i in Werte.TIEFSTE:
-			var q := Vector2(p.x + seite * i * 13.0, y)
-			draw_circle(q, 5.2, DUNKEL)
-			if i < Werte.TIEFSTE - s.stufen[r]:
-				draw_circle(q, 3.8, Color(HELL, a))
-		_schreibe(Vector2(p.x + seite * 74.0, y + 5), Werte.REIHEN[r], 13, Color(HELL, 0.75), HORIZONTAL_ALIGNMENT_LEFT if seite > 0.0 else HORIZONTAL_ALIGNMENT_RIGHT)
+			var da := i < Werte.TIEFSTE - s.stufen[r]
+			draw_rect(Rect2(f.position + Vector2(50 + i * 14.0, 5), Vector2(10, 10)), Color(Stil.GEGNER if seite > 0.0 else HELL, a) if da else Color(1, 1, 1, 0.2))
 
 
-## Zeichen für Haken (0), Messer (1), Granate (2) oder Rauch (3) mit Taste, grau wenn verbraucht. rest: Abklingzeit von 1 bis 0
-func _zeichen(p: Vector2, taste: String, bereit: bool, was: int, rest: float) -> void:
-	var f := HELL if bereit else Color(HELL, 0.32)
-	draw_circle(p, 21.0, DUNKEL)
+## Zeichen für Haken (0), Messer (1), Granate (2) oder Rauch (3) mit Taste, blass wenn verbraucht. rest: Abklingzeit von 1 bis 0.
+## rechts = rechter Rand, zurück kommt der Rand für das nächste Zeichen.
+func _zeichen(rechts: float, taste: String, bereit: bool, was: int, rest: float) -> float:
+	var f := HELL if bereit else Color(HELL, 0.35)
+	var y := size.y - 28.0
+	_schreibe(Vector2(rechts, y), taste, 22, f, HORIZONTAL_ALIGNMENT_RIGHT)
+	var p := Vector2(rechts - _breit(taste, 22) - 32.0, y - 22.0)  # Ecke eines Feldes von 28 × 28
+	var formen: Array = [
+		[[4, 20, 14, 10], [14, 10, 15.5, 4.5], [14, 10, 19.5, 8.5], [11.5, 4.5, 15.5, 4.5], [19.5, 12.5, 19.5, 8.5], [7, 20, 4, 20, 4, 17]],
+		[[20, 3, 13, 6.5, 8, 13, 11, 16, 17, 11, 20, 3], [6.5, 14.5, 9.5, 17.5], [8.2, 16.3, 4, 21]],
+		[[4, 20, 12.5, 11.5], [10.5, 9.5, 15.5, 4.5, 19.5, 8.5, 14.5, 13.5, 10.5, 9.5], [13, 7, 17, 11]],
+		[[7, 18, 17, 18, 20, 16.6, 21, 14, 20, 11.4, 17.6, 10.1, 16, 6.8, 12.5, 5, 9, 6, 7, 8.6, 3.8, 10, 2.3, 13.3, 3.8, 16.8, 7, 18], [5, 21.5, 12, 21.5], [15, 21.5, 19, 21.5]]][was]
+	for breite: float in [5.0, 2.6]:
+		for zug: Array in formen:
+			var l := PackedVector2Array()
+			for i in range(0, zug.size(), 2):
+				l.append(p + Vector2(zug[i], zug[i + 1]) * 1.15)
+			draw_polyline(l, Color(Stil.TINTE, 0.35 * f.a) if breite > 3.0 else f, breite, true)
 	if rest > 0.0:
-		draw_arc(p, 19.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - clampf(rest, 0.0, 1.0)), 32, Color(HELL, 0.8), 3.0, true)
-	if was >= 2:
-		draw_line(p + Vector2(-9, 11), p + Vector2(1, 0), f, 3.5, true)
-		draw_line(p + Vector2(0, 1), p + Vector2(9, -9), f, 10.0, true)
-		if was == 3:  # Band und Schwaden
-			draw_line(p + Vector2(2, -7), p + Vector2(8, -1), DUNKEL, 2.5, true)
-			draw_arc(p + Vector2(-7, -8), 4.0, 0.4, 5.4, 12, f, 2.0, true)
-	elif was == 1:
-		draw_colored_polygon(PackedVector2Array([p + Vector2(12, -13), p + Vector2(1, 5), p + Vector2(-4, 1)]), f)
-		draw_line(p + Vector2(-7, -2), p + Vector2(4, 8), f, 3.0, true)
-		draw_line(p + Vector2(-2, 3), p + Vector2(-10, 12), f, 5.0, true)
-	else:
-		draw_line(p + Vector2(0, -13), p + Vector2(0, 10), f, 3.0, true)
-		draw_arc(p + Vector2(0, 2), 9.0, 0.1, PI - 0.1, 16, f, 3.0, true)
-		draw_circle(p + Vector2(0, -13), 3.0, f)
-	_schreibe(p + Vector2(19, 22), taste, 14, f)
+		draw_rect(Rect2(p.x, y + 7.0, rechts - p.x, 4), DUNKEL)
+		draw_rect(Rect2(p.x, y + 7.0, (rechts - p.x) * (1.0 - clampf(rest, 0.0, 1.0)), 4), HELL)
+	return p.x - 16.0
 
 
 ## Blick durch das Zielfernrohr: schwarz mit rundem Ausschnitt und Fadenkreuz

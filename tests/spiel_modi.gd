@@ -13,6 +13,7 @@ var _lang := 0
 
 
 func _ready() -> void:
+	get_window().unfocusable = true
 	var a := OS.get_cmdline_user_args()
 	ordner = a[0]
 	je = float(a[1]) if a.size() > 1 else je

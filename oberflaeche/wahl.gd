@@ -6,9 +6,11 @@ signal gewaehlt(reihe: int)
 
 const KARTE := Vector2(232, 300)
 const ABSTAND := 26.0
-const PAPIER := Color("f3e8d2")
-const TINTE := Color("33291f")
-const ROT := Color("c23a28")
+const PAPIER := Stil.KNOCHEN
+const TINTE := Stil.TINTE
+const ROT := Stil.WAND
+const GRUEN := Color("1f6a4b")  # im Reverse-Modus geht es aufwärts
+const HELL_AN := Color("ffb184")
 const VORLAUF := 0.9  # erst der Kill, dann die Karten
 const SPERRE := 0.35  # so lange zählen Klicks nicht, damit kein Schuss wählt
 
@@ -22,7 +24,7 @@ var bilder := {}
 var klein := false
 var _k := 0.0
 
-var _fett := Anzeige.schrift(0.7)
+var _fett := Stil.fett
 var _t := 0.0
 var _seit := 0.0
 
@@ -95,11 +97,11 @@ func _draw() -> void:
 	if duell == null or duell.opfer < 0 or _t < VORLAUF:
 		return
 	var auf := smoothstep(0.0, 0.25, _t - VORLAUF)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.05, 0.04, 0.42 * auf * (1.0 - _k)))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.05, 0.04, 0.5 * auf * (1.0 - _k)))
 	draw_set_transform_matrix(_lage())
 	var m := size / 2.0
 	var oben := _feld(0).position.y
-	_mitte(titel, m.x, oben - 34, 34, Color(Anzeige.HELL, auf))
+	_mitte(titel, m.x, oben - 26, 56, Color(Anzeige.HELL, auf))
 	var maus := _lage().affine_inverse() * get_local_mouse_position()
 	for r in 3:
 		var a := auf
@@ -109,13 +111,13 @@ func _draw() -> void:
 		f.position.y += (1.0 - auf) * 40.0
 		var drauf := offen() and duell.waehlbar(r) and f.has_point(maus)
 		if drauf or (ergebnis and r == duell.reihe):
-			f = f.grow(7.0)
+			f.position.y -= 9.0
 		_karte(r, f, a, drauf)
 	var unten := _feld(0).end.y + 42
 	if ergebnis:
-		_mitte(ergebnis, m.x, unten, 26, Color(Anzeige.HELL, smoothstep(0.0, 0.2, _seit)))
+		_mitte(ergebnis, m.x, unten + 4, 38, Color(Anzeige.HELL, smoothstep(0.0, 0.2, _seit)))
 	elif darf:
-		_mitte("%d" % ceili(duell.uhr), m.x, unten, 22, Color(Anzeige.HELL, 0.85 * auf))
+		_mitte("%d" % ceili(duell.uhr), m.x, unten + 4, 36, Color(Anzeige.HELL, 0.85 * auf))
 
 
 func _karte(r: int, f: Rect2, a: float, drauf: bool) -> void:
@@ -130,39 +132,46 @@ func _karte(r: int, f: Rect2, a: float, drauf: bool) -> void:
 		tief = true
 	if tief:
 		a *= 0.55
-	draw_rect(Rect2(f.position + Vector2(5, 7), f.size), Color(0, 0, 0, 0.35 * a))
-	draw_rect(f, Color(PAPIER, a))
-	draw_rect(f.grow(-7), Color(ROT if drauf else TINTE, a * (0.95 if drauf else 0.4)), false, 3.0 if drauf else 1.5)
+	var gewaehlt_ := ergebnis != "" and r == duell.reihe
+	var ton := GRUEN if ri < 0 else ROT
+	var grund := ton if gewaehlt_ else PAPIER
+	var tinte := PAPIER if gewaehlt_ else TINTE
+	var betont := PAPIER if gewaehlt_ else ton
+	draw_rect(Rect2(f.position + Vector2(0, 7), f.size).grow(5.0), Color(0, 0, 0, 0.22 * a))
+	draw_rect(f, Color(grund, a))
+	draw_rect(Rect2(f.position, Vector2(f.size.x, 26)), Color(TINTE, a))
+	Stil.maeander(self, Rect2(f.position + Vector2(6, 6), Vector2(f.size.x - 12, 14)), Color(HELL_AN if drauf else Stil.TON, a))
+	if drauf:
+		draw_rect(f.grow(3.0), PAPIER, false, 3.0)
 	var x := f.get_center().x
-	_mitte(Werte.REIHEN[r], x, f.position.y + 44, 26, Color(TINTE, a))
+	_mitte(Werte.REIHEN[r], x, f.position.y + 66, 42, Color(tinte, a))
 	if darf and not tief:
-		draw_circle(f.position + Vector2(24, 24), 12.0, Color(TINTE, a))
-		_mitte(str(r + 1), f.position.x + 24, f.position.y + 30, 15, Color(PAPIER, a))
+		_mitte(str(r + 1), f.end.x - 20, f.position.y + 52, 22, Color(tinte, a * 0.55))
 	var mitte := Vector2(x, f.position.y + 128)
 	match r:
-		Werte.TEMPO: _stiefel(mitte, a)
-		Werte.LEBENSPUNKTE: _herz(mitte, a)
+		Werte.TEMPO: _sandale(mitte, tinte, Stil.TIEF if gewaehlt_ else ton, a)
+		Werte.LEBENSPUNKTE: _amphore(mitte, 1.0 - float(stufe if tief else stufe + ri) / Werte.TIEFSTE, tinte, Stil.TIEF if gewaehlt_ else ton, a)
 		Werte.WAFFE: _waffe(mitte, f.size.x - 22, stufe if tief else stufe + ri, a)
-	var y := f.position.y + 228
+	var y := f.position.y + 224
 	if tief:
-		_mitte("Maximum" if ri < 0 else "Tiefpunkt", x, y, 24, Color(TINTE, a))
+		_mitte("Maximum" if ri < 0 else "Tiefpunkt", x, y, 32, Color(tinte, a))
 	else:
 		var neu := stufe + ri
 		match r:
 			Werte.TEMPO:
-				_mitte("%d → %d %%" % [roundi(Werte.TEMPO_STUFEN[stufe] * 100), roundi(Werte.TEMPO_STUFEN[neu] * 100)], x, y, 26, Color(ROT, a))
+				_mitte("%d → %d %%" % [roundi(Werte.TEMPO_STUFEN[stufe] * 100), roundi(Werte.TEMPO_STUFEN[neu] * 100)], x, y, 34, Color(betont, a))
 				if minf(stufe, neu) >= 2 or duell.regeln.haken:
-					_mitte(Werte.TEMPO_WEG[stufe] if ri > 0 else Werte.TEMPO_DAZU[neu], x, y + 26, 16, Color(TINTE, a))
+					_mitte(Werte.TEMPO_WEG[stufe] if ri > 0 else Werte.TEMPO_DAZU[neu], x, y + 25, 21, Color(tinte, a))
 			Werte.LEBENSPUNKTE:
-				_mitte("%d → %d" % [int(Werte.LEBEN_STUFEN[stufe]), int(Werte.LEBEN_STUFEN[neu])], x, y, 26, Color(ROT, a))
-				_mitte("Lebenspunkte", x, y + 26, 16, Color(TINTE, a))
+				_mitte("%d → %d" % [int(Werte.LEBEN_STUFEN[stufe]), int(Werte.LEBEN_STUFEN[neu])], x, y, 34, Color(betont, a))
+				_mitte("Lebenspunkte", x, y + 25, 21, Color(tinte, a))
 			Werte.WAFFE:
-				_mitte(Werte.waffe(duell.waffe_der_stufe(neu))["name"], x, y, 26, Color(ROT, a))
-				_mitte("statt " + str(Werte.waffe(duell.waffe_der_stufe(stufe))["name"]), x, y + 26, 16, Color(TINTE, a))
+				_mitte(Werte.waffe(duell.waffe_der_stufe(neu))["name"], x, y, 34, Color(betont, a))
+				_mitte("statt " + str(Werte.waffe(duell.waffe_der_stufe(stufe))["name"]), x, y + 25, 21, Color(tinte, a))
 	for i in Werte.TIEFSTE:
-		var p := Vector2(x + (i - 2) * 16.0, f.end.y - 22)
+		var p := Vector2(x + (i - 2) * 17.0, f.end.y - 24)
 		var rest := Werte.TIEFSTE - stufe
-		draw_circle(p, 5.0, Color(TINTE, a * (0.9 if i < rest else 0.18)))
+		draw_rect(Rect2(p - Vector2(6, 6), Vector2(12, 12)), Color(tinte, a * (0.95 if i < rest else 0.18)))
 
 
 static func _form(m: Vector2, punkte: Array, g: float) -> PackedVector2Array:
@@ -172,22 +181,57 @@ static func _form(m: Vector2, punkte: Array, g: float) -> PackedVector2Array:
 	return aus
 
 
-func _stiefel(m: Vector2, a: float) -> void:
-	draw_colored_polygon(_form(m, [[-14, -46], [22, -46], [22, 2], [34, 14], [54, 20], [60, 30], [60, 38], [-16, 38], [-16, 10]], 1.0), Color(TINTE, a))
-	draw_rect(Rect2(m + Vector2(-18, 40), Vector2(80, 8)), Color(TINTE, a))
-	draw_rect(Rect2(m + Vector2(-18, -52), Vector2(44, 10)), Color(TINTE, a))
+## Gefüllte Form mit glattem Rand
+func _flaeche(punkte: PackedVector2Array, farbe: Color) -> void:
+	draw_colored_polygon(punkte, farbe)
+	punkte.append(punkte[0])
+	draw_polyline(punkte, farbe, 1.2, true)
+
+
+## Geflügelte Sandale des Hermes
+func _sandale(m: Vector2, tinte: Color, rot: Color, a: float) -> void:
+	m += Vector2(6, 4)
+	_flaeche(_form(m, [[-40, 24], [-30, 17], [-6, 19], [24, 30], [58, 33], [64, 38], [60, 43], [-38, 43], [-42, 36]], 1.0), Color(tinte, a))  # Sohle
+	_flaeche(_form(m, [[-34, 18], [-36, -30], [-12, -30], [-8, 4], [10, 18], [34, 24], [44, 30], [22, 30], [-6, 20]], 1.0), Color(tinte, a))  # Schaft
 	for i in 3:
-		var y := -26.0 + i * 24.0
-		draw_line(m + Vector2(-70 + i * 8, y), m + Vector2(-30, y), Color(ROT, a), 6.0, true)
+		var y := -20.0 + i * 14.0
+		draw_line(m + Vector2(-35, y), m + Vector2(-11 + i * 3, y + 5), Color(rot, a), 4.0, true)
+	draw_line(m + Vector2(12, 32), m + Vector2(24, 21), Color(rot, a), 4.0, true)
+	for i in 4:  # Schwingen
+		var l := 62.0 - i * 11.0
+		var w := -2.55 - i * -0.2
+		var d := Vector2.from_angle(w)
+		var q := Vector2(-d.y, d.x) * 6.5
+		var s := m + Vector2(-30, -8 + i * 8.0)
+		_flaeche(PackedVector2Array([s - q * 0.6, s + d * l * 0.6 - q, s + d * l, s + d * l * 0.7 + q, s + q * 0.6]), Color(rot, a))
 
 
-func _herz(m: Vector2, a: float) -> void:
-	var p := PackedVector2Array()
-	for i in 48:
-		var w := TAU * i / 48.0
-		p.append(m + Vector2(16.0 * pow(sin(w), 3.0), -(13.0 * cos(w) - 5.0 * cos(2 * w) - 2.0 * cos(3 * w) - cos(4 * w))) * 3.2)
-	draw_colored_polygon(p, Color(TINTE, a))
-	draw_colored_polygon(_form(m, [[8, -34], [-16, 6], [-1, 6], [-10, 40], [18, -4], [3, -4], [16, -32]], 1.0), Color(ROT, a))
+## Amphore, gefüllt bis zur Lebensstufe nach der Wahl
+func _amphore(m: Vector2, voll: float, tinte: Color, rot: Color, a: float) -> void:
+	var halb := [[-52, 17], [-46, 17], [-42, 11], [-26, 11], [-16, 24], [-2, 33], [12, 31], [28, 20], [40, 9], [44, 9], [47, 17], [52, 17]]
+	var umriss := PackedVector2Array()
+	for p: Array in halb:
+		umriss.append(m + Vector2(p[1], p[0]))
+	for i in range(halb.size() - 1, -1, -1):
+		umriss.append(m + Vector2(-halb[i][1], halb[i][0]))
+	for s: float in [-1.0, 1.0]:  # Henkel
+		draw_polyline(PackedVector2Array([m + Vector2(s * 11, -37), m + Vector2(s * 27, -38), m + Vector2(s * 33, -28), m + Vector2(s * 25, -14)]), Color(tinte, a), 5.0, true)
+	_flaeche(umriss, Color(tinte, a))
+	var innen := PackedVector2Array()
+	var oben := lerpf(34.0, -19.0, clampf(voll, 0.0, 1.0))
+	var rand := func(y: float) -> float:
+		for i in range(3, halb.size() - 3):
+			if y <= halb[i + 1][0]:
+				return maxf(1.0, lerpf(halb[i][1], halb[i + 1][1], inverse_lerp(halb[i][0], halb[i + 1][0], y)) - 5.0)
+		return 4.0
+	if voll > 0.0:
+		for i in 13:
+			var y := lerpf(oben, 36.0, i / 12.0)
+			innen.append(m + Vector2(rand.call(y), y))
+		for i in range(12, -1, -1):
+			var y := lerpf(oben, 36.0, i / 12.0)
+			innen.append(m + Vector2(-rand.call(y), y))
+		_flaeche(innen, Color(rot, a))
 
 
 func _waffe(m: Vector2, breit: float, stufe: int, a: float) -> void:
