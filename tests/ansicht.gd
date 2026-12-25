@@ -10,12 +10,17 @@ func _init() -> void:
 func _los() -> void:
 	await process_frame
 	var ziel := OS.get_cmdline_user_args()[0]
-	root.size = Vector2i(1600, 900)
+	# eigenes Bild statt des Fensters: macOS zeichnet verdeckte Fenster nicht neu
+	var blick := SubViewport.new()
+	blick.size = Vector2i(1600, 900)
+	blick.msaa_3d = root.msaa_3d
+	blick.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(blick)
 	for id in OS.get_cmdline_user_args().slice(1):
 		var k := Karte.lade(id)
 		var t := Time.get_ticks_msec()
 		var bild := Kartenbild.fuer(k)
-		root.add_child(bild)
+		blick.add_child(bild)
 		var bau := Time.get_ticks_msec() - t
 		var f := Figur.new(Color("3f7fd0"))
 		bild.add_child(f)
@@ -40,7 +45,8 @@ func _los() -> void:
 			c.make_current()
 			for n in 10:
 				await process_frame
-			root.get_texture().get_image().save_jpg("%s/%s%d.jpg" % [ziel, id, i], 0.9)
+				RenderingServer.force_draw(false)
+			blick.get_texture().get_image().save_jpg("%s/%s%d.jpg" % [ziel, id, i], 0.9)
 			i += 1
 		print("%-10s Bau %d ms, Aufrufe %d, Dreiecke %d" % [id, bau, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 		bild.queue_free()
