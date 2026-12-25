@@ -48,7 +48,7 @@ Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen.
 
 ## Grafik einstellen
 
-Unter Einstellungen, Grafik (auch in der Pause) stehen zwei Looks zur Wahl: Gezeichnet (Tuschelinien, Schraffur, kräftige Farben) und Realistisch (Fotooberflächen, echte Himmel). Für beide gibt es vier Vorlagen: Sparsam, Mittel, Hoch und Ultra. Darunter lässt sich alles einzeln stellen: Auflösung, Bildrate, Schatten, Oberflächen, Kantenglättung, 3D-Schärfe, Eckenschatten, Spiegelungen, Lichtstrahlen, Streulicht und Leuchten. Im gezeichneten Look glättet zusätzlich FXAA die Linien, dafür rechnet 4× dort mit 2× und 8× mit 4×. Beim ersten Start schlägt das Spiel eine Vorlage passend zum Mac vor, danach ändert sich nichts von selbst.
+Unter Einstellungen, Grafik (auch in der Pause) stehen zwei Looks zur Wahl: Gezeichnet (Tuschelinien, Schraffur, kräftige Farben) und Realistisch (Fotooberflächen, echte Himmel). Für beide gibt es vier Vorlagen: Sparsam, Mittel, Hoch und Ultra. Darunter lässt sich alles einzeln stellen: Auflösung, Bildrate, Schatten, Oberflächen, Kantenglättung, 3D-Schärfe, Eckenschatten, Spiegelungen, Lichtstrahlen, Streulicht und Leuchten. Im gezeichneten Look glättet ein Filter zusätzlich die Linien, dafür ist die Kantenglättung dort eine Stufe niedriger (8× rechnet mit 4×, 4× mit 2×, 2× nur mit SMAA). Beim ersten Start schlägt das Spiel eine Vorlage passend zum Mac vor, danach ändert sich nichts von selbst.
 
 ## Online spielen
 
