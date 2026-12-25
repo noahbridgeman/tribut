@@ -20,6 +20,7 @@ const BRETT := Color("a8744a")
 const MEER := -1.3
 const FASSADEN := [Color("f3e3c0"), Color("8fc0c6"), Color("eeb08c"), Color("f6efe0"), Color("e9c877"), Color("a8c8d8")]
 
+var _innen: Array[AABB] = []
 
 func _stimmung() -> Dictionary:
 	return {"hoch": -44.0, "seite": 30.0, "sonne": "fff0cf", "kraft": 1.08, "schatten": "9db8f4", "umlicht": 0.56, "nebel": "b4dcea", "nebel_ab": 60.0, "nebel_bis": 300.0}
@@ -54,6 +55,7 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 						_block(Vector3(a.x + 0.02, y, a.z - 0.03), Vector3(b.x - 0.02, y + 0.16, b.z + 0.03), HOLZ.darkened(0.15), HOLZ, 0.015)
 		"controof":
 			_decke(a, b)
+			_dielen(Vector3(a.x + 0.02, 0, a.z + 0.02), Vector3(b.x - 0.02, 0, b.z - 0.02))
 			var tief := (i % 3) * 0.002
 			_bohlen(a - Vector3(0, 0, 0.0), b - Vector3(0, tief, 0), 2, 0.34, BRETT.lightened(0.1))
 			for k in 6:
@@ -133,7 +135,7 @@ func _frachtkasten(a: Vector3, b: Vector3, farbe: Color) -> void:
 				x1 = t
 			f.balken("matt", Vector3(x0, 0.3, -0.055), Vector3(x1, h - 0.28, -0.055), 0.16, 0.06, rahmen.lightened(0.06), Vector3.BACK, 0.015)
 		if felder == 3:
-			_anker(Vector3(0, h * 0.5, -0.035), 0.62, KREIDE)
+			_zeichen(Vector3(0, h * 0.5, -0.035), int(absf(a.x * 3.0 + a.y + a.z * 2.0)) + s / 2, KREIDE)
 		for x: float in [-1.0, 1.0]:  # Eckpfosten mit Eisen
 			_block(Vector3(minf(x * l, x * (l - 0.17)), 0.23, -0.17), Vector3(maxf(x * l, x * (l - 0.17)), h - 0.21, -0.004), rahmen, rahmen.lightened(0.15), 0.03)
 			for y: float in [0.0, h - 0.34]:
@@ -141,20 +143,43 @@ func _frachtkasten(a: Vector3, b: Vector3, farbe: Color) -> void:
 	f.lage = hin
 
 
-## Aufgemalter Anker
-func _anker(o: Vector3, g: float, c: Color) -> void:
-	f.balken("matt", o + Vector3(0, -0.8, 0) * g, o + Vector3(0, 0.75, 0) * g, 0.14 * g, 0.012, c, Vector3.BACK, 0.003)
-	f.balken("matt", o + Vector3(-0.42, 0.42, 0.003) * g, o + Vector3(0.42, 0.42, 0.003) * g, 0.13 * g, 0.012, c, Vector3.BACK, 0.003)
-	for i in 8:
-		var w0 := PI * (1.08 + 0.84 * i / 8.0)
-		var w1 := PI * (1.08 + 0.84 * (i + 1) / 8.0)
-		f.balken("matt", o + Vector3(cos(w0) * 0.72, sin(w0) * 0.72 - 0.08, 0.006) * g, o + Vector3(cos(w1) * 0.72, sin(w1) * 0.72 - 0.08, 0.006) * g, 0.15 * g, 0.012, c, Vector3.BACK, 0.003)
-		w0 = TAU * i / 8.0
-		w1 = TAU * (i + 1) / 8.0
-		f.balken("matt", o + Vector3(cos(w0) * 0.17, sin(w0) * 0.17 + 0.9, 0.004) * g, o + Vector3(cos(w1) * 0.17, sin(w1) * 0.17 + 0.9, 0.004) * g, 0.08 * g, 0.012, c, Vector3.BACK, 0.003)
-
-
-
+## Aufgemaltes Handelszeichen: Amphore, Dreizack oder römische Zahl
+func _zeichen(o: Vector3, nr: int, c: Color) -> void:
+	var strich := func(a: Vector2, b: Vector2, breit: float) -> void:
+		f.balken("matt", o + Vector3(a.x, a.y, 0), o + Vector3(b.x, b.y, 0), breit, 0.012, c, Vector3.BACK, 0.003)
+	match nr % 3:
+		0:  # Amphore
+			var profil := [[-0.62, 0.05], [-0.5, 0.09], [-0.2, 0.25], [0.05, 0.33], [0.2, 0.29], [0.32, 0.13], [0.4, 0.085], [0.56, 0.085], [0.6, 0.15], [0.67, 0.15]]
+			for k in profil.size() - 1:
+				if k == 3:  # ein Band bleibt frei
+					continue
+				var u: Array = profil[k]
+				var v: Array = profil[k + 1]
+				f.platt("matt", PackedVector3Array([o + Vector3(-u[1], u[0], 0.004), o + Vector3(u[1], u[0], 0.004), o + Vector3(v[1], v[0], 0.004), o + Vector3(-v[1], v[0], 0.004)]), Vector3.BACK, c)
+			for s: float in [-1.0, 1.0]:
+				strich.call(Vector2(s * 0.08, 0.53), Vector2(s * 0.3, 0.48), 0.05)
+				strich.call(Vector2(s * 0.29, 0.5), Vector2(s * 0.27, 0.24), 0.05)
+		1:  # Dreizack
+			strich.call(Vector2(0, -0.68), Vector2(0, 0.7), 0.08)
+			strich.call(Vector2(-0.31, 0.16), Vector2(0.31, 0.16), 0.08)
+			for x: float in [-0.29, 0.0, 0.29]:
+				if x != 0.0:
+					strich.call(Vector2(x, 0.14), Vector2(x, 0.55), 0.08)
+				var y := 0.68 if x == 0.0 else 0.52
+				f.platt("matt", PackedVector3Array([o + Vector3(x - 0.1, y, 0.008), o + Vector3(x + 0.1, y, 0.008), o + Vector3(x, y + 0.2, 0.008)]), Vector3.BACK, c)
+		2:  # römische Zahl
+			var x := -0.52
+			for z: String in ["XII", "VII", "XVI"][nr / 3 % 3]:
+				var b := 0.12 if z == "I" else 0.42
+				if z == "I":
+					strich.call(Vector2(x + 0.06, -0.4), Vector2(x + 0.06, 0.4), 0.09)
+				elif z == "X":
+					strich.call(Vector2(x, -0.4), Vector2(x + b, 0.4), 0.09)
+					strich.call(Vector2(x, 0.4), Vector2(x + b, -0.4), 0.06)
+				else:
+					strich.call(Vector2(x, 0.4), Vector2(x + b * 0.5, -0.4), 0.09)
+					strich.call(Vector2(x + b, 0.4), Vector2(x + b * 0.5, -0.4), 0.06)
+				x += b + 0.12
 
 
 ## Gemauertes Lager mit runden Toren und einer Deckplatte
@@ -339,6 +364,7 @@ func _turm(a: Vector3, b: Vector3) -> void:
 		for l_: Array in fe:
 			_dunkel(l_)
 			_fenster(l_, 0.2, BLAU, 0, false)
+			_blumenkasten(l_[0], l_[2] - 0.08, s)
 		f.lage = (q[0] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.1))
 		if s % 2 == 0:
 			_blindtor(-1.5, 1.5, 2.1, BLAU)
@@ -379,6 +405,7 @@ func _torhaus(a: Vector3, b: Vector3) -> void:
 		for l_: Array in fe:
 			_dunkel(l_)
 			_fenster(l_, 0.2, GRUEN_BRETT, 0, false)
+			_blumenkasten(l_[0], l_[2] - 0.08, s + 1)
 		f.lage = (q[0] as Transform3D)
 		_block(Vector3(-l - 0.03, 2.53, -0.2), Vector3(l + 0.03, 2.74, 0.04), HOLZ, HOLZ.lightened(0.15), 0.03)
 		var x := -l - 0.04
@@ -423,9 +450,7 @@ func _fassade(a: Vector3, b: Vector3, nr: int) -> void:
 			_dunkel(fe)
 			_fenster(fe, 0.2, laden, 0, (i + nr) % 3 == 0)
 			if i % 2 == nr % 2:  # Blumenkasten
-				_block(Vector3(x - 0.5, 3.2, 0.1), Vector3(x + 0.5, 3.38, 0.34), BRETT.darkened(0.2), BRETT, 0.02)
-				for k in 5:
-					f.krone("blatt", Vector3(x - 0.4 + k * 0.2, 3.44, 0.24), Vector3(0.15, 0.14, 0.13), 14, 0.16, EFEU[0] if k % 2 else ROT[0], EFEU[1] if k % 2 else ROT[1], 0.6, true)
+				_blumenkasten(x, 3.38, nr + i)
 		if h > 6.5:
 			_dunkel([x, 0.8, 5.35, 6.2])
 			_fenster([x, 0.8, 5.35, 6.2, 0.0, "blind"], 0.2, laden, 0, (i + nr) % 2 == 0)
@@ -440,9 +465,26 @@ func _fassade(a: Vector3, b: Vector3, nr: int) -> void:
 			f.lage = hin
 			f.quader("matt", Vector3(minf(x * l, x * (l - w)), y, -0.1), Vector3(maxf(x * l, x * (l - w)), minf(y + hoch, h - 0.05) - 0.01, 0.17), KALK[0].lerp(KALK[1], f.z(0.2, 0.8)), KALK[2], 0.01, 0.025)
 			y += hoch
+	f.lage = hin * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.17))  # Ranken zwischen den Toren
+	for i in range(1, n):
+		if (i + nr) % 2:
+			continue
+		var x := lerpf(-l, l, float(i) / n)
+		var oben := minf(h - 0.4, 5.0)
+		_ranke([Vector3(x, 0, 0), Vector3(x + 0.1, 1.5, 0), Vector3(x - 0.1, 3.0, 0), Vector3(x + 0.05, oben, 0)], 0.26, [ROT, EFEU, WEISS, FLIEDER, EFEU][(nr + i) % 5], 7.0)
 	f.lage = hin * Transform3D(Basis.IDENTITY, Vector3(0, 0, -2.9))
 	f.dach(l * 2.0 + 0.3, 6.5, h + 0.02, 1.7, DACH if nr % 3 else ZIEGEL.lerp(ROT_BRETT, 0.35), DACH_TIEF if nr % 3 else ZIEGEL_TIEF, HOLZ)
 	f.lage = Transform3D.IDENTITY
+
+
+## Blumenkasten unter einem Fenster. oben: Höhe der Oberkante
+func _blumenkasten(x: float, oben: float, nr: int) -> void:
+	_block(Vector3(x - 0.5, oben - 0.2, 0.1), Vector3(x + 0.5, oben, 0.33), BRETT.darkened(0.2), BRETT, 0.02)
+	var bunt: Array = [ROT, WEISS, FLIEDER][nr % 3]
+	for k in 5:
+		f.krone("blatt", Vector3(x - 0.4 + k * 0.2, oben + 0.05, 0.24), Vector3(0.16, 0.15, 0.13), 14, 0.17, EFEU[0] if k % 2 else bunt[0], EFEU[1] if k % 2 else bunt[1], 0.6, true)
+	for k in 3:  # hängt über den Rand
+		f.krone("blatt", Vector3(x - 0.3 + k * 0.3, oben - 0.14, 0.33), Vector3(0.13, 0.17, 0.05), 10, 0.15, EFEU[0], EFEU[1], 0.9, true)
 
 
 ## Segeltuch, das über eine Kante hängt. x an der Wand entlang, y = 0 ist die Oberkante
@@ -487,9 +529,28 @@ func _umgebung() -> void:
 	f.lage = Transform3D.IDENTITY
 	_pflaster()
 	_kaikante()
-	_saum(["bound", "cont", "crate", "cont_klein", "faesser", "muelle"], [Color("6f8a44"), Color("c4cc74"), Color("4f8f58")], ROT[1], 0.5)
+	_saum(["bound", "cont", "crate", "cont_klein", "faesser", "muelle"], [Color("6f8a44"), Color("c4cc74"), Color("4f8f58")], ROT[1], 0.85)
+	_schmuck()
 	_wasserseite()
 	_stadt()
+
+
+## Dielenboden, bündig mit dem Pflaster
+func _dielen(a: Vector3, b: Vector3) -> void:
+	_innen.append(AABB(a - Vector3.ONE * 0.1, b - a + Vector3.ONE * 0.2) if f.lage == Transform3D.IDENTITY else f.lage * AABB(a - Vector3.ONE * 0.1, b - a + Vector3.ONE * 0.2))
+	_glatt("matt", Vector3(a.x + 0.01, -0.06, a.z + 0.01), Vector3(b.x - 0.01, 0.022, b.z - 0.01), HOLZ.darkened(0.55), HOLZ.darkened(0.55))
+	var n := roundi((b.z - a.z) / 0.3)
+	for i in n:
+		var z0 := lerpf(a.z, b.z, float(i) / n) + 0.005
+		var z1 := lerpf(a.z, b.z, float(i + 1) / n) - 0.005
+		var x := a.x
+		while x < b.x - 0.05:
+			var x1 := x + f.z(1.4, 2.8)
+			if b.x - x1 < 0.8:
+				x1 = b.x
+			var ton := Color("b98452").darkened(f.z(0, 0.2))
+			_block(Vector3(x + 0.004, -0.02, z0), Vector3(x1 - 0.004, f.z(0.034, 0.04), z1), ton, ton.lightened(0.1), 0.008)
+			x = x1
 
 
 ## Große Kaiplatten in Reihen, nur wenig uneben, mit schmalen Fugen
@@ -542,6 +603,9 @@ func _frei(o: Vector3, r: float) -> bool:
 
 
 func _waechst(o: Vector3) -> bool:
+	for k: AABB in _innen:  # auf Dielen wächst nichts
+		if k.has_point(Vector3(o.x, 0, o.z)):
+			return false
 	return absf(o.x) < 16.5 and absf(o.z) < 15.5 and _frei(o, 0.0)
 
 
@@ -569,6 +633,145 @@ func _wasserseite() -> void:
 		fern.stein("matt", Vector3(-q[2], 0, -q[2] * 0.6), Vector3(q[2], q[3], q[2] * 0.6), Color("b7a08c"), Color("9fb466"), 0.42, 20, 0.4)
 		fern.stein("matt", Vector3(-q[2] * 0.6, 0, -q[2] * 0.5), Vector3(q[2] * 0.3, q[3] * 1.6, q[2] * 0.5), Color("b7a08c"), Color("9fb466"), 0.5, 20, 0.4)
 	fern.lage = Transform3D.IDENTITY
+
+
+## Alles Weitere hängt an Wänden, über den Köpfen oder steht hinter der Kaimauer. Nichts davon ist im Weg.
+func _schmuck() -> void:
+	# Ranken an Lagern und Schuppen: [Kasten, Seite, x, Farben]
+	for q: Array in [[Vector3(-16.48, 0, -3.629), Vector3(-14.04, 2.58, 2.471), 2, 0.0, EFEU], [Vector3(-3.071, 0, 9.58), Vector3(3.029, 2.58, 12.02), 2, 0.0, ROT],
+			[Vector3(-3.071, 0, 9.58), Vector3(3.029, 2.58, 12.02), 3, 1.0, EFEU]]:
+		f.lage = _seite(q[0], q[1], q[2])[0]
+		var x: float = q[3]
+		_ranke([Vector3(x, 0, 0), Vector3(x + 0.05, 1.2, 0), Vector3(x - 0.1, 2.3, 0), Vector3(x + 0.7, 2.45, 0)], 0.2, q[4], 9.0)
+	for q: Array in [[Vector3(-14.04, 0, -3.58), Vector3(-11.6, 2.6, 2.52), 1, -2.6, 2.6, ROT], [Vector3(11.6, 0, -3.629), Vector3(16.48, 2.6, 2.471), 0, -2.2, -0.2, EFEU], [Vector3(-3.071, 0, 12.02), Vector3(3.029, 2.6, 14.46), 0, -2.7, 2.6, FLIEDER], [Vector3(-3.071, 0, -15.5), Vector3(3.029, 2.6, -13.06), 3, -1.1, 0.0, EFEU]]:
+		f.lage = _seite(q[0], q[1], q[2])[0]  # hängt von der Dachkante, die Tore bleiben frei
+		_ranke([Vector3(q[3], 2.5, 0), Vector3(lerpf(q[3], q[4], 0.5), 2.44, 0), Vector3(q[4], 2.5, 0)], 0.15, q[5], 6.0, false)
+	f.lage = Transform3D.IDENTITY
+	# Leinen mit Wimpeln über den Gassen
+	for q: Array in [[Vector3(-7.5, 5.6, -4.6), Vector3(-16.4, 4.95, -3.0)], [Vector3(-7.77, 4.8, 4.2), Vector3(-16.4, 4.95, 6.2)], [Vector3(-1.4, 5.9, -2.4), Vector3(1.35, 5.12, 1.4)],
+			[Vector3(-1.67, 4.8, 4.9), Vector3(1.35, 5.1, 5.2)], [Vector3(4.0, 5.1, 5.91), Vector3(5.2, 5.0, 15.4)], [Vector3(-4.6, 4.8, 5.66), Vector3(-5.6, 5.4, 15.4)]]:
+		_wimpel(q[0], q[1])
+	# Netze und Tauwerk an der Kaimauer und an Schuppenwänden
+	for q: Array in [[Vector3(-11.8, 1.1, -15.5), 0.0, 2.6, 0.95], [Vector3(6.4, 1.1, -15.5), 0.0, 2.8, 0.95], [Vector3(16.5, 1.1, 5.2), -PI * 0.5, 2.6, 0.95], [Vector3(16.5, 1.1, -8.5), -PI * 0.5, 2.8, 0.95], [Vector3(-11.52, 2.3, -0.5), PI * 0.5, 2.6, 1.5]]:
+		f.lage = Transform3D(Basis(Vector3.UP, q[1]), q[0])
+		_netz(q[2], q[3])
+	for q: Array in [[-8.6, -15.42, 0.0], [10.6, -15.42, 0.0], [16.42, -5.6, -PI * 0.5], [16.42, 8.4, -PI * 0.5]]:
+		f.lage = Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], 0.72, q[1]))
+		_tauring(0.3)
+	f.lage = Transform3D.IDENTITY
+	# Palmen und Blumenkübel hinter der Kaimauer
+	for q: Array in [[-15.2, -17.3, 6.4], [3.9, -17.2, 7.2], [15.6, -17.0, 6.0], [17.6, 5.0, 6.8], [17.7, 11.4, 5.8]]:
+		_palme(f, Vector3(q[0], 0, q[1]), q[2])
+	var nr := 0
+	for q: Array in [[-9.6, -16.9], [-4.6, -16.9], [8.6, -16.9], [11.0, -16.9], [17.4, -6.0], [17.4, 0.6], [17.4, 8.6], [17.4, 13.8]]:
+		f.lage = Transform3D(Basis.IDENTITY, Vector3(q[0], 0, q[1]))
+		f.dreh("matt", [Vector2(0.3, 0), Vector2(0.4, 0.5), Vector2(0.5, 0.85), Vector2(0.54, 0.95), Vector2(0.44, 0.95), Vector2(0, 0.88)], 12, [Color("c8673a"), Color("b9552f"), Color("d98a4e"), Color("e0a068"), HOLZ.darkened(0.5)])
+		_busch(Vector3(0, 0.95, 0), 0.62, [ROT[1], WEISS[1], FLIEDER[1]][nr % 3])
+		nr += 1
+	f.lage = Transform3D.IDENTITY
+	# Möwen auf Pollern, Turm und Kran
+	for q: Array in [[-6.5, 0.88, -18.0, 0.6], [6.0, 0.88, -18.0, 2.4], [18.0, 0.88, 6.5, 3.6], [18.0, 0.88, -2.0, 1.2], [-4.9, 8.1, -4.02, 0.9], [-3.8, 8.1, -4.02, 2.7]]:
+		_moewe(Vector3(q[0], q[1], q[2]), q[3])
+	# Blütenblätter am Boden, flach wie Papier
+	for q: Array in [[-7.3, -1.0], [-1.0, 3.4], [-0.6, 9.0], [-11.0, 0.0]]:
+		for k in 26:
+			var o := Vector3(q[0] + f.z(-0.9, 0.9) * f.z(0.3, 1.0), 0.045, q[1] + f.z(-0.9, 0.9) * f.z(0.3, 1.0))
+			if _frei(o, 0.05):
+				var w := f.z(0, TAU)
+				f.blatt_klein("blatt", o, Vector3(cos(w), 0.06, sin(w)).normalized(), Vector3.UP, 0.08, 0.07, ROT[0], ROT[1])
+
+
+## Durchhängende Leine mit bunten Wimpeln
+func _wimpel(a: Vector3, b: Vector3) -> void:
+	var l := a.distance_to(b)
+	var n := maxi(3, roundi(l / 0.6))
+	var tief := l * 0.045
+	var p := func(u: float) -> Vector3: return a.lerp(b, u) - Vector3(0, 4.0 * tief * u * (1.0 - u), 0)
+	var quer := Vector3.UP.cross(b - a).normalized()
+	for i in n:
+		var u: Vector3 = p.call(float(i) / n)
+		var v: Vector3 = p.call(float(i + 1) / n)
+		f.rohr("matt", [u, v], [0.014, 0.014], 3, SEIL, SEIL)
+		var c: Color = [ROT_BRETT, KREIDE, BLAU, OCKER][i % 4]
+		for s: float in [-1.0, 1.0]:
+			f.platt("matt", PackedVector3Array([u.lerp(v, 0.15) + quer * s * 0.003, u.lerp(v, 0.85) + quer * s * 0.003, u.lerp(v, 0.5) + Vector3(0, -0.42, 0) + quer * s * 0.003]), quer * s, c)
+
+
+## Fischernetz, das von y = 0 an einer Wand herunterhängt
+func _netz(breit: float, hoch: float) -> void:
+	var nx := roundi(breit / 0.2)
+	var ny := roundi(hoch / 0.2)
+	var p := func(i: int, k: int) -> Vector3:
+		var u := float(i) / nx
+		var v := float(k) / ny
+		return Vector3((u - 0.5) * breit * (1.0 - 0.12 * v), -hoch * v * (0.72 + 0.28 * sin(u * PI)) - 0.09 * sin(u * PI * 3.0) * sin(u * PI * 3.0) * (1.0 - v), 0.05 + 0.02 * sin(i * 1.3 + k))
+	for i in nx + 1:
+		for k in ny + 1:
+			if i < nx and k < ny:  # Rauten
+				f.rohr("matt", [p.call(i, k), p.call(i + 1, k + 1)], [0.011, 0.011], 3, SEIL, SEIL)
+				f.rohr("matt", [p.call(i + 1, k), p.call(i, k + 1)], [0.011, 0.011], 3, SEIL, SEIL)
+			if i < nx and k == 0:
+				f.rohr("matt", [p.call(i, 0), p.call(i + 1, 0)], [0.025, 0.025], 4, SEIL, SEIL)
+				if i % 2:
+					_block(p.call(i, 0) - Vector3(0.06, 0.045, 0.045), p.call(i, 0) + Vector3(0.06, 0.045, 0.045), Color("d9683c"), Color("f08a52"), 0.02)
+
+
+## Aufgerolltes Tau an einem Haken
+func _tauring(r: float) -> void:
+	for k in 3:
+		var pkt := []
+		var rad := []
+		for i in 15:
+			var w := TAU * i / 14.0
+			pkt.append(Vector3(cos(w) * (r - k * 0.035), sin(w) * (r - k * 0.035) * 1.12 - k * 0.02, 0.035 + k * 0.022))
+			rad.append(0.026)
+		f.rohr("matt", pkt, rad, 5, SEIL.darkened(0.05 * k), SEIL)
+	_block(Vector3(-0.035, r - 0.05, 0), Vector3(0.035, r + 0.12, 0.12), EISEN, EISEN.lightened(0.25), 0.012)
+
+
+## Palme mit gefiederten Wedeln
+func _palme(w: Form, o: Vector3, h: float) -> void:
+	var neig := Vector3(f.z(-0.5, 0.5), 0, f.z(-0.5, 0.5))
+	var pkt := []
+	var rad := []
+	for i in 9:
+		var t := i / 8.0
+		pkt.append(o + neig * t * t + Vector3(0, h * t, 0))
+		rad.append(lerpf(0.26, 0.14, t) * (1.12 if i % 2 else 0.95))
+	w.rohr("matt", pkt, rad, 8, Color("8a6446"), Color("b48a5c"))
+	var kopf: Vector3 = pkt[-1]
+	for k in 13:
+		var a := k * 2.39996
+		var steil := 0.75 - 0.085 * k
+		var r := Vector3(cos(a), 0, sin(a))
+		var quer := Vector3(-r.z, 0, r.x)
+		var alt := kopf
+		for i in 9:
+			var t := (i + 1) / 9.0
+			var p := kopf + r * 2.5 * t * (1.0 - 0.12 * t) + Vector3(0, steil * 1.9 * t - 2.1 * t * t, 0)
+			var d := (p - alt).normalized()
+			var ton := BLATT_T.lerp(BLATT_H, clampf(0.25 + steil * 0.5 + f.z(-0.1, 0.15), 0.0, 1.0))
+			for s: float in [-1.0, 1.0]:
+				var v := (quer * s * 0.9 + d * 0.65 + Vector3(0, -0.32, 0)).normalized()
+				w.blatt_klein("blatt", p, v, (Vector3.UP + quer * s * 0.3).normalized(), 0.75 * (1.0 - 0.45 * absf(t - 0.4)), 0.2, ton.darkened(0.15), ton)
+			w.rohr("matt", [alt, p], [0.03, 0.02], 3, Color("7f9238"), Color("a9b84a"))
+			alt = p
+	for k in 4:  # Datteln
+		var a := k * 1.6
+		w.krone("blatt", kopf + Vector3(cos(a) * 0.22, -0.25, sin(a) * 0.22), Vector3(0.12, 0.2, 0.12), 10, 0.12, Color("b06a24"), Color("e0a040"), 0.8, true)
+
+
+func _moewe(o: Vector3, dreh: float) -> void:
+	var alt := f.lage
+	f.lage = Transform3D(Basis(Vector3.UP, dreh), o)
+	var weiss := Color("f7f3ea")
+	var grau := Color("8f9bb0")
+	f.rohr("matt", [Vector3(-0.2, 0.2, 0), Vector3(-0.1, 0.2, 0), Vector3(0.05, 0.22, 0), Vector3(0.14, 0.28, 0), Vector3(0.17, 0.36, 0), Vector3(0.22, 0.38, 0), Vector3(0.26, 0.37, 0)], [0.015, 0.07, 0.09, 0.06, 0.05, 0.045, 0.0], 7, weiss, weiss)
+	f.rohr("matt", [Vector3(0.25, 0.375, 0), Vector3(0.34, 0.355, 0)], [0.018, 0.0], 5, Color("f0a030"), Color("f0a030"))
+	for s: float in [-1.0, 1.0]:
+		f.stein("matt", Vector3(-0.28, 0.17, minf(s * 0.05, s * 0.095)), Vector3(0.08, 0.27, maxf(s * 0.05, s * 0.095)), grau, grau.lightened(0.15), 0.12, 2, 0.01)
+		f.rohr("matt", [Vector3(0.02, 0, s * 0.03), Vector3(0.0, 0.16, s * 0.03)], [0.009, 0.009], 3, Color("f0a030"), Color("f0a030"))
+	f.lage = alt
 
 
 ## Handelsschiff. x zeigt zum Bug, y = 0 ist die Wasserlinie. offen: 1 = Segel gesetzt, 0 = gerefft
@@ -651,18 +854,24 @@ func _leuchtturm(o: Vector3) -> void:
 		fern.lage = Transform3D(Basis(Vector3.UP, q[0] + 0.4), o + Vector3(q[0], -1.5, q[1]))
 		fern.stein("matt", Vector3(-q[2], 0, -q[4]), Vector3(q[2], q[3] + 1.5, q[4]), Color("a8968a"), Color("c9b48c"), 0.2, 9, 0.2)
 	fern.lage = Transform3D(Basis(Vector3.UP, 0.5), o + Vector3(0, 4.0, 0))
-	fern.dreh("matt", [Vector2(5.4, -0.5), Vector2(5.4, 1.0), Vector2(4.6, 1.0), Vector2(3.9, 12.0), Vector2(4.5, 12.1), Vector2(4.5, 13.0), Vector2(0, 13.0)], 4, [KALK[0], KALK[1], KREIDE, KALK[1], KALK[2], KALK[1]])
-	fern.dreh("matt", [Vector2(2.7, 13.0), Vector2(2.35, 19.5), Vector2(2.9, 19.6), Vector2(2.9, 20.2), Vector2(0, 20.2)], 8, [ROT_BRETT, KALK[1], KALK[2], KALK[1]])
-	fern.dreh("matt", [Vector2(1.5, 20.2), Vector2(1.4, 21.4), Vector2(0.0, 21.4)], 10, [KREIDE, KALK[1]])
+	fern.dreh("matt", [Vector2(5.4, -0.5), Vector2(5.4, 1.0), Vector2(4.6, 1.0), Vector2(3.9, 12.0), Vector2(4.5, 12.1), Vector2(4.5, 13.0), Vector2(0, 13.0)], 4, [KALK[0], KALK[1], KALK[2].lerp(KREIDE, 0.35), KALK[1], KALK[2], KALK[1]])
+	fern.dreh("matt", [Vector2(2.7, 13.0), Vector2(2.35, 19.5), Vector2(2.9, 19.6), Vector2(2.9, 20.2), Vector2(0, 20.2)], 8, [KALK[1].lerp(KALK[2], 0.6), KALK[1], KALK[2], KALK[1]])
+	fern.dreh("matt", [Vector2(1.5, 20.2), Vector2(1.4, 21.4), Vector2(0.0, 21.4)], 10, [KALK[2], KALK[1]])
 	for k in 6:
 		var v := Vector3(cos(TAU * k / 6.0), 0, sin(TAU * k / 6.0)) * 1.35
 		fern.rohr("matt", [v + Vector3(0, 21.3, 0), v + Vector3(0, 23.6, 0)], [0.16, 0.14], 6, KREIDE, KREIDE)
-	fern.dreh("matt", [Vector2(1.9, 23.5), Vector2(1.9, 23.8), Vector2(0.0, 25.6)], 10, [KALK[2], DACH])
+	fern.dreh("matt", [Vector2(1.9, 23.5), Vector2(1.9, 23.8), Vector2(0.55, 24.3), Vector2(0.5, 25.0), Vector2(0.0, 25.0)], 10, [KALK[2], KALK[1], KALK[2]])
 	fern.dreh("glut", [Vector2(0.3, 21.4), Vector2(0.7, 22.0), Vector2(0.0, 23.4)], 7, [Color("ffcf52", 0.0), Color("ff8a1e", 0.0)])
+	fern.rohr("matt", [Vector3(0, 25.0, 0), Vector3(0, 26.2, 0), Vector3(0, 27.0, 0), Vector3(0, 27.5, 0)], [0.42, 0.34, 0.4, 0.05], 7, Color("b98a3c"), Color("d9ae5a"))  # Poseidon mit Dreizack
+	fern.rohr("matt", [Vector3(0.65, 25.0, 0), Vector3(0.65, 28.6, 0)], [0.07, 0.07], 4, Color("b98a3c"), Color("d9ae5a"))
+	for k in 14:  # Steinlagen
+		var y := 1.0 + k * 0.79
+		var r := lerpf(4.6, 3.9, (y - 1.0) / 11.0) + 0.05
+		fern.dreh("matt", [Vector2(r - 0.05, y), Vector2(r, y + 0.03), Vector2(r, y + 0.1), Vector2(r - 0.06, y + 0.13)], 4, [KALK[0].lerp(KALK[1], 0.7)])
 	for s in 4:  # dunkle Fenster
 		fern.lage = Transform3D(Basis(Vector3.UP, 0.5 + PI * 0.25 + PI * 0.5 * s), o + Vector3(0, 4, 0))
 		for y: float in [3.0, 7.0]:
-			var z := lerpf(4.6, 3.9, (y - 1.0) / 11.0) * 0.7071 + 0.03
+			var z := lerpf(4.6, 3.9, (y - 1.0) / 11.0) * 0.7071 + 0.07
 			fern.platt("matt", PackedVector3Array([Vector3(-0.45, y, z), Vector3(0.45, y, z), Vector3(0.45, y + 1.6, z - 0.06), Vector3(-0.45, y + 1.6, z - 0.06)]), Vector3.BACK, Color("2c3658"))
 	fern.lage = Transform3D.IDENTITY
 
@@ -697,6 +906,18 @@ func _stadt() -> void:
 	var o := Vector3(-98, hoehe(-98, 2) - 0.8, 2)
 	fern.lage = Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.2).scaled(Vector3.ONE * 0.8), o)
 	fern.koerper("matt", Form._quader(Vector3(-9, 0, -13), Vector3(9, 1.6, 13)), 0.1, KALK[1], KALK[2])
+	# Terrasse aus großen Steinen, die bis in den Hang reicht, davor die Freitreppe
+	fern.koerper("matt", Form._quader(Vector3(-12, -15, -16), Vector3(12, 0.05, 17)), 0.15, KALK[0], KALK[2])
+	for r in 5:
+		for k in 8:
+			var x0 := -12.0 + k * 3.0 + (1.0 if r % 2 else 0.0)
+			fern.koerper("matt", Form._quader(Vector3(x0 + 0.06, -1.6 - r * 1.5, 16.8), Vector3(minf(x0 + 2.94, 12.0), -0.2 - r * 1.5, 17.2)), 0.08, KALK[0].lerp(KALK[1], fern.z(0.2, 0.9)), KALK[2])
+	for k in 5:
+		fern.koerper("matt", Form._quader(Vector3(-4, 0, 13.0 - 0.1), Vector3(4, 1.6 - k * 0.32, 13.6 + k * 0.6)), 0.04, KALK[1], KALK[2])
+	for k in 22:
+		fern.koerper("matt", Form._quader(Vector3(-4.5, -17, 16.9), Vector3(4.5, -0.02 - k * 0.45, 17.7 + k * 0.7)), 0.04, KALK[1], KALK[2])
+	for s: float in [-1.0, 1.0]:
+		fern.koerper("matt", Form._quader(Vector3(s * 5.2 - 0.7, -17, 16.9), Vector3(s * 5.2 + 0.7, 0.9, 19.5)), 0.1, KALK[1], KALK[2])
 	for k in 6:
 		for s: float in [-1.0, 1.0]:
 			fern.rohr("matt", [Vector3(-7.5 + k * 3.0, 1.6, s * 11.5), Vector3(-7.5 + k * 3.0, 9.0, s * 11.5)], [0.75, 0.62], 8, KREIDE, KREIDE)
