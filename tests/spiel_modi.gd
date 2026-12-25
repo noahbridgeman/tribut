@@ -75,6 +75,9 @@ func _ready() -> void:
 				if dt > 16.7:
 					_lang += 1
 					print("   %.0f ms bei %.2f s, Phase %d, neu übersetzte Zeichenprogramme: %d" % [dt, _t, main.duell.phase, _programme() - programme])
+					var bild_rid := get_viewport().get_viewport_rid()
+					print("      %s.%03d Uhr, Skripte %.1f ms, Physik %.1f ms, Zeichnen vorbereiten %.1f + %.1f ms, Grafik %.1f ms, Effekte seit %s ms" % [Time.get_time_string_from_system(), int(fmod(Time.get_unix_time_from_system(), 1.0) * 1000.0), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+						RenderingServer.viewport_get_measured_render_time_cpu(bild_rid), RenderingServer.get_frame_setup_time_cpu(), RenderingServer.viewport_get_measured_render_time_gpu(bild_rid), main.effekte._zeichen_t.filter(func(z: Vector2) -> bool: return z.x < z.y).map(func(z: Vector2) -> int: return int(z.x * 1000))])
 				programme = _programme()
 			_letzte = jetzt
 			if not OS.has_environment("KURZ") and _t > (bild + 0.6) * je / 2.0:
