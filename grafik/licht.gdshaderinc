@@ -19,7 +19,7 @@ vec4 raumlicht(vec3 ort, vec3 flaeche, vec3 n) {
 	vec3 c = vec3(dot(textureLod(lr_r, q, 0.0), s), dot(textureLod(lr_g, q, 0.0), s), dot(textureLod(lr_b, q, 0.0), s));
 	// Augen gewöhnen sich an Farbe und Dunkel: Innenräume bleiben warm, aber nicht orange, und Ecken bleiben lesbar
 	float h = max(dot(c, vec3(0.3, 0.5, 0.2)), 0.02);
-	c = mix(c, vec3(h), 0.5) * min(pow(h, -0.22), 1.9);
+	c = mix(c, vec3(h), 0.5) * min(pow(h, -0.12), 1.5);
 	return vec4(max(c, vec3(0.02)), w);
 }
 

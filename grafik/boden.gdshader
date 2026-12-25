@@ -48,17 +48,16 @@ void fragment() {
 		vec2 z = vec2(0.0);
 		float fuge = 0.0;
 		vec2 kante = vec2(0.0);
-		if (art == 4 || art == 5) { // verlegte Steine: jeder zeigt eine andere Stelle des Bildes
-			vec2 g = art == 4 ? vec2(0.6) : vec2(0.92, 0.58);
+		if (art == 4) { // verlegte Steine: jeder zeigt eine andere Stelle des Bildes
+			vec2 g = vec2(0.6);
 			vec2 p = q;
-			if (art == 5) p.x += zufall(vec2(floor(q.y / g.y), 4.0)) * g.x;
 			z = floor(p / g);
 			vec2 f = fract(p / g) * g;
 			vec2 r = min(f, g - f);
-			float halb = art == 4 ? 0.0035 : 0.017;
-			float d = min(r.x, r.y) + (art == 5 ? (rauschen(q * 9.0) - 0.5) * 0.02 : 0.0);
+			float halb = 0.0035;
+			float d = min(r.x, r.y);
 			fuge = (1.0 - smoothstep(halb, halb * 1.7 + w0, d)) * clamp(halb * 5.0 / max(w0, 1e-5), 0.0, 1.0);
-			float rund = (1.0 - smoothstep(halb, halb + (art == 4 ? 0.006 : 0.05), d)) * nahe;
+			float rund = (1.0 - smoothstep(halb, halb + 0.006, d)) * nahe;
 			kante = (r.x < r.y ? vec2(sign(f.x - g.x * 0.5), 0.0) : vec2(0.0, sign(f.y - g.y * 0.5))) * rund;
 			uv += zufall2(z + 5.0);
 		}
@@ -90,15 +89,12 @@ void fragment() {
 			SPECULAR = 0.5;
 			mulde = 1.0 - 0.5 * fuge;
 		} else if (art == 5) {
-			c = platte * (1.0 + (zufall(z + 5.0) - 0.5) * 0.3 + (gross - 0.5) * 0.16) * rel;
+			c = platte * 0.78 * (1.0 + (gross - 0.5) * 0.3) * rel;
 			float spur = smoothstep(0.17, 0.03, abs(abs(welt.z) - 0.75)); // Karrenspuren
 			c *= 1.0 - 0.22 * spur;
-			c = mix(c, ritze * (0.5 + 0.6 * bf.a), fuge * 0.75);
-			grad -= kante * 0.9;
 			ROUGHNESS = mix(ROUGHNESS, 0.55, spur * 0.6);
-			mulde *= 1.0 - 0.5 * fuge;
 		} else {
-			c = platte * rel * (1.0 + (gross - 0.5) * 0.2);
+			c = platte * 0.72 * rel * (1.0 + (gross - 0.5) * 0.3);
 			c = mix(c, ritze * (0.45 + 0.9 * gross), smoothstep(0.42, 0.2, bf.a) * 0.55); // Gras und Erde in den Ritzen
 		}
 #if STUFE > 0

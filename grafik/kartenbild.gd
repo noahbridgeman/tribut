@@ -19,6 +19,11 @@ var _lichtwerte := {}
 
 
 ## Das passende Bild zur Karte
+## Draußen: harte Sonne gegen wenig Himmelslicht, die Blende gleicht die Helligkeit aus
+const SONNE := 1.9
+const BLENDE := 0.72
+
+
 static func fuer(k: Karte) -> Kartenbild:
 	var pfad := "res://grafik/forum.gd" if k.id == "rom" else "res://grafik/orte/%s.gd" % k.id
 	return (load(pfad) as GDScript).new(k)
@@ -143,9 +148,11 @@ static func leuchtend(farbe: String, kraft := 1.0) -> StandardMaterial3D:
 
 
 func _stoffe() -> void:
-	_b.stoff("travertin", stein("d6c8ae", "857459", Vector2(1.15, 0.5), 0.09, 0.012, 0.8, "travertin", 1.9, 0.7))
-	_b.stoff("marmor", stein("efe8dc", "a39580", Vector2(1.7, 1.7), 0.03, 0.006, 0.42, "marmor", 2.4, 0.6))
-	_b.stoff("ziegel", stein("a06a52", "cbb594", Vector2(0.42, 0.125), 0.0, 0.0, 0.88, "ziegel", 1.3, 1.0))
+	var trav := stein("b9a88a", "6e5f49", Vector2(1.15, 0.5), 0.0, 0.0, 0.88, "bruchstein", 2.6, 1.1)
+	trav.set_shader_parameter("moos", 0.25)
+	_b.stoff("travertin", trav)
+	_b.stoff("marmor", stein("cfc6b6", "857863", Vector2(1.7, 1.7), 0.05, 0.006, 0.42, "marmor", 2.4, 0.6))
+	_b.stoff("ziegel", stein("85543f", "a08d70", Vector2(0.42, 0.125), 0.0, 0.0, 0.88, "ziegel", 1.3, 1.0))
 	var dach := stein("b9623f", "4a2416", Vector2(0.34, 0.42), 0.2, 0.018, 0.85, "ton", 1.1, 0.8)
 	dach.set_shader_parameter("bretter", 3)
 	dach.set_shader_parameter("moos", 0.5)
@@ -159,7 +166,7 @@ func _stoffe() -> void:
 	_b.stoff("dunkel", holz("574537", 1, 0.17, 2.3, "bohlen"))
 	_b.stoff("dunkels", holz("574537", 2, 0.17, 2.3, "bohlen"))
 	_b.stoff("balken", glatt(Color("6f5540"), 0.8, 0.0, "holz", 1.1, 1.0))
-	_b.stoff("glatt", glatt(Color("efe8dc"), 0.46, 0.0, "marmor", 2.0, 0.7))
+	_b.stoff("glatt", glatt(Color("cfc6b6"), 0.46, 0.0, "marmor", 2.0, 0.7))
 	var bunt := glatt(Color.WHITE, 0.88, 0.0, "tuch", 0.5, 0.6)  # Farbton steckt in den Eckpunkten
 	bunt.set_shader_parameter("satt", true)
 	_b.stoff("farbe", bunt)
@@ -897,7 +904,7 @@ func _licht(s: Dictionary) -> void:
 	var sonne := DirectionalLight3D.new()
 	sonne.rotation = Vector3(deg_to_rad(w.call("hoch", -44.0)), deg_to_rad(w.call("seite", -38.0)), 0)
 	sonne.light_color = Color(w.call("sonne", "ffe6bd"))
-	sonne.light_energy = w.call("kraft", 1.55)
+	sonne.light_energy = w.call("kraft", 1.55) * (1.0 if s.has("innen") or s.has("nacht") else SONNE)
 	sonne.shadow_enabled = true
 	sonne.shadow_bias = 0.04
 	sonne.shadow_normal_bias = 2.0
@@ -936,7 +943,7 @@ func _licht(s: Dictionary) -> void:
 	if s.has("innen"):
 		e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	e.tonemap_mode = Environment.TONE_MAPPER_AGX
-	e.tonemap_exposure = w.call("belichtung", 1.02)
+	e.tonemap_exposure = w.call("belichtung", 1.02) * (1.0 if s.has("innen") or s.has("nacht") else BLENDE)
 	e.ssao_radius = 0.7  # nur die kleinen Ecken, das Große rechnet Lichtraum
 	e.ssao_intensity = 1.5
 	e.ssao_power = 1.3
@@ -962,8 +969,8 @@ func _licht(s: Dictionary) -> void:
 	e.fog_density = w.call("nebel_dicht", 0.55)
 	e.fog_sky_affect = w.call("nebel_himmel", 0.0)
 	e.adjustment_enabled = true
-	e.adjustment_saturation = w.call("satt", 1.12)
-	e.adjustment_contrast = 1.06
+	e.adjustment_saturation = w.call("satt", 1.12) * 0.9
+	e.adjustment_contrast = 1.1
 	_umwelt = e
 	var lin := func(k: String, sonst: String) -> Color: return Color(w.call(k, sonst)).srgb_to_linear()
 	var um: float = w.call("umlicht", 1.0)
