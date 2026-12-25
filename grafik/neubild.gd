@@ -22,6 +22,7 @@ var f := Form.new()  # alles in Reichweite, wirft Schatten
 var fern := Form.new()  # Umland, ohne Schatten
 var _decken: Array = []  # [Umkehrung der Lage, halbe Größe]: darunter ist es drinnen
 var _fach := {}
+var _ton: Array[Color] = [STEIN, SAND, STEIN_OBEN]  # Mauerwerk: zwei Töne, dazwischen wechselt es, und die Oberkanten
 var _feines: Array[MeshInstance3D] = []  # Blätter, die auf niedrigen Stufen fehlen
 var _laubstufe := -1
 var _tritte: Array[Vector4] = []  # [x, Größe, z, Höhenstufe]
@@ -37,8 +38,8 @@ static func werk(id: String) -> ShaderMaterial:
 		id = "blatt"
 	if not _werke.has(id):
 		var m := ShaderMaterial.new()
-		m.shader = load("res://grafik/farbe_blatt.gdshader" if id == "blatt" else "res://grafik/farbe.gdshader")
-		if id != "blatt":
+		m.shader = load({"blatt": "res://grafik/farbe_blatt.gdshader", "glut": "res://grafik/farbe_glut.gdshader", "rauch": "res://grafik/rauch.gdshader"}.get(id, "res://grafik/farbe.gdshader"))
+		if id in ["matt", "putz", "boden"]:
 			m.set_shader_parameter("fleck", 0.14 if id == "boden" else 0.1)
 			m.set_shader_parameter("putz", 1.0 if id == "putz" else 0.0)
 			m.set_shader_parameter("gras", GRAS)
@@ -65,8 +66,10 @@ func _boden(_g: Dictionary) -> void:
 			m.name = ("fern_" if k else "") + id
 			m.mesh = n[id]
 			m.material_override = werk(id.get_slice("_", 0))
-			if k or id.begins_with("boden"):
+			if k or id.begins_with("boden") or id.begins_with("glut"):
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if id.begins_with("glut"):
+				m.extra_cull_margin = 200.0  # immer mitzeichnen, dann ist der Shader vor dem ersten Blick fertig
 			add_child(m)
 			if id.begins_with("blattfein"):
 				_feines.append(m)
@@ -310,7 +313,7 @@ func _mauerwerk(a: Vector3, b: Vector3, lang: int, lage_h := 0.46, deckel := 0.1
 	kern_a[lang] += 0.03
 	kern_b[lang] -= 0.03
 	kern_b.y -= deckel * 0.6
-	_glatt("matt", kern_a, kern_b, STEIN.darkened(0.42), STEIN.darkened(0.32))
+	_glatt("matt", kern_a, kern_b, _ton[0].darkened(0.42), _ton[0].darkened(0.32))
 	var hoch := b.y - a.y - deckel
 	var lagen := maxi(1, roundi(hoch / lage_h))
 	var y := a.y
@@ -337,11 +340,11 @@ func _mauerwerk(a: Vector3, b: Vector3, lang: int, lage_h := 0.46, deckel := 0.1
 			p[quer] -= e
 			q[quer] += ueber if kappe else f.z(-0.022, 0.012)
 			if q[lang] - p[lang] > 0.08:
-				var ton := STEIN.lerp(SAND, f.z(0.2, 0.55)).darkened(f.z(0, 0.06))
+				var ton := _ton[0].lerp(_ton[1], f.z(0.2, 0.55)).darkened(f.z(0, 0.06))
 				if wuerfel(5) == 0:
-					f.stein("matt", p, q, ton, STEIN_OBEN, 0.03, 2, 0.028)
+					f.stein("matt", p, q, ton, _ton[2], 0.03, 2, 0.028)
 				else:
-					f.quader("matt", p, q, ton, STEIN_OBEN)
+					f.quader("matt", p, q, ton, _ton[2])
 			x = x1
 		y += h
 
@@ -423,7 +426,7 @@ func _steinbogen(l: Array, y0: float, dick: float, breit := 0.3) -> void:
 	var hb: float = l[1] * 0.5
 	var fuss: float = l[3] - l[4]
 	var d := dick * 0.5
-	var ton := func() -> Color: return STEIN.lerp(SAND, f.z(0.4, 0.65))
+	var ton := func() -> Color: return _ton[0].lerp(_ton[1], f.z(0.4, 0.65))
 	var n := maxi(7, roundi(PI * (hb + 0.15) / 0.36)) | 1
 	var weit: float = PI * (hb + l[4] + breit) * 0.5 / n
 	var alt := f.lage
@@ -432,7 +435,7 @@ func _steinbogen(l: Array, y0: float, dick: float, breit := 0.3) -> void:
 		var o := Vector3(l[0] + cos(w) * (hb + breit * 0.5 - 0.02), fuss + sin(w) * (l[4] + breit * 0.5 - 0.02), 0)
 		var auf := Vector2(cos(w) / hb, sin(w) / l[4]).normalized()
 		f.lage = alt * Transform3D(Basis(Vector3.BACK, atan2(auf.y, auf.x) - PI * 0.5), o)
-		f.stein("matt", Vector3(-weit * 0.5, -breit * 0.5, -d - f.z(0.02, 0.04)), Vector3(weit * 0.5, breit * f.z(0.48, 0.58), d + f.z(0.05, 0.085)), ton.call(), STEIN_OBEN, 0.07, 1, 0.022)
+		f.stein("matt", Vector3(-weit * 0.5, -breit * 0.5, -d - f.z(0.02, 0.04)), Vector3(weit * 0.5, breit * f.z(0.48, 0.58), d + f.z(0.05, 0.085)), ton.call(), _ton[2], 0.07, 1, 0.022)
 	f.lage = alt
 	for s: float in [-1.0, 1.0]:
 		var y := y0
@@ -442,7 +445,7 @@ func _steinbogen(l: Array, y0: float, dick: float, breit := 0.3) -> void:
 				h = fuss - y
 			var innen: float = l[0] + s * (hb - 0.02)
 			var aussen := innen + s * f.z(0.27, 0.42)
-			f.stein("matt", Vector3(minf(innen, aussen), y - (0.05 if y == y0 and y0 < 1.0 else 0.0), -d - f.z(0.02, 0.04)), Vector3(maxf(innen, aussen), y + h - 0.006, d + f.z(0.05, 0.085)), ton.call(), STEIN_OBEN, 0.05, 2, 0.022)
+			f.stein("matt", Vector3(minf(innen, aussen), y - (0.05 if y == y0 and y0 < 1.0 else 0.0), -d - f.z(0.02, 0.04)), Vector3(maxf(innen, aussen), y + h - 0.006, d + f.z(0.05, 0.085)), ton.call(), _ton[2], 0.05, 2, 0.022)
 			y += h
 
 
@@ -698,3 +701,42 @@ func _trittstein(o: Vector3, g: float) -> void:
 	f.lage = Transform3D(Basis(Vector3.UP, f.z(0, TAU)), o)
 	f.stein("matt", Vector3(-g, -0.08, -g * 0.8), Vector3(g, 0.028 + frei * 0.006, g * 0.8), STEIN.lerp(SAND, 0.5), STEIN_OBEN, 0.004, 4, 0.02)
 	f.lage = alt
+
+
+## Flamme aus drei bis fünf Zungen, unten gelb, an den Spitzen rot. g = ungefähre halbe Höhe
+func _flamme(o: Vector3, g: float, zungen := 4) -> void:
+	for k in zungen + 1:
+		var mitte := k == zungen
+		var w := TAU * k / zungen + f.z(-0.4, 0.4)
+		var r := Vector3.ZERO if mitte else Vector3(cos(w), 0, sin(w)) * g * 0.32
+		var h := g * (1.9 if mitte else f.z(0.9, 1.4))
+		var d := g * (0.36 if mitte else f.z(0.2, 0.27))
+		var neig := Vector3(f.z(-0.12, 0.12), 0, f.z(-0.12, 0.12)) * g - r * 0.35
+		var punkte := []
+		var radien := []
+		for i in 6:
+			var t := i / 5.0
+			punkte.append(o + r + neig * t * t + Vector3(0, h * t, 0))
+			radien.append(d * [0.55, 1.0, 0.86, 0.55, 0.26, 0.0][i])
+		f.rohr("glut", punkte, radien, 7, Color("fff0a0", 0.0) if mitte else Color("ffcf52", 0.0), Color("ff8a1e", 1.0) if mitte else Color("f0521a", 1.0))
+
+
+## Dünner Rauch über einem Schornstein. Er beginnt erst an der Mündung und verdeckt niemanden.
+func _rauch(o: Vector3, ballen := 7) -> void:
+	var r := Form.new()
+	for k in ballen:
+		var c := Color(1, 1, 1, float(k) / ballen)
+		for q: Array in [[0.0, 0.0, 0.0, 1.0], [0.75, 0.35, 0.1, 0.6], [-0.6, 0.1, 0.5, 0.66], [-0.1, 0.65, -0.5, 0.6]]:  # ein Ballen aus vier Kugeln
+			r.lage = Transform3D(Basis(Vector3(0.3, 1, 0.2).normalized(), k * 1.9) * Basis.from_scale(Vector3.ONE * q[3]), Basis(Vector3.UP, k * 1.9) * Vector3(q[0], q[1], q[2]))
+			var ringe := []
+			for i in 6:
+				ringe.append(Vector2(sin(PI * i / 5.0), -cos(PI * i / 5.0)))
+			r.dreh("rauch", ringe, 7, [c])
+	var m := MeshInstance3D.new()
+	m.name = "rauch"
+	m.mesh = r.kacheln(1000.0).values()[0]
+	m.position = o
+	m.material_override = werk("rauch")
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.extra_cull_margin = 200.0
+	add_child(m)

@@ -223,7 +223,88 @@ func _lager() -> void:
 	f.lage = Transform3D.IDENTITY
 
 
-## Gang aus aufrechten Steinen mit Decksteinen, wie ein altes Großsteingrab. Am Ende steht ein Backofen.
+## Pizzaofen: gemauerter Sockel, verputzter Aufbau mit rundem Maul, Kuppel aus Ziegelringen und Schornstein mit Rauch
+func _ofen(hin: Transform3D) -> void:
+	var mund := [0.0, 1.14, 0.8, 1.56, 0.5, "tor"]
+	var c := Vector3(5.6, 0, 0)
+	f.lage = hin
+	var a := Vector3(4.5, 0, -1.15)
+	var b := Vector3(6.7, 0.74, 1.15)
+	_mauerwerk(a, Vector3(b.x, b.y, a.z + 0.4), 0, 0.36, 0.0, 0.62)
+	_mauerwerk(Vector3(a.x, 0, b.z - 0.4), b, 0, 0.36, 0.0, 0.62)
+	_mauerwerk(Vector3(a.x, 0, a.z + 0.4), Vector3(a.x + 0.4, b.y - 0.01, b.z - 0.4), 2, 0.36, 0.0, 0.62)
+	_mauerwerk(Vector3(b.x - 0.4, 0, a.z + 0.4), Vector3(b.x, b.y - 0.01, b.z - 0.4), 2, 0.36, 0.0, 0.62)
+	# Aufbau: drei geschlossene Seiten, vorn bleibt das Maul offen
+	_glatt("putz", Vector3(4.53, 0.7, -1.12), Vector3(6.642, 1.88, -0.62), PUTZ_UNTEN, PUTZ)
+	_glatt("putz", Vector3(4.53, 0.7, 0.62), Vector3(6.642, 1.88, 1.12), PUTZ_UNTEN, PUTZ)
+	_glatt("putz", Vector3(4.53, 0.7, -0.63), Vector3(5.0, 1.88, 0.63), PUTZ_UNTEN, PUTZ)
+	for q: Array in [[4.44, 4.95, -1.2, 1.2], [6.2, 6.76, -1.2, 1.2], [4.95, 6.2, -1.2, -0.75], [4.95, 6.2, 0.75, 1.2]]:  # Gesims
+		_block(Vector3(q[0], 1.84, q[2]), Vector3(q[1], 1.98, q[3]), STEIN.lerp(SAND, 0.4), STEIN_OBEN, 0.03)
+	# Kuppel: versetzte Ziegelringe
+	var ringe := 6
+	for r in ringe:
+		var w0 := PI * 0.5 * r / ringe
+		var w1 := PI * 0.5 * (r + 1) / ringe
+		var n: int = [17, 17, 15, 12, 9, 5][r]
+		for k in n:
+			var ton := ZIEGEL.lerp(ZIEGEL_TIEF, f.z(0.0, 0.7)).lerp(SAND, f.z(0.0, 0.2))
+			var u0: float = TAU * (k + 0.5 * (r % 2)) / n + 0.02
+			var u1: float = TAU * (k + 1 + 0.5 * (r % 2)) / n - 0.02
+			var aus := f.z(1.0, 1.02)
+			var pkt := func(u: float, w: float, g: float) -> Vector3: return c + Vector3(cos(u) * cos(w) * 1.1 * g, 1.95 + sin(w) * 0.72 * g, sin(u) * cos(w) * 1.1 * g)
+			var e := [pkt.call(u0, w0 + 0.012, aus), pkt.call(u1, w0 + 0.012, aus), pkt.call(u1, w1 - 0.012, aus), pkt.call(u0, w1 - 0.012, aus)]
+			var t := [pkt.call(u0 - 0.02, w0, 0.965), pkt.call(u1 + 0.02, w0, 0.965), pkt.call(u1 + 0.02, w1, 0.965), pkt.call(u0 - 0.02, w1, 0.965)]
+			var m: Vector3 = (e[0] + e[1] + e[2] + e[3]) * 0.25 - c - Vector3(0, 1.7, 0)
+			f.platt("matt", PackedVector3Array(e), m.normalized(), ton)
+			for i in 4:
+				var j := (i + 1) % 4
+				f.platt("matt", PackedVector3Array([t[i], t[j], e[j], e[i]]), (m.normalized() + ((e[i] + e[j]) * 0.5 - (e[0] + e[2]) * 0.5).normalized()).normalized(), ton.darkened(0.12))
+	# Schornstein
+	_mauerwerk(Vector3(4.56, 1.9, -0.21), Vector3(4.98, 3.46, 0.21), 0, 0.22, 0.0, 0.42)
+	for q: Array in [[4.5, 4.6, -0.27, 0.27], [4.94, 5.04, -0.27, 0.27], [4.6, 4.94, -0.27, -0.17], [4.6, 4.94, 0.17, 0.27]]:
+		_block(Vector3(q[0], 3.44, q[2]), Vector3(q[1], 3.62, q[3]), ZIEGEL, ZIEGEL.lightened(0.15), 0.02)
+	f.platt("matt", PackedVector3Array([Vector3(4.6, 3.5, -0.17), Vector3(4.94, 3.5, -0.17), Vector3(4.94, 3.5, 0.17), Vector3(4.6, 3.5, 0.17)]), Vector3.UP, Color("2a1c22"))
+	# Vorderseite mit rundem Maul
+	f.lage = hin * _an_wand([2, 6.6, 0, 0, 0, 0, 1])
+	var n := 16
+	for i in n:
+		var x0: float = -mund[1] * 0.5 * cos(PI * i / n)
+		var x1: float = -mund[1] * 0.5 * cos(PI * (i + 1) / n)
+		var y0 := _bogen(mund, x0)
+		var y1 := _bogen(mund, x1)
+		f.platt("putz", PackedVector3Array([Vector3(x0, y0, 0.05), Vector3(x1, y1, 0.05), Vector3(x1, 1.88, 0.05), Vector3(x0, 1.88, 0.05)]), Vector3.BACK, PUTZ)
+		# innen: vorn rußig, hinten glüht der Stein
+		var inn := Vector3(-(x0 + x1), 1.0 - (y0 + y1) * 0.5, 0).normalized()
+		var h := [Vector3(x0, y0, 0.05), Vector3(x1, y1, 0.05), Vector3(x1, y1, -0.95), Vector3(x0, y0, -0.95)]
+		var vorn := Color("33201c", 0.0)
+		var tief := Color("a8481a", 0.0)
+		f.tri("glut", h[0], h[1], h[2], inn, inn, inn, vorn, vorn, tief)
+		f.tri("glut", h[0], h[2], h[3], inn, inn, inn, vorn, tief, tief)
+		f.platt("glut", PackedVector3Array([Vector3(x0, 0.76, -0.94), Vector3(x1, 0.76, -0.94), h[2] + Vector3(0, 0.01, 0.01), h[3] + Vector3(0, 0.01, 0.01)]), Vector3.BACK, Color("d06a24", 0.0).lerp(tief, absf(x0 + x1)))
+	var br: float = mund[1] * 0.5
+	for s: float in [-1.0, 1.0]:
+		f.platt("putz", PackedVector3Array([Vector3(s * br, 0.7, 0.05), Vector3(s * 1.12, 0.7, 0.05), Vector3(s * 1.12, 1.88, 0.05), Vector3(s * br, 1.88, 0.05)]), Vector3.BACK, PUTZ)
+		f.platt("glut", PackedVector3Array([Vector3(s * br, 0.78, 0.05), Vector3(s * br, 0.78, -0.95), Vector3(s * br, _bogen(mund, s * br), -0.95), Vector3(s * br, _bogen(mund, s * br), 0.05)]), Vector3(-s, 0, 0), Color("5c2c1c", 0.0))
+	var bv := Color("6e3a22", 0.0)
+	var bh := Color("ffa038", 0.0)
+	f.tri("glut", Vector3(-br, 0.8, 0.05), Vector3(br, 0.8, 0.05), Vector3(br, 0.8, -0.95), Vector3.UP, Vector3.UP, Vector3.UP, bv, bv, bh)
+	f.tri("glut", Vector3(-br, 0.8, 0.05), Vector3(br, 0.8, -0.95), Vector3(-br, 0.8, -0.95), Vector3.UP, Vector3.UP, Vector3.UP, bv, bh, bh)
+	_ton = [ZIEGEL_TIEF, ZIEGEL, ZIEGEL.lightened(0.2)]
+	_steinbogen(mund, 0.8, 0.2, 0.2)
+	_ton = [STEIN, SAND, STEIN_OBEN]
+	f.stein("matt", Vector3(-0.82, 0.66, 0.0), Vector3(0.82, 0.805, 0.3), STEIN.lerp(SAND, 0.4), STEIN_OBEN, 0.02, 2, 0.03)
+	for q: Array in [[-0.34, -0.42, 0.24, -0.62], [-0.2, -0.7, 0.36, -0.44], [-0.05, -0.36, 0.05, -0.8]]:  # Scheite
+		f.rohr("matt", [Vector3(q[0], 0.86, q[1]), Vector3(q[2], 0.9, q[3])], [0.055, 0.05], 6, Color("4a2a1c"), Color("7a4426"))
+	for k in 14:  # Glut
+		var o := Vector3(f.z(-0.36, 0.36), 0.8, f.z(-0.78, -0.3))
+		f.rohr("glut", [o, o + Vector3(f.z(-0.02, 0.02), f.z(0.04, 0.08), 0)], [0.05, 0.02], 5, Color("e8481a", 0.0), Color("ffc04a", 0.0))
+	_flamme(Vector3(-0.17, 0.86, -0.58), 0.2)
+	_flamme(Vector3(0.13, 0.86, -0.55), 0.25)
+	_flamme(Vector3(0.0, 0.85, -0.38), 0.13, 3)
+	_rauch(hin * Vector3(4.77, 3.55, 0))
+
+
+## Gang aus aufrechten Steinen mit Decksteinen, wie ein altes Großsteingrab. Am Ende steht ein Pizzaofen.
 func _gang() -> void:
 	f.lage = _lage(Plan.GANG)
 	_b.lage = f.lage
@@ -267,27 +348,7 @@ func _gang() -> void:
 		f.lage = hin * _an_wand([0, s * 1.42, 0, 0, 0, 0, s])
 		_ranke([Vector3(-2.9, 0, 0), Vector3(-2.7, 1.3, 0), Vector3(-3.1, 2.6, 0), Vector3(-2.2, 3.1, 0.1), Vector3(-0.8, 3.15, 0.1)], 0.28, EFEU, 9.0)
 		_ranke([Vector3(2.5, 0, 0), Vector3(2.4, 1.5, 0), Vector3(2.7, 2.9, 0)], 0.28, ROT if s > 0 else EFEU, 9.0)
-	# Backofen
-	f.lage = hin
-	var a := Vector3(4.5, 0, -1.15)
-	var b := Vector3(6.7, 1.92, 1.15)
-	_mauerwerk(a, Vector3(b.x, b.y, a.z + 0.4), 0, 0.4, 0.0, 0.62)
-	_mauerwerk(Vector3(a.x, 0, b.z - 0.4), b, 0, 0.4, 0.0, 0.62)
-	_mauerwerk(Vector3(a.x, 0, a.z + 0.4), Vector3(a.x + 0.4, b.y - 0.01, b.z - 0.4), 2, 0.4, 0.0, 0.62)
-	_mauerwerk(Vector3(b.x - 0.4, 0, a.z + 0.4), Vector3(b.x, b.y - 0.01, b.z - 0.4), 2, 0.4, 0.0, 0.62)
-	f.lage = hin * Transform3D(Basis.IDENTITY, Vector3(5.6, 0, 0))
-	f.dach(2.55, 2.65, 1.93, 0.75, ZIEGEL, ZIEGEL_TIEF, HOLZ)
-	f.lage = hin * _an_wand([2, 6.6, 0, 0, 0, 0, 1])
-	var mund := [0.0, 0.8, 0.75, 1.4, 0.4, "tor"]
-	var p := PackedVector3Array()
-	for i in 9:
-		p.append(Vector3(cos(PI * i / 8.0) * 0.4, 1.0 + sin(PI * i / 8.0) * 0.4, 0.135))
-	p.append(Vector3(-0.4, 0.75, 0.135))
-	p.append(Vector3(0.4, 0.75, 0.135))
-	f.platt("matt", p, Vector3.BACK, Color("2a1c22"))
-	f.platt("matt", PackedVector3Array([Vector3(-0.3, 0.76, 0.14), Vector3(0.3, 0.76, 0.14), Vector3(0.16, 0.95, 0.14), Vector3(0.02, 0.88, 0.14), Vector3(-0.12, 1.0, 0.14)]), Vector3.BACK, Color("ff9a3a"))
-	_steinbogen(mund, 0.75, 0.24, 0.22)
-	f.stein("matt", Vector3(-0.65, 0.6, 0.0), Vector3(0.65, 0.76, 0.26), STEIN.lerp(SAND, 0.4), STEIN_OBEN, 0.03, 2, 0.03)
+	_ofen(hin)
 	f.lage = Transform3D.IDENTITY
 	_b.lage = Transform3D.IDENTITY
 

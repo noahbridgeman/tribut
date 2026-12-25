@@ -97,7 +97,8 @@ static func kaesten() -> Array:
 	for q: Array in [[-4.2, 4.2, 0.0, 0.4, -1.4, 1.4], [-4.2, 4.2, 0.4, 2.9, -1.4, -1.06], [-4.2, 4.2, 0.4, 2.9, 1.06, 1.4], [3.86, 4.2, 0.4, 2.9, -1.06, 1.06], [-4.3, 4.3, 2.9, 3.3, -1.5, 1.5]]:
 		r.append(_welt(GANG, "gang", Vector3(q[0], q[2], q[4]), Vector3(q[1], q[3], q[5])))
 	r.append(_welt(GANG, "ofen", Vector3(4.5, 0, -1.15), Vector3(6.7, 1.9, 1.15)))
-	r.append(_welt(GANG, "ofen", Vector3(4.35, 1.9, -1.3), Vector3(6.85, 2.3, 1.3)))
+	for q: Array in [[4.6, 6.6, 1.9, 2.3, 1.0], [5.0, 6.2, 2.3, 2.62, 0.6], [4.55, 5.0, 2.3, 3.62, 0.225]]:  # Kuppel in Stufen, Schornstein
+		r.append(_welt(GANG, "ofen", Vector3(q[0], q[2], -q[4]), Vector3(q[1], q[3], q[4])))
 	for q: Array in HAEUSCHEN:
 		r.append(_welt(q, "haeuschen", Vector3(-q[3], 0, -q[4]), Vector3(q[3], 1.9, q[4])))
 		r.append(_welt(q, "haeuschen", Vector3(-q[3] - 0.2, 1.9, -q[4] - 0.2), Vector3(q[3] + 0.2, 2.35, q[4] + 0.2)))
