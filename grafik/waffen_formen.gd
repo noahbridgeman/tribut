@@ -31,11 +31,11 @@ static func k(b: Bau, id: String, w: float, h: float, l: float, x: float, y: flo
 
 
 static func r(b: Bau, id: String, radius: float, f0: float, f1: float, y: float, x := 0.0, radius1 := -1.0) -> void:
-	b.stab(id, Vector3(x, y, -f0), Vector3(x, y, -f1), radius, radius if radius1 < 0.0 else radius1, 16, Transform3D.IDENTITY, true)
+	b.stab(id, Vector3(x, y, -f0), Vector3(x, y, -f1), radius, radius if radius1 < 0.0 else radius1, 28, Transform3D.IDENTITY, true)
 
 
 ## Stab zwischen [x, y, f] und [x, y, f]
-static func s(b: Bau, id: String, a: Array, z: Array, r0: float, r1 := -1.0, seiten := 8) -> void:
+static func s(b: Bau, id: String, a: Array, z: Array, r0: float, r1 := -1.0, seiten := 12) -> void:
 	b.stab(id, Vector3(a[0], a[1], -a[2]), Vector3(z[0], z[1], -z[2]), r0, r0 if r1 < 0.0 else r1, seiten, Transform3D.IDENTITY, true)
 
 
@@ -227,7 +227,7 @@ static func _keiler(b: Bau, m: Bau) -> Dictionary:
 
 static func _dachs(b: Bau, m: Bau) -> Dictionary:
 	p(b, "gun", [[-0.1, 0.03], [-0.02, 0.016], [0.125, 0.02], [0.13, 0.03], [0.13, 0.075], [0.03, 0.081], [-0.055, 0.078], [-0.1, 0.05]], 0.036, 0.005)
-	p(b, "schwarz", [[-0.07, 0.066], [-0.085, 0.07], [-0.112, 0.094], [-0.106, 0.1], [-0.082, 0.088], [-0.062, 0.078]], 0.0085, 0.001)  # außenliegender Hahn
+	p(b, "schwarz", [[-0.07, 0.066], [-0.085, 0.07], [-0.112, 0.082], [-0.106, 0.087], [-0.082, 0.084], [-0.062, 0.078]], 0.0085, 0.001)  # außenliegender Hahn
 	k(b, "loch", 0.022, 0.018, 0.062, 0.0082, 0.062, 0.045)
 	r(b, "gun", 0.0112, 0.12, 0.64, 0.063)
 	_muendung(b, 0.6405, 0.063, 0.0088)
@@ -322,9 +322,9 @@ static func _karpfen(b: Bau) -> Dictionary:
 	b.brocken("schwarz", Vector3(0, 0, 0.078), Vector3(0.0125, 0.0125, 0.0125), Transform3D.IDENTITY, 1)
 	r(b, "eisen", 0.0085, 0.05, 0.165, 0.0, 0.0, 0.0075)
 	k(b, "eisen", 0.03, 0.012, 0.03, 0, 0.0, 0.168)
-	b.dreh("eisen", [Vector2(0, -0.018), Vector2(0.098, -0.018), Vector2(0.122, 0.018), Vector2(0.117, 0.019), Vector2(0.094, -0.012), Vector2(0, -0.012)], 22,
-		Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.285)), false)
-	b.dreh("schwarz", [Vector2(0.0, -0.0115), Vector2(0.09, -0.0115), Vector2(0.09, -0.0112), Vector2(0, -0.0112)], 22, Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.285)), false)
+	b.dreh("eisen", [Vector2(0, -0.018), Vector2(0.098, -0.018), Vector2(0.122, 0.018), Vector2(0.117, 0.019), Vector2(0.094, -0.012), Vector2(0, -0.012)], 48,
+		Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.285)), true)
+	b.dreh("schwarz", [Vector2(0.0, -0.0115), Vector2(0.09, -0.0115), Vector2(0.09, -0.0112), Vector2(0, -0.0112)], 48, Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.285)), false)
 	return {"visier": 0.0, "mund": [0.4, 0.0], "laden": "", "nahkampf": true, "kurz": true}
 
 

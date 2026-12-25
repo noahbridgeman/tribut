@@ -47,6 +47,7 @@ func _ready() -> void:
 		_lang = 0
 		_letzte = 0
 		var bild := 0
+		var programme := _programme()
 		while _t < je:
 			await get_tree().process_frame
 			if main.duell.phase == Duell.WAFFENWAHL and main.duell.arena[0] < 0:
@@ -63,6 +64,8 @@ func _ready() -> void:
 				_t += dt / 1000.0
 				if dt > 16.7:
 					_lang += 1
+					print("   %.0f ms bei %.2f s, Phase %d, neu übersetzte Zeichenprogramme: %d" % [dt, _t, main.duell.phase, _programme() - programme])
+				programme = _programme()
 			_letzte = jetzt
 			if not OS.has_environment("KURZ") and _t > (bild + 0.6) * je / 2.0:
 				_knipse("%s_%d" % [id, bild])
@@ -113,6 +116,14 @@ func _ready() -> void:
 	await get_tree().create_timer(4.0).timeout
 	print("Revanche läuft: Phase ", main.duell.phase, " auf ", main.karte.id, ", Bild ", main._bild.karte.id, " sichtbar ", main._bild.is_inside_tree())
 	main.beende()
+
+
+## So viele Zeichenprogramme hat Godot bisher übersetzt. Im Kampf darf keines dazukommen.
+func _programme() -> int:
+	var n := 0
+	for w: int in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW]:
+		n += RenderingServer.get_rendering_info(w)
+	return n
 
 
 func _knipse(n: String) -> void:

@@ -149,7 +149,7 @@ func _umgebung() -> void:
 			_blatt(Vector3(x, 1.35, -5.7) + d * 0.42, d, 0.12)
 	# Die Gefallenen und ihr Blut
 	for q: Array in LEUTE:
-		var f := Figur.new(Figur.FARBEN.get(q[1], Color("8f6fc0")), false, false, q[0])
+		var f := Figur.new(Figur.FARBEN.get(q[1], Color("8f6fc0")), false, false, q[0], "", false)
 		_lege(f, Vector3(q[2], 0, q[3]), q[4])
 		add_child(f)
 		_backe(f)

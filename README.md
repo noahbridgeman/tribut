@@ -46,6 +46,10 @@ Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen.
 | Mausrad | nur beim Übungsziel: Waffe wechseln |
 | Esc, F3 | Pause, Bildrate |
 
+## Grafik einstellen
+
+Unter Einstellungen, Grafik (auch in der Pause) gibt es vier Vorlagen: Sparsam, Mittel, Hoch und Ultra. Darunter lässt sich alles einzeln stellen: Auflösung, Bildrate, Schatten, Oberflächen, Kantenglättung, 3D-Schärfe, Eckenschatten, Spiegelungen, Lichtstrahlen, Streulicht und Leuchten. Beim ersten Start schlägt das Spiel eine Vorlage passend zum Mac vor, danach ändert sich nichts von selbst.
+
 ## Online spielen
 
 Ein Spieler eröffnet, der andere gibt den Code ein. Das Duell läuft auf dem Rechner des Gastgebers.
@@ -63,7 +67,9 @@ Ein Spieler eröffnet, der andere gibt den Code ein. Das Duell läuft auf dem Re
 - `netz/`: Verbindung und Glättung der Gegnerbewegung.
 - `grafik/`: Figuren, Waffen, Effekte, Geräusche, Siegerehrung. `kartenbild.gd` ist die Grundlage aller Karten, jede hat eine eigene Datei (`forum.gd`, `orte/`).
 - `oberflaeche/`: Menüs, Anzeige, Einstellungen. Farben, Schriften und Muster stehen nur in `stil.gd`.
-- `schriften/`: Almendra für alle Wörter, Alegreya Sans für Zahlen und kleine Hinweise.
+- `schriften/`: Almendra für Titel und Hauptknöpfe, Alegreya Sans für alles andere.
+- `grafik/stoffe/`: Oberflächen und Blätter als Bilder, `grafik/figuren/`: fertige Netze der Figuren. Beides entsteht mit `werkzeuge/stoffe_packen.gd`, `stoffe_malen.gd`, `blaetter_malen.gd` und `figuren_bauen.gd`.
+- `grafik/guete.gd`: alle Grafikstufen. `grafik/lichtraum.gd` rechnet beim Laden das Umgebungslicht einer Karte aus.
 - `main.gd`: setzt alles zusammen.
 
 ## Prüfen
@@ -80,13 +86,18 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `godot --headless --path . -s tests/test_treff.gd`: Unsinn und Angriffe von Fremden auf Liste und Verbindungsaufbau
 - `tests/netz_internet.sh`: Duell per Code und aus der Liste über die echten öffentlichen Dienste. `tests/netz_spiel.sh offen` spielt es mit allen Menüs
 - `godot --headless --path . -s tests/test_schaerfe.gd`: Auflösung aus den Einstellungen (`grafik/schaerfe.gd`)
-- `godot --resolution 480x270 --path . res://tests/kosten.tscn -- [zerlege] [Karte]`: Grafikzeit in voller Bildschirmgröße. Rechnet unsichtbar, das Fenster darf klein sein. Kleine Fenster allein sagen nichts über das Vollbild
+- `HOME=<leerer Ordner> TESTHEIM=1 godot --headless --path . -s tests/test_guete.gd`: Grafikstufen prüfen, speichern und laden
+- `STUFE=<Vorlage> ZEILEN=1080 godot --resolution 480x270 --path . res://tests/kosten.tscn -- [zerlege] [Karte]`: Grafikzeit in voller Bildschirmgröße. Rechnet unsichtbar, das Fenster darf klein sein. Kleine Fenster allein sagen nichts über das Vollbild
 - `HOME=<leerer Ordner> godot --resolution 1600x1000 --path . res://tests/klick.tscn`: Mausklicks treffen auch bei fester Auflösung
 - `tests/netz_abbruch.sh`: ein Spieler geht mitten im Duell
 - `godot --path . res://tests/messen.tscn -- 20`: Bildrate mit allen Waffen. Mit `--disable-vsync` vor der Szene ohne Bildschirmtakt
 - `godot --path . res://tests/menue_bild.tscn -- <Ordner>`: Bilder aller Menüs
 - `godot --path . res://tests/spiel_modi.tscn -- <Ordner> [Sekunden] [Karte]`: spielt jede Karte an, misst die Bildrate und macht Bilder
 - `godot --path . -s tests/ansicht.gd -- <Ordner> <Karte>`: Bilder einer Karte
+- `godot --resolution 320x200 --path . -s tests/ehrung_bild.gd -- <Datei>`: Bild der Siegerehrung
+- `godot --resolution 320x200 --path . -s tests/hand.gd -- <Datei> <Waffe> …`: Waffen in der eigenen Hand. `tests/figur_nah.gd` zeigt die Figuren aus der Nähe, `tests/blick.gd` Karten auf jeder Grafikstufe
 - `godot --path . res://tests/waffen_ansicht.tscn -- <Ordner>`: Bilder aller Waffen
+
+Tests, die ein Fenster öffnen, mit `--audio-driver Dummy` starten, dann bleiben sie stumm.
 
 Wer mitarbeitet, liest zuerst [CLAUDE.md](CLAUDE.md).

@@ -52,7 +52,7 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 			if art == "sockel":
 				_schale(Vector3(m.x, h, m.z))
 			else:
-				var f := Figur.new(Color("d2cab8"), false, false)
+				var f := Figur.new(Color("d2cab8"), false, false, "hoplit", "", false)
 				f.position = Vector3(m.x, h, m.z)
 				f.rotation.y = atan2(m.x, m.z + 3.0)
 				f.scale = Vector3.ONE * 1.08
@@ -165,3 +165,8 @@ func _umgebung() -> void:
 		elif rand == 3:
 			p = Vector3(19.9, 0, _z.randf_range(-8, 12.5))
 		_gras(p + Vector3(_z.randf_range(-0.12, 0.12), 0, _z.randf_range(-0.12, 0.12)))
+
+
+## Vor dem linken Tempel steht der Sieger
+func _im_weg(a: Vector3, c: Vector3) -> bool:
+	return a.x < -4.0 and c.x > -8.7 and a.z < 1.5 and c.z > -5.0

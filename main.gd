@@ -119,6 +119,8 @@ func _besetze(nr: int, gestalt: String, farbe: String) -> void:
 		figuren[nr].visible = false
 	figuren[nr] = _alle_figuren[nr].get(gestalt, _alle_figuren[nr]["hoplit"])
 	figuren[nr].faerbe(Figur.FARBEN.get(farbe, Figur.FARBEN["orange"]))
+	if nr == 0:
+		sicht.arme.setze(figuren[0].gestalt, figuren[0].akzent)
 
 
 ## Übungsgegner und Bots bekommen eine andere Gestalt und Farbe als man selbst
@@ -130,7 +132,7 @@ func _besetze_bot(nr: int) -> void:
 
 func _baue_ausstellung() -> void:
 	var b := Bau.new()
-	b.stoff("m", Kartenbild.stein("f0e7d8", "b9ab95", Vector2(1.7, 1.7), 0.03, 0.006, 0.55))
+	b.stoff("m", Kartenbild.stein("f0e7d8", "b9ab95", Vector2(1.7, 1.7), 0.03, 0.006, 0.42, "marmor", 2.4, 0.6))
 	var i := 0
 	for id: String in Figur.GESTALTEN:
 		var x := (i - 2) * 1.25
@@ -424,6 +426,7 @@ func _wende_an() -> void:
 	sicht.sichtfeld = einst.sichtfeld
 	Ton.lautstaerke(einst.laut)
 	schaerfe.stelle(einst.zeilen, einst.fest60)
+	Guete.stelle(einst.grafik, get_viewport())
 	for a: String in anzeige.tasten:
 		anzeige.tasten[a] = einst.tastenname(a).left(6)
 
@@ -790,6 +793,10 @@ func _verfolge(dt: float) -> void:
 	var wand := karte.strahl(z, ab.normalized(), ab.length() + 0.3)
 	if wand["i"] != -2:
 		sicht.position = z + ab.normalized() * maxf(0.5, float(wand["t"]) - 0.3)
+	for seite: Vector3 in [sicht.basis.x, -sicht.basis.x]:  # nicht dicht an einer Säule entlang
+		var eng := karte.strahl(sicht.position, seite, 0.8)
+		if eng["i"] != -2:
+			sicht.position -= seite * (0.8 - float(eng["t"])) * minf(1.0, dt * 8.0)
 	var blick := (z + s.blick() * 5.0 - sicht.position).normalized()
 	var vorn := -sicht.basis.z
 	blick = blick if sprung else vorn.lerp(blick, 1.0 - exp(-4.0 * dt)).normalized()
@@ -1137,6 +1144,7 @@ func _ehrung_an(s: Spieler, serie: bool) -> void:
 		f.visible = false
 	sicht.zeige_waffe(false)
 	_ehrung.visible = true
+	_rom.raeume_weg(true)
 	_ehrt = 0.0
 	anzeige.leere()
 	anzeige.ehrung = [einst.name if s.nr == ich else _gegner, _werte(s, serie)]
@@ -1146,9 +1154,9 @@ func _ehrung_an(s: Spieler, serie: bool) -> void:
 
 func _ehrungsbild(t: float) -> void:
 	var u := smoothstep(0.0, 1.0, minf(1.0, t / 6.0))
-	sicht.position = Vector3(-8.25, lerpf(1.75, 1.6, u), lerpf(-1.9, -2.8, u))  # zwischen den Ruinen, sonst verdecken sie das Podest
-	sicht.look_at(Vector3(-7.3, 2.0, -6.4))
-	sicht.fov = 50.0
+	sicht.position = Vector3(lerpf(-7.5, -7.35, u), lerpf(1.75, 1.6, u), lerpf(1.4, 0.35, u))  # die Mauern davor sind solange ausgeblendet
+	sicht.look_at(Vector3(-7.45, 1.95, -6.2))
+	sicht.fov = 38.0
 
 
 func _ehrung_aus() -> void:
@@ -1157,6 +1165,7 @@ func _ehrung_aus() -> void:
 		return
 	_ehrt = -1.0
 	_ehrung.visible = false
+	_rom.raeume_weg(false)
 	sicht.zeige_waffe(modus != MENUE)
 	if _bild != _rom:
 		remove_child(_rom)

@@ -4,7 +4,7 @@ config_version=5
 
 config/name="tribut"
 config/description="Duell-Shooter für zwei Spieler"
-config/version="0.4.3"
+config/version="0.5.0"
 config/icon="res://symbol.png"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
@@ -43,6 +43,30 @@ common/physics_ticks_per_second=60
 rauschbild={
 "type": "sampler2D",
 "value": "res://grafik/rauschen.png"
+}
+lr_r={
+"type": "sampler3D",
+"value": "res://grafik/leer3d.res"
+}
+lr_g={
+"type": "sampler3D",
+"value": "res://grafik/leer3d.res"
+}
+lr_b={
+"type": "sampler3D",
+"value": "res://grafik/leer3d.res"
+}
+lr_von={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+lr_mass={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+lr_an={
+"type": "float",
+"value": 0.0
 }
 
 [rendering]

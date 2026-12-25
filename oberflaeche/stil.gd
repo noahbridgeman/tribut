@@ -1,5 +1,5 @@
 class_name Stil
-## Das Aussehen aller Menüs und Anzeigen an einer Stelle: rote Wand mit Kanneluren, Knochenweiß, dazu eine Zierschrift für alle Wörter und eine schlichte für Zahlen und Hinweise.
+## Das Aussehen aller Menüs und Anzeigen an einer Stelle: rote Wand mit Kanneluren, Knochenweiß, dazu eine Zierschrift für Titel und Hauptknöpfe und eine schlichte für alles andere.
 
 const KNOCHEN := Color("f6efe1")
 const TINTE := Color("1c1411")
@@ -55,9 +55,14 @@ static func zweig(c: CanvasItem, p: Vector2, laenge: float, farbe: Color) -> voi
 			c.draw_colored_polygon(PackedVector2Array([stiel[i], stiel[i] + d * g * 0.35 + q, stiel[i] + d * g * 0.7 + q * 0.8, stiel[i] + d * g, stiel[i] + d * g * 0.7 - q * 0.8, stiel[i] + d * g * 0.35 - q]), farbe)
 
 
-## Alles mit Buchstaben steht in der Zierschrift. Reine Zahlen stehen schlicht: Almendras 0 und 1 liest man im Kampf zu schlecht
-static func fuer(t: String) -> Font:
-	return fett if t.to_upper() != t.to_lower() else halb
+## Die Zierschrift bleibt großen Wörtern vorbehalten, sonst wirkt alles überladen. Ziffern stehen immer schlicht: Almendras 0 und 1 liest man zu schlecht
+static func fuer(groesse: int, t: String) -> Font:
+	if groesse < 36:
+		return halb
+	for i in t.length():
+		if t.unicode_at(i) >= 48 and t.unicode_at(i) <= 57:
+			return halb
+	return fett
 
 
 ## Überschriften und Knöpfe stehen in Großbuchstaben, nur der Name des Spiels bleibt klein
@@ -112,8 +117,8 @@ static func thema() -> Theme:
 	if _thema:
 		return _thema
 	var t := Theme.new()
-	t.default_font = fett
-	t.default_font_size = roundi(23 * MASS)
+	t.default_font = halb
+	t.default_font_size = 19
 	for z: Array in [["normal", MULDE], ["hover", Color(MULDE, 0.8)], ["pressed", TIEF], ["disabled", Color(MULDE, 0.3)]]:
 		t.set_stylebox(z[0], "Button", kasten(z[1]))
 	t.set_stylebox("focus", "Button", rahmen())

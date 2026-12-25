@@ -2379,3 +2379,8 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+== Oberflächen von Poly Haven ==
+
+Die Bilder für Stein, Holz, Boden, Metall und Tuch stammen von https://polyhaven.com und sind gemeinfrei (CC0 1.0).
+Sie wurden verkleinert, entfärbt und neu gepackt (werkzeuge/stoffe_packen.gd). Danke an alle, die dort beitragen.

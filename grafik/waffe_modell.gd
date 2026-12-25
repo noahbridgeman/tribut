@@ -56,19 +56,33 @@ static func _haenge(netze: Array, an: Node3D, schatten: bool) -> void:
 static func stoffe(in_hand: bool) -> Dictionary:
 	if not _stoffe.has(in_hand):
 		var s := {
-			"gun": Bau.matt(Color("5b6770"), 0.42, 0.55), "schwarz": Bau.matt(Color("2b3035"), 0.55, 0.25), "eisen": Bau.matt(Color("454b50"), 0.5, 0.5),
-			"hell": Bau.matt(Color("98a2a9"), 0.3, 0.8), "messing": Bau.matt(Color("d6a548"), 0.3, 0.85), "loch": Bau.matt(Color("08090a"), 1.0),
-			"holz": Bau.matt(Color("7a4b2c"), 0.5), "dunkel": Bau.matt(Color("4a2f20"), 0.5), "birke": Bau.matt(Color("c9a068"), 0.55),
-			"oliv": Bau.matt(Color("69704a"), 0.6, 0.15), "sand": Bau.matt(Color("b39a63"), 0.6, 0.1), "ziegel": Bau.matt(Color("a8412c"), 0.7),
-			"seil": Bau.matt(Color("cdb98c"), 0.95), "weiss": Bau.matt(Color("efece4"), 0.6), "glas": Bau.matt(Color("28435c"), 0.08, 0.6),
+			"gun": _stoff("4d565e", 0.36, 0.75), "schwarz": _stoff("24282c", 0.5, 0.45), "eisen": _stoff("3f454a", 0.42, 0.7),
+			"hell": _stoff("9aa2a8", 0.25, 0.95), "messing": _stoff("d0a04a", 0.26, 0.95), "loch": _stoff("060708", 1.0, 0.0, "metall", 0.2, 0.0),
+			"holz": _stoff("6b3f24", 0.42, 0.0, "holz", 0.34, 0.35, "a8764a"), "dunkel": _stoff("412819", 0.42, 0.0, "holz", 0.34, 0.35, "8a6040"),
+			"birke": _stoff("b98d58", 0.5, 0.0, "holz", 0.34, 0.35, "d8b482"), "oliv": _stoff("596040", 0.6, 0.1), "sand": _stoff("a38c5a", 0.6, 0.1),
+			"ziegel": _stoff("9c3b28", 0.62, 0.0, "tuch", 0.12, 0.2), "seil": _stoff("bda97c", 0.95, 0.0, "tuch", 0.05, 0.0),
+			"weiss": _stoff("e6e2d8", 0.6, 0.0, "putz", 0.3, 0.2), "glas": _stoff("1d3044", 0.06, 0.6, "metall", 0.3, 0.0),
 		}
 		if in_hand:
-			for m: StandardMaterial3D in s.values():
-				handsicht(m)
+			for m: ShaderMaterial in s.values():
+				m.set_shader_parameter("in_hand", true)
 		_stoffe[in_hand] = s
 	return _stoffe[in_hand]
 
 
+## Metall glänzt an den Kanten heller durch, Holz ist dort abgegriffen
+static func _stoff(farbe: String, rau: float, metall: float, bild := "metall", mass := 0.3, abrieb := 1.0, blank := "b9bfc4") -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://grafik/waffe.gdshader")
+	m.set_shader_parameter("farbe", Color(farbe))
+	m.set_shader_parameter("rau", rau)
+	m.set_shader_parameter("metall", metall)
+	m.set_shader_parameter("abrieb", abrieb)
+	m.set_shader_parameter("blank", Color(blank) if metall < 0.9 else Color(farbe).lightened(0.4))
+	return Kartenbild._bild(m, bild, mass, 0.6 if bild == "holz" else 0.35)
+
+
+## Dasselbe für fertige Stoffe von Godot, etwa das Mündungsfeuer
 static func handsicht(m: StandardMaterial3D) -> void:
 	m.use_fov_override = true
 	m.fov_override = 58.0

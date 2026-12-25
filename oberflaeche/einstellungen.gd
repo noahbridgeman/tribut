@@ -23,6 +23,7 @@ var laut := 0.8
 var zeig_bilder := false
 var zeilen := Schaerfe.STANDARD  # Auflösung, siehe Schaerfe.WAHL
 var fest60 := false
+var grafik: Dictionary = Guete.pruefe({}, Guete.vorschlag())  # Grafikstufen, siehe Guete.FELDER
 var vermittler := ""  # eigener noray-Server, leer = öffentliche Nachrichtenbretter
 
 
@@ -105,6 +106,11 @@ func lade() -> void:
 	if not Schaerfe.WAHL.has(zeilen):
 		zeilen = Schaerfe.STANDARD
 	fest60 = bool(c.get_value("bild", "fest60", fest60))
+	var g := {}
+	for f: String in Guete.FELDER:
+		if c.has_section_key("grafik", f):  # ältere Dateien kennen die Grafikstufen nicht
+			g[f] = c.get_value("grafik", f)
+	grafik = Guete.pruefe(g, Guete.vorschlag())
 	maus = clampf(float(c.get_value("maus", "empfindlichkeit", maus)), 0.1, 3.0)
 	laut = clampf(float(c.get_value("ton", "laut", laut)), 0, 1)
 	vermittler = str(c.get_value("netz", "vermittler", vermittler))
@@ -127,6 +133,8 @@ func speichere() -> void:
 	c.set_value("bild", "bildrate", zeig_bilder)
 	c.set_value("bild", "zeilen", zeilen)
 	c.set_value("bild", "fest60", fest60)
+	for f: String in Guete.FELDER:
+		c.set_value("grafik", f, grafik[f])
 	c.set_value("maus", "empfindlichkeit", maus)
 	c.set_value("ton", "laut", laut)
 	c.set_value("netz", "vermittler", vermittler)

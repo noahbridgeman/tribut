@@ -85,8 +85,8 @@ func _process(dt: float) -> void:
 func _schreibe(p: Vector2, t: String, groesse: int, farbe := HELL, seite := HORIZONTAL_ALIGNMENT_CENTER) -> void:
 	var b := 600.0
 	var x := p.x - (b / 2.0 if seite == HORIZONTAL_ALIGNMENT_CENTER else (b if seite == HORIZONTAL_ALIGNMENT_RIGHT else 0.0))
-	draw_string_outline(Stil.fuer(t), Vector2(x, p.y), t, seite, b, groesse, clampi(groesse / 7, 3, 7), Color(0.08, 0.05, 0.04, 0.6 * farbe.a))
-	draw_string(Stil.fuer(t), Vector2(x, p.y), t, seite, b, groesse, farbe)
+	draw_string_outline(Stil.fuer(groesse, t), Vector2(x, p.y), t, seite, b, groesse, clampi(groesse / 7, 3, 7), Color(0.08, 0.05, 0.04, 0.6 * farbe.a))
+	draw_string(Stil.fuer(groesse, t), Vector2(x, p.y), t, seite, b, groesse, farbe)
 
 
 func _draw() -> void:
@@ -239,7 +239,7 @@ func _marken(m: Vector2) -> void:
 
 
 func _breit(t: String, g: int) -> float:
-	return Stil.fuer(t).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, g).x
+	return Stil.fuer(g, t).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, g).x
 
 
 ## Stand: ich knochenweiß, der Gegner orange, dazwischen Uhr und Ziel
