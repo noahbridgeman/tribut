@@ -25,7 +25,7 @@ func _los() -> void:
 	for id: String in (arg.slice(1) if arg.size() > 1 else PackedStringArray(Figur.GESTALTEN.keys())):
 		var alle := []
 		for i in 3:
-			var f := Figur.new(Figur.FARBEN[["blau", "rot", "gelb"][i]], true, i == 0, id)
+			var f := Figur.new(Figur.FARBEN[["blau", "rot", "gelb"][i]], true, id)
 			bild.add_child(f)
 			var s := Spieler.new(0)
 			s.neu(Vector3((i - 1) * 1.1, 30.0, 0), [PI + 0.5, 0.4, PI - 0.9][i])

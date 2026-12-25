@@ -52,7 +52,7 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 			if art == "sockel":
 				_schale(Vector3(m.x, h, m.z))
 			else:
-				var f := Figur.new(Color("d2cab8"), false, false, "hoplit", "", false)
+				var f := Figur.new(Color("d2cab8"), false, "hoplit")
 				f.position = Vector3(m.x, h, m.z)
 				f.rotation.y = atan2(m.x, m.z + 3.0)
 				f.scale = Vector3.ONE * 1.08

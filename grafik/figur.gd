@@ -3,7 +3,7 @@ extends Node3D
 ## Marmorstatue in fünf Gestalten. Körper immer weiß, nur der Akzent trägt die Spielerfarbe.
 ## Alle Gestalten sind gleich groß und gleich gut zu treffen.
 
-## Die Netze dazu backt werkzeuge/figuren_bauen.gd.
+## Die Netze dazu baut statue.gd.
 
 const GESTALTEN := {"hoplit": "Hoplit", "athene": "Athene", "caesar": "Cäsar", "medusa": "Medusa", "minotaur": "Minotaurus"}
 const FARBEN := {"orange": Color("e07a2c"), "blau": Color("3f7fd0"), "rot": Color("cf3f34"), "gelb": Color("e0b02c"),
@@ -12,9 +12,8 @@ const FARBEN := {"orange": Color("e07a2c"), "blau": Color("3f7fd0"), "rot": Colo
 var akzent: Color
 var gestalt: String
 var _stoff: ShaderMaterial
-var _netze: Resource
-var _art := ""  # Endung der Netze: fein oder zum Einbacken
-var _lorbeer := Node3D.new()
+var _netze: Dictionary
+var _lorbeer: MeshInstance3D
 var _huefte := Node3D.new()
 var _brust := Node3D.new()
 var _kopf := Node3D.new()
@@ -32,17 +31,12 @@ var _rutsch := 0.0
 var _stoss := 0.0
 
 
-## nur_waffe: Attrappe oder Standbild mit genau dieser einen Waffe. fein: false für Standbilder, die in die Karte gebacken werden
-func _init(farbe: Color, mit_waffe := true, umriss := true, wer := "hoplit", nur_waffe := "", fein := true) -> void:
+## nur_waffe: Attrappe oder Standbild mit genau dieser einen Waffe
+func _init(farbe: Color, mit_waffe := true, wer := "hoplit", nur_waffe := "") -> void:
 	gestalt = wer if GESTALTEN.has(wer) else "hoplit"
-	var breit := 0.9 if gestalt in ["athene", "medusa"] else (1.12 if gestalt == "minotaur" else 1.0)
-	_netze = load("res://grafik/figuren/%s.res" % gestalt)
-	_art = "" if fein else "_klein"
-	_stoff = stoff(farbe, 1.0 if umriss else 0.0)
-	if umriss:
-		var rand := ShaderMaterial.new()
-		rand.shader = preload("res://grafik/figur_umriss.gdshader")
-		_stoff.next_pass = rand
+	var breit := Statue.breite(gestalt)
+	_netze = Statue.netze(gestalt)
+	_stoff = stoff(farbe)
 	faerbe(farbe)
 	add_child(_huefte)
 	_huefte.add_child(_brust)
@@ -54,7 +48,8 @@ func _init(farbe: Color, mit_waffe := true, umriss := true, wer := "hoplit", nur
 	_teil("rumpf", _brust)
 	_teil("kopf", _kopf)
 	_teil("huefte", _huefte)
-	_kranz_bauen()
+	_lorbeer = _teil("lorbeer", _kopf)
+	_lorbeer.visible = false
 	for s: float in [-1.0, 1.0]:
 		var u := Node3D.new()
 		var l := Node3D.new()
@@ -91,59 +86,53 @@ func _init(farbe: Color, mit_waffe := true, umriss := true, wer := "hoplit", nur
 		nimm(nur_waffe if nur_waffe else "wolf")
 
 
-static func stoff(farbe: Color, saum: float) -> ShaderMaterial:
+static func stoff(farbe: Color) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = preload("res://grafik/figur.gdshader")
-	m.set_shader_parameter("bild_f", preload("res://grafik/stoffe/marmor_f.webp"))
-	m.set_shader_parameter("bild_n", preload("res://grafik/stoffe/marmor_n.webp"))
-	m.set_shader_parameter("saum", saum)
+	m.shader = preload("res://grafik/statue.gdshader")
 	m.set_shader_parameter("farbe", farbe)
 	return m
 
 
-func _teil(id: String, an: Node3D, lage := Transform3D.IDENTITY) -> void:
+func _teil(id: String, an: Node3D, lage := Transform3D.IDENTITY) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
-	m.mesh = _netze.get_meta(id + _art)
+	m.mesh = _netze[id]
 	m.material_override = _stoff
 	m.transform = lage
 	an.add_child(m)
+	return m
 
 
 func faerbe(farbe: Color) -> void:
 	akzent = farbe
 	_stoff.set_shader_parameter("farbe", farbe)
-	if _stoff.next_pass:
-		(_stoff.next_pass as ShaderMaterial).set_shader_parameter("spieler", farbe)
 
 
 func kraenze(an: bool) -> void:
 	_lorbeer.visible = an
 
 
-## Wie ein Denkmal: Gewehr senkrecht in die Höhe, Schild in der anderen Hand, ein Fuß auf dem Helm, Lorbeer im Haar.
+## Wie ein Denkmal: Hirschgewehr senkrecht hoch, die andere Hand auf dem Schild, ein Fuß auf einem Helm, Lorbeer im Haar.
 ## Nur für Figuren ohne Waffe.
 func siegerpose() -> void:
 	for n in _halt.get_children():
 		n.queue_free()
-	var hand_r := Vector3(0.31, 1.0, -0.1)
-	_arm(Vector3(0.21, 0.47, 0), Vector3(0.37, 0.72, -0.05), hand_r)
-	var hand_l := Vector3(-0.42, 0.18, -0.16)
-	_arm(Vector3(-0.21, 0.45, 0), Vector3(-0.34, 0.24, 0.05), hand_l)
+	var breit := Statue.breite(gestalt)
+	var schulter := Vector3(0.21 * breit, 0.45, 0)
+	var hand_r := schulter + Vector3(0.115, 0.53, 0.035)
+	_arm(schulter, schulter + Vector3(0.145, 0.25, -0.035), hand_r)
+	_arm(Vector3(-0.21 * breit, 0.45, 0), Vector3(-0.3 * breit - 0.02, 0.2, -0.06), Vector3(-0.43, -0.02, -0.17))
 	var w := WaffeModell.new("hirsch", false)  # Griff vom Körper weg, sodass man das Gewehr von der Seite sieht
 	w.transform = Transform3D(Basis(Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(0, -1, 0)), hand_r + Vector3(-0.05, 0.03, 0))
 	_halt.add_child(w)
-	var b := Bau.new()
-	b.stoff("s", Bau.matt(Color("d9ab4e"), 0.35, 0.85))
-	b.stoff("x", Bau.matt(akzent, 0.5))
-	var t := Transform3D(Basis(Vector3.RIGHT, -PI / 2), hand_l + Vector3(-0.03, 0.02, -0.05))
-	b.dreh("x", [Vector2(0.3, 0), Vector2(0.28, 0.04), Vector2(0.12, 0.1), Vector2(0, 0.11)], 48, t, true)
-	b.dreh("s", [Vector2(0.33, -0.01), Vector2(0.33, 0.03), Vector2(0.28, 0.05), Vector2(0.28, -0.01)], 48, t)
-	b.brocken("s", t * Vector3(0, 0.1, 0), Vector3(0.07, 0.07, 0.04), Transform3D.IDENTITY, 2)
-	b.fertig(_halt)
-	_bein[0].rotation.x = 0.82
-	_knie[0].rotation.x = -0.95
-	_bein[0].rotation.z = -0.12
-	_kopf.rotation.y = 0.18
+	_teil("schild", self, Transform3D(Basis(Vector3.UP, 0.3), Vector3(-0.47, 0, -0.21)))
+	_teil("helm", self, Transform3D(Basis.from_euler(Vector3(0.3, 0.6, 0.2), EULER_ORDER_XYZ), Vector3(-0.1, 0, -0.36)))
+	_huefte.position.x = 0.025
+	_huefte.rotation = Vector3(0, 0.1, -0.035)
+	_brust.rotation = Vector3(-0.05, -0.12, 0.06)
+	_kopf.rotation = Vector3(-0.06, -0.06, 0)
+	_bein[0].rotation = Vector3(0.6, 0, -0.05)
+	_knie[0].rotation.x = -0.42
+	_bein[1].rotation = Vector3(-0.05, 0, 0.06)
 	kraenze(true)
 
 
@@ -155,19 +144,6 @@ func gliedere(u: float, v: float) -> void:
 	_knie[1].rotation.x = -0.15
 	_kopf.rotation = Vector3(-0.2, u, 0)
 	_halt.rotation.z = u * 0.25
-
-
-## Lorbeerkranz für die Siegerehrung
-func _kranz_bauen() -> void:
-	var b := Bau.new()
-	b.stoff("g", Bau.matt(Color("6aa43f"), 0.7))
-	var r := 0.142 if gestalt == "hoplit" else 0.13
-	for i in 20:
-		var a := TAU * i / 20.0
-		b.brocken("g", Vector3.ZERO, Vector3(0.02, 0.046, 0.011), Transform3D(Basis(Vector3.UP, a + 0.5) * Basis(Vector3.RIGHT, 0.5), Vector3(sin(a) * r, 0.075 + (i % 2) * 0.012 + (0.03 if gestalt == "hoplit" else 0.0), cos(a) * r * 1.05)))
-	b.fertig(_lorbeer)
-	_lorbeer.visible = false
-	_kopf.add_child(_lorbeer)
 
 
 ## Die Netze laufen entlang +y, Oberarm 0,265 und Unterarm bis zur Faust 0,27 lang. rechts: gespiegelt, der Daumen liegt immer oben.

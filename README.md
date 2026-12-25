@@ -68,7 +68,7 @@ Ein Spieler eröffnet, der andere gibt den Code ein. Das Duell läuft auf dem Re
 - `grafik/`: Figuren, Waffen, Effekte, Geräusche, Siegerehrung. `kartenbild.gd` ist die Grundlage aller Karten, manche haben eine eigene Datei in `orte/`, alle nach Vorlagen neu gebauten nutzen vorerst `orte/schlicht.gd`.
 - `oberflaeche/`: Menüs, Anzeige, Einstellungen. Farben, Schriften und Muster stehen nur in `stil.gd`.
 - `schriften/`: Almendra für Titel und Hauptknöpfe, Alegreya Sans für die übrigen Menüs. Im Spiel steht alles in `tribut_spiel.ttf`, das ist Almendra mit eigenen Ziffern (`werkzeuge/ziffern_bauen.py`). `oberflaeche/zeichen.gd` zeichnet die Sinnbilder und Banner.
-- `grafik/stoffe/`: Oberflächen und Blätter als Bilder, `grafik/figuren/`: fertige Netze der Figuren. Beides entsteht mit `werkzeuge/stoffe_packen.gd`, `stoffe_malen.gd`, `blaetter_malen.gd` und `figuren_bauen.gd`.
+- `grafik/stoffe/`: Oberflächen und Blätter als Bilder. Sie entstehen mit `werkzeuge/stoffe_packen.gd`, `stoffe_malen.gd` und `blaetter_malen.gd`. Die Statuen baut `grafik/statue.gd` beim Start.
 - `grafik/gemalt/`: dieselben Oberflächen für den gezeichneten Look (`werkzeuge/stoffe_bemalen.gd`), `grafik/himmel/`: Himmel für den realistischen (`werkzeuge/himmel_packen.gd`). `grafik/tusche.gdshaderinc` zeichnet die Linien, `grafik/zeichen.gdshader` die gezeichneten Effekte.
 - `grafik/guete.gd`: alle Grafikstufen und der Look. In den Shadern steht er als `LOOK` (0 realistisch, 1 gezeichnet). `grafik/lichtraum.gd` rechnet beim Laden das Umgebungslicht einer Karte aus.
 - `main.gd`: setzt alles zusammen.

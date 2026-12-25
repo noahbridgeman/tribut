@@ -24,9 +24,9 @@ func _init() -> void:
 func setze(gestalt: String, farbe: Color) -> void:
 	if gestalt != _gestalt:
 		_gestalt = gestalt
-		_rechts.mesh = load("res://grafik/figuren/%s.res" % gestalt).get_meta("unterarm")
+		_rechts.mesh = Statue.netze(gestalt)["unterarm"]
 		_links.mesh = _rechts.mesh
-	var m := Figur.stoff(farbe, 0.0)
+	var m := Figur.stoff(farbe)
 	m.set_shader_parameter("in_hand", true)
 	_rechts.material_override = m
 	_links.material_override = m
