@@ -42,7 +42,7 @@ func laufe(d: Duell, zeit: float, dt := 1.0 / 120.0) -> void:
 
 
 func _karte(k: Karte) -> void:
-	pruefe(k.fest == 74, "Forum hat 74 Kästen")
+	pruefe(k.fest == 80, "Forum hat 80 Kästen")
 	for s in 2:
 		for p: Array in k.starts[s]:
 			pruefe(k.hoechste(p[0], 0.01, p[1], 1.82) < 0.0, "Start frei: %s" % [p])
@@ -51,7 +51,7 @@ func _karte(k: Karte) -> void:
 			pruefe(not k.frei(Vector3(a[0], 1.64, a[1]), Vector3(b[0], 1.64, b[1])), "Starts sehen sich nicht: %s %s" % [a, b])
 	# Kugeln fliegen durch die unsichtbare Grenze, prallen aber an der Mauer ab
 	pruefe(k.strahl(Vector3(-15, 5, 0), Vector3(-1, 0, 0), 90)["i"] == -2, "Kugel fliegt über die Mauer hinaus")
-	pruefe(nah(k.strahl(Vector3(-15, 1, -4), Vector3(-1, 0, 0), 90)["t"], 5.0, 0.01), "Kugel trifft die Mauer")
+	pruefe(nah(k.strahl(Vector3(-15, 1, -1), Vector3(-1, 0, 0), 90)["t"], 5.0, 0.01), "Kugel trifft die Mauer")
 	# runde Säule: genau mittig nach r, an der Ecke des Kastens vorbei
 	pruefe(nah(k.strahl(Vector3(-2.7, 3, 0), Vector3(0, 0, -1), 90)["t"], 3.2 - 0.375, 0.01), "Säule wird rund getroffen")
 	pruefe(k.strahl(Vector3(-2.7 + 0.34, 3, 0), Vector3(0, 0, -1), 4.0)["t"] > 2.95, "Ecke der Säule fängt nichts ab")
