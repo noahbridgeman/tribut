@@ -40,6 +40,7 @@ func _licht(s: Dictionary) -> void:
 func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 	f.lage = _b.lage
 	_ton = HONIG
+	_eckstein = 0.14
 	var e := 0.002 + (i % 7) * 0.0013  # nie zwei Flächen genau aufeinander
 	match art:
 		"amauer":
@@ -127,7 +128,7 @@ func _platten(a: Vector3, b: Vector3, unten: float) -> void:
 			f.lage = alt * Transform3D(Basis.IDENTITY, Vector3(0, b.y - 0.022, 0))
 			var ecken := PackedVector2Array([Vector2(p.x, p.z), Vector2(q.x, p.z), Vector2(q.x, q.z), Vector2(p.x, q.z)])
 			for k in 4:
-				ecken[k] += Vector2(f.z(-0.012, 0.012), f.z(-0.012, 0.012))
+				ecken[k] += (Vector2(p.x + q.x, p.z + q.z) * 0.5 - ecken[k]).sign() * Vector2(f.z(0.002, 0.018), f.z(0.002, 0.018))
 			if f.wuerfel.randf() < 0.3:
 				_scholle(ecken, f.z(0.0, 0.012), ton)
 			else:  # gesprungen
@@ -1016,8 +1017,9 @@ func _gelaende() -> void:
 		c = c.lerp(ERDE_TIEF.darkened(0.15), 0.65 * smoothstep(1.2, 0.0, nah))
 		var blank := _blank(px, pz)
 		h = lerpf(h, -0.055, smoothstep(0.0, 0.5, blank))
-		if _belegt.has(Vector2i(floori(px / PFLASTER), floori(pz / PFLASTER))):
-			h = minf(h, -0.035)
+		for e: Vector2 in [Vector2(-0.16, -0.16), Vector2(0.16, -0.16), Vector2(-0.16, 0.16), Vector2(0.16, 0.16)]:  # unter Platten und an ihrem Rand tiefer
+			if _belegt.has(Vector2i(floori((px + e.x) / PFLASTER), floori((pz + e.y) / PFLASTER))):
+				h = minf(h, -0.035)
 		for k in _klappen:
 			h = lerpf(minf(h, -0.03), h, smoothstep(1.35, 1.75, Vector2(px - k.x, pz - k.z).length()))
 		c = c.lerp(ERDE_TIEF.darkened(0.3), blank * 0.8)
