@@ -203,16 +203,33 @@ static func _quader(a: Vector3, b: Vector3) -> Array:
 
 ## Vielflächner mit weichen Kanten. oben: Farbe der nach oben zeigenden Flächen
 func koerper(id: String, fl: Array, fase: float, farbe: Color, oben: Color, streu := 0.05) -> void:
+	# Ecken, die fast aufeinander liegen, werden eine. Sonst finden sich Nachbarflächen nicht, und es bleiben Lücken.
+	var punkte := PackedVector3Array()
+	var rein := []
 	var mitte := Vector3.ZERO
-	var anz := 0
 	for f: PackedVector3Array in fl:
+		var ids := PackedInt32Array()
 		for v in f:
-			mitte += v
-			anz += 1
-	mitte /= anz
+			var k := -1
+			for i in punkte.size():
+				if punkte[i].distance_squared_to(v) < 0.000016:
+					k = i
+					break
+			if k < 0:
+				k = punkte.size()
+				punkte.append(v)
+				mitte += v
+			if not k in ids:
+				ids.append(k)
+		if ids.size() > 2:
+			rein.append(ids)
+	mitte /= punkte.size()
 	var kanten := {}
 	var ecken := {}
-	for f: PackedVector3Array in fl:
+	for ids: PackedInt32Array in rein:
+		var f := PackedVector3Array()
+		for k in ids:
+			f.append(punkte[k])
 		var n := Vector3.ZERO
 		for i in f.size():
 			n += (f[i] - f[0]).cross(f[(i + 1) % f.size()] - f[0])
@@ -235,9 +252,9 @@ func koerper(id: String, fl: Array, fase: float, farbe: Color, oben: Color, stre
 		platt(id, q, n, c)
 		for i in f.size():
 			var j := (i + 1) % f.size()
-			var ka := f[i].snapped(Vector3.ONE * 0.004)
-			var kb := f[j].snapped(Vector3.ONE * 0.004)
-			var kk := [ka, kb] if ka < kb else [kb, ka]
+			var ka := ids[i]
+			var kb := ids[j]
+			var kk := Vector2i(mini(ka, kb), maxi(ka, kb))
 			var e := [q[i], q[j], n, c] if ka < kb else [q[j], q[i], n, c]
 			if kanten.has(kk):
 				var g: Array = kanten[kk]
@@ -252,7 +269,7 @@ func koerper(id: String, fl: Array, fase: float, farbe: Color, oben: Color, stre
 			if not ecken.has(ka):
 				ecken[ka] = []
 			ecken[ka].append([q[i], n, c])
-	for k: Vector3 in ecken:
+	for k: int in ecken:
 		var l: Array = ecken[k]
 		if l.size() < 3:
 			continue
