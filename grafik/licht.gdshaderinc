@@ -39,6 +39,7 @@ global uniform vec3 schattenton; // Farbe der Schatten im gezeichneten Look
 #if LOOK == 1
 // Schraffur aus Federstrichen, in der Welt verankert. dunkel: 0 = keine, 1 = dicht. Rückgabe: 1 = Papier, 0 = Tinte
 float schraffur(vec3 ort, vec3 n, float dunkel, float weit) {
+	if (dunkel < 0.03) return 1.0;
 	vec3 a = abs(n);
 	vec2 p = a.y > 0.6 ? ort.xz : (a.x > a.z ? ort.zy : ort.xy);
 	float stufe = max(0.0, log2(max(weit, 0.5) * 0.22)); // in der Ferne gröbere Striche, damit nichts flimmert
@@ -46,6 +47,7 @@ float schraffur(vec3 ort, vec3 n, float dunkel, float weit) {
 	float misch = fract(stufe);
 	float aus = 0.0;
 	for (int i = 0; i < 2; i++) {
+		if ((i == 0 ? 1.0 - misch : misch) < 0.04) continue;
 		float f = g * (i == 0 ? 1.0 : 0.5);
 		vec2 q = p * f;
 		float s = dot(q, vec2(0.819, 0.574)) * 15.0 + (rauschen(q * 2.3) - 0.5) * 1.3;

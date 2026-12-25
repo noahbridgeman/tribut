@@ -48,7 +48,7 @@ Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen.
 
 ## Grafik einstellen
 
-Unter Einstellungen, Grafik (auch in der Pause) gibt es vier Vorlagen: Sparsam, Mittel, Hoch und Ultra. Darunter lässt sich alles einzeln stellen: Auflösung, Bildrate, Schatten, Oberflächen, Kantenglättung, 3D-Schärfe, Eckenschatten, Spiegelungen, Lichtstrahlen, Streulicht und Leuchten. Beim ersten Start schlägt das Spiel eine Vorlage passend zum Mac vor, danach ändert sich nichts von selbst.
+Unter Einstellungen, Grafik (auch in der Pause) stehen zwei Looks zur Wahl: Gezeichnet (Tuschelinien, Schraffur, kräftige Farben) und Realistisch (Fotooberflächen, echte Himmel). Für beide gibt es vier Vorlagen: Sparsam, Mittel, Hoch und Ultra. Darunter lässt sich alles einzeln stellen: Auflösung, Bildrate, Schatten, Oberflächen, Kantenglättung, 3D-Schärfe, Eckenschatten, Spiegelungen, Lichtstrahlen, Streulicht und Leuchten. Beim ersten Start schlägt das Spiel eine Vorlage passend zum Mac vor, danach ändert sich nichts von selbst.
 
 ## Online spielen
 
@@ -69,7 +69,8 @@ Ein Spieler eröffnet, der andere gibt den Code ein. Das Duell läuft auf dem Re
 - `oberflaeche/`: Menüs, Anzeige, Einstellungen. Farben, Schriften und Muster stehen nur in `stil.gd`.
 - `schriften/`: Almendra für Titel und Hauptknöpfe, Alegreya Sans für alles andere.
 - `grafik/stoffe/`: Oberflächen und Blätter als Bilder, `grafik/figuren/`: fertige Netze der Figuren. Beides entsteht mit `werkzeuge/stoffe_packen.gd`, `stoffe_malen.gd`, `blaetter_malen.gd` und `figuren_bauen.gd`.
-- `grafik/guete.gd`: alle Grafikstufen. `grafik/lichtraum.gd` rechnet beim Laden das Umgebungslicht einer Karte aus.
+- `grafik/gemalt/`: dieselben Oberflächen für den gezeichneten Look (`werkzeuge/stoffe_bemalen.gd`), `grafik/himmel/`: Himmel für den realistischen (`werkzeuge/himmel_packen.gd`). `grafik/tusche.gdshaderinc` zeichnet die Linien, `grafik/zeichen.gdshader` die gezeichneten Effekte.
+- `grafik/guete.gd`: alle Grafikstufen und der Look. In den Shadern steht er als `LOOK` (0 realistisch, 1 gezeichnet). `grafik/lichtraum.gd` rechnet beim Laden das Umgebungslicht einer Karte aus.
 - `main.gd`: setzt alles zusammen.
 
 ## Prüfen
@@ -95,7 +96,7 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `godot --path . res://tests/spiel_modi.tscn -- <Ordner> [Sekunden] [Karte]`: spielt jede Karte an, misst die Bildrate und macht Bilder
 - `godot --path . -s tests/ansicht.gd -- <Ordner> <Karte>`: Bilder einer Karte
 - `godot --resolution 320x200 --path . -s tests/ehrung_bild.gd -- <Datei>`: Bild der Siegerehrung
-- `godot --resolution 320x200 --path . -s tests/hand.gd -- <Datei> <Waffe> …`: Waffen in der eigenen Hand. `tests/figur_nah.gd` zeigt die Figuren aus der Nähe, `tests/blick.gd` Karten auf jeder Grafikstufe
+- `godot --resolution 320x200 --path . -s tests/hand.gd -- <Datei> <Waffe> …`: Waffen in der eigenen Hand. `tests/figur_nah.gd` zeigt die Figuren aus der Nähe, `tests/blick.gd` Karten auf jeder Grafikstufe, `tests/effekte_bild.gd` die Effekte. `LOOK=<0|1>` davor wählt bei allen den Look
 - `godot --path . res://tests/waffen_ansicht.tscn -- <Ordner>`: Bilder aller Waffen
 
 Tests, die ein Fenster öffnen, mit `--audio-driver Dummy` starten, dann bleiben sie stumm.

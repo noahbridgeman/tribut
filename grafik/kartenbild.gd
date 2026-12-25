@@ -1045,6 +1045,7 @@ func _licht(s: Dictionary) -> void:
 		q.material_override.shader = load("res://grafik/tusche%s.gdshader" % ("_figur" if k else ""))
 		q.material_override.render_priority = -100 + k  # vor allem Durchsichtigen
 		add_child(q)
+		q.name = "Tusche%d" % k
 		_tusche.append(q)
 	_karten.append(weakref(self))
 	_stil()

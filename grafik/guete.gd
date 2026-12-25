@@ -110,7 +110,7 @@ static func karte(sonne: DirectionalLight3D, e: Environment) -> void:
 	sonne.light_angular_distance = 0.5 if s == 3 else 0.0  # weiche Ränder je nach Abstand kosten im Vollbild bis zu 5 ms
 	e.ssao_enabled = _werte["ecken"] > 0
 	e.ssil_enabled = _werte["streulicht"] > 0
-	e.ssr_enabled = _werte["spiegel"] > 0
+	e.ssr_enabled = _werte["spiegel"] > 0 and look == 0  # gezeichnete Flächen spiegeln nicht
 	e.ssr_max_steps = 32 if _werte["spiegel"] < 2 else 64
 	e.glow_enabled = _werte["schein"] > 0
 	e.volumetric_fog_enabled = _werte["luft"] > 0
