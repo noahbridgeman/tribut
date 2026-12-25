@@ -20,7 +20,7 @@ signal wurf(g: Geschoss)
 ## art siehe Geschoss: STECKT, FLEISCH, KNALL oder WEG (aufgehoben)
 signal geschoss_ende(g: Geschoss, art: int, normale: Vector3)
 signal abprall(g: Geschoss)
-## Die Pfanne von nr hat ein Messer, einen Bolzen oder eine Pfanne abgewehrt. Kugeln stehen als Art 3 in schuss.
+## Die Deckung von nr hat ein Messer, einen Bolzen oder eine Pfanne abgewehrt. Kugeln stehen als Art 3 in schuss.
 signal geblockt(nr: int, ort: Vector3, normale: Vector3)
 signal pfanne_da(nr: int)  # von selbst zurück
 signal platsch(nr: int, stark: bool)
@@ -897,7 +897,7 @@ func _feuere(s: Spieler) -> void:
 		var wand := karte.strahl(o, d, 90.0)
 		var mensch := feind.getroffen(o, d, wand["t"]) if feind.lebt else {}
 		var weit: float = mensch["t"] if mensch else wand["t"]
-		if mensch and not mensch["kopf"] and feind.schild_haelt(o + d * weit, d):
+		if mensch and feind.schild_haelt(o + d * weit, d, mensch["kopf"]):
 			enden.append([o + d * weit, -d, 3])
 			continue
 		enden.append([o + d * weit, Vector3.ZERO if mensch else wand["n"], 1 if mensch else (2 if wand["i"] == -2 else 0)])
@@ -1066,7 +1066,7 @@ func _fliege(h: float) -> void:
 		var mensch := feind.getroffen(g.ort, d, wand["t"], f["dick"]) if feind.lebt and not g.matt else {}
 		var trifft: bool = mensch and float(mensch["t"]) < weit + 0.05
 		# Abprallen rechnen beide Rechner gleich, das Ende meldet der Schütze
-		if trifft and g.art != Werte.RAKETE and not mensch["kopf"] and feind.schild_haelt(g.ort + d * float(mensch["t"]), d):
+		if trifft and g.art != Werte.RAKETE and feind.schild_haelt(g.ort + d * float(mensch["t"]), d, mensch["kopf"]):
 			g.ort += d * maxf(0.0, float(mensch["t"]) - 0.05)
 			g.tempo = Vector3(-d.x * 2.5, 2.0, -d.z * 2.5)
 			g.matt = true

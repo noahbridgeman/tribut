@@ -167,10 +167,19 @@ func nur_faeuste() -> bool:
 	return waffe["id"] == "karpfen" and messer <= 0
 
 
-## Hält die Pfanne einen Treffer am Ort p auf, der in Richtung d fliegt?
-func schild_haelt(p: Vector3, d: Vector3) -> bool:
-	return lebt and hat_pfanne() and anlegen > Werte.SCHILD_AB and p.y - ort.y > hoehe() * Werte.SCHILD_UNTEN \
-			and Vector2(d.x, d.z).dot(Vector2(-sin(yaw), -cos(yaw))) < -Werte.SCHILD_WINKEL
+## Was gerade vor dem Körper gehalten wird: { unten (Anteil der Körperhöhe), winkel (Kosinus), kopf (schützt ihn mit) } oder leer.
+## Weitere Schilde kommen hier dazu, den Rest erledigen schild_haelt und Duell.
+func deckung() -> Dictionary:
+	if hat_pfanne() and anlegen > Werte.SCHILD_AB:
+		return {"unten": Werte.SCHILD_UNTEN, "winkel": Werte.SCHILD_WINKEL, "kopf": false}
+	return {}
+
+
+## Hält die Deckung einen Treffer am Ort p auf, der in Richtung d fliegt?
+func schild_haelt(p: Vector3, d: Vector3, am_kopf: bool) -> bool:
+	var s := deckung() if lebt else {}
+	return not s.is_empty() and (s["kopf"] or not am_kopf) and p.y - ort.y > hoehe() * float(s["unten"]) \
+			and Vector2(d.x, d.z).dot(Vector2(-sin(yaw), -cos(yaw))) < -float(s["winkel"])
 
 
 func grundtempo() -> float:
