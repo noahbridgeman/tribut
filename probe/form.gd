@@ -271,26 +271,29 @@ func rohr(id: String, punkte: Array, radien: Array, seiten: int, unten: Color, o
 
 ## Laubballen aus großen, überlappenden Blättern wie Schindeln
 func krone(id: String, m: Vector3, r: Vector3, anzahl: int, blatt: float, tief: Color, hell: Color, haengen := 0.75) -> void:
-	for i in 10:
-		for k in 14:  # dunkler Kern
+	for i in 5:
+		for k in 7:  # kleiner dunkler Kern, nur gegen Durchblicke
 			var f := func(a: int, b: int) -> Vector3:
-				var h := PI * a / 10.0
-				var w := TAU * b / 14.0
+				var h := PI * a / 5.0
+				var w := TAU * b / 7.0
 				return Vector3(sin(h) * cos(w), cos(h), sin(h) * sin(w))
 			var p := [f.call(i, k), f.call(i, k + 1), f.call(i + 1, k + 1), f.call(i + 1, k)]
 			for t: Array in [[0, 1, 2], [0, 2, 3]]:
-				tri(id, m + p[t[0]] * r * 0.8, m + p[t[1]] * r * 0.8, m + p[t[2]] * r * 0.8, p[t[0]], p[t[1]], p[t[2]], tief, tief, tief)
-	for i in anzahl:
-		var y := 1.0 - 1.9 * (i + 0.5) / anzahl
-		var w := i * 2.39996 + z(-0.25, 0.25)
-		var n := Vector3(sqrt(1 - y * y) * cos(w), y, sqrt(1 - y * y) * sin(w))
-		var o := m + n * r * z(0.84, 0.97)
-		var runter := (Vector3.DOWN - n * n.dot(Vector3.DOWN))
-		if runter.length() < 0.2:
-			runter = Vector3(cos(w), 0, sin(w))
-		var d := (runter.normalized() * haengen + n * 0.55 + Vector3(z(-0.3, 0.3), z(-0.15, 0.15), z(-0.3, 0.3))).normalized()
-		var c := tief.lerp(hell, clampf(smoothstep(-0.7, 0.75, y) + z(-0.12, 0.12), 0, 1))
-		blatt_an(id, o, d, n, blatt * z(0.8, 1.2), blatt * 0.62, c.darkened(0.18), c.lightened(0.1))
+				tri(id, m + p[t[0]] * r * 0.52, m + p[t[1]] * r * 0.52, m + p[t[2]] * r * 0.52, p[t[0]], p[t[1]], p[t[2]], tief, tief, tief)
+	for lage_ in 2:
+		var zahl := anzahl if lage_ else anzahl / 2
+		for i in zahl:
+			var y := 1.0 - 2.0 * (i + 0.5) / zahl
+			var w := i * 2.39996 + z(-0.25, 0.25) + lage_
+			var n := Vector3(sqrt(1 - y * y) * cos(w), y, sqrt(1 - y * y) * sin(w))
+			var o := m + n * r * (z(0.72, 0.9) if lage_ else 0.5)
+			var runter := (Vector3.DOWN - n * n.dot(Vector3.DOWN))
+			if runter.length() < 0.2:
+				runter = Vector3(cos(w), 0, sin(w))
+			var d := (runter.normalized() * haengen + n * 0.5 + Vector3(z(-0.3, 0.3), z(-0.15, 0.15), z(-0.3, 0.3))).normalized()
+			var c := tief.lerp(hell, clampf(smoothstep(-0.7, 0.75, y) + z(-0.12, 0.12) - (0.0 if lage_ else 0.3), 0, 1))
+			var g := blatt * z(0.85, 1.2) * (1.0 if lage_ else 1.25)
+			blatt_an(id, o, d, n, g, g * 0.72, c.darkened(0.12), c.lightened(0.08))
 
 
 ## Ein gewölbtes Blatt mit gezacktem Rand
@@ -403,7 +406,7 @@ static func _dicht(l: Array, schritt: float) -> Array:
 	return r
 
 
-## Walmdach mit Hohlziegeln. b, t: Traufe, hoch: First über der Traufe
+## Walmdach: ein geschlossener Körper, darauf je Seite wenige breite Lagen. b, t: Traufe, hoch: First über der Traufe
 func dach(b: float, t: float, y: float, hoch: float, ziegel: Color, dunkel: Color, holz: Color) -> void:
 	var hb := b * 0.5
 	var ht := t * 0.5
@@ -411,41 +414,45 @@ func dach(b: float, t: float, y: float, hoch: float, ziegel: Color, dunkel: Colo
 	var e := [Vector3(-hb, y, ht), Vector3(hb, y, ht), Vector3(hb, y, -ht), Vector3(-hb, y, -ht)]
 	var f0 := Vector3(-first, y + hoch, 0)
 	var f1 := Vector3(first, y + hoch, 0)
-	var seiten := [[e[0], e[1], f1, f0], [e[1], e[2], f1, f1], [e[2], e[3], f0, f1], [e[3], e[0], f0, f0]]
-	for s: Array in seiten:
+	var rund := PackedVector3Array(e)
+	platt("matt", rund, Vector3.DOWN, holz.darkened(0.25))
+	for s: Array in [[e[0], e[1], f1, f0], [e[1], e[2], f1, f1], [e[2], e[3], f0, f1], [e[3], e[0], f0, f0]]:
 		var d: Vector3 = (s[1] - s[0]).normalized()
-		var mitte: Vector3 = (s[0] + s[1]) * 0.5
-		var oben: Vector3 = (s[2] + s[3]) * 0.5
-		var auf: Vector3 = (oben - mitte)
-		auf = (auf - d * auf.dot(d))
+		var auf: Vector3 = (s[2] + s[3] - s[0] - s[1]) * 0.5
 		var lang := auf.length()
 		auf /= lang
 		var n := d.cross(auf).normalized()
 		if n.y < 0:
 			n = -n
 		platt("matt", PackedVector3Array([s[0], s[1], s[2], s[3]]), n, dunkel)
-		platt("matt", PackedVector3Array([s[0], s[1], s[2], s[3]]), -n, holz.darkened(0.3))
-		var br: float = s[0].distance_to(s[1])
-		var obr: float = s[2].distance_to(s[3])
-		var reihen := ceili(lang / 0.42)
-		var spalten := ceili(br / 0.27)
-		for i in spalten:
-			for k in reihen:
-				var u := (i + 0.5) / spalten * br - br * 0.5
-				var v := (k as float) / reihen * lang
-				if absf(u) > lerpf(br, obr, (v + 0.12) / lang) * 0.5 + 0.02:
-					continue
-				var o := mitte + d * (u + z(-0.012, 0.012)) + auf * (v - 0.07 + z(-0.03, 0.03)) + n * (0.03 + z(0, 0.02))
-				var c := ziegel.lerp(dunkel, z(0, 0.35)) if wuerfel.randf() > 0.2 else ziegel.lightened(z(0.05, 0.18))
-				_ziegel(o, (auf + d * z(-0.04, 0.04)).normalized(), n, 0.5, 0.135, c)
-	for k: Array in [[e[0], f0], [e[1], f1], [e[2], f1], [e[3], f0], [f0, f1]]:  # Grate und First
-		var l: float = k[0].distance_to(k[1])
-		if l < 0.1:
+		var reihen := maxi(3, roundi(lang / 0.75))
+		for k in reihen:
+			var v0 := float(k) / reihen
+			var v1 := minf((k + 1.25) / reihen, 0.995)
+			var teile := maxi(1, roundi(s[0].distance_to(s[1]) * (1.0 - v0 * 0.6) / 1.5))
+			var schnitt := [0.0]
+			for i in range(1, teile):
+				schnitt.append((i + z(-0.22, 0.22) + (0.25 if k % 2 else -0.1)) / teile)
+			schnitt.append(1.0)
+			for i in teile:  # Platten stoßen aneinander, darunter ist das Dach ohnehin zu
+				var p := func(u: float, v: float) -> Vector3: return (s[0] as Vector3).lerp(s[3], v).lerp((s[1] as Vector3).lerp(s[2], v), u)
+				var tief := z(-0.015, 0.025)
+				var u0: float = schnitt[i]
+				var u1: float = schnitt[i + 1]
+				var q := [p.call(u0, v0) - auf * (0.06 + tief), p.call(u1, v0) - auf * (0.06 + tief), p.call(u1, v1), p.call(u0, v1)]
+				var o := [q[0] + n * 0.14, q[1] + n * 0.14, q[2] + n * 0.035, q[3] + n * 0.035]
+				q = q.map(func(x: Vector3) -> Vector3: return x - n * 0.03)
+				var fl := [PackedVector3Array(q), PackedVector3Array(o)]
+				for m in 4:
+					fl.append(PackedVector3Array([q[m], q[(m + 1) % 4], o[(m + 1) % 4], o[m]]))
+				var c := ziegel.lerp(dunkel, z(0, 0.22)) if wuerfel.randf() > 0.3 else ziegel.lightened(z(0.03, 0.1))
+				koerper("matt", fl, 0.025, c, c.lightened(0.06), 0.0)
+	for k: Array in [[e[0], f0], [e[1], f1], [e[2], f1], [e[3], f0], [f0, f1]]:  # Grate und First als glatte Balken
+		if k[0].distance_to(k[1]) < 0.1:
 			continue
-		var d: Vector3 = (k[1] - k[0]) / l
+		var d: Vector3 = (k[1] - k[0]).normalized()
 		var n := (Vector3.UP - d * d.y).normalized()
-		for i in ceili(l / 0.4):
-			_ziegel(k[0] + d * (i * 0.4 - 0.05) + n * 0.09, d, n, 0.48, 0.16, ziegel.darkened(z(0, 0.15)))
+		balken("matt", k[0] - d * 0.08 + n * 0.09, k[1] + d * 0.06 + n * 0.09, 0.24, 0.15, ziegel.darkened(0.08), n, 0.04)
 	for i in ceili(b / 0.75):  # Sparrenköpfe
 		var x := -hb + 0.3 + i * (b - 0.6) / maxf(ceili(b / 0.75) - 1, 1)
 		for s: float in [-1.0, 1.0]:
@@ -454,20 +461,3 @@ func dach(b: float, t: float, y: float, hoch: float, ziegel: Color, dunkel: Colo
 		var x := -ht + 0.3 + i * (t - 0.6) / maxf(ceili(t / 0.75) - 1, 1)
 		for s: float in [-1.0, 1.0]:
 			balken("matt", Vector3(s * (hb - 0.7), y - 0.09, x), Vector3(s * (hb - 0.06), y - 0.09, x), 0.12, 0.14, holz)
-
-
-func _ziegel(o: Vector3, d: Vector3, n: Vector3, lang: float, r: float, c: Color) -> void:
-	var s := d.cross(n).normalized()
-	n = s.cross(d).normalized() * signf(s.cross(d).dot(n))
-	var ende := o + d * lang - n * 0.05
-	for i in 5:
-		var w0 := PI * i / 5.0
-		var w1 := PI * (i + 1) / 5.0
-		var n0 := s * cos(w0) + n * sin(w0)
-		var n1 := s * cos(w1) + n * sin(w1)
-		var c1 := c.darkened(0.12)
-		tri("matt", o + n0 * r, o + n1 * r, ende + n1 * r * 0.8, n0, n1, n1, c, c, c1)
-		tri("matt", o + n0 * r, ende + n1 * r * 0.8, ende + n0 * r * 0.8, n0, n1, n0, c, c1, c1)
-		var cr := c.lightened(0.12)
-		platt("matt", PackedVector3Array([o + n0 * r, o + n1 * r, o + n1 * r * 0.72, o + n0 * r * 0.72]), -d, cr)
-	platt("matt", PackedVector3Array([o + s * r * 0.72, o + n * r * 0.72, o - s * r * 0.72]), -d, c.darkened(0.6))

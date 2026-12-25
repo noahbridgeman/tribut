@@ -25,6 +25,7 @@ func _los() -> void:
 	v.add_child(sicht)
 	sicht.make_current()
 	sicht.arme.setze("hoplit", Color("3f7fd0"))
+	preload("res://probe/statue.gd").ersetze(sicht.arme, "hoplit", szene.STUFE, "")
 	szene.bemale(sicht)
 	var s := Spieler.new(0)
 	s.neu(Vector3.ZERO, 0.0)

@@ -2,6 +2,8 @@ extends Node3D
 ## Eine Probestelle im neuen Stil: Hafenort in der Sonne. Hängt an keiner Karte.
 
 const Form := preload("res://probe/form.gd")
+const Statue := preload("res://probe/statue.gd")
+const STUFE := 1  # Vereinfachung der Figuren, siehe statue.gd
 
 const PUTZ := Color("f4ecdc")
 const PUTZ_UNTEN := Color("d9c9b4")
@@ -23,7 +25,7 @@ func _init() -> void:
 	_boden()
 	_haus(Vector3(-6.4, 0, -8.6), 0.16, 5.6, 4.6, 2.9, 1.25, [[0, 0.9, 0.0, 1.15, 2.05], [0, -1.35, 1.1, 0.8, 1.0], [1, 0.3, 1.1, 0.8, 1.0]], PUTZ, "tuer")
 	_haus(Vector3(-2.7, 0, -12.6), -0.06, 3.7, 3.7, 6.1, 1.1, [[0, -0.55, 3.9, 0.85, 1.25], [1, 0.0, 2.2, 0.8, 1.15], [0, 1.0, 0.0, 0.9, 1.9], [1, 0.2, 4.4, 0.7, 0.9]], PUTZ, "")
-	_baum(Vector3(-3.55, 0, -8.7))
+	_baum(Vector3(-2.85, 0, -8.9))
 	_mauer(Vector3(0.6, 0, -8.6), Vector3(4.3, 0, -9.6), 1.15, 0.55)
 	_ruine()
 	_kleinkram()
@@ -47,13 +49,14 @@ func _init() -> void:
 	_statuen()
 
 
-## Dieselben Statuen wie im Spiel, nur grob behauen und ohne Marmorbild
 func _statuen() -> void:
 	var sockel := Figur.new(Color("d8432f"), false, false, "hoplit", "", false)
 	sockel.siegerpose()
+	Statue.ersetze(sockel, "hoplit", STUFE)
 	sockel.transform = Transform3D(Basis(Vector3.UP, PI + 0.35), Vector3(5.0, 1.27, -11.6))
 	add_child(sockel)
 	var gegner := Figur.new(Color("d8432f"), true, false, "medusa", "", false)
+	Statue.ersetze(gegner, "medusa", STUFE)
 	var s := Spieler.new(1)
 	s.neu(Vector3(0.45, 0, -7.2), PI + 0.1)
 	s.ruesten("wolf")
@@ -65,6 +68,12 @@ func _statuen() -> void:
 ## Figuren und Waffen bekommen die einfachen Farben des neuen Stils. Die Formen bleiben, wie sie sind.
 static func bemale(wurzel: Node) -> void:
 	for m: MeshInstance3D in wurzel.find_children("*", "MeshInstance3D", true, false):
+		if m.material_override is StandardMaterial3D:  # Schild
+			var ein := ShaderMaterial.new()
+			ein.shader = load("res://probe/waffe.gdshader")
+			ein.set_shader_parameter("farbe", (m.material_override as StandardMaterial3D).albedo_color)
+			m.material_override = ein
+			continue
 		var alt := m.material_override as ShaderMaterial
 		if alt == null or alt.shader == null:
 			continue
@@ -255,28 +264,36 @@ func _ruine() -> void:
 
 func _fass(t: Transform3D) -> void:
 	f.lage = t
-	for i in 14:
-		var w := TAU * i / 14.0
-		var c := Color("b8763f").darkened(f.z(0, 0.18))
-		var r := func(y: float) -> float: return 0.36 + 0.09 * sin(PI * y / 0.95)
-		for k in 6:
-			var y0 := 0.95 * k / 6.0
-			var y1 := 0.95 * (k + 1) / 6.0
-			var a := Vector3(cos(w - 0.21), 0, sin(w - 0.21))
-			var b := Vector3(cos(w + 0.21), 0, sin(w + 0.21))
-			f.tri("matt", a * r.call(y0) + Vector3.UP * y0, b * r.call(y0) + Vector3.UP * y0, b * r.call(y1) + Vector3.UP * y1, a, b, b, c, c, c)
-			f.tri("matt", a * r.call(y0) + Vector3.UP * y0, b * r.call(y1) + Vector3.UP * y1, a * r.call(y1) + Vector3.UP * y1, a, b, a, c, c, c)
-	var eisen := Color("5a5560")
-	for y: float in [0.12, 0.3, 0.62, 0.8]:
-		var r := 0.375 + 0.09 * sin(PI * (y + 0.03) / 0.95)
-		f.dreh("matt", [Vector2(r - 0.03, y - 0.005), Vector2(r, y), Vector2(r, y + 0.07), Vector2(r - 0.03, y + 0.075)], 20, [eisen])
-	f.dreh("matt", [Vector2(0.36, 0.95), Vector2(0.31, 0.95), Vector2(0.31, 0.9), Vector2(0.0, 0.9)], 16, [Color("c98c52"), Color("8a5636"), Color("a86c3c")])
+	var hoehen := [0.0, 0.16, 0.34, 0.61, 0.79, 0.95]
+	var r := [0.35, 0.405, 0.44, 0.44, 0.405, 0.35]
+	var zahl := 12
+	for k in zahl:  # Dauben Kante an Kante, dazwischen nur ein Farbwechsel
+		var c := Color("b8763f").darkened([0.0, 0.12, 0.05][k % 3])
+		var a := Vector3(cos(TAU * k / zahl), 0, sin(TAU * k / zahl))
+		var b := Vector3(cos(TAU * (k + 1) / zahl), 0, sin(TAU * (k + 1) / zahl))
+		var m := (a + b).normalized()
+		for i in 5:
+			var p := PackedVector3Array([a * r[i] + Vector3.UP * hoehen[i], b * r[i] + Vector3.UP * hoehen[i], b * r[i + 1] + Vector3.UP * hoehen[i + 1], a * r[i + 1] + Vector3.UP * hoehen[i + 1]])
+			f.platt("matt", p, (m + Vector3.UP * (r[i] - r[i + 1]) * 2.0).normalized(), c)
+	for y: Array in [[0.13, 0.19, 0.405], [0.76, 0.82, 0.405]]:  # zwei breite Reifen, die im Holz stecken
+		f.dreh("matt", [Vector2(y[2] - 0.05, y[0] - 0.015), Vector2(y[2] + 0.016, y[0] - 0.015), Vector2(y[2] + 0.016, y[1] + 0.015), Vector2(y[2] - 0.05, y[1] + 0.015)], zahl, [Color("5f5a68")])
+	for y: float in [0.0, 0.95]:  # Deckel mit Rand
+		var auf := 1.0 if y > 0.5 else -1.0
+		f.dreh("matt", [Vector2(0.35, y), Vector2(0.3, y)] if y > 0.5 else [Vector2(0.3, y), Vector2(0.35, y)], zahl, [Color("cf9458")])
+		var p := PackedVector3Array()
+		for k in zahl:
+			p.append(Vector3(cos(TAU * k / zahl) * 0.301, y - auf * 0.03, sin(TAU * k / zahl) * 0.301))
+			var a := Vector3(cos(TAU * k / zahl), 0, sin(TAU * k / zahl)) * 0.3
+			var b := Vector3(cos(TAU * (k + 1) / zahl), 0, sin(TAU * (k + 1) / zahl)) * 0.3
+			f.platt("matt", PackedVector3Array([a + Vector3.UP * y, b + Vector3.UP * y, b + Vector3.UP * (y - auf * 0.035), a + Vector3.UP * (y - auf * 0.035)]), -(a + b).normalized(), Color("7c4c30"))
+		f.platt("matt", p, Vector3.UP * auf, Color("a86c3c"))
 	f.lage = Transform3D.IDENTITY
 
 
 func _amphore(o: Vector3, g: float, c: Color) -> void:
 	f.lage = Transform3D(Basis.from_scale(Vector3.ONE * g), o)
 	f.dreh("matt", [Vector2(0.1, 0), Vector2(0.13, 0.03), Vector2(0.24, 0.25), Vector2(0.29, 0.45), Vector2(0.27, 0.6), Vector2(0.15, 0.74), Vector2(0.09, 0.82), Vector2(0.09, 0.95), Vector2(0.14, 0.99), Vector2(0.13, 1.02), Vector2(0.07, 1.0)], 16, [c, c, c, Color("f0d9a8"), c, c, c, c.lightened(0.1)])
+	f.dreh("matt", [Vector2(0.09, 0.985), Vector2(0.0, 0.985)], 16, [c.darkened(0.6)])
 	for s: float in [-1.0, 1.0]:
 		f.rohr("matt", [Vector3(s * 0.09, 0.92, 0), Vector3(s * 0.24, 0.9, 0), Vector3(s * 0.26, 0.76, 0), Vector3(s * 0.21, 0.64, 0)], [0.025, 0.025, 0.025, 0.025], 6, c, c)
 	f.lage = Transform3D.IDENTITY
@@ -290,7 +307,7 @@ func _kleinkram() -> void:
 	_amphore(Vector3(1.5, 0, -8.0), 0.8, Color("b9552f"))
 	_amphore(Vector3(2.05, 0, -8.2), 0.62, Color("d98a4e"))
 	for q: Array in [[-2.9, -9.9, 0.75], [-1.9, -9.9, 0.55], [4.7, -9.0, 0.5], [7.4, -11.4, 0.8], [-9.6, -5.6, 0.9], [10.8, -8.2, 0.9]]:  # Büsche
-		f.krone("blatt", Vector3(q[0], q[2] * 0.5, q[1]), Vector3(q[2], q[2] * 0.72, q[2]), 70, q[2] * 0.6, Color("2f6f3a"), Color("86bf3e"), 0.5)
+		f.krone("blatt", Vector3(q[0], q[2] * 0.5, q[1]), Vector3(q[2], q[2] * 0.72, q[2]), 120, q[2] * 0.62, Color("2f6f3a"), Color("86bf3e"), 0.5)
 	for i in 26:
 		var x := f.z(-9, 11)
 		var w := f.z(-14, -2.2)
