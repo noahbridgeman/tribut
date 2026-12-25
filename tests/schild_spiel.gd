@@ -46,6 +46,7 @@ func _ready() -> void:
 	_knipse("killcam1")
 	await _warte(0.75)
 	_knipse("killcam2")
+	main._raeume_runde()  # wie im Spiel: Killcam und Fähigkeitskarten sind vorher weg
 	main.waffenwahl.zeige(d, 0, "Bot")
 	await _warte(0.4)
 	_knipse("waffenwahl")
