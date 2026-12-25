@@ -1,11 +1,13 @@
 extends Node
 ## Spielt die Übung von selbst und misst jedes Bild. Optional mit Bildern in einen Ordner:
-## Godot --path . res://tests/messen.tscn -- <Sekunden> [Ordner]    KARTE=<Kennung> davor wählt die Karte
+## Godot --path . res://tests/messen.tscn -- <Sekunden> [Ordner]    KARTE=<Kennung> davor wählt die Karte,
+## STUFE=<sparsam|mittel|hoch|ultra> die Grafikstufe
 
 var main: Node3D
 var dauer := 25.0
 var ordner := ""
 var zeiten: Array[float] = []
+var gpu: Array[float] = []
 var _letzte := 0
 var _t := 0.0
 var _bild := 0
@@ -28,6 +30,10 @@ func _ready() -> void:
 	print("Laden bis Menü in ms: ", Time.get_ticks_msec())
 	if OS.get_environment("KARTE"):
 		main.einst.karte = OS.get_environment("KARTE")
+	if OS.get_environment("STUFE"):
+		main.einst.grafik = Guete.VORLAGEN[OS.get_environment("STUFE")][1].duplicate()
+		Guete.stelle(main.einst.grafik, get_viewport(), main.einst.look)
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	main._starte(main.UEBUNG)
 	main.duell.ziel = 99
 	await get_tree().create_timer(0.5).timeout
@@ -71,6 +77,7 @@ func _process(dt: float) -> void:
 	var jetzt := Time.get_ticks_usec()
 	zeiten.append((jetzt - _letzte) / 1000.0)
 	_letzte = jetzt
+	gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()))
 	if zeiten[-1] > 15.0 and zeiten.size() > 1:
 		print("langes Bild %.1f ms bei %.2f s: Phase %d Uhr %.2f, %s" % [zeiten[-1], _t, main.duell.phase, main.duell.uhr, main.duell.spieler[0].waffe["id"]])
 	_t += dt
@@ -89,6 +96,8 @@ func _process(dt: float) -> void:
 		for z in zeiten:
 			summe += z
 		print("Bilder: %d  Mittel: %.0f/s  Median %.2f ms  99 %%: %.2f ms  längstes %.2f ms" % [s.size(), 1000.0 * s.size() / summe, s[s.size() / 2], s[int(s.size() * 0.99)], s[-1]])
+		gpu.sort()
+		print("Grafikkarte: Median %.2f ms  99 %%: %.2f ms" % [gpu[gpu.size() / 2], gpu[int(gpu.size() * 0.99)]])
 		print("über 16,7 ms: %d  über 33 ms: %d" % [s.filter(func(x: float) -> bool: return x > 17.5).size(), s.filter(func(x: float) -> bool: return x > 33.4).size()])
 		print("Fenster: ", get_window().size, "  Aufrufe: ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		print("Kills: ", main.duell.punkte, "  Schüsse: ", main.duell.spieler[0].schuesse)
