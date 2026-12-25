@@ -183,6 +183,7 @@ func _waerme_auf(erstes: bool) -> void:
 	if erstes:
 		await wahl.nimm_bilder_auf()
 		waffenwahl.bilder = wahl.bilder
+		menue.waffenbilder = wahl.bilder
 	var alle: Array = Werte.WAFFEN.keys()
 	var probewahl := Duell.new(karte)
 	probewahl._setze(Duell.WAHL, 12.0)

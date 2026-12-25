@@ -344,6 +344,6 @@ func _rohr(m: Vector2) -> void:
 	draw_arc(m, r + dick / 2.0, 0, TAU, 96, Color(0.02, 0.02, 0.02), dick)
 	draw_arc(m, r, 0, TAU, 96, Color(0, 0, 0, 0.6), 7.0, true)
 	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-		draw_line(m + d * 5.0, m + d * r, Color(0, 0, 0, 0.9), 1.4)
+		draw_line(m, m + d * r, Color(0, 0, 0, 0.9), 1.4)
 		draw_line(m + d * r * 0.42, m + d * r, Color(0, 0, 0, 0.95), 5.0)
-	draw_circle(m, 1.6, ROT)
+

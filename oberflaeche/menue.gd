@@ -43,6 +43,7 @@ func _stelle_links() -> void:
 
 var _offene: VBoxContainer  # Liste auf der Online-Seite
 var _oeffentlich := false
+var waffenbilder := {}  # von der Wahl einmal aufgenommen
 
 
 func _neu(titel: String, breite := 420.0, spalte := 112.0) -> VBoxContainer:
@@ -178,11 +179,20 @@ func haupt() -> void:
 	var h := _reihe(v, 3)
 	_knopf(h, "Gegen Bot", gegen_bot)
 	_knopf(h, "Figur", figur)
+	_knopf(h, "Waffen", waffen.bind(haupt))
 	_gleich(h)
 	h = _reihe(v, 3)
 	_knopf(h, "Einstellungen", einstellungen.bind(haupt))
 	_knopf(h, "Beenden", func() -> void: beenden.emit())
 	_gleich(h)
+
+
+## Alle Waffen im Vergleich
+func waffen(zurueck: Callable) -> void:
+	var v := _neu("Waffen", Waffentafel.BREITE + 60.0)
+	v.add_child(Waffentafel.new(waffenbilder))
+	_text(v, "Reichweite: voller Schaden bis zu dieser Entfernung, weit weg noch so viel Prozent. Kill: Treffer bei 100 Leben aus der Nähe.", 15)
+	_knopf(v, "Zurück", zurueck, true)
 
 
 ## Alle Karten mit kleinem Grundriss. Die Auswahl lädt die Karte gleich in den Hintergrund.
@@ -457,6 +467,7 @@ func pause(online_: bool) -> void:
 	var h := _reihe(v, 3)
 	_knopf(h, "Grafik", grafik.bind(pause.bind(online_)))
 	_knopf(h, "Steuerung", steuerung.bind(pause.bind(online_)))
+	_knopf(h, "Waffen", waffen.bind(pause.bind(online_)))
 	_knopf(v, "Weiterspielen", func() -> void: weiter.emit(), true)
 	_knopf(v, "Zum Menü", func() -> void: zum_menue.emit())
 
