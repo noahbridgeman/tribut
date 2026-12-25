@@ -16,6 +16,10 @@ const GRAS := Color("a9b84a")
 const BLATT_T := Color("3c7a34")
 const BLATT_H := Color("a6d23c")
 const TUCH := Color("f0e2c2")
+const EISEN := Color("33323f")
+const EICHE := Color("5c3826")
+const EICHE_HELL := Color("946544")
+const RISS := Color("241009")
 const KACHEL := 18.0
 
 var f := Form.new()  # alles in Reichweite, wirft Schatten
@@ -723,20 +727,91 @@ func _flamme(o: Vector3, g: float, zungen := 4) -> void:
 
 ## Dünner Rauch über einem Schornstein. Er beginnt erst an der Mündung und verdeckt niemanden.
 func _rauch(o: Vector3, ballen := 7) -> void:
-	var r := Form.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for k in ballen:
-		var c := Color(1, 1, 1, float(k) / ballen)
-		for q: Array in [[0.0, 0.0, 0.0, 1.0], [0.75, 0.35, 0.1, 0.6], [-0.6, 0.1, 0.5, 0.66], [-0.1, 0.65, -0.5, 0.6]]:  # ein Ballen aus vier Kugeln
-			r.lage = Transform3D(Basis(Vector3(0.3, 1, 0.2).normalized(), k * 1.9) * Basis.from_scale(Vector3.ONE * q[3]), Basis(Vector3.UP, k * 1.9) * Vector3(q[0], q[1], q[2]))
-			var ringe := []
-			for i in 6:
-				ringe.append(Vector2(sin(PI * i / 5.0), -cos(PI * i / 5.0)))
-			r.dreh("rauch", ringe, 7, [c])
+		for e: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+			st.set_color(Color(1, 1, 1, float(k) / ballen))
+			st.set_uv(e)
+			st.add_vertex(Vector3(e.x - 0.5, e.y - 0.5, k * 0.2) * 0.1)
 	var m := MeshInstance3D.new()
 	m.name = "rauch"
-	m.mesh = r.kacheln(1000.0).values()[0]
+	m.mesh = st.commit()
 	m.position = o
 	m.material_override = werk("rauch")
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.extra_cull_margin = 200.0
+	m.extra_cull_margin = 200.0  # immer mitzeichnen, dann ist der Shader vor dem ersten Blick fertig
 	add_child(m)
+
+
+## Grob behauener Balken von a nach b: leicht krumm, unregelmäßige Fasen vom Beil, Risse als echte Rillen
+func _balken_grob(a: Vector3, b: Vector3, breit: float, hoch: float, krumm := 0.0, auf := Vector3.UP) -> void:
+	var alt := f.lage
+	var d := (b - a).normalized()
+	var x := auf.cross(d).normalized()
+	var y := d.cross(x)
+	f.lage = alt * Transform3D(Basis(x, y, d), a)
+	var l := a.distance_to(b)
+	var n := maxi(3, roundi(l / 0.62))
+	var ton := EICHE.lerp(EICHE_HELL, f.z(0.0, 0.45))
+	var risse := []  # je Seite: wo der Riss liegt, Anfang, Ende, Tiefe
+	for s in 4:
+		var von := f.z(-0.1, 0.5)
+		risse.append([f.z(-0.45, 0.45), von, von + f.z(0.3, 0.7), f.z(0.03, 0.06)])
+	var ringe := []
+	for i in n + 1:
+		var t := float(i) / n
+		var m := Vector2(f.z(-0.018, 0.018), f.z(-0.018, 0.018) + krumm * sin(PI * t))
+		var h := Vector2(breit, hoch) * 0.5 * f.z(0.94, 1.04)
+		var ring := []
+		for s in 4:
+			var hu := h.x if s % 2 == 0 else h.y  # halbe Länge dieser Seite
+			var hv := h.y if s % 2 == 0 else h.x  # Abstand von der Mitte
+			var f0 := f.z(0.14, 0.34) * minf(h.x, h.y)
+			var f1 := f.z(0.14, 0.34) * minf(h.x, h.y)
+			var r: Array = risse[s]
+			var tief: float = r[3] * maxf(0.0, sin(PI * clampf((t - r[1]) / (r[2] - r[1]), 0.0, 1.0)))
+			var g: float = r[0] * hu + f.z(-0.015, 0.015)
+			var w := 0.004 + tief * 0.35
+			for p: Vector3 in [Vector3(-hu + f0, -hv, 0), Vector3(g - w, -hv, 0), Vector3(g, -hv + tief, 1), Vector3(g + w, -hv, 0), Vector3(hu - f1, -hv, 0)]:
+				var q := Vector2(p.x, p.y).rotated(s * PI * 0.5) + m
+				ring.append([Vector3(q.x, q.y, l * t), RISS if p.z > 0.0 and tief > 0.004 else ton])
+		ringe.append(ring)
+	for i in n:
+		var u: Array = ringe[i]
+		var o: Array = ringe[i + 1]
+		for k in 20:
+			var j := (k + 1) % 20
+			var nn: Vector3 = (u[j][0] - u[k][0]).cross(o[k][0] - u[k][0])
+			if nn.length() < 0.000001:
+				nn = (o[j][0] - o[k][0]).cross(o[k][0] - u[k][0])
+			nn = nn.normalized()
+			var kante := k % 5 == 4
+			var hell := f.z(-0.07, 0.07)
+			var fa := func(c: Color) -> Color:
+				if c == RISS:
+					return c
+				c = c.lerp(EICHE_HELL, 0.75) if kante else c
+				return c.lightened(hell) if hell > 0.0 else c.darkened(-hell)
+			f.tri("matt", u[k][0], u[j][0], o[j][0], nn, nn, nn, fa.call(u[k][1]), fa.call(u[j][1]), fa.call(o[j][1]))
+			f.tri("matt", u[k][0], o[j][0], o[k][0], nn, nn, nn, fa.call(u[k][1]), fa.call(o[j][1]), fa.call(o[k][1]))
+	for e: int in [0, n]:  # Stirnholz
+		var nn := Vector3(0, 0, -1 if e == 0 else 1)
+		var m := Vector3(0, 0, ringe[e][0][0].z)
+		for k in 20:
+			f.tri("matt", m, ringe[e][k][0], ringe[e][(k + 1) % 20][0], nn, nn, nn, EICHE_HELL.lightened(0.15), EICHE_HELL, EICHE_HELL)
+	f.lage = alt
+
+
+## Eisenband mit Nägeln um einen Balken, der entlang d läuft
+func _band(o: Vector3, d: Vector3, breit: float, hoch: float, auf := Vector3.UP) -> void:
+	var alt := f.lage
+	var x := auf.cross(d).normalized()
+	f.lage = alt * Transform3D(Basis(x, d.cross(x), d), o)
+	var h := Vector2(breit, hoch) * 0.5 + Vector2(0.035, 0.035)
+	_block(Vector3(-h.x, -h.y, -0.075), Vector3(h.x, h.y, 0.075), EISEN, EISEN.lightened(0.2), 0.025)
+	for s: float in [-1.0, 1.0]:
+		for q: float in [-0.5, 0.5]:
+			_block(Vector3(s * h.x - 0.03, q * h.y - 0.035, -0.035), Vector3(s * h.x + 0.03, q * h.y + 0.035, 0.035), EISEN.lightened(0.12), EISEN.lightened(0.3), 0.012)
+			_block(Vector3(q * h.x - 0.035, s * h.y - 0.03, -0.035), Vector3(q * h.x + 0.035, s * h.y + 0.03, 0.035), EISEN.lightened(0.12), EISEN.lightened(0.3), 0.012)
+	f.lage = alt

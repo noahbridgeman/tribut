@@ -102,8 +102,28 @@ func _kerker() -> void:
 			ort = p
 	print("Kerker: %d Lampen, dunkelste Stelle %.2f bei %s, im Mittel %.2f, Auge im Sprung %.2f" % [bild._lampen.size(), min_, ort, summe / netz.punkte.size(), hoch])
 	pruefe(min_ > 0.35, "Kerker: zu dunkel bei %s: %.2f" % [ort, min_])
+	_dicht(bild, netz)
 	pruefe(bild._lampen.all(func(l: OmniLight3D) -> bool: return not l.shadow_enabled), "Kerker: Lampen werfen keine Schatten")
 	bild.free()
+
+
+## Nirgends darf man zwischen den Steinen hinaus ins Leere sehen: Jeder Blick endet auf der Vorderseite einer Fläche.
+func _dicht(bild: Kartenbild, netz: Wegenetz) -> void:
+	var formen: Array[TriangleMesh] = []
+	for m in bild.get_children():
+		if m is MeshInstance3D and m.mesh is ArrayMesh and str(m.name).begins_with("matt"):
+			formen.append(m.mesh.generate_triangle_mesh())
+	var w := RandomNumberGenerator.new()
+	w.seed = 7
+	var loch := 0
+	for i in 12000:
+		var p: Vector3 = netz.punkte[w.randi() % netz.punkte.size()] + Vector3(0, w.randf_range(0.8, 2.6), 0)
+		var d := Vector3(w.randfn(), w.randfn(), w.randfn()).normalized()
+		if formen.all(func(f: TriangleMesh) -> bool: return f.intersect_ray(p, d).is_empty()):
+			loch += 1
+			if loch < 6:
+				print("Kerker: Blick ins Leere von %s nach %s" % [p, d])
+	pruefe(loch == 0, "Kerker: %d von 12000 Blicken gehen ins Leere" % loch)
 
 
 func k_mit_starts(k: Karte) -> Karte:
