@@ -126,7 +126,7 @@ func _besetze(nr: int, gestalt: String, farbe: String) -> void:
 	figuren[nr] = _alle_figuren[nr].get(gestalt, _alle_figuren[nr]["hoplit"])
 	figuren[nr].faerbe(Figur.FARBEN.get(farbe, Figur.FARBEN["orange"]))
 	if nr == 0:
-		sicht.arme.setze(figuren[0].gestalt, figuren[0].akzent)
+		sicht.setze(figuren[0].gestalt, figuren[0].akzent)
 
 
 ## Übungsgegner und Bots bekommen eine andere Gestalt und Farbe als man selbst
@@ -190,11 +190,11 @@ func _waerme_auf(erstes: bool) -> void:
 	probewahl.opfer = 0
 	wahl.zeige(probewahl, true, "Was verlierst du? Was verliert %s … Wähle dein Upgrade" % _gegner)
 	anzeige.duell = probewahl
-	for i in (26 if erstes else 13):
+	for i in alle.size() * (2 if erstes else 1):
 		_probe_wahl(probewahl, i)
 		var id: String = alle[i % alle.size()]
 		s.ruesten(id)
-		s.yaw = PI + i * TAU / 13.0
+		s.yaw = PI + i * TAU / alle.size()
 		if i % 4 == 3:  # auch von der anderen Seite und aus der Mitte
 			s.ort = Vector3(-s.ort.x, s.ort.y, -s.ort.z)
 		var o := s.auge()
@@ -540,7 +540,10 @@ func _starte(m: int) -> void:
 			_zeige_klonk(g.nr, g.ort, Vector3.UP, 0.6)
 		else:
 			Ton.spiele("abprall", 0.6, g.ort))
-	duell.geblockt.connect(_block)
+	duell.geblockt.connect(func(nr: int, ort: Vector3, n: Vector3) -> void:
+		_block(nr, ort, n)
+		if nr != ich:
+			anzeige.abgewehrt_marke())
 	duell.pfanne_da.connect(func(nr: int) -> void:
 		if nr == ich:
 			Ton.spiele("aufheben", 0.8))
@@ -1290,6 +1293,8 @@ func _merke(nr: int, was: Callable) -> void:
 
 func _schuss(nr: int, enden: Array) -> void:
 	_zeige_schuss(nr, enden)
+	if nr == ich and enden.any(func(e: Array) -> bool: return e[2] == 3):
+		anzeige.abgewehrt_marke()
 	if nr == ich and modus == ONLINE:
 		Netz.sende_schuss(enden)
 
@@ -1328,7 +1333,7 @@ func _huelse(id: String) -> void:
 		effekte.huelse(sicht.global_transform * (sicht.modell.position + sicht.modell.basis * sicht.modell.huelse), sicht.basis, _koerper(_augen()).tempo)
 
 
-## enden: je Kugel [Ort, Normale, Art]. Art: 0 = Wand, 1 = Spieler, 2 = Himmel, 3 = von der Pfanne abgewehrt
+## enden: je Kugel [Ort, Normale, Art]. Art: 0 = Wand, 1 = Spieler, 2 = Himmel, 3 = von Pfanne oder Schild abgewehrt
 func _zeige_schuss(nr: int, enden: Array) -> void:
 	_merke(nr, _zeige_schuss.bind(nr, enden))
 	var von := _abschuss(nr)
@@ -1351,8 +1356,11 @@ func _zeige_schuss(nr: int, enden: Array) -> void:
 				_pfanne_klingt(1 - nr, ende, 0.9)
 
 
-## Etwas prallt an der Pfanne von nr ab
+## Etwas prallt an der Pfanne oder dem Schild von nr ab
 func _pfanne_klingt(nr: int, ort: Vector3, laut: float) -> void:
+	if _koerper(nr).hat_schild():
+		Ton.spiele("metall", laut, ort)
+		laut *= 0.5
 	Ton.spiele("klonk", laut, ort)
 	if nr == _augen():
 		sicht.getroffen(9.0)
@@ -1387,7 +1395,7 @@ func _zeige_stich(nr: int, trifft: bool) -> void:
 	if trifft:
 		var g := _koerper(1 - nr)
 		effekte.blut(g.brust(), (_koerper(nr).brust() - g.brust()).normalized())
-		if _koerper(nr).waffe["id"] == "karpfen":
+		if _koerper(nr).waffe["id"] in ["karpfen", "igel"]:
 			_ton_jetzt(nr, "klonk", 0.9)
 
 

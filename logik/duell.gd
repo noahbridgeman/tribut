@@ -219,9 +219,10 @@ func als_nachricht() -> Dictionary:
 
 ## Prüft eine Nachricht von als_nachricht(), bevor sie ins Spiel kommt.
 static func nachricht_gut(p: Dictionary) -> bool:
+	var n := Werte.WAFFEN.size()
 	var GRENZEN := {"phase": [0, 8], "runde": [0, 9999], "seite": [0, 1], "p0": [0, 2], "p1": [0, 2], "k0": [0, 25], "k1": [0, 25], "sieger": [-1, 1],
 		"s0": [0, 215], "s1": [0, 215], "auswahl": [0, 728], "waehler": [-1, 1], "opfer": [-1, 1], "reihe": [-1, 2], "karte": [0, Karte.alle().size() - 1],
-		"d0": [0, 3], "d1": [0, 3], "g0": [0, 125], "g1": [0, 125], "a0": [-1, 12], "a1": [-1, 12], "v0": [0, 8191], "v1": [0, 8191], "nass": [0, 3], "killer": [-1, 1]}
+		"d0": [0, 3], "d1": [0, 3], "g0": [0, 125], "g1": [0, 125], "a0": [-1, n - 1], "a1": [-1, n - 1], "v0": [0, (1 << n) - 1], "v1": [0, (1 << n) - 1], "nass": [0, 3], "killer": [-1, 1]}
 	for k: String in GRENZEN:
 		if not p.get(k) is int or p[k] < GRENZEN[k][0] or p[k] > GRENZEN[k][1]:
 			return false
@@ -490,7 +491,7 @@ func _bewege(s: Spieler, h: float) -> void:
 
 	var schnell := basis * (Werte.SPRINT if s.sprintet else 1.0)
 	schnell *= lerpf(1.0, Werte.DUCKEN, 0.0 if s.rutscht > 0.0 else s.duck)
-	schnell *= lerpf(1.0, Werte.ZIELEN, s.anlegen) * (Werte.RUECKWAERTS if lauf.y < 0.0 else 1.0)
+	schnell *= lerpf(1.0, 1.0 if s.hat_schild() else Werte.ZIELEN, s.anlegen) * (Werte.RUECKWAERTS if lauf.y < 0.0 else 1.0)
 	var si := sin(s.yaw)
 	var co := cos(s.yaw)
 	var wunsch := Vector2(lauf.x * co - lauf.y * si, -lauf.x * si - lauf.y * co) * schnell
@@ -749,6 +750,8 @@ func streuung(s: Spieler) -> float:
 func _waffe(s: Spieler, h: float) -> void:
 	var w := s.waffe
 	var nahkampf: bool = w["nahkampf"]
+	var gross := s.hat_schild()
+	var messerwurf := nahkampf and not gross  # hinter dem Gladiatorenschild wirft man Granaten
 	s.pause -= h
 	s.schuss_t += h
 	s.schlag_t += h
@@ -758,6 +761,8 @@ func _waffe(s: Spieler, h: float) -> void:
 	var bereit := nahkampf or s.hebt < 0.3
 	var schild := s.hat_pfanne() and not s.will_werfen and s.schuss_t > 0.35 and phase == KAMPF
 	var zielt := s.will_zielen and not s.sprintet and s.laden <= 0.0 and (schild or not nahkampf) and s.schlag_t > Werte.SCHLAG_SPERRE
+	if gross:
+		zielt = s.schild_vor()
 	s.anlegen = clampf(s.anlegen + (h if zielt else -h * 1.25) / float(w["anlegen"]) * s.tempo_wert(), 0.0, 1.0)
 	if s.laden > 0.0:
 		s.laden -= h
@@ -767,7 +772,7 @@ func _waffe(s: Spieler, h: float) -> void:
 				s.vorrat -= 1
 	if s.nur_faeuste():
 		_hole_pfanne(s, h)
-	var gedeckt := nahkampf and (zielt or s.anlegen > 0.3)  # hinter der Pfanne schlägt man nicht
+	var gedeckt := messerwurf and (zielt or s.anlegen > 0.3)  # hinter der Pfanne schlägt man nicht
 	if gedeckt:
 		s.gemerkt = false
 	var druck := s.will_feuern and not s._feuer_alt
@@ -784,21 +789,21 @@ func _waffe(s: Spieler, h: float) -> void:
 		s.gemerkt = false
 		return
 	if s.will_werfen:
-		s.holt_aus = ((Werte.PFANNE if s.hat_pfanne() else Werte.MESSER) if s.messer > 0 else 0) if nahkampf else (Werte.GRANATE if s.granaten > 0 else 0)
+		s.holt_aus = ((Werte.PFANNE if s.hat_pfanne() else Werte.MESSER) if s.messer > 0 else 0) if messerwurf else (Werte.GRANATE if s.granaten > 0 else 0)
 	elif s.will_rauch and s.rauch > 0:
 		s.holt_aus = Werte.RAUCH
-	if wirft and nahkampf and s.messer > 0:
+	if wirft and messerwurf and s.messer > 0:
 		s.messer -= 1
 		s.pause = maxf(s.pause, 0.35)
 		s.schuesse += 1
 		_schiesse_ab(s, Werte.PFANNE if w["id"] == "karpfen" else Werte.MESSER, 0.3)
-	elif wirft and not nahkampf and s.granaten > 0:
+	elif wirft and not messerwurf and s.granaten > 0:
 		s.granaten -= 1
 		_schiesse_ab(s, Werte.GRANATE, 0.5)
 	if raucht and s.rauch > 0:
 		s.rauch -= 1
 		_schiesse_ab(s, Werte.RAUCH, 0.5)
-	if schlaegt and s.schlag_t >= Werte.SCHLAG_PAUSE and s.holt_aus == 0 and not gedeckt:
+	if schlaegt and not gross and s.schlag_t >= Werte.SCHLAG_PAUSE and s.holt_aus == 0 and not gedeckt:
 		_schlage(s)
 	if s.will_laden and s.laden <= 0.0 and s.munition < int(w["magazin"]):
 		_lade(s)
@@ -812,7 +817,7 @@ func _waffe(s: Spieler, h: float) -> void:
 			else:
 				s.salve = 0
 	elif s.laden <= 0.0:
-		var ruft: bool = not gedeckt and s.will_feuern and (w["auto"] or druck)
+		var ruft: bool = not gedeckt and (s.will_feuern and (w["auto"] or druck) or gross and schlaegt) and not (gross and s.holt_aus > 0)
 		if ruft and (not bereit or (s.pause > 0.0 and s.pause < 0.16 and druck)):
 			s.gemerkt = true  # Druck merken, bis die Waffe oben oder wieder schussbereit ist
 		elif (ruft or s.gemerkt) and bereit and s.pause <= 0.0:

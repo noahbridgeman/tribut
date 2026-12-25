@@ -167,23 +167,37 @@ func nur_faeuste() -> bool:
 	return waffe["id"] == "karpfen" and messer <= 0
 
 
-## Was gerade vor dem Körper gehalten wird: { unten (Anteil der Körperhöhe), winkel (Kosinus), kopf (schützt ihn mit) } oder leer.
+func hat_schild() -> bool:
+	return waffe["schild"]
+
+
+## Will er das Gladiatorenschild vor den Körper halten? Beim Rennen, am Haken, beim Stoß und beim Werfen nicht.
+func schild_vor() -> bool:
+	return not sprintet and not haken_zieht() and holt_aus == 0 and schuss_t > Werte.SCHILD_OFFEN
+
+
+## Was gerade vor dem Körper gehalten wird: { unten (Anteil der Körperhöhe), winkel (Kosinus), kopf (schützt ihn mit), dreh (so weit links von vorn) } oder leer.
 ## Weitere Schilde kommen hier dazu, den Rest erledigen schild_haelt und Duell.
 func deckung() -> Dictionary:
 	if hat_pfanne() and anlegen > Werte.SCHILD_AB:
 		return {"unten": Werte.SCHILD_UNTEN, "winkel": Werte.SCHILD_WINKEL, "kopf": false}
+	if hat_schild() and sprintet:
+		return {"unten": Werte.SCHILD_LINKS[0], "winkel": Werte.SCHILD_LINKS[1], "kopf": false, "dreh": PI / 2.0} if anlegen < 1.0 - Werte.SCHILD_AB else {}
+	if hat_schild() and anlegen > Werte.SCHILD_AB:
+		return {"unten": Werte.SCHILD_FUESSE, "winkel": Werte.SCHILD_WINKEL, "kopf": true}
 	return {}
 
 
 ## Hält die Deckung einen Treffer am Ort p auf, der in Richtung d fliegt?
 func schild_haelt(p: Vector3, d: Vector3, am_kopf: bool) -> bool:
 	var s := deckung() if lebt else {}
+	var hin := yaw + float(s.get("dreh", 0.0))
 	return not s.is_empty() and (s["kopf"] or not am_kopf) and p.y - ort.y > hoehe() * float(s["unten"]) \
-			and Vector2(d.x, d.z).dot(Vector2(-sin(yaw), -cos(yaw))) < -float(s["winkel"])
+			and Vector2(d.x, d.z).dot(Vector2(-sin(hin), -cos(hin))) < -float(s["winkel"])
 
 
 func grundtempo() -> float:
-	return Werte.GEHEN * tempo_wert() * (1.08 if waffe["nahkampf"] else 1.0)
+	return Werte.GEHEN * tempo_wert() * float(waffe["lauf"])
 
 
 ## Haken: 2 = lädt nach, 1 = einmal pro Runde, 0 = keiner

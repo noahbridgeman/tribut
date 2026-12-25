@@ -29,6 +29,7 @@ var kino := ""  # Titel der Killcam, sonst leer
 
 var _marke := 0.0
 var _marke_kopf := false
+var _abgewehrt := 0.0
 var _kill := 0.0
 var _kill_kopf := false
 var _wunde := 0.0
@@ -55,6 +56,11 @@ func getroffen_marke(kopf: bool) -> void:
 	_marke_kopf = kopf
 
 
+## Der eigene Schuss ist an Pfanne oder Schild abgeprallt
+func abgewehrt_marke() -> void:
+	_abgewehrt = 1.0
+
+
 func kill_marke(kopf: bool) -> void:
 	_kill = 1.0
 	_kill_kopf = kopf
@@ -79,11 +85,13 @@ func leere() -> void:
 	_pfeile.clear()
 	_wunde = 0.0
 	_marke = 0.0
+	_abgewehrt = 0.0
 	_kill = 0.0
 
 
 func _process(dt: float) -> void:
 	_marke = maxf(0.0, _marke - dt * 5.0)
+	_abgewehrt = maxf(0.0, _abgewehrt - dt * 2.5)
 	_kill = maxf(0.0, _kill - dt / KRANZ_ZEIT)
 	_wunde = maxf(0.0, _wunde - dt * 1.3)
 	_text_t -= dt
@@ -177,6 +185,8 @@ func _draw() -> void:
 				draw_line(p, p + d * 8.0, Color(0, 0, 0, 0.45 * a), 4.0)
 				draw_line(p, p + d * 8.0, Color(1, 1, 1, a), 2.0)
 			draw_circle(m, 1.5, Color(1, 1, 1, a))
+	if _abgewehrt > 0.0:
+		Zeichen.bild(self, Zeichen.SCHILD, m + Vector2(0, 40), 26.0 + 8.0 * maxf(0.0, _abgewehrt - 0.7) / 0.3, Color(HELL, minf(1.0, _abgewehrt * 2.0)))
 	_marken(m)
 	for p: Array in _pfeile:
 		var v: Vector3 = p[0]
@@ -261,7 +271,7 @@ func _waffe() -> void:
 		_schild(links, tasten["haken"], bereit, Zeichen.HAKEN, spieler.haken_t / Werte.HAKEN_LADEN if spieler.kann_haken() == 2 else 0.0)
 		links -= 42.0
 	_schild(links, tasten["rauch"], spieler.rauch > 0, Zeichen.RAUCH, 0.0)
-	if w["nahkampf"]:
+	if w["nahkampf"] and not w["schild"]:
 		_schild(links - 42.0, tasten["granate"], spieler.messer > 0, Zeichen.PFANNE if w["id"] == "karpfen" else Zeichen.MESSER, 0.0)
 	else:
 		_schild(links - 42.0, tasten["granate"], spieler.granaten > 0, Zeichen.GRANATE, 0.0)

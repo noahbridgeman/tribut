@@ -95,9 +95,9 @@ func _random() -> void:
 
 func _arena() -> void:
 	var d := _neu(Regeln.ARENA, {"ziel": 25})
-	pruefe(d.phase == Duell.WAFFENWAHL and d.freie_waffen(0).size() == 13, "Arena beginnt mit der Waffenwahl")
+	pruefe(d.phase == Duell.WAFFENWAHL and d.freie_waffen(0).size() == 14, "Arena beginnt mit der Waffenwahl")
 	pruefe(d.waehle_waffe(0, 3) and not d.waehle_waffe(0, 4) and d.phase == Duell.WAFFENWAHL, "jeder wählt genau einmal")
-	pruefe(d.als_nachricht()["a0"] == 3 and not d.waehle_waffe(1, 13) and not d.waehle_waffe(1, -1), "unbekannte Waffen gehen nicht")
+	pruefe(d.als_nachricht()["a0"] == 3 and not d.waehle_waffe(1, 14) and not d.waehle_waffe(1, -1), "unbekannte Waffen gehen nicht")
 	pruefe(d.waehle_waffe(1, 5) and d.phase == Duell.COUNTDOWN, "nach beiden Wahlen geht es los")
 	pruefe(d.spieler[0].waffe["id"] == Werte.WAFFEN.keys()[3] and d.spieler[1].waffe["id"] == Werte.WAFFEN.keys()[5], "gewählte Waffen in der Hand")
 	_kill(d, 1)
@@ -105,14 +105,14 @@ func _arena() -> void:
 	pruefe(not d.waehle_waffe(0, 3) and d.waehle_waffe(1, 5), "nur die Waffe des Killers ist verbraucht")
 	_bis(d, Duell.COUNTDOWN)  # Zeit läuft ab
 	pruefe(d.arena[0] >= 0 and d.arena[0] != 3, "nach Ablauf entscheidet der Zufall unter den freien")
-	for i in 12:
+	for i in 13:
 		_kill(d, 1)
 		_bis(d, Duell.WAFFENWAHL)
 		if d.verbraucht[0] == 0:
 			break
 		d.waehle_waffe(0, Werte.WAFFEN.keys().find(d.freie_waffen(0)[0]))
 		d.waehle_waffe(1, 0)
-	pruefe(d.freie_waffen(0).size() == 13, "sind alle verbraucht, sind alle wieder frei")
+	pruefe(d.freie_waffen(0).size() == 14, "sind alle verbraucht, sind alle wieder frei")
 
 
 func _serie() -> void:

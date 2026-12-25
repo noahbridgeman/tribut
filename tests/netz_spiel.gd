@@ -2,6 +2,7 @@ extends Node
 ## Das ganze Spiel online, von selbst gespielt. Aufruf siehe netz_spiel.sh.
 ## Rollen: host, gast, dritter (muss abgewiesen werden).
 ## Mit "waffen" eine Partie, in der jede Runde eine andere besondere Waffe dran ist.
+## WAFFE=<Gastgeber>,<Gast> gibt dabei jedem fest eine Waffe, etwa WAFFE=wolf,igel.
 
 var main: Node3D
 var rolle := ""
@@ -60,7 +61,9 @@ func _ready() -> void:
 	Netz.verbunden.connect(func(n: String) -> void:
 		Netz.wurf_da.connect(func(_k: int, art: int, _o: Vector3, _t: Vector3) -> void: _zaehle("Geschoss %d" % art))
 		Netz.ende_da.connect(func(_k: int, was: int, _o: Vector3, _n: Vector3) -> void: _zaehle("Ende %d" % was))
-		Netz.schuss_da.connect(func(e: Array) -> void: _zaehle("Schuss mit %d" % e.size()))
+		Netz.schuss_da.connect(func(e: Array) -> void: _zaehle("Schuss mit %d" % e.size())
+			if e.any(func(q: Array) -> bool: return q[2] == 3):
+				_zaehle("abgewehrt"))
 		Netz.schlag_da.connect(func() -> void: _zaehle("Schlag"))
 		main.duell.phase_neu.connect(_phase)
 		print("verbunden mit ", n, " ", Netz.weg)
@@ -126,7 +129,8 @@ func _phase(p: int) -> void:
 	if p == Duell.KAMPF and waffen:
 		_t = 0.0
 		for x: Spieler in main.duell.spieler:
-			x.ruesten(BESONDERE[(main.duell.runde - 1) % BESONDERE.size()])
+			var fest := OS.get_environment("WAFFE").split(",", false)
+			x.ruesten(fest[x.nr % fest.size()] if fest else BESONDERE[(main.duell.runde - 1) % BESONDERE.size()])
 	if p == Duell.KAMPF and (modi or main.karte.einheiten):
 		_t = 0.0
 		var netz := Wegenetz.von(main.karte)

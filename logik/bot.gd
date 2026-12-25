@@ -225,10 +225,13 @@ func denke(h: float) -> void:
 				* (0.62 + 0.9 * clampf((feind.flach() - 1.2) / 4.5, 0.0, 2.2) + (0.0 if feind.boden else 0.5)) * (0.75 if s.anlegen > 0.5 else 1.15)
 		var a := s.auge()
 		var hoch := feind.ort.y + (feind.hoehe() - 0.18 if _kopf else feind.hoehe() * 0.66)
+		if not nahkampf and _gesehen > (0.9 if klug > 0.4 else 2.0) and _prallt_ab():  # am Schild vorbei: Kopf oder Füße
+			hoch = feind.ort.y + feind.hoehe() * (float(feind.deckung()["unten"]) * 0.5 if feind.deckung()["kopf"] else 0.9)
+			f *= 1.8  # die Lücke ist klein
 		var flug: Dictionary = {}
 		if int(w["flug"]) != Werte.KUGEL:
 			flug = Werte.FLUG[w["flug"]]
-		elif nahkampf and s.messer > 0:
+		elif nahkampf and s.messer > 0 and not s.hat_schild():
 			flug = Werte.FLUG[Werte.PFANNE if s.hat_pfanne() else Werte.MESSER]
 		_vorhalt = 0.0
 		var genau := atan2(-(feind.ort.x - a.x), -(feind.ort.z - a.z))
@@ -254,6 +257,8 @@ func denke(h: float) -> void:
 	var schrot := int(w["kugeln"]) > 1
 	var genau_w: bool = w["genau"]
 	var pref: float = 0.0 if nahkampf else float(ABSTAND.get(id, 11.0))
+	if feind.hat_schild():  # das Schild ist langsam: auf Abstand bleiben
+		pref = maxf(pref, 9.0)
 	var was := JAGEN
 	if _sieht and not nahkampf and not (leer and klug > 0.4):
 		was = KAEMPFEN
@@ -301,7 +306,7 @@ func denke(h: float) -> void:
 	var si := sin(s.yaw)
 	var co := cos(s.yaw)
 	s.lauf = Vector2(lauf.x * co - lauf.y * si, -lauf.x * si - lauf.y * co)
-	s.will_sprint = not kante and was != KAEMPFEN and s.lauf.y > 0.5 and (not _sieht or nahkampf) and not (kennt and _verloren < 3.0 and weit < 7.0 and not nahkampf)
+	s.will_sprint = not kante and was != KAEMPFEN and s.lauf.y > 0.5 and (not _sieht or nahkampf) and not (s.hat_schild() and _sieht and not feind.waffe["nahkampf"]) and not (kennt and _verloren < 3.0 and weit < 7.0 and not nahkampf)
 	_duck -= h
 	s.will_ducken = was == KAEMPFEN and _duck > 0.0
 	_rutsch_t -= h
@@ -321,6 +326,11 @@ func denke(h: float) -> void:
 		s.will_schlagen = not s._schlag_alt  # leer oder zwischen zwei Schüssen: Faust
 	if d.karte.attrappen and not nahkampf and not leer:
 		_teste_attrappe(h, dreht)
+
+
+## Prallt ein Schuss auf den Rumpf des Gegners gerade ab?
+func _prallt_ab() -> bool:
+	return feind.schild_haelt(feind.brust(), (feind.brust() - ich.auge()).normalized(), false)
 
 
 func _weiche_aus(h: float, zu: Vector2, weit: float, pref: float, genau_w: bool, klug: float) -> Vector2:
@@ -464,7 +474,7 @@ func _wirf(h: float, weit: float, leer: bool, verletzt: bool, klug: float, nahka
 	s.will_werfen = false
 	s.will_rauch = false
 	var hin := atan2(-(feind.ort.x - s.ort.x), -(feind.ort.z - s.ort.z))
-	if nahkampf and s.messer > 0 and _sieht and _gesehen > float(staerke["reagiert"]) and weit > 3.0 and weit < (8.0 if s.hat_pfanne() else 17.0) \
+	if nahkampf and not s.hat_schild() and s.messer > 0 and _sieht and _gesehen > float(staerke["reagiert"]) and weit > 3.0 and weit < (8.0 if s.hat_pfanne() else 17.0) \
 			and absf(wrapf(hin + _vorhalt - s.yaw, -PI, PI)) < 0.04 + 0.5 / weit:
 		_hole_aus(Werte.PFANNE if s.hat_pfanne() else Werte.MESSER, 0.0, 0.0)
 		_wirft = 0.12
@@ -476,9 +486,10 @@ func _wirf(h: float, weit: float, leer: bool, verletzt: bool, klug: float, nahka
 			_hole_aus(Werte.RAUCH, hin, _wurfwinkel(weit * 0.45 if nahkampf else minf(5.0, weit * 0.5)))
 			return
 	_granate_t -= h
-	if _granate_t <= 0.0 and not nahkampf:
-		_granate_t = _z.randf_range(4.0, 9.0)
-		if s.granaten > 0 and _weiss.is_finite() and not _sieht and _verloren > 0.8 and _verloren < 6.0 and _z.randf() < float(staerke["granate"]):
+	if _granate_t <= 0.0 and (not nahkampf or s.hat_schild()):
+		_granate_t = _z.randf_range(4.0, 9.0) if not feind.hat_schild() else _z.randf_range(1.5, 3.0)
+		var offen := _sieht and (s.hat_schild() or _prallt_ab())  # Explosionen gehen durch jedes Schild
+		if s.granaten > 0 and _weiss.is_finite() and (offen or not _sieht and _verloren > 0.8 and _verloren < 6.0) and _z.randf() < float(staerke["granate"]):
 			var q := _weiss - s.ort
 			var e := Vector2(q.x, q.z).length()
 			if e > 7.0 and e < 18.0:
@@ -498,7 +509,7 @@ func _benutze_haken(h: float, weit: float, was: int, klug: float) -> void:
 	_haken_t = 0.35
 	var zum_gegner := _sieht and _gesehen > float(staerke["reagiert"])
 	var ziel := Vector3.INF
-	if s.waffe["nahkampf"] and zum_gegner and weit > 5.0 or (int(s.waffe["kugeln"]) > 1 and zum_gegner and weit > 9.0 and _z.randf() < klug * 0.5):
+	if s.waffe["nahkampf"] and zum_gegner and weit > (9.0 if s.hat_schild() else 5.0) or (int(s.waffe["kugeln"]) > 1 and zum_gegner and weit > 9.0 and _z.randf() < klug * 0.5):
 		ziel = feind.ort + Vector3(0, 1.1, 0)
 	elif was != KAEMPFEN and _z.randf() < 0.25 + klug * 0.6:
 		var i := mini(_weg.size() - 1, _wi + 34)

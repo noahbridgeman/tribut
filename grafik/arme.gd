@@ -12,6 +12,7 @@ var _rechts: MeshInstance3D
 var _links: MeshInstance3D
 var _faust := MeshInstance3D.new()  # rechte Hand am Pistolengriff
 var _gestalt := ""
+var stoff: ShaderMaterial
 
 
 func _init() -> void:
@@ -36,6 +37,7 @@ func setze(gestalt: String, farbe: Color) -> void:
 	_rechts.material_override = m
 	_links.material_override = m
 	_faust.material_override = m
+	stoff = m
 
 
 static func _lege(m: MeshInstance3D, hand: Vector3, ellbogen: Vector3, oben: Vector3, rechts: bool) -> void:
@@ -50,6 +52,9 @@ func folge(w: WaffeModell, laedt: float, ding: Node3D, schlag := 0.0, leer := fa
 	visible = w.visible or ding != null or schlag > 0.0 or leer
 	if leer:
 		_leere_haende(w.position - Vector3(0.2, -0.17, -0.42), ding, schlag, rechts)
+		return
+	if w.daten.has("schild"):
+		_am_schild(w, ding)
 		return
 	_rechts.visible = w.visible
 	var t := w.transform
@@ -76,6 +81,17 @@ func folge(w: WaffeModell, laedt: float, ding: Node3D, schlag := 0.0, leer := fa
 		hand = hand.lerp(t * (w.teil.position + Vector3(-0.01, -0.05, -0.08)), smoothstep(0.02, 0.12, laedt) * (1.0 - smoothstep(0.76, 0.9, laedt)))
 	hand = hand.lerp(FAUST, schlag)
 	_lege(_links, hand, ELLBOGEN_L, (t.basis * Vector3(-0.75, 0.65, 0)).normalized(), false)
+
+
+## Links am Griff des Gladiatorenschilds, rechts wird geworfen
+func _am_schild(w: WaffeModell, ding: Node3D) -> void:
+	_rechts.mesh = Statue.netze(_gestalt)["unterarm"]
+	_faust.visible = false
+	_links.visible = w.visible
+	_rechts.visible = ding != null
+	_lege(_links, w.transform.origin, ELLBOGEN_L, w.transform.basis.y, false)
+	if ding:
+		_lege(_rechts, ding.position, ELLBOGEN_R, Vector3.UP, true)
 
 
 func _leere_haende(wippt: Vector3, ding: Node3D, schlag: float, rechts: bool) -> void:

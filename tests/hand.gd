@@ -21,7 +21,7 @@ func _los() -> void:
 	var sicht := Sicht.new()
 	v.add_child(sicht)
 	sicht.make_current()
-	sicht.arme.setze("hoplit", Figur.FARBEN["blau"])
+	sicht.setze("hoplit", Figur.FARBEN["blau"])
 	var waffen := arg.slice(1)
 	var blatt := Image.create(960 * 3, 540 * waffen.size(), false, Image.FORMAT_RGB8)
 	for i in waffen.size():

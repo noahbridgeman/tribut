@@ -26,7 +26,7 @@ signal geladen_da(runde: int)
 ## Werte des Gegners für die Siegerehrung: Schüsse, Treffer, Kopftreffer, Schaden
 signal werte_da(w: PackedInt32Array)
 
-const FASSUNG := 12
+const FASSUNG := 13
 const WLAN_PORT := 27555
 const NORAY_PORT := 8890
 const WERTE := 17

@@ -12,8 +12,12 @@ var muendung: Vector3
 var huelse := Vector3.INF  # Auswurf, INF = keine Hülse
 var visier := 0.1
 var wucht := 1.0
+const SCHILD_GROSS := Vector3(1.5, 1.5, 1.3)
+const SCHILD_VOR := 0.1  # so weit liegt es vor dem Griff
+
 var teil := Node3D.new()  # Magazin, Verschluss, Läufe, Bolzen
 var _teil_ort := Vector3.ZERO
+var _platte: MeshInstance3D  # das Gladiatorenschild trägt die Spielerfarbe
 var _sehne: Node3D  # entspannte Sehne der Armbrust
 
 
@@ -34,6 +38,8 @@ func _init(waffe: String, in_hand: bool) -> void:
 	if daten.has("teil"):
 		_teil_ort = Vector3(0, daten["teil"][1], -daten["teil"][0])
 	_haenge(l["fest"], self, not in_hand)
+	if daten.has("schild"):
+		_platte = get_child(0)
 	_haenge(l["teil"], teil, not in_hand)
 	teil.position = _teil_ort
 	add_child(teil)
@@ -42,6 +48,12 @@ func _init(waffe: String, in_hand: bool) -> void:
 		_haenge(l["sehne"], _sehne, not in_hand)
 		_sehne.visible = false
 		add_child(_sehne)
+
+
+## Stoff mit der Spielerfarbe, wie an der Figur
+func faerbe(m: Material) -> void:
+	if _platte:
+		_platte.material_override = m
 
 
 static func _haenge(netze: Array, an: Node3D, schatten: bool) -> void:
@@ -90,6 +102,12 @@ static func _bauen(waffe: String, in_hand: bool) -> Dictionary:
 	m.stoffe = b.stoffe
 	var l := {"daten": WaffenFormen.baue(waffe, b, m)}
 	l["fest"] = b.netze()
+	if l["daten"].has("schild"):
+		var netz := SurfaceTool.new()
+		netz.append_from(Statue.netze("hoplit")["schild"], 0, Transform3D(Basis.from_scale(SCHILD_GROSS), Vector3(0, -0.48 * SCHILD_GROSS.y, -SCHILD_VOR)))
+		var farbig := Figur.stoff(Figur.FARBEN["rot"])
+		farbig.set_shader_parameter("in_hand", in_hand)
+		(l["fest"] as Array).push_front([netz.commit(), farbig])
 	l["teil"] = m.netze()
 	if l["daten"].has("sehne"):
 		WaffenFormen.s(b, "seil", [-0.272, 0.046, 0.215], [0.272, 0.046, 0.215], 0.0024, 0.0024, 6)

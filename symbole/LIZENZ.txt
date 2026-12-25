@@ -11,4 +11,4 @@ haken.svg    "Hook" von Delapouite
 
 Geändert: schwarzer Hintergrund entfernt, Gewehr waagerecht gedreht, Rauch innen gefüllt. Im Spiel eingefärbt.
 
-Amphore und pfanne.svg: für tribut gezeichnet.
+Amphore, pfanne.svg und schild.svg: für tribut gezeichnet.

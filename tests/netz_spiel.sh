@@ -1,6 +1,7 @@
 #!/bin/sh
 # Spielt zwei ganze Partien online samt Revanche. Ein dritter Spieler muss abgewiesen werden.
 # Mit "waffen" als erster Angabe: eine Partie mit Armbrust, Raketenrohr, Nahkampf und Haken.
+# WAFFE=wolf,igel davor: Gastgeber und Gast haben fest diese Waffen, der Schild muss Schüsse abwehren.
 # Mit "modi": eine Arena-Serie mit neuer Karte in jeder Runde, bis zur Siegerehrung.
 # Mit "offen": Beitritt über die öffentliche Liste wie von Hand, braucht Internet, ohne dritten Spieler.
 # KARTE=<Kennung> davor wählt die Karte. LAUFEN=1 lässt Bots spielen, nötig auf Karten ohne Sicht zwischen den Starts.
@@ -28,7 +29,8 @@ wait $A; a=$?; wait $H; h=$?
 for r in host gast dritter; do echo "== $r"; grep -vE '^(Godot|Metal|$)|DBG|INF' "$T/$r"; done
 echo "Gastgeber $h, Gast $a, Dritter $d"
 if [ "$W" = waffen ]; then  # Wer zuerst stirbt, feuert nicht. Darum reicht es, wenn eine Seite die Waffe gesehen hat
-	for w in "Geschoss 2" "Geschoss 3" "Schuss mit 0" "Schlag"; do
+	SOLL="Geschoss 2,Geschoss 3,Schuss mit 0,Schlag"; [ -n "$WAFFE" ] && SOLL="abgewehrt,Schuss mit 0"
+	IFS=,; for w in $SOLL; do
 		grep -h "vom Gegner gesehen" "$T/host" "$T/gast" | grep -q "$w" || { echo "nie angekommen: $w"; h=1; }
 	done
 fi

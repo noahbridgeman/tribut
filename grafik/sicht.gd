@@ -4,6 +4,8 @@ extends Camera3D
 
 const HUEFTE := Vector3(0.175, -0.17, -0.4)
 const VISIER_Z := -0.27
+const IGEL := Vector3(-0.02, -0.85, -0.5)  # Griff des Gladiatorenschilds: Der Rand bleibt unter der Bildmitte
+const IGEL_SEITE := Vector3(-0.54, -0.5, -0.42)  # im Sprint und beim Werfen hängt es links
 const SCHILD := Vector3(0.05, -0.44, -0.4)  # Griff der Pfanne, wenn sie schützt
 
 var sichtfeld := 105.0  # waagerecht bei 16:9
@@ -69,7 +71,7 @@ func _init() -> void:
 	_blitz.visible = false
 	add_child(_blitz)
 	add_child(arme)
-	arme.setze("hoplit", Color.WHITE)
+	setze("hoplit", Color.WHITE)
 	nimm("wolf")
 
 
@@ -107,6 +109,12 @@ func springe(s: Spieler) -> void:
 	_wechsel = 1.0
 	_anlegen = smoothstep(0.0, 1.0, s.anlegen)
 	_schlag = 9.0
+
+
+## Arme und Gladiatorenschild in der Farbe des Spielers
+func setze(gestalt: String, farbe: Color) -> void:
+	arme.setze(gestalt, farbe)
+	_waffen["igel"].faerbe(arme.stoff)
 
 
 func alle() -> Array:
@@ -168,6 +176,10 @@ func zeige(s: Spieler, dt: float, maus: Vector2) -> void:
 	_schlag += dt
 	_wechsel = minf(1.0, _wechsel + dt / 0.35)
 	_zeige_wurfding(s, dt)
+	if s.hat_schild():
+		_zeige_schild(s, dt, maus)
+		_kamera(s, dt, 0.0)
+		return
 	if s.waffe["nahkampf"]:
 		_zeige_nahkampf(s, dt, maus)
 		_kamera(s, dt, 0.0)
@@ -222,6 +234,24 @@ func _zeige_wurfding(s: Spieler, dt: float) -> void:
 		n.visible = s.lebt and art == _was and (s.holt_aus == art or _wurf < 0.07)
 		n.position = Vector3(0.2, -0.36 + 0.24 * _halten, -0.46 - 0.25 * (1.0 - schwung if s.holt_aus == 0 else 0.0))
 		n.rotation = Vector3(0.9 + 0.35 * _halten, -0.25, 0.15)
+
+
+## Vor dem Körper, im Sprint links daneben, beim Stoß nach vorn oben
+func _zeige_schild(s: Spieler, dt: float, maus: Vector2) -> void:
+	im_rohr = false
+	_blitz.visible = false
+	_zug += (Vector2(clampf(maus.x * -1.1, -0.05, 0.05), clampf(maus.y * 1.1, -0.05, 0.05)) - _zug) * minf(1.0, dt * 9.0)
+	_sprint += (smoothstep(0.0, 1.0, s.hebt) - _sprint) * minf(1.0, dt * 30.0)
+	var v := clampf(s.flach() / 6.0, 0.0, 1.3) if s.boden else 0.0
+	if v > 0.05 and s.rutscht <= 0.0:
+		_wipp += dt * (5.0 + s.flach() * 1.35)
+	var stoss := Figur.stosskurve(_hieb)
+	# anlegen fällt auch beim Stoß, dort zählt aber die Stoßbewegung
+	var e := maxf(smoothstep(0.0, 1.0, s.anlegen), 1.0 - smoothstep(0.35, 0.6, _hieb))
+	modell.position = IGEL_SEITE.lerp(IGEL, e) + Vector3(0.02, 0.16, -0.26) * stoss \
+			+ Vector3(sin(_wipp) * 0.012 * v + _zug.x, -absf(cos(_wipp)) * 0.016 * v + _zug.y - (1.0 - _wechsel) * 0.35, 0)
+	modell.rotation = Vector3(-0.1 * e - 0.28 * stoss, 1.05 * (1.0 - e) + _zug.x * 0.8, 0.12 * (1.0 - e) + 0.03 * e)
+	modell.visible = s.lebt
 
 
 func _zeige_nahkampf(s: Spieler, dt: float, maus: Vector2) -> void:
