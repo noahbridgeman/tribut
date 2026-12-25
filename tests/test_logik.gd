@@ -6,7 +6,7 @@ var fehler := 0
 
 
 func _init() -> void:
-	var k := Karte.lade("rom")
+	var k := Karte.lade("siegerplatz")
 	_karte(k)
 	_bewegung(k)
 	_waffe(k)

@@ -15,6 +15,12 @@ var starts: Array
 var arten: PackedStringArray = []
 var von: PackedVector3Array = []
 var bis: PackedVector3Array = []
+## Schräge Kästen: Winkel um y im Bogenmaß, 0 = gerade. von und bis umschließen den gedrehten Kasten,
+## kern_von und kern_bis sind seine Ecken vor der Drehung um die eigene Mitte.
+var winkel: PackedFloat32Array = []
+var kern_von: PackedVector3Array = []
+var kern_bis: PackedVector3Array = []
+var schraeg := false
 ## Kästen, die Spieler aufhalten: alle bis zu diesem Index. Danach folgt Deko, die nur Kugeln fängt.
 var fest := 0
 var _form: PackedInt32Array = []
@@ -39,9 +45,9 @@ static func _lies() -> Dictionary:
 	return _daten
 
 
-## Kennungen aller Karten, immer in derselben Reihenfolge
+## Kennungen aller spielbaren Karten, immer in derselben Reihenfolge
 static func alle() -> Array:
-	return _lies().keys()
+	return _lies().keys().filter(func(id: String) -> bool: return not _lies()[id].get("nurBild", false))
 
 
 static func name_von(karten_id: String) -> String:
@@ -64,7 +70,7 @@ static func lade(karten_id: String) -> Karte:
 	k.dach_ab = d["dachOrtungAbMeter"]
 	k.starts = [d["starts"]["A"], d["starts"]["B"]]
 	for b: Array in d["kaesten"]:
-		k._dazu(b[6], Vector3(b[0], b[2], b[4]), Vector3(b[1], b[3], b[5]))
+		k._dazu(b[6], Vector3(b[0], b[2], b[4]), Vector3(b[1], b[3], b[5]), deg_to_rad(b[7]) if b.size() > 7 else 0.0)
 	k.fest = k.arten.size()
 	for i in k.fest:
 		if k.arten[i] == "attrappe":
@@ -83,15 +89,63 @@ static func lade(karten_id: String) -> Karte:
 	return k
 
 
-func _dazu(art: String, a: Vector3, b: Vector3) -> void:
+func _dazu(art: String, a: Vector3, b: Vector3, w := 0.0) -> void:
 	arten.append(art)
+	kern_von.append(a)
+	kern_bis.append(b)
+	winkel.append(w)
+	if w != 0.0:
+		schraeg = true
+		var m := (a + b) * 0.5
+		var g := (b - a) * 0.5
+		var e := Vector3(g.x * absf(cos(w)) + g.z * absf(sin(w)), g.y, g.x * absf(sin(w)) + g.z * absf(cos(w)))
+		a = m - e
+		b = m + e
 	von.append(a)
 	bis.append(b)
+	if w != 0.0:  # rund und schräg zugleich gibt es nicht
+		_form.append(KASTEN)
+		return
 	match art:
 		"saeule", "trommel", "topf", "standbild", "attrappe", "fass", "barrel", "mast", "baum", "olive", "brunnensaeule", "brunnen": _form.append(ZYLINDER_Y)
 		"liegend": _form.append(ZYLINDER_Z)
 		"first": _form.append(DACH_Z)
 		_: _form.append(KASTEN)
+
+
+## Stelle x, z im eigenen Maß eines schrägen Kastens, von seiner Mitte aus
+func _innen(i: int, x: float, z: float) -> Vector2:
+	var m := (kern_von[i] + kern_bis[i]) * 0.5
+	var c := cos(winkel[i])
+	var s := sin(winkel[i])
+	return Vector2((x - m.x) * c - (z - m.z) * s, (x - m.x) * s + (z - m.z) * c)
+
+
+## Liegt die Stelle, um r erweitert, auch im gedrehten Kasten? Vorher von und bis prüfen.
+func _trifft(i: int, x: float, z: float, r: float) -> bool:
+	if winkel[i] == 0.0:
+		return true
+	var q := _innen(i, x, z)
+	return absf(q.x) < (kern_bis[i].x - kern_von[i].x) * 0.5 + r and absf(q.y) < (kern_bis[i].z - kern_von[i].z) * 0.5 + r
+
+
+## Richtung weg von der schrägen Wand, an der eine Figur hier hängen bliebe, sonst null. Was höchstens steig hoch ist, zählt nicht.
+func schraege(x: float, y: float, z: float, h: float, steig: float) -> Vector2:
+	for i in fest:
+		if winkel[i] == 0.0 or bis[i].y - y <= steig or y + h <= von[i].y:
+			continue
+		if x + Werte.RADIUS <= von[i].x or x - Werte.RADIUS >= bis[i].x or z + Werte.RADIUS <= von[i].z or z - Werte.RADIUS >= bis[i].z:
+			continue
+		var q := _innen(i, x, z)
+		var tx := (kern_bis[i].x - kern_von[i].x) * 0.5 + Werte.RADIUS - absf(q.x)
+		var tz := (kern_bis[i].z - kern_von[i].z) * 0.5 + Werte.RADIUS - absf(q.y)
+		if tx <= 0.0 or tz <= 0.0:
+			continue
+		var n := Vector2(signf(q.x), 0) if tx < tz else Vector2(0, signf(q.y))
+		var c := cos(winkel[i])
+		var s := sin(winkel[i])
+		return Vector2(n.x * c + n.y * s, -n.x * s + n.y * c)
+	return Vector2.ZERO
 
 
 ## Tempo-Faktor an dieser Stelle, 1 = trocken
@@ -117,7 +171,7 @@ func abgrund(x: float, y: float, z: float, r := 0.22) -> bool:
 	if not toedlich or nass(x, 0.0, z) == 1.0:
 		return false
 	for i in fest:
-		if x + r > von[i].x and x - r < bis[i].x and z + r > von[i].z and z - r < bis[i].z and bis[i].y > 0.9 and von[i].y < y + 1.0:
+		if x + r > von[i].x and x - r < bis[i].x and z + r > von[i].z and z - r < bis[i].z and bis[i].y > 0.9 and von[i].y < y + 1.0 and _trifft(i, x, z, r):
 			return false
 	return true
 
@@ -155,7 +209,7 @@ func hoechste(x: float, y: float, z: float, h: float, r := Werte.RADIUS) -> floa
 	for i in fest:
 		var a := von[i]
 		var b := bis[i]
-		if x + r > a.x and x - r < b.x and z + r > a.z and z - r < b.z and y + h > a.y and y < b.y - 1e-4 and b.y > top:
+		if x + r > a.x and x - r < b.x and z + r > a.z and z - r < b.z and y + h > a.y and y < b.y - 1e-4 and b.y > top and _trifft(i, x, z, r):
 			top = b.y
 	return top
 
@@ -165,7 +219,7 @@ func stoesst(p: Vector3, r: float) -> bool:
 	for i in fest:
 		var a := von[i]
 		var b := bis[i]
-		if p.x + r > a.x and p.x - r < b.x and p.z + r > a.z and p.z - r < b.z and p.y + r > a.y and p.y - r < b.y:
+		if p.x + r > a.x and p.x - r < b.x and p.z + r > a.z and p.z - r < b.z and p.y + r > a.y and p.y - r < b.y and _trifft(i, p.x, p.z, r):
 			return true
 	return absf(p.x) > halb_x or absf(p.z) > halb_z
 
@@ -187,6 +241,13 @@ func strahl(o: Vector3, d: Vector3, weit: float, mit_luft := false) -> Dictionar
 		var rein := maxf(lo.x, maxf(lo.y, lo.z))
 		var raus := minf(hi.x, minf(hi.y, hi.z))
 		if rein > raus or raus < 0.0 or rein >= best:
+			continue
+		if winkel[i] != 0.0:
+			var q := _schraeg_getroffen(i, o, d)
+			if q.w >= 0.0 and q.w < best:
+				best = q.w
+				n = Vector3(q.x, q.y, q.z)
+				idx = i
 			continue
 		var t := rein
 		var nn: Vector3
@@ -212,6 +273,26 @@ func strahl(o: Vector3, d: Vector3, weit: float, mit_luft := false) -> Dictionar
 	return {"t": best, "n": n, "i": idx}
 
 
+## Wie strahl, für einen einzelnen schrägen Kasten. Ergebnis: Normale in xyz, Strecke in w (-1 = daneben)
+func _schraeg_getroffen(i: int, o: Vector3, d: Vector3) -> Vector4:
+	var c := cos(winkel[i])
+	var s := sin(winkel[i])
+	var p := _innen(i, o.x, o.z)
+	var e := Vector3(d.x * c - d.z * s, d.y, d.x * s + d.z * c)
+	var g := (kern_bis[i] - kern_von[i]) * 0.5
+	var u := Vector3(p.x, o.y - (kern_von[i].y + kern_bis[i].y) * 0.5, p.y)
+	var inv := Vector3(1.0 / _nz(e.x), 1.0 / _nz(e.y), 1.0 / _nz(e.z))
+	var t1 := (-g - u) * inv
+	var t2 := (g - u) * inv
+	var lo := t1.min(t2)
+	var hi := t1.max(t2)
+	var rein := maxf(lo.x, maxf(lo.y, lo.z))
+	if rein < 0.0 or rein > minf(hi.x, minf(hi.y, hi.z)):
+		return Vector4(0, 0, 0, -1)
+	var n := _achse(lo, e)
+	return Vector4(n.x * c + n.z * s, n.y, -n.x * s + n.z * c, rein)
+
+
 const HOLZ := ["hutwall", "budenwand", "counter", "hutroof", "gable", "crate", "table", "barrel", "woodstep", "carfloor", "carwall", "pallet", "desk",
 	"brett", "pfosten", "strebe", "schindel", "stufe", "huettendach", "fass", "fass3", "kiste", "karren", "wagen", "palisade", "bett", "zugtier",
 	"planke", "tritt", "faesser", "kiel", "rumpf", "ramme", "deck", "heck", "reling", "mast", "aufbau", "balliste", "schildwand", "bruecke", "regal",
@@ -225,7 +306,7 @@ const WEICH := ["tree", "sand", "zelt", "reben", "heu", "heuwagen", "plane", "pl
 ## Woraus besteht die Stelle? stein, holz, metall oder weich. Bestimmt Staub, Funken und Klang.
 func stoff_bei(p: Vector3) -> String:
 	for i in arten.size():
-		if arten[i] != "luft" and p.x > von[i].x and p.x < bis[i].x and p.z > von[i].z and p.z < bis[i].z and p.y > von[i].y and p.y < bis[i].y:
+		if arten[i] != "luft" and p.x > von[i].x and p.x < bis[i].x and p.z > von[i].z and p.z < bis[i].z and p.y > von[i].y and p.y < bis[i].y and _trifft(i, p.x, p.z, 0.0):
 			return "holz" if arten[i] in HOLZ else ("metall" if arten[i] in METALL else ("weich" if arten[i] in WEICH else "stein"))
 	return "stein"
 

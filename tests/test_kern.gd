@@ -10,7 +10,7 @@ var k: Karte
 
 
 func _init() -> void:
-	k = Karte.lade("rom")
+	k = Karte.lade("siegerplatz")
 	_wahl()
 	_stufen()
 	for id: String in Werte.WAFFEN:

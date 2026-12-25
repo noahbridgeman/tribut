@@ -42,7 +42,7 @@ func rechne(k: Karte, s: Dictionary, lampen: Array) -> void:
 			continue
 		var c := _farbe(k, i, s)
 		var rund := 1.0 if k._form[i] == Karte.ZYLINDER_Y else 0.0
-		kaesten.append_array([k.von[i].x, k.von[i].y, k.von[i].z, rund, k.bis[i].x, k.bis[i].y, k.bis[i].z, 0.0, c.r, c.g, c.b, 1.0])
+		kaesten.append_array([k.kern_von[i].x, k.kern_von[i].y, k.kern_von[i].z, rund, k.kern_bis[i].x, k.kern_bis[i].y, k.kern_bis[i].z, k.winkel[i], c.r, c.g, c.b, 1.0])
 		zahl += 1
 	var licht := PackedFloat32Array()
 	for l: Array in lampen:

@@ -15,7 +15,7 @@ func _los() -> void:
 	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(v)
 	Guete.stelle(Guete.VORLAGEN["hoch"][1], v)
-	var rom := Kartenbild.fuer(Karte.lade("rom"))
+	var rom := Kartenbild.fuer(Karte.lade("siegerplatz"))
 	v.add_child(rom)
 	rom.raeume_weg(true)
 	var e := Siegerehrung.new()

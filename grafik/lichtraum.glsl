@@ -4,7 +4,7 @@
 // besonnte Wände und Lampen ein. Mehrere Durchgänge ergeben mehrfach zurückgeworfenes Licht.
 layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
 
-struct Kasten { vec4 a; vec4 b; vec4 farbe; }; // a.w: 1 = Zylinder um y
+struct Kasten { vec4 a; vec4 b; vec4 farbe; }; // a.w: 1 = Zylinder um y, b.w: Drehung um die eigene Mitte
 struct Lampe { vec4 ort; vec4 farbe; }; // ort.w = Reichweite
 layout(set = 0, binding = 0, std430) readonly buffer K { Kasten kasten[]; };
 layout(set = 0, binding = 1, std430) readonly buffer L { Lampe lampe[]; };
@@ -27,7 +27,20 @@ layout(set = 0, binding = 7) uniform sampler3D ein_g;
 layout(set = 0, binding = 8) uniform sampler3D ein_b;
 layout(push_constant) uniform P { int gang; int schicht; int x; int y; } p;
 
+// In das eigene Maß eines schrägen Kastens und zurück
+vec3 drehe(vec3 v, float w) {
+	float c = cos(w), s = sin(w);
+	return vec3(v.x * c - v.z * s, v.y, v.x * s + v.z * c);
+}
+
 bool schneide(int i, vec3 o, vec3 inv, vec3 d, float bis, out float t, out vec3 n) {
+	float w0 = kasten[i].b.w;
+	if (w0 != 0.0) {
+		vec3 m0 = (kasten[i].a.xyz + kasten[i].b.xyz) * 0.5;
+		o = m0 + drehe(o - m0, w0);
+		d = drehe(d, w0);
+		inv = 1.0 / (d + vec3(equal(d, vec3(0.0))) * 1e-7);
+	}
 	vec3 t1 = (kasten[i].a.xyz - o) * inv;
 	vec3 t2 = (kasten[i].b.xyz - o) * inv;
 	vec3 lo = min(t1, t2);
@@ -37,6 +50,7 @@ bool schneide(int i, vec3 o, vec3 inv, vec3 d, float bis, out float t, out vec3 
 	if (rein > raus || raus < 0.0 || rein >= bis) return false;
 	t = rein;
 	n = rein == lo.x ? vec3(-sign(d.x), 0, 0) : (rein == lo.y ? vec3(0, -sign(d.y), 0) : vec3(0, 0, -sign(d.z)));
+	if (w0 != 0.0) n = drehe(n, -w0);
 	if (kasten[i].a.w > 0.5) {
 		vec3 m = (kasten[i].a.xyz + kasten[i].b.xyz) * 0.5;
 		float r = (kasten[i].b.x - kasten[i].a.x) * 0.45;
@@ -100,15 +114,22 @@ void main() {
 	for (int runde = 0; runde < 3; runde++) {
 		bool drin = false;
 		for (int i = 0; i < int(u.zahl.x); i++) {
+			vec3 m0 = (kasten[i].a.xyz + kasten[i].b.xyz) * 0.5;
+			float w0 = kasten[i].b.w;
+			if (w0 != 0.0) o = m0 + drehe(o - m0, w0);
 			vec3 a = o - kasten[i].a.xyz;
 			vec3 b = kasten[i].b.xyz - o;
-			if (any(lessThan(a, vec3(0.0))) || any(lessThan(b, vec3(0.0)))) continue;
+			if (any(lessThan(a, vec3(0.0))) || any(lessThan(b, vec3(0.0)))) {
+				if (w0 != 0.0) o = m0 + drehe(o - m0, -w0);
+				continue;
+			}
 			float m = min(min(min(a.x, b.x), min(a.z, b.z)), b.y);
 			if (m == b.y) o.y += b.y + 0.04;
 			else if (m == a.x) o.x -= a.x + 0.04;
 			else if (m == b.x) o.x += b.x + 0.04;
 			else if (m == a.z) o.z -= a.z + 0.04;
 			else o.z += b.z + 0.04;
+			if (w0 != 0.0) o = m0 + drehe(o - m0, -w0);
 			drin = true;
 		}
 		if (!drin) break;

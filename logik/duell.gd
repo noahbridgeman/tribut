@@ -215,8 +215,8 @@ func als_nachricht() -> Dictionary:
 
 ## Prüft eine Nachricht von als_nachricht(), bevor sie ins Spiel kommt.
 static func nachricht_gut(p: Dictionary) -> bool:
-	const GRENZEN := {"phase": [0, 8], "runde": [0, 9999], "seite": [0, 1], "p0": [0, 2], "p1": [0, 2], "k0": [0, 25], "k1": [0, 25], "sieger": [-1, 1],
-		"s0": [0, 215], "s1": [0, 215], "auswahl": [0, 728], "waehler": [-1, 1], "opfer": [-1, 1], "reihe": [-1, 2], "karte": [0, 11],
+	var GRENZEN := {"phase": [0, 8], "runde": [0, 9999], "seite": [0, 1], "p0": [0, 2], "p1": [0, 2], "k0": [0, 25], "k1": [0, 25], "sieger": [-1, 1],
+		"s0": [0, 215], "s1": [0, 215], "auswahl": [0, 728], "waehler": [-1, 1], "opfer": [-1, 1], "reihe": [-1, 2], "karte": [0, Karte.alle().size() - 1],
 		"d0": [0, 3], "d1": [0, 3], "g0": [0, 125], "g1": [0, 125], "a0": [-1, 12], "a1": [-1, 12], "v0": [0, 8191], "v1": [0, 8191], "nass": [0, 3], "killer": [-1, 1]}
 	for k: String in GRENZEN:
 		if not p.get(k) is int or p[k] < GRENZEN[k][0] or p[k] > GRENZEN[k][1]:
@@ -397,6 +397,22 @@ static func _wickel(a: float) -> float:
 	return wrapf(a, -PI, PI)
 
 
+## An schrägen Wänden entlang statt hängen bleiben. Gibt das Tempo zurück, das noch in keine von ihnen zeigt.
+func _gleite(s: Spieler, v: Vector2, h: float, hoch: float, steig: float) -> Vector2:
+	for k in 2:
+		var n := karte.schraege(s.ort.x + v.x * h, s.ort.y + 0.002, s.ort.z + v.y * h, hoch, steig)
+		var hinein := v.dot(n)
+		if n == Vector2.ZERO or hinein >= 0.0:
+			break
+		v -= n * hinein
+		var weg := v * h + n * 0.002
+		if karte.hoechste(s.ort.x + weg.x, s.ort.y + 0.002, s.ort.z + weg.y, hoch) < 0.0:  # beide Achsen zugleich, einzeln stieße jede an
+			s.ort.x += weg.x
+			s.ort.z += weg.y
+			break
+	return v
+
+
 func _bewege(s: Spieler, h: float) -> void:
 	var starr := phase in [COUNTDOWN, WARTEN, ENDE, WAFFENWAHL, LADEN]
 	var lauf := Vector2.ZERO if starr else s.lauf.limit_length(1.0)
@@ -487,8 +503,13 @@ func _bewege(s: Spieler, h: float) -> void:
 	var hoch := s.hoehe()
 	var war := s.boden
 	var steig := Werte.STUFE if war else 0.56
+	var glitt := false
+	if karte.schraeg and v != Vector2.ZERO:
+		var stand := s.ort
+		v = _gleite(s, v, h, hoch, steig)
+		glitt = s.ort != stand
 	for achse in 2:
-		if v[achse] == 0.0:
+		if v[achse] == 0.0 or glitt:
 			continue
 		var p := s.ort
 		if achse == 0:

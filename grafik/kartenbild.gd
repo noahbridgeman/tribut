@@ -25,7 +25,7 @@ const BLENDE := 0.72
 
 
 static func fuer(k: Karte) -> Kartenbild:
-	var pfad := "res://grafik/forum.gd" if k.id == "rom" else "res://grafik/orte/%s.gd" % k.id
+	var pfad := "res://grafik/forum.gd" if k.id == "siegerplatz" else "res://grafik/orte/%s.gd" % k.id
 	return (load(pfad) as GDScript).new(k)
 
 
@@ -36,8 +36,11 @@ func _init(k: Karte) -> void:
 	for i in k.fest:
 		if k.arten[i] != "luft":
 			_b.fern = "~weg" if _im_weg(k.von[i], k.bis[i]) else ""
-			_kasten(k.arten[i], k.von[i], k.bis[i], i)
+			var m := (k.kern_von[i] + k.kern_bis[i]) * 0.5
+			_b.lage = _ort(m, k.winkel[i]) * _ort(-m) if k.winkel[i] != 0.0 else Transform3D.IDENTITY
+			_kasten(k.arten[i], k.kern_von[i], k.kern_bis[i], i)
 	_b.fern = ""
+	_b.lage = Transform3D.IDENTITY
 	_umgebung()
 	_b.lage = Transform3D.IDENTITY
 	_b.fertig(self)
