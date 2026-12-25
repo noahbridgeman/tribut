@@ -322,9 +322,9 @@ static func _karpfen(b: Bau) -> Dictionary:
 	b.brocken("schwarz", Vector3(0, 0, 0.078), Vector3(0.0125, 0.0125, 0.0125), Transform3D.IDENTITY, 1)
 	r(b, "eisen", 0.0085, 0.05, 0.165, 0.0, 0.0, 0.0075)
 	k(b, "eisen", 0.03, 0.012, 0.03, 0, 0.0, 0.168)
-	b.dreh("eisen", [Vector2(0, -0.018), Vector2(0.098, -0.018), Vector2(0.122, 0.018), Vector2(0.117, 0.019), Vector2(0.094, -0.012), Vector2(0, -0.012)], 22,
-		Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.285)), false)
-	b.dreh("schwarz", [Vector2(0.0, -0.0115), Vector2(0.09, -0.0115), Vector2(0.09, -0.0112), Vector2(0, -0.0112)], 22, Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.285)), false)
+	b.dreh("eisen", [Vector2(0, -0.018), Vector2(0.098, -0.018), Vector2(0.122, 0.018), Vector2(0.117, 0.019), Vector2(0.094, -0.012), Vector2(0, -0.012)], 48,
+		Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.285)), true)
+	b.dreh("schwarz", [Vector2(0.0, -0.0115), Vector2(0.09, -0.0115), Vector2(0.09, -0.0112), Vector2(0, -0.0112)], 48, Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.285)), false)
 	return {"visier": 0.0, "mund": [0.4, 0.0], "laden": "", "nahkampf": true, "kurz": true}
 
 
