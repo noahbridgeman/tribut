@@ -2,7 +2,7 @@ extends SceneTree
 ## Schreibt Gewölbe, Balken, Fässer und Krüge des Kerkers nach daten/karten.json, damit sie auch Kugeln aufhalten. Alles andere bleibt.
 ## Maße wie in grafik/orte/zelle.gd. Godot --headless --path . -s werkzeuge/kerker_kaesten.gd
 
-const NEU := ["gewoelbe", "gebaelk", "fass", "amphoren"]
+const NEU := ["gewoelbe", "gebaelk", "fass", "amphoren", "kaefig", "jungfrau"]
 
 var _r := []
 
@@ -15,6 +15,8 @@ func _init() -> void:
 		_dazu("fass", s * 17.45, 0.33, 0.0, 0.95, s * 8.74, s * 9.45)
 		_dazu("amphoren", s * 3.43, 0.53, 0.0, 0.78, s * 8.88, s * 9.5)
 		_dazu("amphoren", s * 12.61, 0.31, 0.0, 0.73, s * -8.86, s * -9.5)
+		_dazu("kaefig", s * -5.7, 0.4, 3.25, 4.75, s * 4.3, s * 5.1)
+		_dazu("jungfrau", s * 18.12, 0.62, 0.0, 2.32, s * -8.76, s * -9.5)
 		for q: float in [-1.0, 1.0]:
 			_dazu("amphoren", s * 25.66, 0.36, 0.0, 0.8, q * 2.5, q * 3.2)
 	_dazu("gebaelk", 0.0, 26.4, 6.46, 6.99, -0.28, 0.28)
