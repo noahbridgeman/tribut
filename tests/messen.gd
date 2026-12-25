@@ -1,6 +1,6 @@
 extends Node
 ## Spielt die Übung von selbst und misst jedes Bild. Optional mit Bildern in einen Ordner:
-## Godot --path . res://tests/messen.tscn -- <Sekunden> [Ordner]
+## Godot --path . res://tests/messen.tscn -- <Sekunden> [Ordner]    KARTE=<Kennung> davor wählt die Karte
 
 var main: Node3D
 var dauer := 25.0
@@ -26,6 +26,8 @@ func _ready() -> void:
 		await get_tree().create_timer(0.6).timeout
 		_knipse("menue")
 	print("Laden bis Menü in ms: ", Time.get_ticks_msec())
+	if OS.get_environment("KARTE"):
+		main.einst.karte = OS.get_environment("KARTE")
 	main._starte(main.UEBUNG)
 	main.duell.ziel = 99
 	await get_tree().create_timer(0.5).timeout

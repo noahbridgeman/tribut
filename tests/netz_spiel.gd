@@ -36,7 +36,7 @@ func _ready() -> void:
 		ordner = "" if geht or waffen or modi or offen else a[2]
 	if a.size() > 3:
 		ordner = a[3]
-	get_tree().create_timer(105.0 if waffen or modi else 70.0).timeout.connect(func() -> void:
+	get_tree().create_timer(180.0 if OS.get_environment("LAUFEN") else 105.0 if waffen or modi else 70.0).timeout.connect(func() -> void:
 		var x: Spieler = main.duell.spieler[main.ich]
 		var y: Spieler = main.duell.spieler[1 - main.ich]
 		_schluss(1, "Zeit abgelaufen: Partie %d Runde %d Phase %d Uhr %.1f, ich %s Leben %.0f Munition %d Schüsse %d, Gegner %s, freie Sicht %s" % [partien, main.duell.runde, main.duell.phase, main.duell.uhr, x.ort, x.leben, x.munition, x.schuesse, y.ort, main.karte.frei(x.auge(), y.ort + Vector3.UP)]))
@@ -191,7 +191,15 @@ func _schluss(code: int, t: String) -> void:
 	main.beende(code)
 
 
+var _bot: Bot
+
+
 func _lenke(s: Spieler) -> void:
+	if OS.get_environment("LAUFEN"):  # auf großen Karten sehen sich zwei Stehende nie
+		if _bot == null or _bot.d != main.duell:
+			_bot = Bot.new(main.duell, main.ich, "schwer")
+		_bot.denke(get_process_delta_time())
+		return
 	var g: Spieler = main.duell.spieler[1 - main.ich]
 	var z := g.ort + Vector3(0, 1.2, 0) - s.auge()
 	s.yaw = rotate_toward(s.yaw, atan2(-z.x, -z.z), 0.05)
