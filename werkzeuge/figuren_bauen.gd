@@ -3,17 +3,18 @@ extends SceneTree
 ## Godot --resolution 320x200 --path . -s werkzeuge/figuren_bauen.gd [-- <Gestalt> …]
 
 ## Teil: [Name, von, bis, Zellgröße]
-const TEILE := [["rumpf", Vector3(-0.33, -0.09, -0.21), Vector3(0.33, 0.68, 0.27), 0.0062], ["kopf", Vector3(-0.26, -0.21, -0.27), Vector3(0.26, 0.32, 0.28), 0.0042],
-	["huefte", Vector3(-0.27, -0.32, -0.25), Vector3(0.27, 0.16, 0.25), 0.0064], ["schenkel", Vector3(-0.2, -0.5, -0.22), Vector3(0.2, 0.12, 0.22), 0.0066],
+const TEILE := [["rumpf", Vector3(-0.33, -0.09, -0.21), Vector3(0.33, 0.68, 0.27), 0.005], ["kopf", Vector3(-0.26, -0.21, -0.27), Vector3(0.26, 0.32, 0.28), 0.0038],
+	["huefte", Vector3(-0.27, -0.32, -0.25), Vector3(0.27, 0.16, 0.25), 0.0054], ["schenkel", Vector3(-0.2, -0.5, -0.22), Vector3(0.2, 0.12, 0.22), 0.0066],
 	["wade", Vector3(-0.21, -0.49, -0.23), Vector3(0.21, 0.08, 0.23), 0.0058], ["oberarm", Vector3(-0.11, -0.09, -0.11), Vector3(0.11, 0.32, 0.11), 0.0056],
 	["unterarm", Vector3(-0.1, -0.06, -0.1), Vector3(0.1, 0.35, 0.1), 0.0044]]
 const NAMEN := ["hoplit", "athene", "caesar", "medusa", "minotaur"]
 const TOENE := ["f4f1ea", "dcd7cd", "ffffff", "d9ab4e", "2b2a28"]
-const PLATZ := 200000
+const PLATZ := 300000
 
 var rd: RenderingDevice
 var shader: RID
 var werk: RID
+var _grob: ArrayMesh  # ohne Fernstufen, für Standbilder, die in die Karte eingebacken werden
 
 
 func _init() -> void:
@@ -43,6 +44,7 @@ func _los() -> void:
 		for t in TEILE.size():
 			var n := _netz(g, t)
 			f.set_meta(TEILE[t][0], n)
+			f.set_meta(TEILE[t][0] + "_klein", _grob)
 			summe += n.surface_get_array_index_len(0) / 3
 		ResourceSaver.save(f, "res://grafik/figuren/%s.res" % NAMEN[g], ResourceSaver.FLAG_COMPRESS)
 		print("%s: %d Dreiecke" % [NAMEN[g], summe])
@@ -137,12 +139,60 @@ func _stufen(werte: Array, name_: String) -> ArrayMesh:
 	var grund: PackedInt32Array = werte[Mesh.ARRAY_INDEX]
 	for l in im.get_surface_lod_count(0):
 		var i := im.get_surface_lod_indices(0, l)
-		if grund.size() == voll and i.size() <= voll * 0.6:
+		if grund.size() == voll and i.size() <= voll * 0.24:
 			grund = i
-		elif i.size() < grund.size():
+		elif grund.size() < voll and i.size() < grund.size():
 			stufen[im.get_surface_lod_size(0, l)] = i
 	werte[Mesh.ARRAY_INDEX] = grund
+	_entruempele(werte, stufen)
+	grund = werte[Mesh.ARRAY_INDEX]
+	var klein := grund
+	for q: PackedInt32Array in stufen.values():
+		if klein.size() > voll * 0.06:
+			klein = q
+	var alle: Dictionary = {}
+	var sparsam := werte.duplicate()  # nur die Ecken, die noch gebraucht werden
+	for e in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV]:
+		sparsam[e] = werte[e].duplicate()
+		sparsam[e].clear()
+	var neu := PackedInt32Array()
+	for i in klein:
+		if not alle.has(i):
+			alle[i] = alle.size()
+			for e in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV]:
+				sparsam[e].append(werte[e][i])
+		neu.append(alle[i])
+	sparsam[Mesh.ARRAY_INDEX] = neu
+	_grob = ArrayMesh.new()
+	_grob.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sparsam)
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, werte, [], stufen)
 	print("  %s %d -> %d, %d Stufen" % [name_, voll / 3, grund.size() / 3, stufen.size()])
 	return m
+
+
+## Ecken, die keine Stufe mehr braucht, fallen weg
+func _entruempele(werte: Array, stufen: Dictionary) -> void:
+	var neu := {}
+	var alt := []
+	for e in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV]:
+		alt.append(werte[e].duplicate())
+		werte[e].clear()
+	var um := func(liste: PackedInt32Array) -> PackedInt32Array:
+		var aus := PackedInt32Array()
+		for i in liste:
+			if not neu.has(i):
+				neu[i] = neu.size()
+			aus.append(neu[i])
+		return aus
+	werte[Mesh.ARRAY_INDEX] = um.call(werte[Mesh.ARRAY_INDEX])
+	for k: float in stufen:
+		stufen[k] = um.call(stufen[k])
+	var q := 0
+	for e in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV]:
+		var ziel: Variant = alt[q].duplicate()
+		ziel.resize(neu.size())
+		for i: int in neu:
+			ziel[neu[i]] = alt[q][i]
+		werte[e] = ziel
+		q += 1

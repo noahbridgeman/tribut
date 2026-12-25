@@ -110,8 +110,7 @@ void rumpf(vec3 p) {
 		neu(length(vec2(r - 0.229, s0.z - 0.006)) - 0.013, GOLD);
 		float w = atan(s0.x, s0.y);
 		float stern = 0.075 + 0.052 * abs(fract(w * 8.0 / 6.28318) - 0.5) * 2.0 * 1.6;
-		neu(max(abs(s0.z - woelb * 0.7 - 0.007) - 0.006, max(r - stern, 0.0)), FARBE);
-		neu(max(abs(s0.z - woelb * 0.7 - 0.007) - 0.005, abs(r - 0.188) - 0.013), FARBE);
+		if (d > schild - 0.0035 && st == DUNKEL && s0.z > 0.0 && (r < stern || abs(r - 0.188) < 0.013)) st = FARBE;
 		neu(ell(s0, vec3(0, 0, 0.038), vec3(0.043, 0.043, 0.02)), GOLD);
 	} else if (pc.gestalt == ATHENE || pc.gestalt == MEDUSA || pc.gestalt == CAESAR) {
 		float hals = length((p - vec3(0, 0.6, -0.055)) * vec3(0.62, 1, 0.8)) - (frau ? 0.105 : 0.075);
@@ -120,10 +119,6 @@ void rumpf(vec3 p) {
 		f += 0.006 * sin(p.y * 95.0 + a * 3.0 + rausch(p * 14.0) * 5.0) * smoothstep(0.10, 0.0, abs(p.y - 0.09)); // gerafft am Gürtel
 		float tuch = k - 0.006 - f;
 		neu(smax(tuch, max(-hals, frau ? -arm : -1.0), 0.008), HELL);
-		if (pc.gestalt != CAESAR) {
-			float e = 0.052 + 0.006 * sin(a * 2.0);
-			neu(max(abs(k - 0.016) - 0.008, abs(p.y - e) - 0.018), pc.gestalt == ATHENE ? GOLD : DUNKEL);
-		}
 	}
 	if (pc.gestalt == ATHENE) { // Ägis mit Schuppen, Schlangensaum und Gorgonenhaupt
 		float rand = 0.375 - 0.05 * exp(-a * a * 4.0) + 0.014 * abs(sin(a * 5.0));
@@ -152,10 +147,12 @@ void rumpf(vec3 p) {
 		float schnur = 0.007 * abs(sin(s.y * 90.0 + sin(w * 3.0) * 1.2 + rausch(p * 9.0) * 2.0));
 		neu(smax(k - 0.020 - schnur, abs(s.y) - 0.056 - 0.01 * sin(w * 2.0), 0.02), FARBE);
 		// Überwurf auf der linken Schulter, fällt hinten herab
-		vec3 g = p - vec3(-0.19, 0.4, 0.035);
-		float wurf = ell(g, vec3(0), vec3(0.092, 0.115, 0.115)) - 0.006 * abs(sin(g.x * 90.0 + g.z * 40.0));
-		neu(wurf, FARBE);
-		neu(length(p - vec3(-0.13, 0.49, -0.085)) - 0.022, GOLD);
+		float u = 0.6 * (rausch(p * 6.0) - 0.5);
+		float x = p.x + 0.045;
+		float umh = max(abs(p.z - 0.122 - 0.03 * smoothstep(0.4, -0.05, p.y) - 0.009 * sin(x * 70.0 + u * 4.0)) - 0.008, abs(x) - 0.1 - 0.035 * smoothstep(0.45, 0.0, p.y));
+		neu(smax(umh, max(p.y - 0.44, -0.06 - p.y), 0.008), FARBE);
+		neu(smax(abs(k - 0.018 - 0.006 * abs(sin(p.x * 80.0))) - 0.008, max(abs(p.x + 0.135) - 0.05, 0.41 - p.y), 0.01), FARBE);
+		neu(ell(p, vec3(-0.115, 0.462, -0.098), vec3(0.021, 0.021, 0.012)), GOLD);
 	} else if (pc.gestalt == MEDUSA) {
 		band(p, k - 0.008, 0.62, 0.026, 0.008, FARBE);
 		band(p, k - 0.010, -0.62, 0.026, 0.008, FARBE);
@@ -269,7 +266,7 @@ void kopf(vec3 p) {
 		neu(kap(q, vec3(0.082, 0.01, -0.01), vec3(0.07, -0.14, -0.005), 0.014, 0.008) - 0.003 * sin(p.y * 130.0), DUNKEL);
 		// Helm in den Nacken geschoben
 		vec3 k = p - vec3(0, 0.085, 0.03);
-		k.yz *= dreh(0.42);
+		k.yz *= dreh(-0.36);
 		float v = ell(k, vec3(0), vec3(0.113, 0.1, 0.128));
 		float unten = -0.022 - k.y;
 		float s = max(max(v, -(v + 0.010)), unten);
@@ -304,7 +301,7 @@ void kopf(vec3 p) {
 		haar -= 0.003 * sin(a * 24.0 + p.y * 70.0);
 		if (haar < d) { d = haar; st = DUNKEL; }
 		for (int i = 0; i < 17; i++) {
-			float w = (float(i) / 16.0 - 0.5) * 5.0;
+			float w = (float(i) / 16.0 - 0.5) * 4.3;
 			float lage = float(i % 3);
 			float y = lage == 0.0 ? 0.105 : (lage == 1.0 ? -0.01 : -0.11);
 			float r = lage == 0.0 ? 0.148 : (lage == 1.0 ? 0.176 : 0.160);
@@ -313,7 +310,7 @@ void kopf(vec3 p) {
 			float rohr = 1e3;
 			for (int e = 1; e <= 9; e++) {
 				float u = float(e) / 9.0;
-				float ww = w + z * sin(u * 7.5) * (0.35 + 0.4 * u);
+				float ww = w + z * sin(u * 7.5) * (0.35 + 0.4 * u) * (abs(w) > 1.7 ? 0.35 : 1.0);
 				float rr = mix(0.055, r, smoothstep(0.0, 0.75, u)) + 0.012 * sin(u * 9.0 + float(i));
 				vec3 n = vec3(sin(ww) * rr, mix(0.09, y, smoothstep(0.15, 1.0, u)) + 0.018 * sin(u * 8.0 + float(i) * 1.7), 0.02 + cos(ww) * rr * 0.92);
 				if (w * w > 5.0 && n.z < -0.02) n.z = mix(n.z, -0.02, 0.0);
@@ -410,7 +407,7 @@ void huefte(vec3 p) {
 	} else {
 		float lang = frau ? -0.26 : -0.17;
 		float weit = (r - 1.0) * 0.145 - 0.012 + p.y * (frau ? 0.13 : 0.17) - falten(p, frau ? 13.0 : 11.0, 0.02) * smoothstep(0.1, -0.12, p.y);
-		float rock = smax(max(weit, -(weit + 0.012)), max(lang - 0.012 * sin(a * 5.0) - p.y, p.y - 0.09), 0.006);
+		float rock = smax(weit, max(lang - 0.012 * sin(a * 5.0) - p.y, p.y - 0.09), 0.006);
 		neu(rock, HELL);
 		if (pc.gestalt == CAESAR) {
 			vec3 s = p - vec3(0, -0.01, 0);
@@ -449,7 +446,7 @@ void schenkel(vec3 p) {
 		float w = length(p.xz / vec2(0.95, 1.05));
 		float tief = falten(p + vec3(0.01, 0, 0.0), frau ? 7.0 : 6.0, 0.02) * smoothstep(0.02, -0.25, p.y);
 		float weit = w - mix(0.108, frau ? 0.138 : 0.145, smoothstep(0.0, unten, p.y)) - tief + 0.008;
-		neu(smax(max(weit, -(weit + 0.014)), max(unten - p.y, p.y - 0.05), 0.008), HELL);
+		neu(smax(weit, max(unten - p.y, p.y - 0.05), 0.008), HELL);
 		if (!frau) {
 			neu(max(abs(weit - 0.001) - 0.004, abs(p.y - unten - 0.022) - 0.014), FARBE);
 			neu(max(abs(weit - 0.002) - 0.004, abs(p.y - unten - 0.04) - 0.0035), GOLD);
@@ -508,7 +505,7 @@ void wade(vec3 p) {
 		float tief = falten(p + vec3(0.01, 0, 0.0), 7.0, 0.022) * mix(0.8, 1.2, smoothstep(0.0, -0.3, p.y));
 		float weit = w - mix(0.128, 0.142, smoothstep(0.02, -0.3, p.y)) - tief + 0.008;
 		float unten = -0.31 - 0.008 * sin(a * 5.0);
-		neu(smax(max(weit, -(weit + 0.013)), max(unten - p.y, p.y - 0.012), 0.008), HELL);
+		neu(smax(weit, max(unten - p.y, p.y - 0.012), 0.008), HELL);
 		neu(max(abs(weit - 0.001) - 0.004, abs(p.y - unten - 0.024) - 0.015), FARBE);
 		neu(max(abs(weit - 0.002) - 0.004, abs(p.y - unten - 0.044) - 0.0035), GOLD);
 	}

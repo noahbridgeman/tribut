@@ -580,7 +580,7 @@ func _banner(t: Transform3D, w: float, h: float, ton := Color("a8402c")) -> void
 
 ## Standbild in der Form einer Spielfigur
 func _statue(p: Vector3, yaw: float, wer: String, ton := Color("d2cab8"), gross := 1.08) -> Node3D:
-	var f := Figur.new(ton, false, false, wer)
+	var f := Figur.new(ton, false, false, wer, "", false)
 	f.transform = _b.lage * _ort(p, yaw)
 	f.scale = Vector3.ONE * gross
 	add_child(f)
