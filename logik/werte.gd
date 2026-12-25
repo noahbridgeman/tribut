@@ -60,17 +60,25 @@ const FLUG := {
 	MESSER: {"tempo": 31.0, "fall": 9.0, "dick": 0.07, "schaden": 100.0, "hoch": 0.035},
 	BOLZEN: {"tempo": 50.0, "fall": 7.0, "dick": 0.035, "schaden": 100.0, "hoch": 0.005},
 	RAKETE: {"tempo": 36.0, "fall": 2.2, "dick": 0.15, "schaden": 150.0, "hoch": 0.008},
-	GRANATE: {"tempo": 24.0, "fall": 13.0, "dick": 0.07, "schaden": 105.0, "hoch": 0.13},
+	GRANATE: {"tempo": 24.0, "fall": 13.0, "dick": 0.07, "schaden": 200.0, "hoch": 0.13},
 	RAUCH: {"tempo": 24.0, "fall": 13.0, "dick": 0.07, "schaden": 0.0, "hoch": 0.13},
 }
 const WURF := 14.5
 const GRANATE_ZEIT := 2.1
-const GRANATE_WEIT := 5.6
+const GRANATE_TOD := 3.5  # so nah und ohne Deckung ist man sicher tot, auch der Werfer
+const GRANATE_WEIT := 8.0  # bis hierhin fällt der Schaden ab
+const GRANATE_RAND := [95.0, 15.0]  # Schaden gleich hinter dem tödlichen Bereich und ganz außen
 const RAUCH_ZEIT := 1.1  # zündet danach, sobald er liegt
 const RAUCH_WEIT := 3.1
 const RAUCH_DAUER := 9.0
 const DAMPF_ALLE := 6.5
 const DACH_ZEIT := 3.0
+## Schlag mit der linken Faust, geht mit jeder Waffe und auch beim Nachladen
+const SCHLAG := 25.0
+const SCHLAG_WEIT := 2.1
+const SCHLAG_PAUSE := 0.8  # bis zum nächsten Schlag
+const SCHLAG_SPERRE := 0.45  # so lange schießt man danach nicht
+
 const KNALL_WEIT := 6.2
 const KNALL_SCHADEN := 95.0
 const KNALL_SELBST := 24.0  # 60, davon trifft einen selbst nur 40 %

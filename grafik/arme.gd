@@ -3,6 +3,7 @@ extends Node3D
 ## Die eigenen Unterarme an der Waffe, aus denselben Netzen wie die Figur. Sie folgen dem Modell, das Sicht bewegt.
 
 const ELLBOGEN_R := Vector3(0.3, -0.44, 0.02)  # in der Kamera, dorthin zeigt der Arm
+const FAUST := Vector3(0.01, -0.07, -0.68)  # dort endet der Schlag
 const UNTEN := Vector3(-0.1, -0.6, -0.34)  # unter dem Bild
 const ELLBOGEN_L := Vector3(-0.26, -0.46, -0.12)
 
@@ -44,8 +45,8 @@ static func _lege(m: MeshInstance3D, hand: Vector3, ellbogen: Vector3, oben: Vec
 
 
 ## ding: Granate oder Rauch in der linken Hand, sonst null
-func folge(w: WaffeModell, laedt: float, ding: Node3D) -> void:
-	visible = w.visible or ding != null
+func folge(w: WaffeModell, laedt: float, ding: Node3D, schlag := 0.0) -> void:
+	visible = w.visible or ding != null or schlag > 0.0
 	_rechts.visible = w.visible
 	var t := w.transform
 	var netze := Statue.netze(_gestalt)
@@ -60,7 +61,7 @@ func folge(w: WaffeModell, laedt: float, ding: Node3D) -> void:
 		_lege(_rechts, t * Statue.handgelenk(faust), ELLBOGEN_R, t.basis.y, true)
 	else:
 		_lege(_rechts, t * Vector3(0.004, -0.043, 0.03), ELLBOGEN_R, t.basis.y, true)
-	_links.visible = ding != null or not w.daten.has("kurz") or (laedt > 0.0 and not w.daten.has("nahkampf"))
+	_links.visible = ding != null or schlag > 0.0 or not w.daten.has("kurz") or (laedt > 0.0 and not w.daten.has("nahkampf"))
 	if ding:
 		_lege(_links, ding.position, ELLBOGEN_L, Vector3.UP, false)
 		return
@@ -69,4 +70,5 @@ func folge(w: WaffeModell, laedt: float, ding: Node3D) -> void:
 		hand = UNTEN
 	if laedt > 0.0 and w.daten["laden"] != "rakete":
 		hand = hand.lerp(t * (w.teil.position + Vector3(-0.01, -0.05, -0.08)), smoothstep(0.02, 0.12, laedt) * (1.0 - smoothstep(0.76, 0.9, laedt)))
+	hand = hand.lerp(FAUST, schlag)
 	_lege(_links, hand, ELLBOGEN_L, (t.basis * Vector3(-0.75, 0.65, 0)).normalized(), false)

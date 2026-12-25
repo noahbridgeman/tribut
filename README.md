@@ -39,6 +39,7 @@ Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen.
 | C oder Strg | Ducken, im Sprint rutschen |
 | Linke, rechte Maustaste | Schießen, Zielen |
 | R | Nachladen |
+| V | Schlagen: schwach, geht mit jeder Waffe und beim Nachladen |
 | E oder Q | Enterhaken, nochmal drücken löst ihn. Links, rechts und Umsehen lenken den Schwung |
 | G oder mittlere Maustaste | Granate, mit Nahkampfwaffe das Messer: halten und loslassen |
 | F | Rauch: halten und loslassen |

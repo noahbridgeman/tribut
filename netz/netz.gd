@@ -13,6 +13,7 @@ signal getrennt(grund: String)
 signal stand_da(werte: PackedFloat64Array)
 ## enden: je Kugel [Ort, Normale, Art]. Leer = Hieb mit der Nahkampfwaffe
 signal schuss_da(enden: Array)
+signal schlag_da
 signal wurf_da(kennung: int, art: int, ort: Vector3, tempo: Vector3)
 signal ende_da(kennung: int, was: int, ort: Vector3, normale: Vector3)
 signal wahl_da(runde: int, reihe: int)
@@ -25,7 +26,7 @@ signal geladen_da(runde: int)
 ## Werte des Gegners für die Siegerehrung: Schüsse, Treffer, Kopftreffer, Schaden
 signal werte_da(w: PackedInt32Array)
 
-const FASSUNG := 10
+const FASSUNG := 11
 const WLAN_PORT := 27555
 const NORAY_PORT := 8890
 const WERTE := 17
@@ -536,6 +537,11 @@ func sende_schuss(enden: Array) -> void:
 	_schuss.rpc_id(gegner, orte, normalen, arten)
 
 
+func sende_schlag() -> void:
+	if aktiv():
+		_schlag.rpc_id(gegner)
+
+
 func sende_bruch(runde: int, nr: int) -> void:
 	if aktiv():
 		_bruch.rpc_id(gegner, runde, nr)
@@ -616,6 +622,17 @@ func _schuss(orte: PackedVector3Array, normalen: PackedVector3Array, arten: Pack
 			return
 		enden.append([orte[i], normalen[i].limit_length(1.0), int(arten[i])])
 	schuss_da.emit(enden)
+
+
+var _schlag_zeit := 0
+
+
+@rpc("any_peer", "call_remote", "unreliable", 2)
+func _schlag() -> void:
+	var jetzt := Time.get_ticks_msec()
+	if _echt() and jetzt - _schlag_zeit > 400:  # öfter kann niemand schlagen
+		_schlag_zeit = jetzt
+		schlag_da.emit()
 
 
 static func _ort_gut(p: Vector3) -> bool:

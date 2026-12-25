@@ -7,7 +7,7 @@ const DATEI := "user://einstellungen.cfg"
 ## Aktion: [Beschriftung, Standardtasten]. Mausknöpfe stehen als negative Zahl da.
 const TASTEN := {"vor": ["Vor", [KEY_W]], "zurueck": ["Zurück", [KEY_S]], "links": ["Links", [KEY_A]], "rechts": ["Rechts", [KEY_D]],
 	"sprint": ["Sprint", [KEY_SHIFT]], "ducken": ["Ducken", [KEY_C, KEY_CTRL]], "springen": ["Springen", [KEY_SPACE]],
-	"feuern": ["Schießen", [-MOUSE_BUTTON_LEFT]], "zielen": ["Zielen", [-MOUSE_BUTTON_RIGHT]], "laden": ["Nachladen", [KEY_R]],
+	"feuern": ["Schießen", [-MOUSE_BUTTON_LEFT]], "zielen": ["Zielen", [-MOUSE_BUTTON_RIGHT]], "laden": ["Nachladen", [KEY_R]], "schlagen": ["Schlagen", [KEY_V]],
 	"granate": ["Granate", [KEY_G, -MOUSE_BUTTON_MIDDLE]], "rauch": ["Rauch", [KEY_F]], "haken": ["Haken", [KEY_E, KEY_Q]]}
 
 var tasten := {}
@@ -97,6 +97,10 @@ func lade() -> void:
 		var l: Variant = c.get_value("tasten", a, tasten[a])
 		if l is Array and l.size() <= 3 and l.all(func(x: Variant) -> bool: return x is int):
 			tasten[a] = l
+	if not c.has_section_key("tasten", "schlagen"):  # neu dazugekommen: keine Taste wegnehmen, die schon belegt ist
+		for a: String in tasten:
+			if a != "schlagen" and KEY_V in tasten[a]:
+				tasten["schlagen"] = []
 	if not Figur.GESTALTEN.has(gestalt):
 		gestalt = "hoplit"
 	if not Figur.FARBEN.has(farbe):

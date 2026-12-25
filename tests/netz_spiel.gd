@@ -61,6 +61,7 @@ func _ready() -> void:
 		Netz.wurf_da.connect(func(_k: int, art: int, _o: Vector3, _t: Vector3) -> void: _zaehle("Geschoss %d" % art))
 		Netz.ende_da.connect(func(_k: int, was: int, _o: Vector3, _n: Vector3) -> void: _zaehle("Ende %d" % was))
 		Netz.schuss_da.connect(func(e: Array) -> void: _zaehle("Schuss mit %d" % e.size()))
+		Netz.schlag_da.connect(func() -> void: _zaehle("Schlag"))
 		main.duell.phase_neu.connect(_phase)
 		print("verbunden mit ", n, " ", Netz.weg)
 		if rolle == "dritter":
@@ -172,7 +173,7 @@ func _phase(p: int) -> void:
 		elif waffen:
 			gesehen.sort()
 			print("vom Gegner gesehen: ", gesehen)
-			var alles := gesehen.has("Geschoss %d" % Werte.BOLZEN) and gesehen.has("Geschoss %d" % Werte.RAKETE) and gesehen.has("Schuss mit 0")
+			var alles := gesehen.has("Geschoss %d" % Werte.BOLZEN) and gesehen.has("Geschoss %d" % Werte.RAKETE) and gesehen.has("Schuss mit 0") and gesehen.has("Schlag")
 			_schluss(0 if alles and brueche == runden else 1, "zersprungen: %d von %d" % [brueche, runden])
 		elif partien < 2:
 			main.menue.nochmal.emit()
@@ -247,6 +248,7 @@ func _lenke(s: Spieler) -> void:
 		s.will_haken = fmod(_t, 2.0) < 0.2
 		s.will_werfen = (s.waffe["id"] == "marder" or _t > 3.0) and fmod(_t, 1.0) < 0.5
 		s.will_rauch = _t > 1.0 and _t < 1.2
+		s.will_schlagen = _t > 0.6 and _t < 0.7
 	if zoom:  # rein und raus, geschossen wird nur gezoomt
 		s.will_zielen = fmod(_t, 2.0) > 0.7
 		s.will_feuern = g.lebt and s.anlegen > 0.9 and fmod(_t, 2.0) > 1.6

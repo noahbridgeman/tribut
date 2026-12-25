@@ -272,15 +272,63 @@ func _geschosse() -> void:
 	laufe(d, 2.0)
 	pruefe(d.geschosse.size() == 1 and d.spieler[1].leben == 100.0 and s.granaten == 0, "Granate liegt noch")
 	laufe(d, 0.2)
-	pruefe(d.geschosse.is_empty() and d.spieler[1].leben < 95.0, "Granate trifft (Gegner %.0f HP)" % d.spieler[1].leben)
-	s.leben = 3.0
-	s.granaten = 1
-	s.pitch = -1.5
-	s.will_werfen = true
-	d.tick(DT)
-	s.will_werfen = false
-	laufe(d, 2.2)
-	pruefe(s.lebt and s.leben >= 1.0, "eigene Granate ist nie tödlich")
+	pruefe(d.geschosse.is_empty() and d.spieler[1].leben < 60.0 and s.lebt, "geworfene Granate trifft hart (Gegner %.0f HP)" % d.spieler[1].leben)
+	d = kampf("wolf", 12.0)
+	s = d.spieler[0]
+	var eigene := Geschoss.new()
+	eigene.art = Werte.GRANATE
+	eigene.ort = s.ort + Vector3(1.5, 0.07, 0)
+	eigene.t = Werte.GRANATE_ZEIT
+	d.geschosse.append(eigene)
+	laufe(d, 0.05)
+	pruefe(not s.lebt and d.spieler[1].lebt and d.punkte[1] == 1, "eigene Granate tötet auch den Werfer")
+	pruefe(Duell.granatenschaden(3.5) >= 100.0 and absf(Duell.granatenschaden(3.5001) - 95.0) < 0.1 and Duell.granatenschaden(5.0) > Duell.granatenschaden(6.5) and Duell.granatenschaden(8.0) == 0.0,
+		"Granate: sicher tödlich bis 3,5 m, dann abfallend bis 8 m")
+	for q: Array in [[3.0, true], [5.0, false]]:  # Abstand am Boden zur Granate
+		d = kampf("wolf", 6.0)
+		s = d.spieler[0]
+		s.ort.z = -12.0
+		var g := Geschoss.new()
+		g.art = Werte.GRANATE
+		g.ort = d.spieler[1].ort + Vector3(0, 0.07, -q[0])
+		g.t = Werte.GRANATE_ZEIT
+		d.geschosse.append(g)
+		laufe(d, 0.05)
+		pruefe(d.spieler[1].lebt != q[1] and (q[1] or d.spieler[1].leben < 90.0), "Granate in %.0f m: %s" % [q[0], "tot" if q[1] else "verletzt, %.0f HP" % d.spieler[1].leben])
+	# Beide im Umkreis: Der Kill zählt für den Werfer
+	d = kampf("wolf", 2.0)
+	s = d.spieler[0]
+	var beide := Geschoss.new()
+	beide.art = Werte.GRANATE
+	beide.ort = s.ort + Vector3(0, 0.07, 1)
+	beide.t = Werte.GRANATE_ZEIT
+	d.geschosse.append(beide)
+	laufe(d, 0.05)
+	pruefe(d.punkte == [1, 0] or Array(d.punkte) == [1, 0], "Granate zwischen beiden: Punkt für den Werfer")
+	# Faustschlag: mit jeder Waffe, schwach, kurz, mit Pause
+	for id: String in Werte.WAFFEN:
+		d = kampf(id, 1.5)
+		s = d.spieler[0]
+		s.laden = 0.5 if s.waffe["magazin"] else 0.0
+		s.will_schlagen = true
+		laufe(d, 0.4)
+		pruefe(d.spieler[1].leben == 100.0 - Werte.SCHLAG and s.treffer == 1 and s.schuesse == 1, "Schlag mit %s: 25 Schaden, auch beim Laden" % id)
+	d = kampf("wolf", 1.5)
+	s = d.spieler[0]
+	for i in 240:  # zwei Sekunden Dauerdrücken der Taste
+		s.will_schlagen = i % 2 == 0
+		d.tick(DT)
+	pruefe(d.spieler[1].leben == 25.0, "höchstens alle 0,8 s ein Schlag (Gegner %.0f HP)" % d.spieler[1].leben)
+	d = kampf("wolf", 1.5)
+	s = d.spieler[0]
+	s.will_schlagen = true
+	s.will_feuern = true
+	laufe(d, 0.4)
+	pruefe(s.munition == 30, "nach dem Schlag kurz kein Schuss")
+	d = kampf("wolf", 2.6)
+	d.spieler[0].will_schlagen = true
+	laufe(d, 0.2)
+	pruefe(d.spieler[1].leben == 100.0, "Schlag reicht keine 2,6 m")
 	# Rauch: nimmt die Sicht, hält keine Kugeln auf, ist nach 9 s weg
 	d = kampf("wolf", 12.0)
 	s = d.spieler[0]

@@ -181,6 +181,7 @@ func denke(h: float) -> void:
 	s.will_sprint = false
 	s.will_ducken = false
 	s.will_haken = false
+	s.will_schlagen = false
 	if d.phase != Duell.KAMPF or not s.lebt:
 		s.will_werfen = false
 		s.will_rauch = false
@@ -314,6 +315,8 @@ func denke(h: float) -> void:
 	s.will_zielen = was == KAEMPFEN and weit > (2.5 if genau_w else 5.5) and not schrot
 	_schiesse(h, heiss, leer, weit, bremse, klug, genau_w, schrot, nahkampf)
 	_wirf(h, weit, leer, verletzt, klug, nahkampf)
+	if not nahkampf and _sieht and weit < Werte.SCHLAG_WEIT - 0.2 and _gesehen > float(staerke["reagiert"]) and (leer or s.pause > 0.25):
+		s.will_schlagen = not s._schlag_alt  # leer oder zwischen zwei Schüssen: Faust
 	if d.karte.attrappen and not nahkampf and not leer:
 		_teste_attrappe(h, dreht)
 
