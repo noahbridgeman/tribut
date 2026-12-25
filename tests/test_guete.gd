@@ -34,8 +34,10 @@ func _los() -> void:
 		var f: Variant = load("res://oberflaeche/einstellungen.gd").new()
 		e.grafik = Guete.VORLAGEN["ultra"][1].duplicate()
 		e.grafik["schein"] = 0
+		e.look = 0
 		e.speichere()
 		f.lade()
 		soll(f.grafik == e.grafik, "Grafikwerte überstehen das Speichern")
+		soll(f.look == 0, "Look übersteht das Speichern")
 	print("OK: alle Prüfungen bestanden" if fehler == 0 else "%d Fehler" % fehler)
 	quit(1 if fehler else 0)

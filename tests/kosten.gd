@@ -1,7 +1,7 @@
 extends Node
 ## Was kostet ein Bild in voller Bildschirmgröße? Rechnet unsichtbar in 3024 × 1898, das Fenster darf klein oder verdeckt sein.
 ## Godot --resolution 480x270 --path . res://tests/kosten.tscn -- [zerlege] [Karte …]
-## Davor geht STUFE=<Vorlage der Grafik> und ZEILEN=<nur diese Auflösung>
+## Davor geht STUFE=<Vorlage der Grafik> und ZEILEN=<nur diese Auflösung> und LOOK=<0|1>
 
 const GROESSE := Vector2i(3024, 1898)
 var main: Node3D
@@ -21,7 +21,7 @@ func _ready() -> void:
 	main.menue.hide()
 	v.size = GROESSE
 	v.world_3d = get_viewport().find_world_3d()
-	Guete.stelle(Guete.VORLAGEN[OS.get_environment("STUFE") if OS.has_environment("STUFE") else "hoch"][1], v)
+	Guete.stelle(Guete.VORLAGEN[OS.get_environment("STUFE") if OS.has_environment("STUFE") else "hoch"][1], v, int(OS.get_environment("LOOK")))
 	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(v)
 	v.add_child(kamera)

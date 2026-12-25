@@ -1,6 +1,7 @@
 extends Node
 ## Spielt das echte Spiel mit Bild von selbst: jeder Modus auf jeder Karte ein Stück, samt Laden, Serie und Siegerehrung.
 ## Misst dabei jedes Bild im Kampf. Godot --path . [--disable-vsync] res://tests/spiel_modi.tscn -- <Ordner> [Sekunden je Karte] [Karte …]
+## LOOK=<0|1> wählt den Look, WECHSEL=1 schaltet ihn mitten in jeder Karte einmal um
 
 var main: Node3D
 var ordner := ""
@@ -28,6 +29,9 @@ func _ready() -> void:
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	var e: Einstellungen = main.einst
 	e.bot = "mittel"
+	if OS.has_environment("LOOK"):
+		e.look = int(OS.get_environment("LOOK"))
+		main._wende_an()
 	e.regeln = Regeln.new()
 	var i := 0
 	for id: String in karten:
@@ -48,8 +52,14 @@ func _ready() -> void:
 		_letzte = 0
 		var bild := 0
 		var programme := _programme()
+		var offen := OS.has_environment("WECHSEL")
 		while _t < je:
 			await get_tree().process_frame
+			if offen and _t > je * 0.5:
+				offen = false
+				print("   Look umgeschaltet bei %.2f s" % _t)
+				e.look = 1 - e.look
+				main._wende_an()
 			if main.duell.phase == Duell.WAFFENWAHL and main.duell.arena[0] < 0:
 				main.duell.waehle_waffe(0, main.duell.freie_waffen(0).size() - 1 if main.duell.waffe_frei(0, main.duell.freie_waffen(0).size() - 1) else 0)
 			elif main.duell.phase == Duell.WAHL and main.duell.waehler == 0 and main.duell.uhr < 9.5:

@@ -38,7 +38,7 @@ vec4 gezeichnet(vec3 blick, vec3 zur) {
 	vec3 c = mix(mitte * vec3(0.55, 0.55, 0.8), wolke, smoothstep(-0.012, -0.006, licht));
 	c = mix(c, vec3(1.25, 1.14, 0.95) * wolke, smoothstep(0.016, 0.022, licht));
 	c = mix(c, vec3(0.03, 0.025, 0.07), linie * 0.9);
-	return vec4(c, da);
+	return vec4(c * mix(1.45, 1.0, nacht), da);
 }
 #endif
 
