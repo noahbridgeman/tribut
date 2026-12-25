@@ -359,7 +359,7 @@ func _logenwand(a: Vector3, b: Vector3) -> void:
 		for r in 6:
 			var d := 0.36 if r % 2 else 0.24
 			f.lage = Transform3D.IDENTITY
-			f.quader("matt", Vector3(x - 0.02 if x == a.x else x - d, r * 0.42, a.z - 0.03), Vector3(x + d if x == a.x else x + 0.02, minf(r * 0.42 + 0.414, 2.58), b.z + 0.03), KALK[0].lerp(KALK[1], f.z(0.2, 0.9)), KALK[2], 0.012)
+			f.quader("matt", Vector3(x - 0.02 if x == a.x else x - d, r * 0.42, a.z - 0.05), Vector3(x + d if x == a.x else x + 0.02, minf(r * 0.42 + 0.414, 2.58), b.z + 0.05), KALK[0].lerp(KALK[1], f.z(0.2, 0.9)), KALK[2], 0.012)
 
 
 ## Terrasse über der Loge, vorn ein Gesims mit Balkenköpfen
@@ -544,7 +544,7 @@ func _raenge() -> void:
 				if f.wuerfel.randf() < 0.6:
 					var t := lerpf(t0, t1, (k + 0.5 + f.z(-0.18, 0.18)) / 3.0)
 					var o := _auf(vorn, s[0], t, q[3]).lerp(_auf(hinten, s[0], t, q[3]), 0.35)
-					_zuschauer(Transform3D(Basis(u.cross(n), u, n) * Basis(u, f.z(-0.3, 0.3)), o))
+					_zuschauer(Transform3D(Basis(u.cross(n), u, n) * Basis(u, f.z(-0.3, 0.3)), o), k)
 
 
 func _ist_gang(s: Array) -> bool:
@@ -553,13 +553,14 @@ func _ist_gang(s: Array) -> bool:
 
 const GEWAND := [Color("e8d6b0"), Color("d9b98a"), Color("c07a52"), Color("9a5a4a"), Color("8a9a80"), Color("b8a0a0"), Color("e0c078"), Color("6f8f94")]
 
-func _zuschauer(t: Transform3D) -> void:
+## platz: Nachbarn sind nie genau gleich groß, sonst flimmern überlappende Köpfe und Knie
+func _zuschauer(t: Transform3D, platz: int) -> void:
 	var c: Color = GEWAND[wuerfel(GEWAND.size())]
 	c = c.darkened(f.z(0.0, 0.2))
 	var haut := Color("d09a6c").darkened(f.z(0.0, 0.35))
 	fern.lage = t
-	var h := f.z(0.58, 0.7)
-	_klotz(Vector3(-0.23, 0.0, -0.05), Vector3(0.23, f.z(0.24, 0.3), 0.36), c.darkened(0.12), 1.0)
+	var h := 0.58 + 0.045 * platz + f.z(0.0, 0.035)
+	_klotz(Vector3(-0.23, 0.0, -0.05), Vector3(0.23, 0.236 + 0.024 * platz + f.z(0.0, 0.016), 0.36), c.darkened(0.12), 1.0)
 	_klotz(Vector3(-0.23, 0.0, -0.22), Vector3(0.23, h, 0.12), c, 0.78)
 	_klotz(Vector3(-0.11, h, -0.16), Vector3(0.11, h + 0.25, 0.08), haut, 0.9)
 	_klotz(Vector3(-0.12, h + 0.16, -0.19), Vector3(0.12, h + 0.29, 0.05), haut.darkened(0.6), 0.9)
@@ -838,9 +839,9 @@ func _steine() -> void:
 		f.lage = Transform3D(Basis(Vector3.UP, f.z(0, TAU)), o)
 		if am_rand or i % 3 == 0:
 			for k in 3:
-				var g := f.z(0.03, 0.075)
-				var p := Vector3(f.z(-0.4, 0.4), 0, f.z(-0.4, 0.4))
-				f.quader("matt", p - Vector3(g, g * 0.5, g), p + Vector3(g, g * 0.8, g), ERDE_TIEF.lerp(KALK[0], f.z(0.2, 0.8)), KALK[1], g * 0.5, 0.015)
+				var g := f.z(0.038, 0.075)
+				var p := Vector3((k - 1) * 0.32 + f.z(-0.06, 0.06), 0, f.z(-0.4, 0.4))
+				f.quader("matt", p - Vector3(g, g * 0.5, g), p + Vector3(g, g * 0.8 + 0.008, g), ERDE_TIEF.lerp(KALK[0], f.z(0.2, 0.8)), KALK[1], g * 0.5, 0.015)
 	f.lage = Transform3D.IDENTITY
 
 
@@ -976,7 +977,7 @@ func _scholle(q: PackedVector2Array, hoch: float, ton: Color) -> void:
 	var oben := PackedVector3Array()
 	for p in rand:
 		var i := p + (m - p).normalized() * f.z(0.016, 0.034)
-		oben.append(Vector3(i.x, clampf(hoch + kipp.dot(i - m) + f.z(-0.007, 0.005), -0.02, 0.03), i.y))
+		oben.append(Vector3(i.x, clampf(hoch + kipp.dot(i - m) + f.z(-0.007, 0.005), -0.02, 0.026 + f.z(0.0, 0.006)), i.y))
 	var g := Vector3(m.x, hoch + f.z(-0.004, 0.007), m.y)
 	for i in rand.size():
 		var j := (i + 1) % rand.size()
