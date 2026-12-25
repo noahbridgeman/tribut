@@ -41,6 +41,7 @@ const M_VORBEI := "Dieses Duell ist nicht mehr offen."
 const M_ABBRUCH := "Die Verbindung ist abgebrochen."
 const M_FASSUNG := "Ihr habt verschiedene Versionen von tribut."
 
+var _geduldig := false
 var vermittler := ""  # eigener noray-Server, leer = öffentliche Nachrichtenbretter
 var internet := true  # aus = nur WLAN, für Tests
 var mein_name := "Spieler"
@@ -462,9 +463,22 @@ func _warte(fertig: Callable, grenze: float) -> void:
 
 
 func _peer_da(id: int) -> void:
+	_frist(id)
+
+
+## Beim Laden einer Karte steht das Spiel einige Sekunden still und antwortet nicht. Das darf nicht als Abbruch gelten.
+func geduld(an: bool) -> void:
+	if an == _geduldig:
+		return
+	_geduldig = an
+	if gegner != 0:
+		_frist(gegner)
+
+
+func _frist(id: int) -> void:
 	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-	if enet and (gastgeber or id == 1):
-		enet.get_peer(id).set_timeout(0, 3000, 8000)
+	if enet and (gastgeber or id == 1) and id in multiplayer.get_peers():
+		enet.get_peer(id).set_timeout(0, 30000 if _geduldig else 3000, 60000 if _geduldig else 8000)
 
 
 func _peer_weg(id: int) -> void:

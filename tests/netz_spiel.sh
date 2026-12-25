@@ -5,6 +5,8 @@
 # Mit "modi": eine Arena-Serie mit neuer Karte in jeder Runde, bis zur Siegerehrung.
 # Mit "offen": Beitritt über die öffentliche Liste wie von Hand, braucht Internet, ohne dritten Spieler.
 # KARTE=<Kennung> davor wählt die Karte. LAUFEN=1 lässt Bots spielen, nötig auf Karten ohne Sicht zwischen den Starts.
+# LANGSAM=1: Der Gastgeber lädt die erste Karte 10 Sekunden länger, die Verbindung muss das überstehen.
+# BEHALTE=<Ordner>: legt dort die vollen Protokolle ab.
 # ZOOM=1: alle spielen mit dem Zielfernrohr, die Killcam muss mitzoomen.
 # Mit einem Ordner als Angabe spielt der Gastgeber mit Bild und legt dort Bilder ab.
 cd "$(dirname "$0")/.." || exit 1
@@ -13,7 +15,7 @@ W=; case "$1" in waffen|modi|offen) W=$1; shift;; esac
 T=$(mktemp -d)
 . tests/netz_sperre.sh
 werkzeuge/noray.sh > "$T/noray.log" 2>&1 & N=$!
-trap 'kill $N 2>/dev/null; rm -rf "$T"' EXIT
+trap 'kill $N 2>/dev/null; [ -n "$BEHALTE" ] && cp -R "$T" "$BEHALTE"; rm -rf "$T"' EXIT
 sleep 1.5
 S=res://tests/netz_spiel.tscn
 if [ -n "$1" ]; then $G --path . $S -- host "$T/code" $W "$1" > "$T/host" 2>&1 & else $G --headless --max-fps 120 --path . $S -- host "$T/code" $W > "$T/host" 2>&1 & fi
@@ -22,12 +24,13 @@ i=0; while [ ! -s "$T/code" ] && [ $i -lt 200 ]; do sleep 0.1; i=$((i+1)); done
 $G --headless --max-fps 120 --path . $S -- gast "$T/code" $W > "$T/gast" 2>&1 & A=$!
 d=0; : > "$T/dritter"
 if [ "$W" != offen ]; then
-	sleep 5
+	sleep ${LANGSAM:+2}8  # nicht mitten ins Laden, da antwortet der Gastgeber nicht
 	$G --headless --max-fps 120 --path . $S -- dritter "$T/code" > "$T/dritter" 2>&1; d=$?
 fi
 wait $A; a=$?; wait $H; h=$?
 for r in host gast dritter; do echo "== $r"; grep -vE '^(Godot|Metal|$)|DBG|INF' "$T/$r"; done
 echo "Gastgeber $h, Gast $a, Dritter $d"
+[ $h = 0 ] && [ $a = 0 ] && [ $d = 0 ] || { echo "== Vermittler"; grep -iE "error|EADDR|fail" "$T/noray.log" | head -5; }
 if [ "$W" = waffen ]; then  # Wer zuerst stirbt, feuert nicht. Darum reicht es, wenn eine Seite die Waffe gesehen hat
 	SOLL="Geschoss 2,Geschoss 3,Schuss mit 0,Schlag"; [ -n "$WAFFE" ] && SOLL="abgewehrt,Schuss mit 0"
 	IFS=,; for w in $SOLL; do

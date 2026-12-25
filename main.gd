@@ -302,6 +302,7 @@ func _menuekarte() -> String:
 
 ## Der Gastgeber hat eine neue Karte gezogen
 func _lade_fuers_duell() -> void:
+	Netz.geduld(true)
 	var d := duell
 	var id := d.neue_karte
 	if karte.id != id:
@@ -704,6 +705,7 @@ func _process(dt: float) -> void:
 			einst.speichere()
 	if _laedt:
 		return
+	Netz.geduld(modus == ONLINE and duell.phase == Duell.LADEN)
 	if _ehrt >= 0.0:
 		_ehrt += dt
 		_ehrungsbild(_ehrt)
