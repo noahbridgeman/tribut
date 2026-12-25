@@ -1,5 +1,5 @@
 class_name WaffenFormen
-## Formen der 13 Waffen. Maße in Metern: f = nach vorn, y = nach oben, Ursprung oben am Griff.
+## Formen der 14 Waffen. Maße in Metern: f = nach vorn, y = nach oben, Ursprung oben am Griff.
 ## Jede Funktion füllt b (fest) und m (beweglich: Magazin, Verschluss, Läufe) und nennt die wichtigen Punkte:
 ## visier = Höhe der Visierlinie, mund = Mündung [f, y], teil = Ursprung des beweglichen Teils [f, y],
 ## faust = Form des Pistolengriffs für die geschlossene Hand (rund, flach),
@@ -20,6 +20,7 @@ static func baue(id: String, b: Bau, m: Bau) -> Dictionary:
 		"adler": return _adler(b, m)
 		"uhu": return _uhu(b, m)
 		"marder": return _marder(b)
+		"igel": return _igel(b)
 	return _karpfen(b)
 
 
@@ -328,6 +329,21 @@ static func _karpfen(b: Bau) -> Dictionary:
 		Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.285)), true)
 	b.dreh("schwarz", [Vector2(0.0, -0.0115), Vector2(0.09, -0.0115), Vector2(0.09, -0.0112), Vector2(0, -0.0112)], 48, Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.285)), false)
 	return {"visier": 0.0, "mund": [0.4, 0.0], "laden": "", "nahkampf": true, "kurz": true}
+
+
+## Nur Griff und Latten auf der Innenseite. Das Schild selbst kommt aus der Statue und trägt die Spielerfarbe.
+static func _igel(b: Bau) -> Dictionary:
+	r(b, "holz", 0.017, -0.004, 0.004, 0.0)
+	b.stab("holz", Vector3(-0.1, 0, 0), Vector3(0.1, 0, 0), 0.0155, 0.0155, 14, Transform3D.IDENTITY, true)
+	for x: float in [-1.0, 1.0]:
+		k(b, "schwarz", 0.022, 0.05, 0.085, x * 0.1, 0, 0.04)
+		k(b, "dunkel", 0.045, 1.3, 0.014, x * 0.13, 0, 0.0625)
+		var seite := Transform3D(Basis(Vector3.UP, -x * 0.443), Vector3(x * 0.285, 0, -0.056))  # Futter auf den schrägen Seiten
+		b.kasten("holz", Vector3(-0.088, -0.645, 0.02), Vector3(0.088, 0.645, 0.034), seite, 0.004)
+	k(b, "holz", 0.36, 1.29, 0.014, 0, 0, 0.0715)
+	for y: float in [-0.42, 0.42]:
+		k(b, "dunkel", 0.36, 0.05, 0.012, 0, y, 0.0605)
+	return {"visier": 0.0, "mund": [0.15, 0.0], "laden": "", "nahkampf": true, "kurz": true, "schild": true}
 
 
 ## Stielgranate. Mit weißem Band ist es Rauch. Vorn = Kopf.

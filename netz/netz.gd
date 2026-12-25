@@ -26,7 +26,7 @@ signal geladen_da(runde: int)
 ## Werte des Gegners für die Siegerehrung: Schüsse, Treffer, Kopftreffer, Schaden
 signal werte_da(w: PackedInt32Array)
 
-const FASSUNG := 11
+const FASSUNG := 13
 const WLAN_PORT := 27555
 const NORAY_PORT := 8890
 const WERTE := 17
@@ -632,7 +632,7 @@ func _schuss(orte: PackedVector3Array, normalen: PackedVector3Array, arten: Pack
 		return
 	var enden := []
 	for i in orte.size():
-		if not _ort_gut(orte[i]) or not normalen[i].is_finite() or arten[i] > 2:
+		if not _ort_gut(orte[i]) or not normalen[i].is_finite() or arten[i] > 3:
 			return
 		enden.append([orte[i], normalen[i].limit_length(1.0), int(arten[i])])
 	schuss_da.emit(enden)

@@ -20,6 +20,9 @@ signal wurf(g: Geschoss)
 ## art siehe Geschoss: STECKT, FLEISCH, KNALL oder WEG (aufgehoben)
 signal geschoss_ende(g: Geschoss, art: int, normale: Vector3)
 signal abprall(g: Geschoss)
+## Die Deckung von nr hat ein Messer, einen Bolzen oder eine Pfanne abgewehrt. Kugeln stehen als Art 3 in schuss.
+signal geblockt(nr: int, ort: Vector3, normale: Vector3)
+signal pfanne_da(nr: int)  # von selbst zurück
 signal platsch(nr: int, stark: bool)
 ## nr = Nummer in Karte.attrappen, von_nr = wer sie zerschossen hat
 signal bricht(nr: int, von_nr: int)
@@ -216,9 +219,10 @@ func als_nachricht() -> Dictionary:
 
 ## Prüft eine Nachricht von als_nachricht(), bevor sie ins Spiel kommt.
 static func nachricht_gut(p: Dictionary) -> bool:
+	var n := Werte.WAFFEN.size()
 	var GRENZEN := {"phase": [0, 8], "runde": [0, 9999], "seite": [0, 1], "p0": [0, 2], "p1": [0, 2], "k0": [0, 25], "k1": [0, 25], "sieger": [-1, 1],
 		"s0": [0, 215], "s1": [0, 215], "auswahl": [0, 728], "waehler": [-1, 1], "opfer": [-1, 1], "reihe": [-1, 2], "karte": [0, Karte.alle().size() - 1],
-		"d0": [0, 3], "d1": [0, 3], "g0": [0, 125], "g1": [0, 125], "a0": [-1, 12], "a1": [-1, 12], "v0": [0, 8191], "v1": [0, 8191], "nass": [0, 3], "killer": [-1, 1]}
+		"d0": [0, 3], "d1": [0, 3], "g0": [0, 125], "g1": [0, 125], "a0": [-1, n - 1], "a1": [-1, n - 1], "v0": [0, (1 << n) - 1], "v1": [0, (1 << n) - 1], "nass": [0, 3], "killer": [-1, 1]}
 	for k: String in GRENZEN:
 		if not p.get(k) is int or p[k] < GRENZEN[k][0] or p[k] > GRENZEN[k][1]:
 			return false
@@ -487,7 +491,7 @@ func _bewege(s: Spieler, h: float) -> void:
 
 	var schnell := basis * (Werte.SPRINT if s.sprintet else 1.0)
 	schnell *= lerpf(1.0, Werte.DUCKEN, 0.0 if s.rutscht > 0.0 else s.duck)
-	schnell *= lerpf(1.0, Werte.ZIELEN, s.anlegen) * (Werte.RUECKWAERTS if lauf.y < 0.0 else 1.0)
+	schnell *= lerpf(1.0, 1.0 if s.hat_schild() else Werte.ZIELEN, s.anlegen) * (Werte.RUECKWAERTS if lauf.y < 0.0 else 1.0)
 	var si := sin(s.yaw)
 	var co := cos(s.yaw)
 	var wunsch := Vector2(lauf.x * co - lauf.y * si, -lauf.x * si - lauf.y * co) * schnell
@@ -746,6 +750,8 @@ func streuung(s: Spieler) -> float:
 func _waffe(s: Spieler, h: float) -> void:
 	var w := s.waffe
 	var nahkampf: bool = w["nahkampf"]
+	var gross := s.hat_schild()
+	var messerwurf := nahkampf and not gross  # hinter dem Gladiatorenschild wirft man Granaten
 	s.pause -= h
 	s.schuss_t += h
 	s.schlag_t += h
@@ -753,7 +759,10 @@ func _waffe(s: Spieler, h: float) -> void:
 	s.rueck *= exp(-(8.0 if s.schuss_t > 0.11 else 1.6) * h)
 	s.hebt = clampf(s.hebt + (h / 0.2 if s.sprintet else -h / float(w["heben"])), 0.0, 1.0)
 	var bereit := nahkampf or s.hebt < 0.3
-	var zielt := s.will_zielen and not s.sprintet and s.laden <= 0.0 and not nahkampf and s.schlag_t > Werte.SCHLAG_SPERRE
+	var schild := s.hat_pfanne() and not s.will_werfen and s.schuss_t > 0.35 and phase == KAMPF
+	var zielt := s.will_zielen and not s.sprintet and s.laden <= 0.0 and (schild or not nahkampf) and s.schlag_t > Werte.SCHLAG_SPERRE
+	if gross:
+		zielt = s.schild_vor()
 	s.anlegen = clampf(s.anlegen + (h if zielt else -h * 1.25) / float(w["anlegen"]) * s.tempo_wert(), 0.0, 1.0)
 	if s.laden > 0.0:
 		s.laden -= h
@@ -761,6 +770,11 @@ func _waffe(s: Spieler, h: float) -> void:
 			s.munition = w["magazin"]
 			if int(w["vorrat"]) > 0:
 				s.vorrat -= 1
+	if s.nur_faeuste():
+		_hole_pfanne(s, h)
+	var gedeckt := messerwurf and (zielt or s.anlegen > 0.3)  # hinter der Pfanne schlägt man nicht
+	if gedeckt:
+		s.gemerkt = false
 	var druck := s.will_feuern and not s._feuer_alt
 	var wirft := s._wurf_alt and not s.will_werfen
 	var raucht := s._rauch_alt and not s.will_rauch
@@ -775,21 +789,21 @@ func _waffe(s: Spieler, h: float) -> void:
 		s.gemerkt = false
 		return
 	if s.will_werfen:
-		s.holt_aus = (Werte.MESSER if s.messer > 0 else 0) if nahkampf else (Werte.GRANATE if s.granaten > 0 else 0)
+		s.holt_aus = ((Werte.PFANNE if s.hat_pfanne() else Werte.MESSER) if s.messer > 0 else 0) if messerwurf else (Werte.GRANATE if s.granaten > 0 else 0)
 	elif s.will_rauch and s.rauch > 0:
 		s.holt_aus = Werte.RAUCH
-	if wirft and nahkampf and s.messer > 0:
+	if wirft and messerwurf and s.messer > 0:
 		s.messer -= 1
 		s.pause = maxf(s.pause, 0.35)
 		s.schuesse += 1
-		_schiesse_ab(s, Werte.MESSER, 0.3)
-	elif wirft and not nahkampf and s.granaten > 0:
+		_schiesse_ab(s, Werte.PFANNE if w["id"] == "karpfen" else Werte.MESSER, 0.3)
+	elif wirft and not messerwurf and s.granaten > 0:
 		s.granaten -= 1
 		_schiesse_ab(s, Werte.GRANATE, 0.5)
 	if raucht and s.rauch > 0:
 		s.rauch -= 1
 		_schiesse_ab(s, Werte.RAUCH, 0.5)
-	if schlaegt and s.schlag_t >= Werte.SCHLAG_PAUSE and s.holt_aus == 0:
+	if schlaegt and not gross and s.schlag_t >= Werte.SCHLAG_PAUSE and s.holt_aus == 0 and not gedeckt:
 		_schlage(s)
 	if s.will_laden and s.laden <= 0.0 and s.munition < int(w["magazin"]):
 		_lade(s)
@@ -803,12 +817,16 @@ func _waffe(s: Spieler, h: float) -> void:
 			else:
 				s.salve = 0
 	elif s.laden <= 0.0:
-		var ruft: bool = s.will_feuern and (w["auto"] or druck)
+		var ruft: bool = not gedeckt and (s.will_feuern and (w["auto"] or druck) or gross and schlaegt) and not (gross and s.holt_aus > 0)
 		if ruft and (not bereit or (s.pause > 0.0 and s.pause < 0.16 and druck)):
 			s.gemerkt = true  # Druck merken, bis die Waffe oben oder wieder schussbereit ist
 		elif (ruft or s.gemerkt) and bereit and s.pause <= 0.0:
 			s.gemerkt = false
-			if nahkampf:
+			if s.nur_faeuste():
+				if s.schlag_t >= Werte.SCHLAG_PAUSE:
+					_schlage(s)
+				s.pause = Werte.SCHLAG_PAUSE - s.schlag_t
+			elif nahkampf:
 				_stich(s)
 			elif s.munition > 0:
 				_feuere(s)
@@ -818,6 +836,24 @@ func _waffe(s: Spieler, h: float) -> void:
 				_lade(s)
 	if not nahkampf and s.munition <= 0 and s.laden <= 0.0 and s.pause < -0.12:
 		_lade(s)
+
+
+## Landet die Pfanne, wo man nicht hinkommt, oder fällt sie von der Karte, ist sie nach kurzer Zeit wieder da.
+func _hole_pfanne(s: Spieler, h: float) -> void:
+	for g in geschosse:
+		if g.nr == s.nr and g.art == Werte.PFANNE:
+			s.pfanne_t = 0.0
+			return
+	s.pfanne_t += h
+	if s.pfanne_t > Werte.PFANNE_ZURUECK:
+		s.pfanne_t = 0.0
+		s.messer = 1
+		pfanne_da.emit(s.nr)
+
+
+## Kommt ein Spieler nah genug heran, um dort etwas aufzuheben? Auf Flößen fährt alles mit, dort gilt es immer.
+func _erreichbar(p: Vector3) -> bool:
+	return not karte.einheiten.is_empty() or Wegenetz.von(karte).greifbar(p)
 
 
 func _lade(s: Spieler) -> void:
@@ -866,6 +902,9 @@ func _feuere(s: Spieler) -> void:
 		var wand := karte.strahl(o, d, 90.0)
 		var mensch := feind.getroffen(o, d, wand["t"]) if feind.lebt else {}
 		var weit: float = mensch["t"] if mensch else wand["t"]
+		if mensch and feind.schild_haelt(o + d * weit, d, mensch["kopf"]):
+			enden.append([o + d * weit, -d, 3])
+			continue
 		enden.append([o + d * weit, Vector3.ZERO if mensch else wand["n"], 1 if mensch else (2 if wand["i"] == -2 else 0)])
 		if mensch:
 			kopf = kopf or mensch["kopf"]
@@ -955,7 +994,7 @@ func _triff(s: Spieler, feind: Spieler, sch: float, kopf: bool) -> void:
 func _schiesse_ab(s: Spieler, art: int, vor: float) -> void:
 	var f: Dictionary = Werte.FLUG[art]
 	var geworfen := art == Werte.GRANATE or art == Werte.RAUCH
-	var r := 0.0 if art == Werte.MESSER or geworfen else streuung(s) * sqrt(zufall.randf())
+	var r := 0.0 if art in [Werte.MESSER, Werte.PFANNE] or geworfen else streuung(s) * sqrt(zufall.randf())
 	var t := zufall.randf() * TAU
 	var d := s.blick(float(f["hoch"]) + r * sin(t), r * cos(t))
 	_geschoss_nr += 1
@@ -1028,15 +1067,30 @@ func _fliege(h: float) -> void:
 		var weit := l * h
 		var wand := karte.strahl(g.ort, d, weit + 0.05, g.art != Werte.RAKETE)
 		var nah: bool = wand["t"] < weit + 0.05
+		var feind := spieler[1 - g.nr]
+		var mensch := feind.getroffen(g.ort, d, wand["t"], f["dick"]) if feind.lebt and not g.matt else {}
+		var trifft: bool = mensch and float(mensch["t"]) < weit + 0.05
+		# Abprallen rechnen beide Rechner gleich, das Ende meldet der Schütze
+		if trifft and g.art != Werte.RAKETE and feind.schild_haelt(g.ort + d * float(mensch["t"]), d, mensch["kopf"]):
+			g.ort += d * maxf(0.0, float(mensch["t"]) - 0.05)
+			g.tempo = Vector3(-d.x * 2.5, 2.0, -d.z * 2.5)
+			g.matt = true
+			geblockt.emit(feind.nr, g.ort, -d)
+			continue
+		if g.art == Werte.PFANNE and nah and not trifft and absf((wand["n"] as Vector3).y) < 0.6 and karte.attrappe(wand["i"]) < 0:
+			var n: Vector3 = wand["n"]  # bleibt nicht in der Wand stecken, sondern fällt davor zu Boden
+			g.ort += d * maxf(0.0, float(wand["t"]) - 0.06)
+			g.tempo = g.tempo.bounce(n) * Vector3(0.2, 0.5, 0.2)
+			g.matt = true
+			abprall.emit(g)
+			continue
 		if g.fern:  # an der Wand warten, bis der Schütze das Ende meldet
 			if not nah:
 				g.ort += d * weit
 			if g.t > 6.0:
 				_beende(g, Geschoss.WEG, Vector3.UP)
 			continue
-		var feind := spieler[1 - g.nr]
-		var mensch := feind.getroffen(g.ort, d, wand["t"], f["dick"]) if feind.lebt else {}
-		if mensch and float(mensch["t"]) < weit + 0.05:
+		if trifft:
 			g.ort += d * float(mensch["t"])
 			var kopf: bool = mensch["kopf"] and g.art == Werte.BOLZEN
 			_beende(g, Geschoss.KNALL if g.art == Werte.RAKETE else Geschoss.FLEISCH, -d)
@@ -1060,8 +1114,11 @@ func _fliege(h: float) -> void:
 				g.tempo.z *= 0.35
 			elif karte.abgrund(g.ort.x, 0.0, g.ort.z, 0.05):
 				_beende(g, Geschoss.WEG, n)
+			elif g.art == Werte.PFANNE and n.y < 0.6:  # unter einer Decke oder an einem Standbild
+				g.tempo = Vector3(0, minf(0.0, g.tempo.y), 0)
+				g.matt = true
 			else:
-				_beende(g, Geschoss.STECKT, n)
+				_beende(g, Geschoss.WEG if g.art == Werte.PFANNE and not _erreichbar(g.ort) else Geschoss.STECKT, n)
 		else:
 			g.ort += d * weit
 			if g.t > 5.0:
@@ -1143,7 +1200,7 @@ func _hebe_auf(s: Spieler, g: Geschoss) -> void:
 	var weg := g.ort - s.ort
 	if Vector2(weg.x, weg.z).length() > 1.25 or weg.y < -0.6 or weg.y > 3.0:
 		return
-	if g.art == Werte.MESSER and s.waffe["nahkampf"]:
+	if g.art == Werte.MESSER and s.waffe["nahkampf"] or g.art == Werte.PFANNE and s.waffe["id"] == "karpfen":
 		s.messer = 1
 	elif g.art == Werte.BOLZEN and int(s.waffe["vorrat"]) > 0:
 		s.vorrat += 1

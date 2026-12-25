@@ -36,9 +36,9 @@ func _process(dt: float) -> void:
 
 
 func _feld(i: int) -> Rect2:
-	var reihe := 0 if i < 5 else (1 if i < 9 else 2)
-	var spalte: int = i - [0, 5, 9][reihe]
-	var n: int = [5, 4, 4][reihe]
+	var reihe := 0 if i < 5 else (1 if i < 10 else 2)
+	var spalte: int = i - [0, 5, 10][reihe]
+	var n: int = [5, 5, 4][reihe]
 	var x := size.x / 2.0 + (spalte - (n - 1) / 2.0) * (FELD.x + 14.0) - FELD.x / 2.0
 	return Rect2(Vector2(x, size.y / 2.0 - 170.0 + reihe * (FELD.y + 14.0)), FELD)
 

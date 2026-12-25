@@ -34,7 +34,7 @@ const REIHEN := ["Tempo", "Leben", "Waffe"]
 const TEMPO_STUFEN := [1.0, 0.93, 0.86, 0.78, 0.7, 0.6]
 const LEBEN_STUFEN := [100.0, 88.0, 75.0, 62.0, 49.0, 36.0]
 ## Je Stufe die Standardwaffe und ihre Alternativen. Bei gemischten Waffen wird je Duell gelost.
-const WAFFEN_STUFEN := [["wolf", "luchs"], ["wiesel", "falke"], ["gams", "hirsch", "keiler"], ["dachs", "baer"], ["adler", "uhu"], ["marder", "karpfen"]]
+const WAFFEN_STUFEN := [["wolf", "luchs"], ["wiesel", "falke"], ["gams", "hirsch", "keiler"], ["dachs", "baer"], ["adler", "uhu"], ["marder", "karpfen", "igel"]]
 ## Was beim Schritt auf die nächste Tempo-Stufe wegfällt
 const TEMPO_WEG := ["Haken nur 1×", "Kein Haken", "Kein Rutschen", "Kein Springen", "Kein Sprint"]
 
@@ -55,14 +55,24 @@ const HAKEN_LADEN := 6.0
 const HAKEN_LEER := 0.8
 
 ## Fliegende Geschosse
-enum { KUGEL, MESSER, BOLZEN, RAKETE, GRANATE, RAUCH }
+enum { KUGEL, MESSER, BOLZEN, RAKETE, GRANATE, RAUCH, PFANNE }
 const FLUG := {
 	MESSER: {"tempo": 31.0, "fall": 9.0, "dick": 0.07, "schaden": 100.0, "hoch": 0.035},
 	BOLZEN: {"tempo": 50.0, "fall": 7.0, "dick": 0.035, "schaden": 100.0, "hoch": 0.005},
 	RAKETE: {"tempo": 36.0, "fall": 2.2, "dick": 0.15, "schaden": 150.0, "hoch": 0.008},
 	GRANATE: {"tempo": 24.0, "fall": 13.0, "dick": 0.07, "schaden": 200.0, "hoch": 0.13},
 	RAUCH: {"tempo": 24.0, "fall": 13.0, "dick": 0.07, "schaden": 0.0, "hoch": 0.13},
+	PFANNE: {"tempo": 22.0, "fall": 9.0, "dick": 0.12, "schaden": 100.0, "hoch": 0.05},
 }
+## Die Pfanne als Schild: hält Kugeln von vorn vom Oberkörper ab. Kopf, Beine, Seiten und Rücken bleiben frei.
+const SCHILD_AB := 0.7  # so weit muss sie oben sein
+const SCHILD_UNTEN := 0.42  # Anteil der Körperhöhe, darunter sind die Beine
+const SCHILD_WINKEL := 0.5  # Kosinus: bis 60 Grad schräg von vorn
+## Das Gladiatorenschild deckt im Stehen und Gehen alles von vorn außer den Füßen. Im Sprint hängt es links und deckt nur dort den Rumpf.
+const SCHILD_FUESSE := 0.18  # darunter ist man zu treffen
+const SCHILD_LINKS := [0.3, 0.64]  # im Sprint: Anteil der Körperhöhe, Kosinus (bis 50 Grad schräg von links)
+const SCHILD_OFFEN := 0.45  # so lange bleibt es nach dem Stoß unten, danach kommt es erst wieder hoch
+const PFANNE_ZURUECK := 2.0  # liegt sie unerreichbar, hat man sie nach dieser Zeit wieder
 const WURF := 14.5
 const GRANATE_ZEIT := 2.1
 const GRANATE_TOD := 3.5  # so nah und ohne Deckung ist man sicher tot, auch der Werfer
@@ -87,7 +97,7 @@ const KNALL_SELBST := 24.0  # 60, davon trifft einen selbst nur 40 %
 ## repetiert: wird nach jedem Schuss durchgeladen. vorrat: Bolzen neben dem eingelegten.
 const GRUND := {
 	"auto": false, "salve": 1, "salven_pause": 0.0, "genau": false, "fernrohr": false, "repetiert": false, "leise": false,
-	"flug": KUGEL, "vorrat": 0, "kugeln": 1, "nahkampf": false, "magazin": 0, "nachladen": 0.0,
+	"flug": KUGEL, "vorrat": 0, "kugeln": 1, "nahkampf": false, "schild": false, "lauf": 1.0, "magazin": 0, "nachladen": 0.0,
 	"huefte": 0.0, "visier": 0.0, "anlegen": 0.2, "zoom": 1.0, "heben": 0.1, "nah": 90.0, "fern": 99.0, "rest": 1.0,
 }
 const WAFFEN := {
@@ -113,14 +123,15 @@ const WAFFEN := {
 		"stoss": 0.06, "seite": 0.015, "zoom": 0.78, "heben": 0.12, "nah": 15.0, "fern": 36.0, "rest": 0.6},
 	"uhu": {"name": "Uhu", "flug": BOLZEN, "leise": true, "vorrat": 5, "schaden": 100.0, "rpm": 60.0, "magazin": 1, "nachladen": 2.6, "huefte": 0.03, "visier": 0.0008,
 		"stoss": 0.018, "seite": 0.004, "anlegen": 0.22, "zoom": 0.6, "heben": 0.19},
-	"marder": {"name": "Marder", "nahkampf": true, "auto": true, "schaden": 60.0, "rpm": 105.0, "stoss": 0.012, "seite": 0.01, "nah": 2.6},
-	"karpfen": {"name": "Karpfen", "nahkampf": true, "auto": true, "schaden": 80.0, "rpm": 78.0, "stoss": 0.02, "seite": 0.01, "nah": 2.7},
+	"marder": {"name": "Marder", "nahkampf": true, "lauf": 1.08, "auto": true, "schaden": 60.0, "rpm": 105.0, "stoss": 0.012, "seite": 0.01, "nah": 2.6},
+	"karpfen": {"name": "Karpfen", "nahkampf": true, "lauf": 1.08, "auto": true, "schaden": 80.0, "rpm": 78.0, "stoss": 0.02, "seite": 0.01, "nah": 2.7},
+	"igel": {"name": "Igel", "nahkampf": true, "schild": true, "lauf": 0.72, "auto": true, "schaden": 55.0, "rpm": 60.0, "stoss": 0.02, "seite": 0.01, "anlegen": 0.3, "nah": 2.6},
 }
 
 const ART := {
 	"wolf": "Sturmgewehr", "luchs": "Sturmgewehr, 3er-Salve", "wiesel": "Maschinenpistole", "falke": "Selbstlader", "gams": "Repetierer mit Fernrohr",
 	"hirsch": "Repetierer", "keiler": "Raketenrohr", "dachs": "Schrotflinte", "baer": "Doppelflinte", "adler": "Pistole",
-	"uhu": "Armbrust, lautlos", "marder": "Dolch", "karpfen": "Bratpfanne",
+	"uhu": "Armbrust, lautlos", "marder": "Dolch", "karpfen": "Bratpfanne", "igel": "Gladiatorenschild",
 }
 
 static var _voll := {}

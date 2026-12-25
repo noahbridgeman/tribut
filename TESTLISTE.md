@@ -8,7 +8,7 @@ So startet das Spiel auf Noahs Mac: im Projektordner `build` öffnen und `tribut
 ## Allein (etwa 25 Minuten)
 
 1. **Bewegung:** Laufen, Sprinten, Rutschen, Springen und Haken. Fühlt sich etwas träge oder zu schnell an? Beim Haken lenken links, rechts und der Blick den Schwung: Ist es zu viel oder zu wenig?
-2. **Waffen:** Gegen Bot, Übungsziel. Mit dem Mausrad alle 13 Waffen durchgehen. Stimmen Rückstoß, Zielen und Klang?
+2. **Waffen:** Gegen Bot, Übungsziel. Mit dem Mausrad alle 14 Waffen durchgehen. Stimmen Rückstoß, Zielen und Klang?
 3. **Bots:** je ein Duell gegen Leicht, Mittel und Schwer. Passt der Abstand zwischen den Stufen?
 4. **Karten:** im Menü jede der 11 Karten wählen und kurz hineinlaufen. Welche gefällt nicht? Bleibt man irgendwo hängen?
 5. **Modi:** je einige Runden Klassisch, Reverse, Random und Arena.

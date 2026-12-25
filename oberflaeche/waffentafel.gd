@@ -2,7 +2,7 @@ class_name Waffentafel
 extends Control
 ## Alle Waffen mit ihren Werten untereinander. Der Strich unter einer Zahl zeigt den Vergleich: länger ist besser.
 
-const ZEILE := 32.0
+const ZEILE := 28.0
 const KOPF := 30.0
 const BREITE := 1040.0
 ## Beschriftung und rechte Kante der Spalte
@@ -56,15 +56,15 @@ func _draw() -> void:
 			var hoch := ZEILE + 6.0
 			var ganz := t.get_size()
 			Zeichen.umriss(self, t, Rect2(Vector2(8, y - 4.0), Vector2(hoch * ganz.x / ganz.y, hoch)), Stil.TINTE)
-		draw_string(Stil.fett, Vector2(98, y + 22), Werte.WAFFEN[id]["name"], HORIZONTAL_ALIGNMENT_LEFT, 90, 22, Stil.TINTE)
-		draw_string(Stil.text, Vector2(188, y + 21), Werte.ART[id], HORIZONTAL_ALIGNMENT_LEFT, 200, 15, Color(Stil.TINTE, 0.75))
+		draw_string(Stil.fett, Vector2(98, y + 20), Werte.WAFFEN[id]["name"], HORIZONTAL_ALIGNMENT_LEFT, 90, 22, Stil.TINTE)
+		draw_string(Stil.text, Vector2(188, y + 19), Werte.ART[id], HORIZONTAL_ALIGNMENT_LEFT, 200, 15, Color(Stil.TINTE, 0.75))
 		var z := zellen(id)
 		for j in z.size():
 			var r := float(SPALTEN[j][1])
-			draw_string(Stil.halb, Vector2(r - 200.0, y + 19), z[j][0], HORIZONTAL_ALIGNMENT_RIGHT, 200, 16, Stil.TINTE)
+			draw_string(Stil.halb, Vector2(r - 200.0, y + 17), z[j][0], HORIZONTAL_ALIGNMENT_RIGHT, 200, 16, Stil.TINTE)
 			var teil := clampf(z[j][1], 0.0, 1.0)
 			if z[j][1] >= 0.0:
-				draw_rect(Rect2(r - 60.0, y + 24, 60, 3), Color(Stil.TINTE, 0.14))
-				draw_rect(Rect2(r - 60.0 * teil, y + 24, 60.0 * teil, 3), Stil.WAND)
+				draw_rect(Rect2(r - 60.0, y + 21, 60, 3), Color(Stil.TINTE, 0.14))
+				draw_rect(Rect2(r - 60.0 * teil, y + 21, 60.0 * teil, 3), Stil.WAND)
 		y += ZEILE
 		i += 1

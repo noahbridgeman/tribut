@@ -48,6 +48,190 @@ func laufe(d: Duell, zeit: float, dt := DT) -> void:
 		d.tick(dt)
 
 
+## Schild und Wurf der Bratpfanne
+func _pfanne() -> void:
+	# Schild: 0 schießt, 1 schützt sich
+	for q: Array in [["Brust von vorn", 1.25, 0.0, true], ["Beine", 0.45, 0.0, false], ["Kopf", 1.65, 0.0, false], ["Rücken", 1.25, PI, false], ["Seite", 1.25, PI / 2, false]]:
+		var d := kampf("gams", 6.0)
+		var g := d.spieler[1]
+		g.ruesten("karpfen")
+		g.yaw = q[2]
+		g.will_zielen = true
+		d.spieler[0].will_zielen = true
+		laufe(d, 0.7)
+		var s := d.spieler[0]
+		s.pitch = atan2(q[1] - Werte.AUGE, 6.0)
+		var arten := []
+		d.schuss.connect(func(_n: int, e: Array) -> void: arten.append(e[0][2]))
+		s.will_feuern = true
+		laufe(d, 0.05)
+		pruefe((g.leben == 100.0) == q[3] and arten == [3 if q[3] else 1], "Pfanne als Schild, %s: %s" % [q[0], "gehalten" if q[3] else "getroffen"])
+	# Hinter dem Schild wird nicht geschlagen, ohne Schild schon. Bolzen prallen ab, Raketen nicht
+	var d := kampf("karpfen", 1.5)
+	d.spieler[0].will_zielen = true
+	laufe(d, 0.4)
+	d.spieler[0].will_feuern = true
+	d.spieler[0].will_schlagen = true
+	laufe(d, 1.0)
+	pruefe(d.spieler[1].leben == 100.0, "hinter der Pfanne kein Schlag")
+	d.spieler[0].will_zielen = false
+	laufe(d, 0.5)
+	pruefe(d.spieler[1].leben < 100.0, "Schild unten: Schlag trifft")
+	for id: String in ["uhu", "keiler"]:
+		d = kampf(id, 8.0)
+		var g := d.spieler[1]
+		g.ruesten("karpfen")
+		g.will_zielen = true
+		d.spieler[0].will_zielen = true
+		laufe(d, 0.8)
+		d.spieler[0].pitch = atan2(1.2 - Werte.AUGE, 8.0)
+		d.spieler[0].will_feuern = true
+		laufe(d, 1.2)
+		pruefe(g.lebt == (id == "uhu"), "Schild gegen %s" % Werte.WAFFEN[id]["name"])
+	# Wurf: tötet, liegt danach am Boden, dazwischen nur Fäuste
+	d = kampf("karpfen", 8.0)
+	var s := d.spieler[0]
+	s.pitch = -0.05
+	s.will_werfen = true
+	laufe(d, 0.1)
+	pruefe(s.holt_aus == Werte.PFANNE and s.messer == 1, "Pfanne: ausgeholt")
+	s.will_werfen = false
+	laufe(d, 0.6)
+	pruefe(not d.spieler[1].lebt and s.nur_faeuste(), "geworfene Pfanne tötet auf 8 m")
+	d = kampf("karpfen", 8.0)
+	s = d.spieler[0]
+	s.pitch = -0.35
+	s.will_werfen = true
+	laufe(d, 0.1)
+	s.will_werfen = false
+	laufe(d, 4.0)
+	pruefe(s.nur_faeuste() and d.geschosse.size() == 1 and d.geschosse[0].steckt and d.geschosse[0].ort.y < 0.1 and d.spieler[1].lebt, "Pfanne liegt am Boden und kommt nicht von selbst zurück")
+	s.will_zielen = true
+	laufe(d, 0.5)
+	pruefe(s.anlegen == 0.0, "ohne Pfanne kein Schild")
+	s.will_zielen = false
+	var liegt := d.geschosse[0].ort
+	d.spieler[1].ort = liegt * Vector3(1, 0, 1)
+	laufe(d, 0.5)
+	pruefe(d.geschosse.size() == 1, "der Gegner kann sie nicht aufheben")
+	s.ort = d.spieler[1].ort + Vector3(0, 0, -1.6)
+	var schaden := []
+	d.treffer.connect(func(_v: int, _a: int, sch: float, _k: bool) -> void: schaden.append(sch))
+	s.will_feuern = true
+	laufe(d, 2.0)
+	pruefe(schaden == [25.0, 25.0, 25.0], "Fäuste: 25 je Schlag, alle 0,8 s %s" % [schaden])
+	s.will_feuern = false
+	s.ort = liegt * Vector3(1, 0, 1)
+	laufe(d, 0.1)
+	pruefe(s.hat_pfanne() and d.geschosse.is_empty(), "Pfanne wieder aufgehoben")
+	# Unerreichbar oder verschwunden: nach 2 s zurück
+	s.messer = 0
+	laufe(d, 1.8)
+	pruefe(s.nur_faeuste(), "noch weg")
+	laufe(d, 0.4)
+	pruefe(s.hat_pfanne(), "verlorene Pfanne kommt zurück")
+	# Würfe in alle Richtungen auf jeder Karte: Immer liegt sie greifbar oder ist wieder da
+	for id: String in Karte.alle():
+		var karte := Karte.lade(id)
+		var fehlt := 0
+		for i in 24:
+			var w := Duell.new(karte)
+			w.laedt_selbst = true
+			w.beginne()
+			w.phase = Duell.KAMPF
+			var a := w.spieler[0]
+			var p: Array = karte.starts[i % 2][i % 3]
+			a.neu(Vector3(p[0], p[2] if p.size() > 2 else 0.0, p[1]), i * TAU / 12.0)
+			w.spieler[1].lebt = false
+			a.ruesten("karpfen")
+			a.pitch = [0.9, 0.4, 0.1][i % 3]
+			a.will_werfen = true
+			w.tick(DT)
+			a.will_werfen = false
+			for z in 1000:
+				w.tick(DT)
+			if a.nur_faeuste() and not (w.geschosse.size() == 1 and w.geschosse[0].steckt):
+				fehlt += 1
+		pruefe(fehlt == 0, "Pfannenwürfe auf %s (%d verloren)" % [id, fehlt])
+
+
+## Das Gladiatorenschild: 0 schießt, 1 hält es
+func _schild() -> void:
+	for q: Array in [["Brust von vorn", 1.2, 0.0, false, true], ["Kopf von vorn", 1.65, 0.0, false, true], ["Füße", 0.2, 0.0, false, false], ["Seite", 1.2, PI / 2, false, false], ["Rücken", 1.2, PI, false, false],
+			["im Sprint von vorn", 1.2, 0.0, true, false], ["im Sprint von links", 1.2, -PI / 2, true, true], ["im Sprint von rechts", 1.2, PI / 2, true, false], ["im Sprint links am Kopf", 1.65, -PI / 2, true, false]]:
+		for id: String in ["gams", "uhu"]:
+			var d := kampf(id, 6.0)
+			var g := d.spieler[1]
+			var s := d.spieler[0]
+			g.ruesten("igel")
+			g.yaw = q[2]
+			s.will_zielen = true
+			if q[3]:
+				g.lauf = Vector2(0, 1)
+				g.will_sprint = true
+			var blocks := [0]
+			d.schuss.connect(func(nr: int, enden: Array) -> void: blocks[0] += int(nr == 0 and enden[0][2] == 3))
+			d.geblockt.connect(func(nr: int, _o: Vector3, _n: Vector3) -> void: blocks[0] += int(nr == 1))
+			laufe(d, 0.8)
+			for i in 24:  # genau zielen, auch auf den Läufer
+				g.ort = Vector3(-11, 0, 2)
+				s.rueck = Vector2.ZERO
+				s.pitch = atan2(float(q[1]) - 1.64, 6.0 - (0.0 if q[1] == 1.65 else 0.3))
+				s.will_feuern = i == 0
+				d.tick(DT)
+			pruefe((blocks[0] == 1 and g.leben == 100.0) if q[4] else (blocks[0] == 0 and g.leben < 100.0), "Gladiatorenschild, %s mit %s: %s" % [q[0], Werte.WAFFEN[id]["name"], "hält" if q[4] else "trifft"])
+	# Tempo
+	var tempo := []
+	for id: String in ["wolf", "igel"]:
+		for rennt: bool in [false, true]:
+			var d := kampf(id)
+			d.spieler[1].ort = Vector3(12, 0, 4)
+			var s := d.spieler[0]
+			s.lauf = Vector2(0, 1)
+			s.will_sprint = rennt
+			laufe(d, 0.8)
+			tempo.append(s.flach())
+	pruefe(absf(tempo[2] / tempo[0] - 0.72) < 0.02 and absf(tempo[3] / tempo[1] - 0.72) < 0.02, "mit dem Schild deutlich langsamer: %.1f statt %.1f, im Sprint %.1f statt %.1f m/s" % [tempo[2], tempo[0], tempo[3], tempo[1]])
+	# Stoß mit beiden Tasten, danach kurz offen
+	for taste: StringName in [&"will_feuern", &"will_schlagen"]:
+		var d := kampf("igel", 1.5)
+		var s := d.spieler[0]
+		var f := d.spieler[1]
+		laufe(d, 0.5)
+		pruefe(not s.deckung().is_empty(), "Schild ist oben")
+		s.set(taste, true)
+		d.tick(DT)
+		s.set(taste, false)
+		pruefe(absf(f.leben - 45.0) < 0.01, "Stoß macht 55 Schaden (%s)" % taste)
+		laufe(d, 0.3)
+		pruefe(s.deckung().is_empty(), "nach dem Stoß offen")
+		laufe(d, 0.5)
+		pruefe(not s.deckung().is_empty() and f.leben == 45.0, "danach wieder zu")
+	# Granate statt Messer, das Schild ist dabei unten. Explosionen gehen hindurch
+	var d := kampf("igel", 6.0)
+	var s := d.spieler[0]
+	laufe(d, 0.5)
+	s.will_werfen = true
+	laufe(d, 0.3)
+	pruefe(s.holt_aus == Werte.GRANATE and s.deckung().is_empty(), "beim Ausholen offen")
+	s.will_werfen = false
+	d.tick(DT)
+	pruefe(s.granaten == 0 and d.geschosse.size() == 1 and d.geschosse[0].art == Werte.GRANATE, "wirft eine Granate")
+	d = kampf("keiler", 8.0)
+	d.spieler[1].ruesten("igel")
+	laufe(d, 0.6)
+	d.spieler[0].pitch = -0.08
+	d.spieler[0].will_feuern = true
+	laufe(d, 0.6)
+	pruefe(not d.spieler[1].lebt, "Raketen gehen durch das Schild")
+	d = kampf("wolf", 1.5)
+	d.spieler[1].ruesten("igel")
+	laufe(d, 0.6)
+	d.spieler[0].will_schlagen = true
+	d.tick(DT)
+	pruefe(d.spieler[1].leben == 75.0, "ein Schlag trifft auch hinter das Schild")
+
+
 func _wahl() -> void:
 	var d := Duell.new(k)
 	d.ziel = 25
@@ -131,12 +315,12 @@ func _stufen() -> void:
 ## Treffer und Zeit bis zum Kill bei 100 HP auf 6 m, im Nahkampf 1,5 m
 func _kill(id: String) -> void:
 	var soll := {"wolf": [6, 0.42], "luchs": [5, 0.45], "wiesel": [7, 0.45], "falke": [3, 0.56], "gams": [2, 1.16], "hirsch": [2, 1.0], "keiler": [1, 0.16],
-		"dachs": [1, 0.0], "baer": [1, 0.0], "adler": [3, 0.73], "uhu": [1, 0.12], "marder": [2, 0.57], "karpfen": [2, 0.77]}
+		"dachs": [1, 0.0], "baer": [1, 0.0], "adler": [3, 0.73], "uhu": [1, 0.12], "marder": [2, 0.57], "karpfen": [2, 0.77], "igel": [2, 1.0]}
 	var w := Werte.waffe(id)
 	var d := kampf(id, 1.5 if w["nahkampf"] else 6.0)
 	var s := d.spieler[0]
 	var f := d.spieler[1]
-	s.will_zielen = true
+	s.will_zielen = not w["nahkampf"]  # mit der Pfanne wäre das der Schild
 	s.pitch = atan2(0.95 - 1.64, 6.0) if not w["nahkampf"] else 0.0
 	laufe(d, 0.6)
 	var n := [0]
@@ -230,6 +414,8 @@ func _geschosse() -> void:
 	s.will_werfen = false
 	laufe(d, 0.5)
 	pruefe(not d.spieler[1].lebt and s.messer == 0, "Wurfmesser tötet auf 8 m")
+	_pfanne()
+	_schild()
 	# Kopftreffer mit dem Bolzen
 	d = kampf("uhu", 8.0)
 	s = d.spieler[0]
@@ -312,6 +498,8 @@ func _geschosse() -> void:
 		s.laden = 0.5 if s.waffe["magazin"] else 0.0
 		s.will_schlagen = true
 		laufe(d, 0.4)
+		if id == "igel":  # schlägt stattdessen mit dem Schild
+			continue
 		pruefe(d.spieler[1].leben == 100.0 - Werte.SCHLAG and s.treffer == 1 and s.schuesse == 1, "Schlag mit %s: 25 Schaden, auch beim Laden" % id)
 	d = kampf("wolf", 1.5)
 	s = d.spieler[0]

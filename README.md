@@ -2,7 +2,7 @@
 
 Duell-Shooter für zwei Spieler in antiken Arenen. Neubau mit Godot 4.8 und GDScript.
 
-Stand: alle 11 Karten, 13 Waffen, vier Modi, Bots in drei Stärken und Online-Duelle per Code. `werkzeuge/app_bauen.sh` baut daraus `build/tribut-mac.zip` zum Verschicken.
+Stand: alle 11 Karten, 14 Waffen, vier Modi, Bots in drei Stärken und Online-Duelle per Code. `werkzeuge/app_bauen.sh` baut daraus `build/tribut-mac.zip` zum Verschicken.
 
 Nach jedem Kill wird der Sieger schwächer: Der Getötete wählt, ob er Tempo, Leben oder Waffe eine Stufe verliert.
 
@@ -37,11 +37,11 @@ Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen.
 | Umschalt | Sprinten |
 | Leertaste | Springen |
 | C oder Strg | Ducken, im Sprint rutschen |
-| Linke, rechte Maustaste | Schießen, Zielen |
+| Linke, rechte Maustaste | Schießen, Zielen. Mit der Bratpfanne rechts halten: Schild für den Oberkörper. Das Gladiatorenschild hält man von selbst vor sich, links stößt es zu |
 | R | Nachladen |
 | V | Schlagen: schwach, geht mit jeder Waffe und beim Nachladen |
 | E oder Q | Enterhaken, nochmal drücken löst ihn. Links, rechts und Umsehen lenken den Schwung |
-| G oder mittlere Maustaste | Granate, mit Nahkampfwaffe das Messer: halten und loslassen |
+| G oder mittlere Maustaste | Granate, mit Dolch das Messer, mit Bratpfanne die Pfanne selbst: halten und loslassen |
 | F | Rauch: halten und loslassen |
 | 1, 2, 3 oder Klick | tribut wählen |
 | Mausrad | nur beim Übungsziel: Waffe wechseln |

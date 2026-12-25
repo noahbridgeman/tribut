@@ -15,7 +15,7 @@ var will_springen := false
 var will_feuern := false
 var will_zielen := false
 var will_laden := false
-var will_werfen := false  # Granate, mit Nahkampfwaffe das Messer. Geworfen wird beim Loslassen
+var will_werfen := false  # Granate, mit Nahkampfwaffe das Messer oder die Pfanne. Geworfen wird beim Loslassen
 var will_rauch := false
 var will_schlagen := false
 var will_haken := false
@@ -45,10 +45,11 @@ var laden := 0.0
 var laden_dauer := 1.0
 var salve := 0  # noch ausstehende Schüsse
 var vorrat := 0
-var messer := 1
+var messer := 1  # mit der Pfanne: 1 = in der Hand, 0 = geworfen
+var pfanne_t := 0.0  # so lange ist sie schon nicht mehr zu holen
 var granaten := 1
 var rauch := 1
-var holt_aus := 0  # Werte.GRANATE, RAUCH oder MESSER, solange die Taste gehalten wird
+var holt_aus := 0  # Werte.GRANATE, RAUCH, MESSER oder PFANNE, solange die Taste gehalten wird
 var haken: Haken
 var haken_erlaubt := true
 var haken_t := 0.0  # Abklingzeit
@@ -131,6 +132,7 @@ func neu(p: Vector3, y: float) -> void:
 	im_wasser = false
 	ertrunken = false
 	messer = 1
+	pfanne_t = 0.0
 	granaten = 1
 	rauch = 1
 	holt_aus = 0
@@ -156,8 +158,46 @@ func tempo_wert() -> float:
 	return Werte.TEMPO_STUFEN[stufen[Werte.TEMPO]]
 
 
+func hat_pfanne() -> bool:
+	return waffe["id"] == "karpfen" and messer > 0
+
+
+## Pfanne geworfen: Bis sie wieder da ist, bleiben nur die Fäuste
+func nur_faeuste() -> bool:
+	return waffe["id"] == "karpfen" and messer <= 0
+
+
+func hat_schild() -> bool:
+	return waffe["schild"]
+
+
+## Will er das Gladiatorenschild vor den Körper halten? Beim Rennen, am Haken, beim Stoß und beim Werfen nicht.
+func schild_vor() -> bool:
+	return not sprintet and not haken_zieht() and holt_aus == 0 and schuss_t > Werte.SCHILD_OFFEN
+
+
+## Was gerade vor dem Körper gehalten wird: { unten (Anteil der Körperhöhe), winkel (Kosinus), kopf (schützt ihn mit), dreh (so weit links von vorn) } oder leer.
+## Weitere Schilde kommen hier dazu, den Rest erledigen schild_haelt und Duell.
+func deckung() -> Dictionary:
+	if hat_pfanne() and anlegen > Werte.SCHILD_AB:
+		return {"unten": Werte.SCHILD_UNTEN, "winkel": Werte.SCHILD_WINKEL, "kopf": false}
+	if hat_schild() and sprintet:
+		return {"unten": Werte.SCHILD_LINKS[0], "winkel": Werte.SCHILD_LINKS[1], "kopf": false, "dreh": PI / 2.0} if anlegen < 1.0 - Werte.SCHILD_AB else {}
+	if hat_schild() and anlegen > Werte.SCHILD_AB:
+		return {"unten": Werte.SCHILD_FUESSE, "winkel": Werte.SCHILD_WINKEL, "kopf": true}
+	return {}
+
+
+## Hält die Deckung einen Treffer am Ort p auf, der in Richtung d fliegt?
+func schild_haelt(p: Vector3, d: Vector3, am_kopf: bool) -> bool:
+	var s := deckung() if lebt else {}
+	var hin := yaw + float(s.get("dreh", 0.0))
+	return not s.is_empty() and (s["kopf"] or not am_kopf) and p.y - ort.y > hoehe() * float(s["unten"]) \
+			and Vector2(d.x, d.z).dot(Vector2(-sin(hin), -cos(hin))) < -float(s["winkel"])
+
+
 func grundtempo() -> float:
-	return Werte.GEHEN * tempo_wert() * (1.08 if waffe["nahkampf"] else 1.0)
+	return Werte.GEHEN * tempo_wert() * float(waffe["lauf"])
 
 
 ## Haken: 2 = lädt nach, 1 = einmal pro Runde, 0 = keiner

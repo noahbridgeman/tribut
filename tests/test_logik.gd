@@ -200,7 +200,7 @@ func _bildraten(k: Karte) -> void:
 ## Die Waffentafel rechnet dieselben Zahlen aus, die in der Anforderungsanalyse stehen
 func _waffentafel() -> void:
 	var soll := {"wolf": [6, 0.42], "wiesel": [7, 0.45], "falke": [3, 0.56], "adler": [3, 0.73], "gams": [2, 1.15], "hirsch": [2, 1.0],
-		"keiler": [1, 0.0], "dachs": [1, 0.0], "baer": [1, 0.0], "uhu": [1, 0.0], "marder": [2, 0.57], "karpfen": [2, 0.77], "luchs": [5, 0.42]}
+		"keiler": [1, 0.0], "dachs": [1, 0.0], "baer": [1, 0.0], "uhu": [1, 0.0], "marder": [2, 0.57], "karpfen": [2, 0.77], "igel": [2, 1.0], "luchs": [5, 0.42]}
 	for id: String in Werte.WAFFEN:
 		var k := Werte.kennwerte(id)
 		pruefe(k["treffer"] == soll[id][0] and absf(k["zeit"] - soll[id][1]) < 0.006, "%s: %s" % [id, Waffentafel.zellen(id).map(func(z: Array) -> String: return z[0])])
