@@ -61,7 +61,8 @@ func _ready() -> void:
 	Netz.verbunden.connect(func(n: String) -> void:
 		Netz.wurf_da.connect(func(_k: int, art: int, _o: Vector3, _t: Vector3) -> void: _zaehle("Geschoss %d" % art))
 		Netz.ende_da.connect(func(_k: int, was: int, _o: Vector3, _n: Vector3) -> void: _zaehle("Ende %d" % was))
-		Netz.schuss_da.connect(func(e: Array) -> void: _zaehle("Schuss mit %d" % e.size())
+		Netz.schuss_da.connect(func(e: Array) -> void:
+			_zaehle("Schuss mit %d" % e.size())
 			if e.any(func(q: Array) -> bool: return q[2] == 3):
 				_zaehle("abgewehrt"))
 		Netz.schlag_da.connect(func() -> void: _zaehle("Schlag"))
