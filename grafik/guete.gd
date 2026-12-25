@@ -19,7 +19,7 @@ const VORLAGEN := {
 	"sparsam": ["Sparsam", {"schatten": 0, "flaechen": 0, "kanten": 1, "ecken": 0, "streulicht": 0, "spiegel": 0, "luft": 0, "schein": 0, "skala": 77, "hochrechnen": 2}],
 	"mittel": ["Mittel", {"schatten": 1, "flaechen": 1, "kanten": 3, "ecken": 0, "streulicht": 0, "spiegel": 0, "luft": 0, "schein": 1, "skala": 100, "hochrechnen": 2}],
 	"hoch": ["Hoch", {"schatten": 2, "flaechen": 2, "kanten": 4, "ecken": 1, "streulicht": 0, "spiegel": 0, "luft": 0, "schein": 1, "skala": 100, "hochrechnen": 2}],
-	"ultra": ["Ultra", {"schatten": 3, "flaechen": 2, "kanten": 4, "ecken": 2, "streulicht": 1, "spiegel": 2, "luft": 2, "schein": 1, "skala": 100, "hochrechnen": 2}],
+	"ultra": ["Ultra", {"schatten": 3, "flaechen": 2, "kanten": 4, "ecken": 2, "streulicht": 1, "spiegel": 1, "luft": 1, "schein": 1, "skala": 100, "hochrechnen": 2}],
 }
 
 static var _werte: Dictionary = VORLAGEN["hoch"][1].duplicate()

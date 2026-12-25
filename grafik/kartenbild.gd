@@ -155,15 +155,17 @@ func _stoffe() -> void:
 	tuch.set_shader_parameter("kraeftig", 1.0)
 	_b.stoff("stoff", tuch)
 	_b.stoff("rot", glatt(Color("96301f"), 0.7, 0.0, "putz", 2.6, 0.7))
-	_b.stoff("bronze", glatt(Color("a87a3e"), 0.42, 0.9, "metall", 0.7, 1.0))
-	_b.stoff("gold", glatt(Color("e6b04a"), 0.3, 1.0, "metall", 0.6, 0.6))
+	_b.stoff("bronze", glatt(Color("a87a3e"), 0.42, 0.6, "metall", 0.7, 1.0))
+	_b.stoff("gold", glatt(Color("e6b04a"), 0.3, 0.6, "metall", 0.6, 0.6))
 	_b.stoff("eisen", glatt(Color("5a5652"), 0.55, 0.85, "metall", 0.6, 1.2))
 	_b.stoff("ton", glatt(Color("b96a42"), 0.78, 0.0, "ton", 0.8, 0.8))
 	_b.stoff("fels", glatt(Color("a1988b"), 0.92, 0.0, "fels", 3.0, 1.2))
 	_b.stoff("laub", laub())
 	_b.stoff("blatt", Gruen.stoff())
+	_b.stoff("blattfern", Gruen.stoff(true))
 	var stamm := glatt(Color("6e523c"), 0.95, 0.0, "rinde", 1.4, 1.2)
 	_b.stoff("stamm", stamm)
+	_b.stoff("stammfern", stamm)
 	_b.stoff("fern", Bau.matt(Color.WHITE, 1.0))
 	_b.stoff("licht", leuchtend("ffc873", 2.6))
 	_b.stoff("schnee", glatt(Color("eef3f8"), 0.7, 0.0, "schnee", 1.6, 0.8))
@@ -543,18 +545,33 @@ func _haus(t: Transform3D, l: float, w: float, h: float, wand := "putz", ton := 
 		_b.dreieck(wand, p[1], p[2], p[5], ton)
 
 
-## Tanne aus versetzten Kegeln
+## Bäume hinter der Karte sind gröber und werfen keinen Schatten. Die anderen werfen den Schatten eines gröberen Baums,
+## denn die Sonne zeichnet jeden Schatten bis zu viermal.
+func _baum(p: Vector3, f: Callable) -> void:
+	var w := _b.lage * p
+	var teil := int(w.x > 0.0) + 2 * int(w.z > 0.0)
+	var weit := maxf(absf(w.x) - karte.halb_x, absf(w.z) - karte.halb_z) > 7.0
+	_b.fern = ("fern@%d" if weit else "@%d") % teil
+	f.call(weit)
+	if not weit:
+		_b.fern = "fern!%d" % teil
+		f.call(true)
+	_b.fern = ""
+
+
 func _tanne(p: Vector3, h: float, ton := Color("4f7355"), schnee := 0.0) -> void:
-	Gruen.tanne(_b, p, h, ton, schnee, _z)
+	_baum(p, func(grob: bool) -> void: Gruen.tanne(_b, p, h, ton, schnee, _z, grob))
 
 
 ## Laubbaum mit hohem Stamm
 func _laubbaum(p: Vector3, h: float, r: float, ton := Color("7c9a4c")) -> void:
-	Gruen.laubbaum(_b, p, h, r, ton, _z)
+	_baum(p, func(grob: bool) -> void: Gruen.laubbaum(_b, p, h, r, ton, _z, grob))
 
 
 func _gras(p: Vector3, h := 0.26, ton_a := Color("9dbb58"), ton_b := Color("6f9445")) -> void:
+	_b.fern = "@gras"
 	Gruen.gras(_b, p, h * 1.15, ton_a.lerp(ton_b, _z.randf()), _z)
+	_b.fern = ""
 
 
 ## Hügel rundum: [[Abstand, Höhe, Farbe], …], je weiter, desto blasser

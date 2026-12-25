@@ -90,7 +90,7 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 			for k in 4:
 				var x: float = lerpf(-o["l"] * 0.5 + 0.06, o["l"] * 0.5 - 0.06, k / 3.0)
 				_b.stab("balken", Vector3(x, 0, 0), Vector3(x, o["h"] + 0.08, 0), 0.045, 0.04, 6, t)
-			_lq("laub", t, -o["l"] * 0.5 + 0.05, o["l"] * 0.5 - 0.05, 0.3, o["h"] - 0.06, -0.15, 0.15, 0.08, Color("5f8a3c"))
+			_lq("laub", t, -o["l"] * 0.5 + 0.05, o["l"] * 0.5 - 0.05, 0.3, o["h"] - 0.06, -0.15, 0.15, 0.08, Color("24401a"))
 			for k in int(o["l"] * 85.0):
 				var s := 1.0 if k % 2 else -1.0
 				var p := t * Vector3(_z.randf_range(-0.5, 0.5) * o["l"], _z.randf_range(0.2, o["h"]), s * _z.randf_range(0.14, 0.27))
@@ -115,7 +115,7 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 				var w := TAU * k / 5.0 + _z.randf()
 				var q := p + Vector3(cos(w) * 0.75, b.y + 0.75 + _z.randf() * 0.4, sin(w) * 0.75)
 				_b.stab("stamm", p + Vector3(0, b.y - 0.15, 0), q, 0.09, 0.05, 5)
-				_b.brocken("laub", q, Vector3(0.75, 0.5, 0.75), Transform3D.IDENTITY, 1, Color("93a56c").lerp(Color("74895a"), _z.randf()), 0.2)
+				Gruen.wolke(_b, Gruen.LAUB, q, Vector3(0.95, 0.62, 0.95), 30, 0.36, Color("a3b088").lerp(Color("8a9a74"), _z.randf()).srgb_to_linear(), _z, 0.35)
 		_:
 			super(art, a, b, i)
 

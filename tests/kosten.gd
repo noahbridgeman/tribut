@@ -58,6 +58,9 @@ func _ready() -> void:
 
 func _miss(n: int) -> float:
 	kamera.force_update_transform()
+	if OS.has_environment("OHNE"):  # Netze mit diesem Anfang im Namen weglassen, um ihre Kosten zu sehen
+		for x: Node3D in main._bild.find_children(OS.get_environment("OHNE") + "*", "MeshInstance3D", true, false):
+			x.visible = false
 	var werte := []
 	for i in n + 4:
 		RenderingServer.force_draw(false)

@@ -121,7 +121,9 @@ func _frei_am_boden(p: Vector3, r := 0.4) -> bool:
 
 
 func _farn(p: Vector3, r: float) -> void:
+	_b.fern = "@gras"
 	Gruen.farn(_b, p, r, _z)
+	_b.fern = ""
 
 
 func _umgebung() -> void:
