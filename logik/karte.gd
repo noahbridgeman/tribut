@@ -212,7 +212,7 @@ func strahl(o: Vector3, d: Vector3, weit: float, mit_luft := false) -> Dictionar
 	return {"t": best, "n": n, "i": idx}
 
 
-const HOLZ := ["hutwall", "counter", "hutroof", "gable", "crate", "table", "barrel", "woodstep", "carfloor", "carwall", "pallet", "desk",
+const HOLZ := ["hutwall", "budenwand", "counter", "hutroof", "gable", "crate", "table", "barrel", "woodstep", "carfloor", "carwall", "pallet", "desk",
 	"brett", "pfosten", "strebe", "schindel", "stufe", "huettendach", "fass", "fass3", "kiste", "karren", "wagen", "palisade", "bett", "zugtier",
 	"planke", "tritt", "faesser", "kiel", "rumpf", "ramme", "deck", "heck", "reling", "mast", "aufbau", "balliste", "schildwand", "bruecke", "regal",
 	"baum", "tisch", "gift", "van", "cont", "contside", "controof", "kranbein", "carroof", "post", "roof", "thron", "strebe"]
