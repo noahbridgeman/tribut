@@ -93,9 +93,10 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 		"schildwand":
 			var o := _lokal(a, b)
 			_lq("dunkels", o["t"], -o["l"] * 0.5, o["l"] * 0.5, 0, o["h"] - 0.05, -0.08, 0.08)
-			for k in 4:
+			var n := maxi(3, roundi(o["l"] / 1.1))
+			for k in n:
 				for s: float in [-1.0, 1.0]:
-					var x: float = lerpf(-o["l"] * 0.5, o["l"] * 0.5, (k + 0.5) / 4.0)
+					var x: float = lerpf(-o["l"] * 0.5, o["l"] * 0.5, (k + 0.5) / n)
 					var t: Transform3D = o["t"] * Transform3D(Basis(Vector3.UP, 0.0 if s > 0 else PI), Vector3(x, o["h"] * 0.5, s * 0.1))
 					var q := t * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO)
 					var c: Color = [Color("a8302a"), Color("d9a13e"), Color("2f6f8c")][k % 3]
