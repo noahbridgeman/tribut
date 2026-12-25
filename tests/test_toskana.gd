@@ -1,5 +1,5 @@
 extends SceneTree
-## Toskana: Aus jedem Fenster im Obergeschoss und über jedes Geländer kommt man mit einem normalen Sprung.
+## Toskana: Beide Treppen lassen sich aufrecht und springend benutzen. Aus jedem Fenster im Obergeschoss und über jedes Geländer kommt man mit einem normalen Sprung.
 ## Rechnet mit der echten Bewegung des Spiels. Godot --headless --path . -s tests/test_toskana.gd
 
 const Plan := preload("res://logik/toskana_plan.gd")
@@ -25,6 +25,14 @@ func _init() -> void:
 						var a := Vector3(w[1], w[4], l[0] + u) if w[0] == 2 else Vector3(l[0] + u, w[4], w[1])
 						var n := Vector3(w[6], 0, 0) if w[0] == 2 else Vector3(0, 0, w[6])
 						_spring(k, h, a, n, "Fenster")
+		for z: float in [2.75, 3.05, 3.35]:  # links, in der Mitte, rechts
+			for springt in [false, true]:
+				_treppe(k, h, Vector3(3.2, 0, z), Vector3(-3.4, 2.9, z), springt, "Innentreppe hoch")
+				_treppe(k, h, Vector3(-3.4, 2.9, z), Vector3(3.2, 0, z), springt, "Innentreppe runter")
+		for x: float in [-7.85, -7.55, -7.2]:
+			for springt in [false, true]:
+				_treppe(k, h, Vector3(x, 0, 6.0), Vector3(x, 2.9, 0.4), springt, "Balkontreppe hoch")
+				_treppe(k, h, Vector3(x, 2.9, 0.4), Vector3(x, 0, 6.0), springt, "Balkontreppe runter")
 		for t: Array in Plan.TEILE:
 			if t[0] != "balkon" or t[3] < 2.8:
 				continue
@@ -41,8 +49,42 @@ func _init() -> void:
 				if a.x < -5.0 and quer == 2 and t[5] > 0.0:
 					n[quer] = 1.0
 				_spring(k, h, a, n, "Geländer")
-	print("OK: alle Prüfungen bestanden (%d Sprünge)" % _zahl if _fehler == 0 else "FEHLER: %d von %d" % [_fehler, _zahl])
+	print("OK: alle Prüfungen bestanden (%d Läufe und Sprünge)" % _zahl if _fehler == 0 else "FEHLER: %d von %d" % [_fehler, _zahl])
 	quit(mini(_fehler, 100))
+
+
+## Aufrecht über eine Treppe laufen, auf Wunsch die ganze Zeit springend. Nirgends hängen bleiben, nirgends anstoßen.
+func _treppe(k: Karte, h: Array, a: Vector3, b: Vector3, springt: bool, was: String) -> void:
+	var d := Duell.new(k)
+	d.beginne()
+	d._setze(Duell.KAMPF, 0.0)
+	var s := d.spieler[0]
+	var dreh := Basis(Vector3.UP, deg_to_rad(h[2]))
+	var mitte := Vector3(h[0], 0, h[1])
+	var ziel := mitte + dreh * b
+	var weg := dreh * (b - a)
+	weg.y = 0.0
+	var lang := weg.length()
+	weg /= lang
+	s.ort = mitte + dreh * a + Vector3.UP * 0.02
+	s.tempo = Vector3.ZERO
+	s.yaw = atan2(-weg.x, -weg.z)
+	d.spieler[1].ort = Vector3(0, 0, 9)
+	var zeit := 0.0
+	var frei := true
+	while zeit < 6.0 and (ziel - s.ort).dot(weg) > 0.0:
+		s.lauf = Vector2(0, 1)
+		s.will_springen = springt
+		var steigt := s.tempo.y
+		d.tick(1.0 / 60.0)
+		zeit += 1.0 / 60.0
+		if steigt > 0.5 and s.tempo.y <= 0.0:  # Aufstieg jäh beendet: Kopf gestoßen
+			frei = false
+	_zahl += 1
+	_pruefe((ziel - s.ort).dot(weg) <= 0.0 and (s.ort.y > b.y - 0.1 if springt else absf(s.ort.y - b.y) < 0.1), "%s (Haus %s, von %s, springend %s): bleibt hängen bei %s" % [was, h[0], a, springt, dreh.inverse() * (s.ort - mitte)])
+	_pruefe(zeit < lang / 3.0 + 0.6, "%s (Haus %s, von %s, springend %s): zu langsam, %.1f s" % [was, h[0], a, springt, zeit])
+	if was.begins_with("Innentreppe hoch") or was.begins_with("Balkon"):
+		_pruefe(frei, "%s (Haus %s, von %s, springend %s): Kopf stößt an" % [was, h[0], a, springt])
 
 
 ## Aus dem Stand anlaufen, kurz vor dem Hindernis springen, drüben tiefer ankommen
