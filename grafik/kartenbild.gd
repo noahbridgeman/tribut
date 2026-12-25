@@ -11,6 +11,8 @@ var _feuer: Array[OmniLight3D] = []
 var _dreht: Array = []  # [Knoten, Bogenmaß je Sekunde] um die eigene z-Achse
 var _attrappen: Array[Node3D] = []
 var _t := 0.0
+var film := -1.0  # Zeit der Flöße in der Killcam, sonst negativ
+var _fahrende: Array[Array] = []  # [Knoten, Einheit der Karte, Mitte beim Zeichnen]
 var _sonne: DirectionalLight3D
 var _umwelt: Environment
 var _raum: Lichtraum
@@ -25,7 +27,9 @@ const BLENDE := 0.72
 
 
 static func fuer(k: Karte) -> Kartenbild:
-	var pfad := "res://grafik/forum.gd" if k.id == "rom" else "res://grafik/orte/%s.gd" % k.id
+	var pfad := "res://grafik/forum.gd" if k.id == "siegerplatz" else "res://grafik/orte/%s.gd" % k.id
+	if not ResourceLoader.exists(pfad):
+		pfad = "res://grafik/orte/schlicht.gd"
 	return (load(pfad) as GDScript).new(k)
 
 
@@ -34,13 +38,17 @@ func _init(k: Karte) -> void:
 	_z.seed = 11
 	_stoffe()
 	for i in k.fest:
-		if k.arten[i] != "luft":
+		if k.arten[i] != "luft" and k.tempo_von(i) == 0.0:
 			_b.fern = "~weg" if _im_weg(k.von[i], k.bis[i]) else ""
-			_kasten(k.arten[i], k.von[i], k.bis[i], i)
+			var m := (k.kern_von[i] + k.kern_bis[i]) * 0.5
+			_b.lage = _ort(m, k.winkel[i]) * _ort(-m) if k.winkel[i] != 0.0 else Transform3D.IDENTITY
+			_kasten(k.arten[i], k.kern_von[i], k.kern_bis[i], i)
 	_b.fern = ""
+	_b.lage = Transform3D.IDENTITY
 	_umgebung()
 	_b.lage = Transform3D.IDENTITY
 	_b.fertig(self)
+	_zeichne_fahrende()
 	_boden(_grund())
 	_licht(_stimmung())
 
@@ -64,6 +72,28 @@ func _enter_tree() -> void:
 ## Kästen, die bei der Siegerehrung im Bild stünden
 func _im_weg(_a: Vector3, _c: Vector3) -> bool:
 	return false
+
+
+## Jedes Floß ist ein eigener Knoten, der mit der Uhr der Karte wandert.
+func _zeichne_fahrende() -> void:
+	var alt := _b
+	for e in karte.einheiten:
+		_b = Bau.new()
+		_b.stoffe = alt.stoffe
+		for i in range(e[0], e[1] + 1):
+			_kasten(karte.arten[i], karte.von[i], karte.bis[i], i)
+		var n := Node3D.new()
+		add_child(n)
+		_b.fertig(n)
+		_fahrende.append([n, e, karte.einheit_x(e, karte.zeit)])
+	_b = alt
+
+
+func _fahre(zeit: float) -> void:
+	for q in _fahrende:
+		var x := karte.einheit_x(q[1], zeit)
+		q[0].position.x = x - q[2]
+		q[0].visible = absf(x) < karte.halb_x + 6.0
 
 
 func raeume_weg(weg: bool) -> void:
@@ -939,6 +969,8 @@ func _lampe(p: Vector3, farbe := "ffb060", weit := 6.0, kraft := 1.2, flackert :
 
 func _process(dt: float) -> void:
 	_t += dt
+	if _fahrende:
+		_fahre(film if film >= 0.0 else karte.zeit)
 	for i in _feuer.size():
 		_feuer[i].light_energy = float(_feuer[i].get_meta("kraft")) * (1.0 + sin(_t * 13.0 + i * 2.0) * 0.11 + sin(_t * 7.3 + i) * 0.13)
 	for d: Array in _dreht:

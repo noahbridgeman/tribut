@@ -21,6 +21,8 @@ static var _fertig := {}
 static func von(k: Karte) -> Wegenetz:
 	if not _fertig.has(k.id):
 		var w := Wegenetz.new()
+		if k.einheiten:
+			w = Flosswege.new()
 		w._baue(k)
 		_fertig[k.id] = w
 	return _fertig[k.id]
@@ -70,7 +72,7 @@ func _baue(k: Karte) -> void:
 			var p := _mitte(c)
 			var l := PackedInt32Array()
 			for i in k.fest:
-				if p.x + SCHULTER > k.von[i].x and p.x - SCHULTER < k.bis[i].x and p.y + SCHULTER > k.von[i].z and p.y - SCHULTER < k.bis[i].z:
+				if p.x + SCHULTER > k.von[i].x and p.x - SCHULTER < k.bis[i].x and p.y + SCHULTER > k.von[i].z and p.y - SCHULTER < k.bis[i].z and k._trifft(i, p.x, p.y, SCHULTER):
 					l.append(i)
 			_kaesten[c] = l
 	var nachbarn := []  # je Punkt die Zahl der Verbindungen
@@ -105,6 +107,8 @@ func _baue(k: Karte) -> void:
 			var h := _boden(z, y)
 			if h < 0.0 or (d.x != 0 and d.y != 0 and (_boden(c + Vector2i(d.x, 0), y) < 0.0 or _boden(c + Vector2i(0, d.y), y) < 0.0)):
 				continue
+			if k.schraeg and _ecke(c, z, maxf(y, h)):
+				continue
 			var n: int = neu.call(z, h)
 			if n < 0:
 				n = -n - 1
@@ -116,8 +120,8 @@ func _baue(k: Karte) -> void:
 		for n in punkte.size():
 			var p := punkte[n]
 			var f := karte.nass(p.x, p.y, p.z)
-			# Wandnähe, Wasser und Laufband sind teurer
-			var g := 1.0 + (0.6 if nachbarn[n] < 8 else 0.0) + (2.6 if f < 0.6 else (0.9 if f < 1.0 else 0.0)) + (0.8 if k.laufband and p.y < 0.1 else 0.0)
+			# Wandnähe und Wasser sind teurer
+			var g := 1.0 + (0.6 if nachbarn[n] < 8 else 0.0) + (2.6 if f < 0.6 else (0.9 if f < 1.0 else 0.0))
 			if v > 0 and (p.z < 0.0) == (v == 2):
 				g += 0.9
 			_netz[v].add_point(n, p, g)
@@ -125,7 +129,25 @@ func _baue(k: Karte) -> void:
 			_netz[v].connect_points(e[0], e[1], false)
 
 
-func nah(p: Vector3) -> int:
+## Bliebe man zwischen zwei Zellen an einem schrägen Kasten hängen?
+func _ecke(c: Vector2i, z: Vector2i, y: float) -> bool:
+	for zelle: Vector2i in [c, z]:
+		for i: int in _kaesten[zelle]:
+			if karte.winkel[i] == 0.0 or karte.bis[i].y <= y + 0.01 or karte.von[i].y >= y + Werte.HOEHE:
+				continue
+			for u: float in [0.25, 0.5, 0.75]:
+				var p := _mitte(c).lerp(_mitte(z), u)
+				if karte._trifft(i, p.x, p.y, SCHULTER):
+					return true
+	return false
+
+
+## Ein Punkt des Netzes in der Welt. Auf Flößen wandern die Punkte mit, darum die Zeit.
+func wo(p: Vector3, _zeit := 0.0) -> Vector3:
+	return p
+
+
+func nah(p: Vector3, _zeit := 0.0) -> int:
 	var c := _welche(p.x, p.z)
 	var best := -1
 	var weit := INF
@@ -145,7 +167,7 @@ func nah(p: Vector3) -> int:
 	return best if best >= 0 else 0
 
 
-func weg(a: Vector3, b: Vector3, variante := 0) -> PackedVector3Array:
+func weg(a: Vector3, b: Vector3, variante := 0, _zeit := 0.0) -> PackedVector3Array:
 	return _netz[variante].get_point_path(nah(a), nah(b))
 
 

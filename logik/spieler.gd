@@ -52,6 +52,7 @@ var haken: Haken
 var haken_erlaubt := true
 var haken_t := 0.0  # Abklingzeit
 var haken_weg := false  # auf Stufe 1 nur einmal pro Runde
+var mit := 0.0  # Tempo des Floßes unter den Füßen entlang x, auch noch im Sprung
 var schwung := 0.0  # kurz nach dem Haken: Fahrt behalten statt bremsen
 var streu := 0.0
 var schuss_t := 99.0
@@ -80,6 +81,7 @@ class Haken:
 	var normale := Vector3.ZERO
 	var t := 0.0
 	var alter := 0.0
+	var mit := 0.0  # Tempo dessen, woran er hängt
 	var steht := 0.0
 	var seite := Vector3.ZERO  # Schwung quer zum Seil
 	var kante := false
@@ -100,6 +102,7 @@ func neu(p: Vector3, y: float) -> void:
 	ort = p
 	yaw = y
 	tempo = Vector3.ZERO
+	mit = 0.0
 	pitch = 0.0
 	boden = true
 	duck = 0.0

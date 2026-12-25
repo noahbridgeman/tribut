@@ -46,7 +46,7 @@ func _ready() -> void:
 	await main.bereit
 	main.einst.vermittler = "" if offen else "127.0.0.1"
 	main.einst.name = {"host": "Ajax", "gast": "Hektor", "dritter": "Paris"}[rolle]
-	main.einst.karte = "hafen" if modi else "rom"
+	main.einst.karte = OS.get_environment("KARTE") if OS.has_environment("KARTE") else ("hafen" if modi else "rom")
 	main.einst.regeln.nimm(PackedInt32Array([Regeln.ARENA, 0, 2, 1, 3, Regeln.RUNDE, 1, 1, 1] if modi and rolle == "host" else [0, 0, 3 if waffen else 2, 1, 1, 0, 1, 1, 1]))
 	Netz.getrennt.connect(func(g: String) -> void:
 		if rolle == "dritter":
@@ -121,7 +121,7 @@ func _phase(p: int) -> void:
 		_t = 0.0
 		for x: Spieler in main.duell.spieler:
 			x.ruesten(BESONDERE[(main.duell.runde - 1) % BESONDERE.size()])
-	if p == Duell.KAMPF and modi:
+	if p == Duell.KAMPF and (modi or main.karte.einheiten):
 		_t = 0.0
 		var netz := Wegenetz.von(main.karte)
 		s.ort = _freier_platz(netz, main.ich)
@@ -158,7 +158,7 @@ func _phase(p: int) -> void:
 				main.menue.nochmal.emit()
 				return
 			await get_tree().create_timer(2.5).timeout
-			geehrt = int(main._ehrt > 0.0 and main._rom.is_inside_tree())
+			geehrt = int(main._ehrt > 0.0 and main._siegerplatz.is_inside_tree())
 			var g: Spieler = main.duell.spieler[1 - main.ich]
 			print("Serie ", main.duell.duelle, " Karten ", karten.keys(), " Werte des Gegners ", [g.schuesse, g.treffer, roundi(g.schaden)])
 			fertig = true
@@ -181,7 +181,7 @@ func _freier_platz(n: Wegenetz, wer: int) -> Vector3:
 		for j in range(i + 1, n.punkte.size()):
 			var a: Vector3 = n.punkte[i]
 			var b: Vector3 = n.punkte[j]
-			if a.distance_to(b) > 4.0 and a.distance_to(b) < 6.0 and absf(a.y - b.y) < 0.1 and main.karte.frei(a + Vector3(0, 0.4, 0), b + Vector3(0, 0.4, 0)) and main.karte.frei(a + Vector3(0, 1.6, 0), b + Vector3(0, 1.6, 0)):
+			if maxf(absf(a.x), absf(b.x)) < main.karte.halb_x and a.distance_to(b) > 4.0 and a.distance_to(b) < 6.0 and absf(a.y - b.y) < 0.1 and main.karte.frei(a + Vector3(0, 0.4, 0), b + Vector3(0, 0.4, 0)) and main.karte.frei(a + Vector3(0, 1.6, 0), b + Vector3(0, 1.6, 0)):
 				return b if wer else a
 	return Vector3.ZERO
 

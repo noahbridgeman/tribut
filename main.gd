@@ -58,7 +58,7 @@ var _kc_warte := 0.0
 var _kc_nach := 0.0
 var _kc_tot := false
 var _kc_sieger := 0
-var _rom: Kartenbild  # das Forum bleibt immer bereit, dort steht die Siegerehrung
+var _siegerplatz: Kartenbild  # bleibt immer bereit, dort steht die Siegerehrung
 var _ehrung: Siegerehrung
 var _ehrt := -1.0  # Sekunden seit Beginn der Siegerehrung, -1 = keine
 var _laedt := false  # eine Karte wird geladen, das Spiel steht hinter der Decke
@@ -70,8 +70,8 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	einst.lade()
 	karte = Karte.lade("rom")
-	_rom = Kartenbild.fuer(karte)
-	_bild = _rom
+	_siegerplatz = Kartenbild.fuer(Karte.lade("siegerplatz"))
+	_bild = Kartenbild.fuer(karte)
 	add_child(_bild)
 	_ehrung = Siegerehrung.new()
 	_ehrung.stelle("hoplit", Figur.FARBEN["blau"], "athene", Figur.FARBEN["rot"])
@@ -281,9 +281,8 @@ func _lade_karte(id: String) -> bool:
 		return false
 	karte = Karte.lade(id)
 	remove_child(_bild)
-	if _bild != _rom:
-		_bild.queue_free()
-	_bild = _rom if id == "rom" else Kartenbild.fuer(karte)
+	_bild.queue_free()
+	_bild = Kartenbild.fuer(karte)
 	add_child(_bild)
 	Wegenetz.von(karte)
 	await _waerme_auf(false)
@@ -393,7 +392,7 @@ func _verbinde_signale() -> void:
 		_ausstellung.visible = an
 		figuren[0].visible = not an
 		figuren[1].visible = not an
-		_ausstellung.position = Vector3(0, 0 if karte.id == "rom" else 60, 2.4)
+		_ausstellung.position = Vector3(0, 0, 7.0) if karte.id == "rom" else Vector3(0, 60, 2.4)
 		if an:
 			effekte.raeume_auf()
 		else:
@@ -752,6 +751,7 @@ func _killcam(dt: float) -> bool:
 	var k := _aufnahme.killer
 	var alt := _aufnahme.koerper[k].yaw
 	var laeuft := _aufnahme.lauf(dt)
+	_bild.film = _aufnahme.karten_zeit
 	var s := _aufnahme.koerper[k]
 	var o := _aufnahme.koerper[1 - k]
 	if not laeuft:
@@ -781,6 +781,7 @@ func _killcam(dt: float) -> bool:
 
 func _kc_aus() -> void:
 	_kc = false
+	_bild.film = -1.0
 	_kc_warte = 0.0
 	anzeige.kino = ""
 	wahl.klein = false
@@ -1162,16 +1163,15 @@ func _bereit_text() -> String:
 # Siegerehrung
 
 func _ehrung_an(s: Spieler, serie: bool) -> void:
-	if _bild != _rom:  # Karte beiseite, das Forum her
-		remove_child(_bild)
-		add_child(_rom)
+	remove_child(_bild)  # Karte beiseite, der Siegerplatz her
+	add_child(_siegerplatz)
 	effekte.raeume_auf()
 	wahl.hide()
 	for f in figuren:
 		f.visible = false
 	sicht.zeige_waffe(false)
 	_ehrung.visible = true
-	_rom.raeume_weg(true)
+	_siegerplatz.raeume_weg(true)
 	_ehrt = 0.0
 	anzeige.leere()
 	anzeige.ehrung = [einst.name if s.nr == ich else _gegner, _werte(s, serie)]
@@ -1192,15 +1192,14 @@ func _ehrung_aus() -> void:
 		return
 	_ehrt = -1.0
 	_ehrung.visible = false
-	_rom.raeume_weg(false)
+	_siegerplatz.raeume_weg(false)
 	sicht.zeige_waffe(modus != MENUE)
-	if _bild != _rom:
-		remove_child(_rom)
-		add_child(_bild)
+	remove_child(_siegerplatz)
+	add_child(_bild)
 
 
 func _exit_tree() -> void:
-	for n: Node in [_rom, _bild]:
+	for n: Node in [_siegerplatz, _bild]:
 		if is_instance_valid(n) and not n.is_inside_tree():
 			n.queue_free()
 
@@ -1303,7 +1302,7 @@ func _zeige_schuss(nr: int, enden: Array) -> void:
 		effekte.spur(von, ende)
 		if e[2] == 0:
 			var stoff := karte.stoff_bei(ende - e[1] * 0.02)
-			effekte.einschlag(ende, e[1], stoff != "weich", stoff)
+			effekte.einschlag(ende, e[1], stoff != "weich" and karte.tempo_bei(ende, 0.05) == 0.0, stoff)
 			if toene < 2 and ende.distance_to(sicht.position) < 14.0:
 				toene += 1
 				Ton.spiele("weich" if ende.y < 0.03 and karte.tritt_bei(ende) != "stein" else stoff, 0.5, ende)

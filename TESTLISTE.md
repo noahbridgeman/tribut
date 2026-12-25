@@ -10,7 +10,7 @@ So startet das Spiel auf Noahs Mac: im Projektordner `build` öffnen und `tribut
 1. **Bewegung:** Laufen, Sprinten, Rutschen, Springen und Haken. Fühlt sich etwas träge oder zu schnell an? Beim Haken lenken links, rechts und der Blick den Schwung: Ist es zu viel oder zu wenig?
 2. **Waffen:** Gegen Bot, Übungsziel. Mit dem Mausrad alle 13 Waffen durchgehen. Stimmen Rückstoß, Zielen und Klang?
 3. **Bots:** je ein Duell gegen Leicht, Mittel und Schwer. Passt der Abstand zwischen den Stufen?
-4. **Karten:** im Menü jede der 12 Karten wählen und kurz hineinlaufen. Welche gefällt nicht? Bleibt man irgendwo hängen?
+4. **Karten:** im Menü jede der 11 Karten wählen und kurz hineinlaufen. Welche gefällt nicht? Bleibt man irgendwo hängen?
 5. **Modi:** je einige Runden Klassisch, Reverse, Random und Arena.
 6. **Granate, Rauch, Killcam:** Ist die Killcam verständlich, stört die Zeitlupe?
 7. **Siegerehrung:** ein Duell mit 3 Siegkills zu Ende spielen. Ist das Blut so in Ordnung?
@@ -30,10 +30,6 @@ Der andere Mac bekommt `build/tribut-mac.zip`, zum Beispiel per AirDrop. Klappt 
 10. Im selben WLAN: Duell mit Code eröffnen, der andere tritt bei. Fragt macOS wegen der Firewall?
 11. Ein ganzes Duell spielen. Ruckelt oder springt der Gegner? Zählen Treffer so, wie man es erwartet?
 12. Über das Internet, jeder in seinem eigenen Netz: einmal per Code, einmal über „Offene Duelle“. Klappt die Verbindung, und wie hoch ist die Verzögerung (Einstellungen, Bildrate an)?
-
-## Zu entscheiden
-
-- **Forum:** Es ist links-rechts gespiegelt, alle anderen Karten sind um die Mitte gedreht. So lassen oder angleichen?
 
 ## Von mir entschieden, leicht zu ändern
 

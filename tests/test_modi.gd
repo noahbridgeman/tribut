@@ -140,9 +140,9 @@ func _wechsel() -> void:
 		folge.append(d.karte.id)
 		pruefe(d.spieler[0].ort.x * d.spieler[1].ort.x < 0.0, "Start auf zwei Seiten in " + d.karte.id)
 	var erste := {}
-	for id: String in folge.slice(0, 11):
+	for id: String in folge.slice(0, Karte.alle().size() - 1):
 		erste[id] = true
-	pruefe(erste.size() == 11 and not erste.has("rom"), "keine Karte doppelt, bevor alle dran waren %s" % [folge])
+	pruefe(erste.size() == Karte.alle().size() - 1 and not erste.has("rom"), "keine Karte doppelt, bevor alle dran waren %s" % [folge])
 	d = _neu(Regeln.RANDOM, {"ziel": 1, "serie": 3, "wechsel": Regeln.DUELL})
 	_kill(d, 1)
 	pruefe(d.karte.id == "rom", "im Duell bleibt die Karte")
