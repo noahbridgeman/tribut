@@ -15,7 +15,6 @@ const OCKER := Color("cf9440")
 const DACH := Color("3f86ad")
 const DACH_TIEF := Color("234f7c")
 const KREIDE := Color("f6efe0")
-const EISEN := Color("3b3f52")
 const SEIL := Color("d8b578")
 const BRETT := Color("a8744a")
 const MEER := -1.3
@@ -68,7 +67,7 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 			else:
 				_sackstapel(a, b)
 		"karren":
-			_karren(a, b)
+			_fasskarren(a, b)
 		"crate":
 			_holzkiste(a, b)
 		"cont_klein":
@@ -201,7 +200,7 @@ func _blindtor(x: float, breit: float, hoch: float, farbe: Color) -> void:
 	var n := roundi(breit / 0.25)
 	for i in n:
 		var u := x - breit * 0.5 + (i + 0.5) * breit / n
-		f.balken("matt", Vector3(u, 0.01, 0.1), Vector3(u, _bogen(loch, absf(u - x) + breit * 0.04), 0.1), breit / n - 0.01, 0.07, farbe.darkened(f.z(0, 0.18)), Vector3.BACK)
+		f.balken("matt", Vector3(u, 0.01, 0.1), Vector3(u, _bogen(loch, maxf(absf(u - x) - breit * 0.05, 0.0)), 0.1), breit / n - 0.01, 0.07, farbe.darkened(f.z(0, 0.18)), Vector3.BACK)
 	for y: float in [0.4, hoch - breit * 0.5]:
 		_block(Vector3(x - breit * 0.47, y - 0.05, 0.12), Vector3(x + breit * 0.47, y + 0.05, 0.15), EISEN, EISEN.lightened(0.25), 0.01)
 	_steinbogen(loch, 0.0, 0.2, 0.26)
@@ -246,20 +245,20 @@ func _sackstapel(a: Vector3, b: Vector3) -> void:
 	var lagen := 4
 	var h := (b.y - a.y - 0.14) / lagen
 	for r in lagen:
-		var n := 4 if r % 2 else 3
+		var n := 5 if r % 2 else 4
 		for i in n:
 			for s in 2:
 				var x0 := lerpf(a.x, b.x, float(i) / n)
 				var x1 := lerpf(a.x, b.x, float(i + 1) / n)
 				var z0 := a.z if s == 0 else (a.z + b.z) * 0.5
-				var c := Color("d9bd8a").lerp(Color("c79a62"), f.z(0, 1))
+				var c := Color("ecc27a").lerp(Color("d99a4c"), f.z(0, 1))
 				if wuerfel(6) == 0:
-					c = Color("b9583c")
+					c = Color("5f9fc0")
 				f.stein("matt", Vector3(x0 + 0.01, a.y + 0.14 + r * h - 0.03, z0 + 0.01 + f.z(0, 0.05)), Vector3(x1 - 0.01, a.y + 0.14 + (r + 1) * h, z0 + (b.z - a.z) * 0.5 - f.z(0.01, 0.05)), c, c.lightened(0.25), 0.1, 7, 0.09)
 
 
 ## Zweirädriger Karren mit Fässern
-func _karren(a: Vector3, b: Vector3) -> void:
+func _fasskarren(a: Vector3, b: Vector3) -> void:
 	_glatt("matt", Vector3(a.x + 0.3, 0.12, a.z + 0.28), Vector3(b.x - 0.3, 0.62, b.z - 0.28), HOLZ.darkened(0.45), HOLZ.darkened(0.35))
 	_bohlen(Vector3(a.x, 0.6, a.z + 0.12), Vector3(b.x, 0.72, b.z - 0.12), 0, 0.3, BRETT)
 	for z: float in [a.z + 0.12, b.z - 0.2]:
@@ -508,8 +507,8 @@ func _pflaster() -> void:
 			if 18.6 - x1 < 0.5:
 				x1 = 18.6
 			var ton := KAI.lerp(KAI_HELL, f.z(0, 1.0))
-			if f.wuerfel.randf() < 0.22:
-				ton = ton.lerp(KAI_BLAU, f.z(0.4, 0.9))
+			if f.wuerfel.randf() < 0.13:
+				ton = ton.lerp(KAI_BLAU, f.z(0.3, 0.65))
 			ton = ton.darkened(f.z(0, 0.08))
 			var hoch := f.z(-0.006, 0.018)
 			var teil := [[x, x1]]
@@ -519,7 +518,7 @@ func _pflaster() -> void:
 			for t: Array in teil:
 				var p0 := maxf(t[0], -16.6)
 				if t[1] - p0 > 0.15:
-					f.quader("matt", Vector3(p0 + 0.008, -0.1, z + 0.008), Vector3(t[1] - 0.008, hoch, z + w - 0.008), ton, ton.lightened(0.1), 0.022, 0.018)
+					f.quader("matt", Vector3(p0 + 0.004, -0.1, z + 0.004), Vector3(t[1] - 0.004, hoch, z + w - 0.004), ton, ton.lightened(0.08), 0.014, 0.013)
 					hoch += 0.007
 			x = x1 if x1 < 18.6 else 99.0
 		z += w
@@ -561,14 +560,14 @@ func _wasserseite() -> void:
 	_schiff(f, Transform3D(Basis(Vector3.UP, 0.04), Vector3(-7.5, MEER, -22.6)), 17.0, BLAU, ROT_BRETT, 1.0)
 	_schiff(f, Transform3D(Basis(Vector3.UP, PI + 0.06), Vector3(10.5, MEER, -23.2)), 13.0, ROT_BRETT, OCKER, 0.0)
 	_schiff(f, Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.05), Vector3(23.0, MEER, 2.0)), 15.0, GRUEN_BRETT, BLAU, 1.0)
-	for q: Array in [[-38, -62, 0.5, 15.0], [14, -70, 2.4, 16.0], [58, -46, 0.2, 14.0], [70, -4, 1.3, 17.0], [-8, -112, 0.1, 18.0]]:
+	for q: Array in [[-38, -62, 0.5, 15.0], [42, -78, 2.4, 16.0], [58, -46, 0.2, 14.0], [70, -4, 1.3, 17.0], [-8, -112, 0.1, 18.0]]:
 		_schiff(fern, Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], MEER, q[1])), q[3], [BLAU, ROT_BRETT, OCKER][int(q[3]) % 3], [ROT_BRETT, BLAU][int(q[3]) % 2], 1.0)
 	_kran(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(20.6, 0, -12.5)))
-	_leuchtturm(Vector3(33, MEER, -58))
+	_leuchtturm(Vector3(15, MEER, -62))
 	for q: Array in [[-95, -150, 26, 16], [-50, -190, 34, 22], [70, -185, 40, 26], [130, -110, 30, 18], [150, -20, 34, 22]]:  # Felseninseln
 		fern.lage = Transform3D(Basis(Vector3.UP, q[0]), Vector3(q[0], MEER - 4.0, q[1]))
-		fern.stein("matt", Vector3(-q[2], 0, -q[2] * 0.6), Vector3(q[2], q[3], q[2] * 0.6), Color("b7a08c"), Color("9fb466"), 0.25, 9, 0.25)
-		fern.stein("matt", Vector3(-q[2] * 0.6, 0, -q[2] * 0.5), Vector3(q[2] * 0.3, q[3] * 1.6, q[2] * 0.5), Color("b7a08c"), Color("9fb466"), 0.3, 9, 0.25)
+		fern.stein("matt", Vector3(-q[2], 0, -q[2] * 0.6), Vector3(q[2], q[3], q[2] * 0.6), Color("b7a08c"), Color("9fb466"), 0.42, 20, 0.4)
+		fern.stein("matt", Vector3(-q[2] * 0.6, 0, -q[2] * 0.5), Vector3(q[2] * 0.3, q[3] * 1.6, q[2] * 0.5), Color("b7a08c"), Color("9fb466"), 0.5, 20, 0.4)
 	fern.lage = Transform3D.IDENTITY
 
 
@@ -695,15 +694,17 @@ func _stadt() -> void:
 				if i % 3 == 0:
 					_baum_spitz(fern, Vector3(x + 4.0, hoehe(x + 4.0, z + 1.0) - 0.2, z + 1.0), f.z(6, 9), true)
 	# Tempel auf dem Hügel
-	var o := Vector3(-78, hoehe(-78, 8) - 0.6, 8)
-	fern.lage = Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.2), o)
+	var o := Vector3(-98, hoehe(-98, 2) - 0.8, 2)
+	fern.lage = Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.2).scaled(Vector3.ONE * 0.8), o)
 	fern.koerper("matt", Form._quader(Vector3(-9, 0, -13), Vector3(9, 1.6, 13)), 0.1, KALK[1], KALK[2])
 	for k in 6:
 		for s: float in [-1.0, 1.0]:
 			fern.rohr("matt", [Vector3(-7.5 + k * 3.0, 1.6, s * 11.5), Vector3(-7.5 + k * 3.0, 9.0, s * 11.5)], [0.75, 0.62], 8, KREIDE, KREIDE)
 			fern.rohr("matt", [Vector3(s * 7.5, 1.6, -11.5 + k * 4.6), Vector3(s * 7.5, 9.0, -11.5 + k * 4.6)], [0.75, 0.62], 8, KREIDE, KREIDE)
 	fern.koerper("matt", Form._quader(Vector3(-5, 1.6, -9), Vector3(5, 9, 9)), 0.05, KALK[1], KALK[1])
-	fern.dach(18, 26, 9.0, 3.6, DACH, DACH_TIEF, HOLZ, true)
+	fern.koerper("matt", Form._quader(Vector3(-9, 9.0, -13), Vector3(9, 10.2, 13)), 0.05, KALK[1], KALK[2])
+	fern.lage = fern.lage * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
+	fern.dach(27, 19, 10.2, 3.6, DACH, DACH_TIEF, HOLZ, true)
 	fern.lage = Transform3D.IDENTITY
 
 
