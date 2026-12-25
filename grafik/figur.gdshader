@@ -3,6 +3,7 @@ stencil_mode write, compare_always, 3;
 // Marmor der Figuren. Die Formen backt werkzeuge/figuren_bauen.gd, sie tragen im Eckpunkt: Ton, Verdeckung (COLOR.a),
 // Anteil der Spielerfarbe (UV.x) und des Goldes (UV.y).
 #include "res://grafik/licht.gdshaderinc"
+#include "res://grafik/handsicht.gdshaderinc"
 
 uniform vec3 farbe : source_color = vec3(0.8, 0.4, 0.2);
 uniform float saum = 1.0; // heller Rand in Spielerfarbe, damit man den Gegner auch vor hellen Wänden sieht
@@ -20,6 +21,7 @@ void vertex() {
 	welt = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
+	HANDSICHT
 }
 
 void fragment() {

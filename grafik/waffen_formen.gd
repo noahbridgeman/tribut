@@ -31,11 +31,11 @@ static func k(b: Bau, id: String, w: float, h: float, l: float, x: float, y: flo
 
 
 static func r(b: Bau, id: String, radius: float, f0: float, f1: float, y: float, x := 0.0, radius1 := -1.0) -> void:
-	b.stab(id, Vector3(x, y, -f0), Vector3(x, y, -f1), radius, radius if radius1 < 0.0 else radius1, 16, Transform3D.IDENTITY, true)
+	b.stab(id, Vector3(x, y, -f0), Vector3(x, y, -f1), radius, radius if radius1 < 0.0 else radius1, 28, Transform3D.IDENTITY, true)
 
 
 ## Stab zwischen [x, y, f] und [x, y, f]
-static func s(b: Bau, id: String, a: Array, z: Array, r0: float, r1 := -1.0, seiten := 8) -> void:
+static func s(b: Bau, id: String, a: Array, z: Array, r0: float, r1 := -1.0, seiten := 12) -> void:
 	b.stab(id, Vector3(a[0], a[1], -a[2]), Vector3(z[0], z[1], -z[2]), r0, r0 if r1 < 0.0 else r1, seiten, Transform3D.IDENTITY, true)
 
 

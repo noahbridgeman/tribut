@@ -38,11 +38,7 @@ func _init(farbe: Color, mit_waffe := true, umriss := true, wer := "hoplit", nur
 	var breit := 0.9 if gestalt in ["athene", "medusa"] else (1.12 if gestalt == "minotaur" else 1.0)
 	_netze = load("res://grafik/figuren/%s.res" % gestalt)
 	_art = "" if fein else "_klein"
-	_stoff = ShaderMaterial.new()
-	_stoff.shader = preload("res://grafik/figur.gdshader")
-	_stoff.set_shader_parameter("bild_f", preload("res://grafik/stoffe/marmor_f.webp"))
-	_stoff.set_shader_parameter("bild_n", preload("res://grafik/stoffe/marmor_n.webp"))
-	_stoff.set_shader_parameter("saum", 1.0 if umriss else 0.0)
+	_stoff = stoff(farbe, 1.0 if umriss else 0.0)
 	if umriss:
 		var rand := ShaderMaterial.new()
 		rand.shader = preload("res://grafik/figur_umriss.gdshader")
@@ -93,6 +89,16 @@ func _init(farbe: Color, mit_waffe := true, umriss := true, wer := "hoplit", nur
 			_halt.add_child(w)
 			_waffen[id] = w
 		nimm(nur_waffe if nur_waffe else "wolf")
+
+
+static func stoff(farbe: Color, saum: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://grafik/figur.gdshader")
+	m.set_shader_parameter("bild_f", preload("res://grafik/stoffe/marmor_f.webp"))
+	m.set_shader_parameter("bild_n", preload("res://grafik/stoffe/marmor_n.webp"))
+	m.set_shader_parameter("saum", saum)
+	m.set_shader_parameter("farbe", farbe)
+	return m
 
 
 func _teil(id: String, an: Node3D, lage := Transform3D.IDENTITY) -> void:

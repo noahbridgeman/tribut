@@ -1,7 +1,7 @@
 class_name Bau
 extends RefCounted
 ## Sammelt Formen je Material und macht daraus wenige große Netze. So bleibt die Zahl der Zeichenaufrufe klein.
-## Harte Kanten: Jede Fläche hat ihre eigene Normale.
+## Jede Fläche hat ihre eigene Normale, nur Fasen gehen weich ineinander über und fangen so das Licht.
 
 var _st := {}
 var stoffe := {}
@@ -66,6 +66,11 @@ func kasten(id: String, a: Vector3, b: Vector3, t := Transform3D.IDENTITY, fase 
 			_nach_aussen(id, p, t * m, ton)
 	if f <= 0.0:
 		return
+	var rand := Color(ton, 0.0)  # Alpha 0 = Kante, dort sind Waffen blank und Steine ausgeblichen
+	var nor := func(s: Vector3, achse: int) -> Vector3:
+		var n := Vector3.ZERO
+		n[achse] = s[achse]
+		return (t.basis * n).normalized()
 	for ax in 3:  # Kanten entlang ax
 		var u := (ax + 1) % 3
 		var v := (ax + 2) % 3
@@ -78,22 +83,23 @@ func kasten(id: String, a: Vector3, b: Vector3, t := Transform3D.IDENTITY, fase 
 				var e1 := e0
 				e1[ax] = 1
 				var p: Array[Vector3] = [ecke.call(e0, u), ecke.call(e1, u), ecke.call(e1, v), ecke.call(e0, v)]
-				_nach_aussen(id, p, t * m, ton)
+				_nach_aussen(id, p, t * m, rand, [nor.call(e0, u), nor.call(e1, u), nor.call(e1, v), nor.call(e0, v)])
 	for x: float in [-1.0, 1.0]:
 		for y: float in [-1.0, 1.0]:
 			for z: float in [-1.0, 1.0]:
 				var e := Vector3(x, y, z)
 				var p: Array[Vector3] = [ecke.call(e, 0), ecke.call(e, 1), ecke.call(e, 2)]
-				_nach_aussen(id, p, t * m, ton)
+				_nach_aussen(id, p, t * m, rand, [nor.call(e, 0), nor.call(e, 1), nor.call(e, 2)])
 
 
 ## Konvexe Fläche so drehen, dass sie vom Mittelpunkt weg zeigt
-func _nach_aussen(id: String, p: Array[Vector3], mitte: Vector3, ton: Color) -> void:
+func _nach_aussen(id: String, p: Array[Vector3], mitte: Vector3, ton: Color, weich := []) -> void:
 	var n := (p[2] - p[0]).cross(p[1] - p[0])
 	if n.dot(p[0] - mitte) < 0.0:
 		p.reverse()
+		weich.reverse()
 	for i in range(1, p.size() - 1):
-		dreieck(id, p[0], p[i], p[i + 1], ton)
+		dreieck(id, p[0], p[i], p[i + 1], ton, [weich[0], weich[i], weich[i + 1]] if weich else [])
 
 
 ## Drehkörper um y. profil: [Vector2(Radius, Höhe)] von unten nach oben. rillen > 0: kanneliert.
@@ -151,19 +157,40 @@ func profil(id: String, punkte: Array, w: float, t := Transform3D.IDENTITY, fase
 				c = h
 			dreieck(id, t * a, t * b, t * c, ton)
 	var n := pts.size()
+	var aussen: Array[Vector2] = []  # Normale jeder Seite des Umrisses, nach außen
 	for i in n:
 		var j := (i + 1) % n
-		var aus := Vector2(pts[j].y - pts[i].y, pts[i].x - pts[j].x)
+		aussen.append(Vector2(pts[j].y - pts[i].y, pts[i].x - pts[j].x).normalized())
+	for i in n:
+		var j := (i + 1) % n
+		var ni := aussen[i]
+		var nj := aussen[i]
+		if aussen[(i + n - 1) % n].dot(ni) > 0.7:  # flache Knicke rund
+			ni = (ni + aussen[(i + n - 1) % n]).normalized()
+		if aussen[j].dot(nj) > 0.7:
+			nj = (nj + aussen[j]).normalized()
 		var ringe := [[innen, -0.5 * w], [pts, -0.5 * w + f], [pts, 0.5 * w - f], [innen, 0.5 * w]] if f > 0.0 else [[pts, -0.5 * w], [pts, 0.5 * w]]
 		for k in ringe.size() - 1:
 			var a := _seite(ringe[k][0][i], ringe[k][1])
 			var b := _seite(ringe[k][0][j], ringe[k][1])
 			var c := _seite(ringe[k + 1][0][j], ringe[k + 1][1])
 			var d := _seite(ringe[k + 1][0][i], ringe[k + 1][1])
-			if (c - a).cross(b - a).dot(Vector3(0, aus.y, -aus.x)) < 0.0:
-				viereck(id, t * a, t * d, t * c, t * b, ton)
+			var na := Vector3(0, ni.y, -ni.x)
+			var nb := Vector3(0, nj.y, -nj.x)
+			var no := [na, nb, nb, na]
+			if f > 0.0 and k == 0:
+				no = [Vector3.LEFT, Vector3.LEFT, nb, na]
+			elif f > 0.0 and k == 2:
+				no = [na, nb, Vector3.RIGHT, Vector3.RIGHT]
+			for e in 4:
+				no[e] = (t.basis * (no[e] as Vector3)).normalized()
+			var rand := Color(ton, 0.0) if f > 0.0 and k != 1 else ton
+			if (c - a).cross(b - a).dot(Vector3(0, aussen[i].y, -aussen[i].x)) < 0.0:
+				dreieck(id, t * a, t * d, t * c, rand, [no[0], no[3], no[2]])
+				dreieck(id, t * a, t * c, t * b, rand, [no[0], no[2], no[1]])
 			else:
-				viereck(id, t * a, t * b, t * c, t * d, ton)
+				dreieck(id, t * a, t * b, t * c, rand, [no[0], no[1], no[2]])
+				dreieck(id, t * a, t * c, t * d, rand, [no[0], no[2], no[3]])
 
 
 static func _seite(p: Vector2, x: float) -> Vector3:

@@ -8,6 +8,7 @@ const VISIER_Z := -0.27
 var sichtfeld := 105.0  # waagerecht bei 16:9
 var im_rohr := false
 var modell: WaffeModell
+var arme := Arme.new()
 var _waffen := {}
 var _hieb := 9.0
 var _wurf := 9.0
@@ -59,6 +60,8 @@ func _init() -> void:
 	_blitz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_blitz.visible = false
 	add_child(_blitz)
+	add_child(arme)
+	arme.setze("hoplit", Color.WHITE)
 	nimm("wolf")
 
 
@@ -110,6 +113,7 @@ func hand() -> Vector3:
 ## Eigene Waffe zeigen oder verstecken. Ein Mündungsfeuer bleibt dabei nie stehen.
 func zeige_waffe(an: bool) -> void:
 	modell.visible = an
+	arme.visible = an
 	for art: int in _wurfding:
 		_wurfding[art].visible = false
 	_blitz_t = 0.0
@@ -222,6 +226,11 @@ func _zeige_nahkampf(s: Spieler, dt: float, maus: Vector2) -> void:
 
 
 func _kamera(s: Spieler, dt: float, e: float) -> void:
+	var ding: Node3D = null
+	for n: Node3D in _wurfding.values():
+		if n.visible:
+			ding = n
+	arme.folge(modell, 1.0 - s.laden / s.laden_dauer if s.laden > 0.0 else 0.0, ding)
 	_blitz_t -= dt
 	_blitz.visible = _blitz_t > 0.0
 	_wackeln = maxf(0.0, _wackeln - dt * 3.5)

@@ -119,6 +119,8 @@ func _besetze(nr: int, gestalt: String, farbe: String) -> void:
 		figuren[nr].visible = false
 	figuren[nr] = _alle_figuren[nr].get(gestalt, _alle_figuren[nr]["hoplit"])
 	figuren[nr].faerbe(Figur.FARBEN.get(farbe, Figur.FARBEN["orange"]))
+	if nr == 0:
+		sicht.arme.setze(figuren[0].gestalt, figuren[0].akzent)
 
 
 ## Übungsgegner und Bots bekommen eine andere Gestalt und Farbe als man selbst
