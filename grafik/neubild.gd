@@ -21,6 +21,8 @@ const KACHEL := 18.0
 var f := Form.new()  # alles in Reichweite, wirft Schatten
 var fern := Form.new()  # Umland, ohne Schatten
 var _decken: Array = []  # [Umkehrung der Lage, halbe Größe]: darunter ist es drinnen
+var _fach := {}
+var _tritte: Array[Vector3] = []
 static var _werke := {}
 
 
@@ -44,6 +46,12 @@ static func werk(id: String) -> ShaderMaterial:
 ## Der Boden kommt zuletzt: Danach werden alle Formen zu Netzen.
 func _boden(_g: Dictionary) -> void:
 	_gelaende()
+	for d: Array in _decken:  # welche Decken in welchem Feld überhaupt in Frage kommen
+		var m: Vector3 = (d[0] as Transform3D).affine_inverse().origin
+		var r := Vector2(d[1].x, d[1].z).length() + 1.0
+		for x in range(floori((m.x - r) / 4.0), floori((m.x + r) / 4.0) + 1):
+			for z in range(floori((m.z - r) / 4.0), floori((m.z + r) / 4.0) + 1):
+				_fach.get_or_add(Vector2i(x, z), []).append(d)
 	if _decken:
 		f.daempfe(_unter, Color(0.98, 0.9, 0.82))
 	for k in 2:
@@ -67,7 +75,8 @@ func _gelaende() -> void:
 ## 1 mitten unter einer Decke, am Rand weich auf 0
 func _unter(p: Vector3) -> float:
 	var u := 0.0
-	for d: Array in _decken:
+	var fach := Vector2i(floori(p.x / 4.0), floori(p.z / 4.0))
+	for d: Array in _fach.get(fach, []):
 		var q: Vector3 = d[0] * p
 		if q.y < 0.0:
 			var g: Vector3 = d[1]
@@ -189,29 +198,6 @@ func _bohlen(a: Vector3, b: Vector3, lang: int, breit: float, c: Color, einfach 
 			_block(p, q, ton, c.lightened(0.1), 0.012)
 
 
-## Mauer entlang x: heller Putz, unten grobe Steine, oben Deckplatten aus Ton
-func _gartenmauer(a: Vector3, b: Vector3) -> void:
-	var y := b.y - 0.17
-	_glatt("putz", a + Vector3(-0.01, 0, 0.035), Vector3(b.x + 0.01, y, b.z - 0.035), PUTZ_UNTEN, PUTZ, 0.0, y)
-	var x := a.x
-	while x < b.x - 0.05:
-		var l := minf(f.z(0.6, 1.15), b.x - x)
-		if b.x - x - l < 0.3:
-			l = b.x - x
-		f.stein("matt", Vector3(x + 0.006, a.y - 0.05, a.z), Vector3(x + l - 0.006, a.y + f.z(0.3, 0.55), b.z), STEIN.lerp(SAND, f.z(0.3, 0.5)), STEIN_OBEN, 0.03, 2, 0.025)
-		x += l
-	var n := maxi(1, roundi((b.x - a.x) / 1.3))
-	for i in n:
-		var c := ZIEGEL.lerp(ZIEGEL_TIEF, f.z(0, 0.25))
-		_block(Vector3(a.x + (b.x - a.x) * i / n + 0.005, y - f.z(0, 0.015), a.z - 0.05), Vector3(a.x + (b.x - a.x) * (i + 1) / n - 0.005, b.y, b.z + 0.05), c, c.lightened(0.08), 0.035)
-	for i in int((b.x - a.x) / 3.5):  # wo der Putz ab ist, sieht man Steine
-		var m := Vector3(f.z(a.x + 0.8, b.x - 0.8), f.z(0.9, 1.9), 0)
-		for s: Array in [[a.z + 0.005, a.z + 0.1], [b.z - 0.1, b.z - 0.005]]:
-			for k: Array in [[-0.3, 0.0], [0.18, 0.03], [-0.08, 0.27]].slice(0, 2 + wuerfel(2)):
-				var w := f.z(0.17, 0.24)
-				_block(m + Vector3(k[0] - w, k[1], s[0]), m + Vector3(k[0] + w, k[1] + 0.23, s[1]), STEIN.lerp(SAND, 0.5), STEIN_OBEN, 0.02)
-
-
 func wuerfel(n: int) -> int:
 	return f.wuerfel.randi() % n
 
@@ -253,36 +239,6 @@ func _rolle(m: Vector3, r: float, dick: float) -> void:
 	f.lage = alt
 
 
-## Gewölbtes Verdeck, innen hohl zu denken: füllt den Kasten bis auf runde obere Kanten
-func _verdeck(a: Vector3, b: Vector3) -> void:
-	var m := (a.z + b.z) * 0.5
-	var h := (b.z - a.z) * 0.5
-	var g := b.y - a.y
-	var rand := PackedVector2Array([Vector2(-h, 0), Vector2(-h, g - 0.55), Vector2(-h + 0.14, g - 0.2), Vector2(-h + 0.45, g - 0.03), Vector2(0, g), Vector2(h - 0.45, g - 0.03), Vector2(h - 0.14, g - 0.2), Vector2(h, g - 0.55), Vector2(h, 0)])
-	var teile := maxi(2, roundi((b.x - a.x) / 1.4))
-	for i in teile:
-		var x0 := a.x + (b.x - a.x) * i / teile
-		var x1 := a.x + (b.x - a.x) * (i + 1) / teile
-		var xm := (x0 + x1) * 0.5
-		for k in rand.size() - 1:
-			var p := rand[k]
-			var q := rand[k + 1]
-			var n := Vector3(0, q.x - p.x, p.y - q.y).normalized()
-			if n.dot(Vector3(0, (p.y + q.y) * 0.5 - g * 0.4, (p.x + q.x) * 0.5)) < 0.0:
-				n = -n
-			for e: Array in [[x0, xm, 0.0, 0.05], [xm, x1, 0.05, 0.0]]:  # zwischen den Bügeln hängt das Tuch leicht durch
-				var o := [Vector3(e[0], a.y + p.y, m + p.x) - n * e[2], Vector3(e[1], a.y + p.y, m + p.x) - n * e[3], Vector3(e[1], a.y + q.y, m + q.x) - n * e[3], Vector3(e[0], a.y + q.y, m + q.x) - n * e[2]]
-				var nn := (n + Vector3(1.0 if e[2] == 0.0 else -1.0, 0, 0) * -0.12).normalized()
-				var c := Color("d9784c") if i % 2 else TUCH
-				f.tri("matt", o[0], o[1], o[2], nn, nn, nn, c, c, c)
-				f.tri("matt", o[0], o[2], o[3], nn, nn, nn, c, c, c)
-	for x: float in [a.x, b.x]:
-		var p := PackedVector3Array()
-		for q in rand:
-			p.append(Vector3(x, a.y + q.y, m + q.x))
-		f.platt("matt", p, Vector3(-1 if x == a.x else 1, 0, 0), TUCH.darkened(0.12))
-
-
 ## Zypresse. weit: wenige große Blätter
 func _baum_spitz(w: Form, o: Vector3, h: float, weit := false) -> void:
 	w.rohr("matt", [o, o + Vector3.UP * h * 0.2], [h * 0.03, h * 0.025], 5, HOLZ, HOLZ)
@@ -319,3 +275,356 @@ func _haus_fern(o: Vector3, dreh: float, b: float, t: float, h: float, putz: Col
 					fern.platt("matt", PackedVector3Array([e - d * 0.2, e + d * 0.2, e + d * 0.2 + Vector3.UP, e - d * 0.2 + Vector3.UP]), n, Color("4fa08c"))
 	fern.dach(b + 0.9, t + 0.9, h + 0.03, 1.2 + b * 0.05, ZIEGEL, ZIEGEL_TIEF, HOLZ, true)
 	fern.lage = Transform3D.IDENTITY
+
+
+# --- Mauerwerk ---
+
+## Wand aus einzelnen Steinen in Lagen, oben Deckplatten. lang: Achse, an der sie entlangläuft
+func _mauerwerk(a: Vector3, b: Vector3, lang: int, lage_h := 0.46, deckel := 0.17, breit := 0.8, ueber := 0.04) -> void:
+	var quer := 2 - lang
+	var kern_a := a
+	var kern_b := b
+	kern_a[quer] += 0.07
+	kern_b[quer] -= 0.07
+	kern_a[lang] += 0.03
+	kern_b[lang] -= 0.03
+	kern_b.y -= deckel * 0.6
+	_glatt("matt", kern_a, kern_b, STEIN.darkened(0.42), STEIN.darkened(0.32))
+	var hoch := b.y - a.y - deckel
+	var lagen := maxi(1, roundi(hoch / lage_h))
+	var y := a.y
+	for r in lagen + (1 if deckel > 0.0 else 0):
+		var kappe := r == lagen
+		var h := deckel if kappe else hoch / lagen
+		if not kappe and r < lagen - 1:
+			h *= f.z(0.88, 1.12)
+		if r == lagen - 1:
+			h = a.y + hoch - y
+		var x := a[lang] - (breit * f.z(0.25, 0.6) if r % 2 and not kappe else 0.0)
+		while x < b[lang] - 0.02:
+			var l := breit * (f.z(1.1, 1.6) if kappe else f.z(0.65, 1.3))
+			var x1 := x + l
+			if b[lang] - x1 < breit * 0.4:
+				x1 = b[lang]
+			var p := a
+			var q := b
+			p.y = y + (0.0 if r else -0.06)
+			q.y = y + h - 0.006
+			p[lang] = maxf(x, a[lang]) + 0.006
+			q[lang] = x1 - 0.006
+			var e := ueber if kappe else f.z(-0.022, 0.012)
+			p[quer] -= e
+			q[quer] += ueber if kappe else f.z(-0.022, 0.012)
+			if q[lang] - p[lang] > 0.08:
+				var ton := STEIN.lerp(SAND, f.z(0.2, 0.55)).darkened(f.z(0, 0.06))
+				if wuerfel(5) == 0:
+					f.stein("matt", p, q, ton, STEIN_OBEN, 0.03, 2, 0.028)
+				else:
+					f.quader("matt", p, q, ton, STEIN_OBEN)
+			x = x1
+		y += h
+
+
+## Unterkante der Öffnung an der Stelle x von ihrer Mitte aus, mit Bogen
+static func _bogen(l: Array, x: float) -> float:
+	var hb: float = l[1] * 0.5
+	return l[3] - l[4] + l[4] * sqrt(maxf(0.0, 1.0 - x * x / (hb * hb)))
+
+
+## Schmale Seite einer Wand. Knickt in denselben Höhen wie die Wand, sonst klafft an krummen Wänden ein Spalt.
+func _stirn(x: float, von: float, bis: float, y0: float, y1: float, d: float, s: float, farbe: Color) -> void:
+	var n := maxi(1, ceili((y1 - y0) / 0.9))
+	var y := [von]
+	for k in range(1, n):
+		var h := lerpf(y0, y1, float(k) / n)
+		if h > von + 0.01 and h < bis - 0.01:
+			y.append(h)
+	y.append(bis)
+	for k in y.size() - 1:
+		f.platt("putz", PackedVector3Array([Vector3(x, y[k], -d), Vector3(x, y[k], d), Vector3(x, y[k + 1], d), Vector3(x, y[k + 1], -d)]), Vector3(s, 0, 0), farbe)
+
+
+## Verputzte Wand mit Öffnungen entlang x, +z ist außen. Öffnung: [Mitte, Breite, unten, oben, Bogenhöhe, Art]
+func _lochwand(x0: float, x1: float, y0: float, y1: float, dick: float, loecher: Array, unten: Color, oben: Color, innen: Color) -> void:
+	var us := [x0, x1]
+	for l: Array in loecher:
+		if l[5] == "blind":
+			continue
+		var n := 12 if l[4] > 0.0 else 1
+		for i in n + 1:
+			us.append(l[0] - l[1] * 0.5 * cos(PI * i / n))
+	us = Form._dicht(us, 0.8)
+	var d := dick * 0.5
+	var ton := func(y: float, vorn: bool) -> Color: return (unten.lerp(oben, clampf((y - y0) / 1.3, 0.0, 1.0)) if y0 < 1.0 else oben) if vorn else innen
+	for i in us.size() - 1:
+		var u: float = us[i]
+		var v: float = us[i + 1]
+		var loch := []
+		for l: Array in loecher:
+			if l[5] != "blind" and absf((u + v) * 0.5 - l[0]) < l[1] * 0.5:
+				loch = l
+		var teile := [[y0, y0, y1, y1]]
+		if loch:
+			var ou := _bogen(loch, u - loch[0])
+			var ov := _bogen(loch, v - loch[0])
+			teile = [[ou, ov, y1, y1]]
+			if loch[2] > y0 + 0.01:
+				teile.append([y0, y0, loch[2], loch[2]])
+				f.platt("putz", PackedVector3Array([Vector3(u, loch[2], -d), Vector3(v, loch[2], -d), Vector3(v, loch[2], d), Vector3(u, loch[2], d)]), Vector3.UP, oben)
+			f.platt("putz", PackedVector3Array([Vector3(u, ou, -d), Vector3(v, ov, -d), Vector3(v, ov, d), Vector3(u, ou, d)]), Vector3(ov - ou, -(v - u), 0).normalized(), oben.darkened(0.08))
+		for t: Array in teile:
+			var n := maxi(1, ceili((maxf(t[2] - t[0], t[3] - t[1])) / 0.9))
+			for k in n:
+				var a0 := lerpf(t[0], t[2], float(k) / n)
+				var a1 := lerpf(t[1], t[3], float(k) / n)
+				var b0 := lerpf(t[0], t[2], float(k + 1) / n)
+				var b1 := lerpf(t[1], t[3], float(k + 1) / n)
+				for vorn: bool in [true, false]:
+					var z := d if vorn else -d
+					var nn := Vector3(0, 0, 1 if vorn else -1)
+					var c := [ton.call(a0, vorn), ton.call(a1, vorn), ton.call(b1, vorn), ton.call(b0, vorn)]
+					var p := [Vector3(u, a0, z), Vector3(v, a1, z), Vector3(v, b1, z), Vector3(u, b0, z)]
+					f.tri("putz", p[0], p[1], p[2], nn, nn, nn, c[0], c[1], c[2])
+					f.tri("putz", p[0], p[2], p[3], nn, nn, nn, c[0], c[2], c[3])
+	for l: Array in loecher:  # Laibungen
+		if l[5] == "blind":
+			continue
+		for s: float in [-1.0, 1.0]:
+			var x: float = l[0] + s * l[1] * 0.5
+			_stirn(x, l[2], l[3] - l[4], y0, y1, d, -s, oben.darkened(0.06))
+	for x: float in [x0, x1]:
+		_stirn(x, y0, y1, y0, y1, d, -1.0 if x == x0 else 1.0, oben)
+	f.platt("putz", PackedVector3Array([Vector3(x0, y1, -d), Vector3(x1, y1, -d), Vector3(x1, y1, d), Vector3(x0, y1, d)]), Vector3.UP, oben)
+
+
+## Steinbogen um ein Tor, durch die ganze Wand
+func _steinbogen(l: Array, y0: float, dick: float, breit := 0.3) -> void:
+	var hb: float = l[1] * 0.5
+	var fuss: float = l[3] - l[4]
+	var d := dick * 0.5
+	var ton := func() -> Color: return STEIN.lerp(SAND, f.z(0.4, 0.65))
+	var n := maxi(7, roundi(PI * (hb + 0.15) / 0.36)) | 1
+	var weit: float = PI * (hb + l[4] + breit) * 0.5 / n
+	var alt := f.lage
+	for i in n:
+		var w := PI * (i + 0.5) / n
+		var o := Vector3(l[0] + cos(w) * (hb + breit * 0.5 - 0.02), fuss + sin(w) * (l[4] + breit * 0.5 - 0.02), 0)
+		var auf := Vector2(cos(w) / hb, sin(w) / l[4]).normalized()
+		f.lage = alt * Transform3D(Basis(Vector3.BACK, atan2(auf.y, auf.x) - PI * 0.5), o)
+		f.stein("matt", Vector3(-weit * 0.5, -breit * 0.5, -d - f.z(0.02, 0.04)), Vector3(weit * 0.5, breit * f.z(0.48, 0.58), d + f.z(0.05, 0.085)), ton.call(), STEIN_OBEN, 0.07, 1, 0.022)
+	f.lage = alt
+	for s: float in [-1.0, 1.0]:
+		var y := y0
+		while y < fuss - 0.1:
+			var h := minf(f.z(0.26, 0.4), fuss - y)
+			if fuss - y - h < 0.12:
+				h = fuss - y
+			var innen: float = l[0] + s * (hb - 0.02)
+			var aussen := innen + s * f.z(0.27, 0.42)
+			f.stein("matt", Vector3(minf(innen, aussen), y - (0.05 if y == y0 and y0 < 1.0 else 0.0), -d - f.z(0.02, 0.04)), Vector3(maxf(innen, aussen), y + h - 0.006, d + f.z(0.05, 0.085)), ton.call(), STEIN_OBEN, 0.05, 2, 0.022)
+			y += h
+
+
+## Brett, Sturz und Läden. laden: -1 links, 1 rechts, 0 beide, 2 keine. zu: Läden geschlossen vor der Wand
+func _fenster(l: Array, dick: float, farbe: Color, laden := 0, zu := false) -> void:
+	var hb: float = l[1] * 0.5
+	var u: float = l[2]
+	var o: float = l[3]
+	var d := dick * 0.5
+	var tief := 0.06 if zu else dick + 0.1
+	var z := d + 0.03 if zu else 0.025
+	f.balken("matt", Vector3(l[0] - hb - 0.12, u - 0.045, z), Vector3(l[0] + hb + 0.12, u - 0.045, z), tief + (0.1 if zu else 0.06), 0.1, HOLZ, Vector3.UP, 0.02)
+	if l[4] == 0.0:
+		f.balken("matt", Vector3(l[0] - hb - 0.14, o + 0.065, z), Vector3(l[0] + hb + 0.14, o + 0.065, z), tief + 0.02, 0.14, HOLZ.darkened(0.15), Vector3.UP, 0.02)
+	var alt := f.lage
+	for s: float in [-1.0, 1.0]:
+		if laden == 2 or (laden != 0 and float(laden) != s):
+			continue
+		var ton := farbe.darkened(f.z(0, 0.12))
+		var hoch := o - u - 0.04 - float(l[4]) * 0.4
+		var weit := minf(hb * 0.96, 0.52)
+		if zu:
+			f.lage = alt * Transform3D(Basis.IDENTITY, Vector3(l[0], (u + o) * 0.5, d + 0.035))
+		else:
+			f.lage = alt * Transform3D(Basis(Vector3.UP, -s * f.z(0.12, 0.3)) * Basis(Vector3.BACK, f.z(-0.03, 0.03)), Vector3(l[0] + s * (hb + 0.02), u + 0.02 + hoch * 0.5, d + 0.045))
+		for i in 3:
+			var x := s * weit * (i + 0.5) / 3.0
+			f.balken("matt", Vector3(x, -hoch * 0.5, 0), Vector3(x, hoch * 0.5, 0), weit / 3.0 - 0.008, 0.045, ton.darkened(f.z(0, 0.12)), Vector3.BACK)
+		for y: float in [-0.32, 0.32]:
+			f.balken("matt", Vector3(s * 0.01, y * hoch, 0.035), Vector3(s * weit * 0.98, y * hoch, 0.035), 0.09, 0.035, ton.darkened(0.2), Vector3.BACK)
+		f.lage = alt
+
+
+## Ecke des Hauses aus großen Steinen, abwechselnd lang und kurz. aussen: Vorzeichen nach x und z
+func _ecksteine(o: Vector3, aussen: Vector2, y0: float, y1: float) -> void:
+	var y := y0
+	var i := wuerfel(2)
+	while y < y1 - 0.15:
+		var h := minf(f.z(0.28, 0.42), y1 - y)
+		if y < 1.0 or f.wuerfel.randf() < 0.78:
+			var lx := (0.62 if i % 2 else 0.34) * f.z(0.85, 1.15)
+			var lz := (0.34 if i % 2 else 0.62) * f.z(0.85, 1.15)
+			var a := o + Vector3(aussen.x * 0.05, y, aussen.y * 0.05)
+			var b := o + Vector3(-aussen.x * lx, y + h - 0.008, -aussen.y * lz)
+			# hohl im Winkel: zwei Steine, damit innen im Raum nichts herausschaut
+			f.quader("matt", Vector3(minf(a.x, b.x), y, minf(a.z, a.z - aussen.y * 0.16)), Vector3(maxf(a.x, b.x), b.y, maxf(a.z, a.z - aussen.y * 0.16)), STEIN.lerp(SAND, f.z(0.35, 0.6)), STEIN_OBEN, 0.02, 0.025)
+			f.stein("matt", Vector3(minf(a.x, a.x - aussen.x * 0.16), y + 0.022, minf(a.z - aussen.y * 0.01, b.z)), Vector3(maxf(a.x, a.x - aussen.x * 0.16) - 0.004, b.y - 0.03, maxf(a.z - aussen.y * 0.01, b.z)), STEIN.lerp(SAND, f.z(0.35, 0.6)), STEIN_OBEN, 0.02, 0.025)
+		y += h
+		i += 1
+
+
+## Pultdach, hoch bei z0 und niedrig bei z1, mit Sparren an der Traufe
+func _pultdach(x0: float, x1: float, z0: float, z1: float, y: float, hoch: float, reihen: int) -> void:
+	var auf := Vector3(0, hoch, z0 - z1).normalized()
+	var n := auf.cross(Vector3.RIGHT).normalized()
+	if n.y < 0.0:
+		n = -n
+	var e := [Vector3(x0, y, z1), Vector3(x1, y, z1), Vector3(x1, y + hoch, z0), Vector3(x0, y + hoch, z0)]
+	f.platt("matt", PackedVector3Array(e), n, ZIEGEL_TIEF)
+	f.platt("matt", PackedVector3Array(e.map(func(p: Vector3) -> Vector3: return p - n * 0.05)), -n, HOLZ.darkened(0.25))
+	var weit := (z1 - z0) / absf(auf.z)
+	for k in reihen:
+		var teile := maxi(2, roundi((x1 - x0) / 1.4))
+		var alt_x := x0
+		for i in teile:
+			var neu := x1 if i == teile - 1 else x0 + (x1 - x0) * (i + 1 + f.z(-0.2, 0.2) + (0.22 if k % 2 else -0.12)) / teile
+			var s0: float = weit * k / reihen - (0.12 if k == 0 else 0.06) - f.z(0, 0.03)
+			var s1 := minf(weit * (k + 1.2) / reihen, weit)
+			var q := [Vector3(alt_x, y, z1) + auf * s0, Vector3(neu, y, z1) + auf * s0, Vector3(neu, y, z1) + auf * s1, Vector3(alt_x, y, z1) + auf * s1]
+			var o := [q[0] + n * 0.14, q[1] + n * 0.14, q[2] + n * 0.035, q[3] + n * 0.035]
+			q = q.map(func(p: Vector3) -> Vector3: return p - n * 0.03)
+			var fl := [PackedVector3Array(q), PackedVector3Array(o)]
+			for m in 4:
+				fl.append(PackedVector3Array([q[m], q[(m + 1) % 4], o[(m + 1) % 4], o[m]]))
+			var c := ZIEGEL.lerp(ZIEGEL_TIEF, f.z(0, 0.22)) if f.wuerfel.randf() > 0.3 else ZIEGEL.lightened(f.z(0.03, 0.1))
+			f.koerper("matt", fl, 0.025, c, c.lightened(0.06), 0.0)
+			alt_x = neu
+	for i in ceili((x1 - x0) / 0.75):
+		var x := x0 + 0.25 + i * (x1 - x0 - 0.5) / maxf(ceili((x1 - x0) / 0.75) - 1, 1)
+		var o := Vector3(x, y, z1) - n * 0.12
+		f.balken("matt", o + auf * 0.9, o + auf * 0.06, 0.12, 0.14, HOLZ, n)
+	for x: float in [x0, x1]:  # Ortgang
+		f.balken("matt", Vector3(x, y, z1) + n * 0.1 - auf * 0.08, Vector3(x, y, z1) + n * 0.1 + auf * weit, 0.2, 0.15, ZIEGEL.darkened(0.08), n, 0.04)
+
+
+# --- Kleines an den Wänden, ohne Kollision ---
+
+func _holzfass(t: Transform3D) -> void:
+	var alt := f.lage
+	f.lage = alt * t
+	var hoehen := [0.0, 0.16, 0.34, 0.61, 0.79, 0.95]
+	var r := [0.35, 0.405, 0.44, 0.44, 0.405, 0.35]
+	var zahl := 12
+	for k in zahl:  # Dauben Kante an Kante, dazwischen nur ein Farbwechsel
+		var c := Color("b8763f").darkened([0.0, 0.12, 0.05][k % 3])
+		var a := Vector3(cos(TAU * k / zahl), 0, sin(TAU * k / zahl))
+		var b := Vector3(cos(TAU * (k + 1) / zahl), 0, sin(TAU * (k + 1) / zahl))
+		var m := (a + b).normalized()
+		for i in 5:
+			var p := PackedVector3Array([a * r[i] + Vector3.UP * hoehen[i], b * r[i] + Vector3.UP * hoehen[i], b * r[i + 1] + Vector3.UP * hoehen[i + 1], a * r[i + 1] + Vector3.UP * hoehen[i + 1]])
+			f.platt("matt", p, (m + Vector3.UP * (r[i] - r[i + 1]) * 2.0).normalized(), c)
+	for y: Array in [[0.13, 0.19, 0.405], [0.76, 0.82, 0.405]]:
+		f.dreh("matt", [Vector2(y[2] - 0.05, y[0] - 0.015), Vector2(y[2] + 0.016, y[0] - 0.015), Vector2(y[2] + 0.016, y[1] + 0.015), Vector2(y[2] - 0.05, y[1] + 0.015)], zahl, [Color("5f5a68")])
+	f.dreh("matt", [Vector2(0.35, 0.95), Vector2(0.3, 0.95)], zahl, [Color("cf9458")])
+	f.dreh("matt", [Vector2(0.3, 0.95), Vector2(0.3, 0.915), Vector2(0.0, 0.915)], zahl, [Color("7c4c30"), Color("a86c3c")])
+	f.dreh("matt", [Vector2(0.0, 0.004), Vector2(0.35, 0.004)], zahl, [Color("a86c3c")])
+	f.lage = alt
+
+
+func _krug(o: Vector3, g: float, c: Color) -> void:
+	var alt := f.lage
+	f.lage = alt * Transform3D(Basis(Vector3.UP, f.z(0, TAU)).scaled(Vector3.ONE * g), o)
+	f.dreh("matt", [Vector2(0.1, 0), Vector2(0.13, 0.03), Vector2(0.24, 0.25), Vector2(0.29, 0.45), Vector2(0.27, 0.6), Vector2(0.15, 0.74), Vector2(0.09, 0.82), Vector2(0.09, 0.95), Vector2(0.14, 0.99), Vector2(0.13, 1.02), Vector2(0.07, 1.0)], 12, [c, c, c, Color("f0d9a8"), c, c, c, c.lightened(0.1)])
+	f.dreh("matt", [Vector2(0.09, 0.985), Vector2(0.0, 0.985)], 12, [c.darkened(0.6)])
+	for s: float in [-1.0, 1.0]:
+		f.rohr("matt", [Vector3(s * 0.09, 0.92, 0), Vector3(s * 0.24, 0.9, 0), Vector3(s * 0.26, 0.76, 0), Vector3(s * 0.21, 0.64, 0)], [0.025, 0.025, 0.025, 0.025], 5, c, c)
+	f.lage = alt
+
+
+## Niedriger Busch, damit sich niemand dahinter verstecken kann
+func _busch(o: Vector3, r: float, bunt := Color.TRANSPARENT) -> void:
+	f.krone("blatt", o + Vector3.UP * r * 0.42, Vector3(r, r * 0.62, r), 74, r * 0.66, Color("2f6f3a"), Color("86bf3e"), 0.5, true)
+	if bunt.a > 0.0:
+		for i in 16:
+			var w := i * 2.4
+			var y := f.z(0.35, 0.95)
+			var n := Vector3(cos(w) * sqrt(1.0 - y * y), y, sin(w) * sqrt(1.0 - y * y))
+			_bluete(o + Vector3.UP * r * 0.42 + n * Vector3(r, r * 0.62, r) * 1.08, r * 0.16, bunt)
+
+
+func _bluete(o: Vector3, g: float, c: Color) -> void:
+	for k in 5:
+		var r := Vector3(cos(TAU * k / 5.0), 0.35, sin(TAU * k / 5.0))
+		f.blatt_klein("blatt", o, r.normalized(), Vector3.UP, g, g * 0.9, c.darkened(0.15), c)
+
+
+func _blume(o: Vector3, h: float, c: Color) -> void:
+	f.blatt_klein("blatt", o, Vector3.UP, Vector3.BACK, h, 0.02, Color("7f9238"), Color("7f9238"))
+	_bluete(o + Vector3(0.02, h, 0), 0.06, c)
+
+
+const ROT := [Color("b01f52"), Color("ff4f86")]
+const EFEU := [Color("2d6b34"), Color("8cc43c")]
+const FLIEDER := [Color("7a4fb0"), Color("c79cf0")]
+const WEISS := [Color("cdbfae"), Color("fff6e6")]
+
+
+## Üppige Ranke auf einer Wand: folgt den Punkten, +z zeigt von der Wand weg. dicht: Ballen je Meter
+func _ranke(punkte: Array, breit: float, farben: Array, dicht := 8.0, stamm := true) -> void:
+	if stamm:
+		var p := punkte.map(func(v: Vector3) -> Vector3: return v + Vector3(0, 0, 0.05))
+		f.rohr("matt", p, punkte.map(func(_v: Vector3) -> float: return 0.045), 5, HOLZ.darkened(0.1), HOLZ)
+	var ganz := 0.0
+	for i in punkte.size() - 1:
+		ganz += (punkte[i] as Vector3).distance_to(punkte[i + 1])
+	var zahl := ceili(ganz * dicht)
+	for i in zahl:
+		var u := (i + f.z(0.0, 0.9)) / zahl * ganz
+		var o: Vector3 = punkte[0]
+		for k in punkte.size() - 1:
+			var l := (punkte[k] as Vector3).distance_to(punkte[k + 1])
+			if u <= l or k == punkte.size() - 2:
+				o = (punkte[k] as Vector3).lerp(punkte[k + 1], clampf(u / l, 0.0, 1.0))
+				break
+			u -= l
+		var b := breit * (0.45 + 0.55 * sin(PI * (0.12 + 0.8 * i / zahl)))
+		o += Vector3(f.z(-b, b), f.z(-b, b) * 0.6, f.z(0.0, 0.07))
+		var gruen: bool = i % 4 == 0 and farben != EFEU
+		var tief: Color = EFEU[0] if gruen else farben[0]
+		var hell: Color = EFEU[1] if gruen else farben[1]
+		var r := Vector3(f.z(0.2, 0.34), f.z(0.15, 0.24), f.z(0.12, 0.2))
+		for k in 17:
+			var y := 1.0 - 1.7 * (k + 0.5) / 17.0
+			var w := k * 2.39996 + i
+			var n := Vector3(sqrt(1.0 - y * y) * cos(w), y, sqrt(1.0 - y * y) * absf(sin(w)))
+			var d := (Vector3.DOWN * 0.6 + n * 0.7 + Vector3(f.z(-0.3, 0.3), 0, f.z(0.0, 0.3))).normalized()
+			var c := tief.lerp(hell, clampf(0.45 + y * 0.45 + f.z(-0.15, 0.15), 0, 1))
+			f.blatt_klein("blatt", o + n * r * 0.8, d, n, f.z(0.18, 0.25), 0.15, c.darkened(0.16), c.lightened(0.05))
+
+
+## Baum wie auf der Probeszene, der Stamm hat Kollision
+func _baum_nah(o: Vector3, g: float) -> void:
+	var s := Color("7c5138")
+	var h := Color("a87a4e")
+	var p := func(x: float, y: float, w: float) -> Vector3: return o + Vector3(x, y, w) * g
+	f.rohr("matt", [p.call(0, -0.1, 0), p.call(0.02, 0.5, 0.03), p.call(-0.05, 1.8, 0.05), p.call(-0.1, 3.4, 0), p.call(-0.02, 4.8, -0.3), p.call(0.2, 6.6, -0.5)], [0.36 * g, 0.24 * g, 0.19 * g, 0.16 * g, 0.13 * g, 0.08 * g], 9, s, h)
+	f.rohr("matt", [p.call(-0.1, 3.3, 0), p.call(-1.0, 4.4, 0.2), p.call(-1.7, 5.8, 0.1)], [0.12 * g, 0.09 * g, 0.05 * g], 7, s, h)
+	f.rohr("matt", [p.call(-0.05, 4.3, -0.15), p.call(0.8, 5.5, 0.1), p.call(1.6, 6.4, 0.2)], [0.1 * g, 0.08 * g, 0.05 * g], 7, s, h)
+	f.krone("blatt", p.call(0.1, 7.5, -0.4), Vector3(2.1, 1.35, 1.9) * g, 150, 1.0 * g, BLATT_T, BLATT_H)
+	f.krone("blatt", p.call(-1.75, 6.2, 0.1), Vector3(1.35, 0.9, 1.25) * g, 80, 0.85 * g, BLATT_T, BLATT_H)
+	f.krone("blatt", p.call(1.75, 6.75, 0.3), Vector3(1.3, 0.85, 1.2) * g, 76, 0.85 * g, BLATT_T, BLATT_H)
+	for i in 3:
+		var w := TAU * i / 3.0 + 0.4
+		f.rohr("matt", [o + Vector3(cos(w) * 0.1, 0.35, sin(w) * 0.1), o + Vector3(cos(w) * 0.5, -0.06, sin(w) * 0.5)], [0.16 * g, 0.05 * g], 6, s, s)
+
+
+## Trittstein, der kaum aus dem Boden schaut
+func _trittstein(o: Vector3, g: float) -> void:
+	for q: Vector3 in _tritte:  # nie aufeinander, sonst flimmern sie
+		if Vector2(q.x - o.x, q.z - o.z).length() < (q.y + g) * 0.85:
+			return
+	_tritte.append(Vector3(o.x, g, o.z))
+	var alt := f.lage
+	f.lage = Transform3D(Basis(Vector3.UP, f.z(0, TAU)), o)
+	f.stein("matt", Vector3(-g, -0.08, -g * 0.8), Vector3(g, 0.028 + (_tritte.size() % 5) * 0.005, g * 0.8), STEIN.lerp(SAND, 0.5), STEIN_OBEN, 0.02, 4, 0.02)
+	f.lage = alt

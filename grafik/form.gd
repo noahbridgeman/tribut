@@ -61,33 +61,59 @@ func kacheln(weit: float) -> Dictionary:
 		var p: PackedVector3Array = alt[0][id]
 		var n: PackedVector3Array = alt[1][id]
 		var c: PackedColorArray = alt[2][id]
+		var ab := 0  # ab hier liegt alles in derselben Kachel
+		var ax := 0
+		var az := 0
 		for i in range(0, p.size(), 3):
-			var m := (p[i] + p[i + 1] + p[i + 2]) / 3.0
-			var k := "%s_%d_%d" % [id, floori(m.x / weit), floori(m.z / weit)]
-			if not _p.has(k):
-				_p[k] = PackedVector3Array()
-				_n[k] = PackedVector3Array()
-				_c[k] = PackedColorArray()
-			for j in range(i, i + 3):
-				_p[k].append(p[j])
-				_n[k].append(n[j])
-				_c[k].append(c[j])
+			var kx := floori(p[i].x / weit)
+			var kz := floori(p[i].z / weit)
+			if kx == ax and kz == az and i > 0:
+				continue
+			if i > ab:
+				_haenge_an("%s_%d_%d" % [id, ax, az], p, n, c, ab, i)
+			ab = i
+			ax = kx
+			az = kz
+		_haenge_an("%s_%d_%d" % [id, ax, az], p, n, c, ab, p.size())
 	return netze()
+
+
+func _haenge_an(k: String, p: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, ab: int, bis: int) -> void:
+	if not _p.has(k):
+		_p[k] = PackedVector3Array()
+		_n[k] = PackedVector3Array()
+		_c[k] = PackedColorArray()
+	_p[k].append_array(p.slice(ab, bis))
+	_n[k].append_array(n.slice(ab, bis))
+	_c[k].append_array(c.slice(ab, bis))
 
 
 ## Färbt nach, was unter einem Dach liegt. unter(Ort) -> 0..1
 func daempfe(unter: Callable, ton: Color) -> void:
+	var teile := []  # [Stoff, ab, bis]
 	for id: String in _p:
-		var p: PackedVector3Array = _p[id]
-		var n: PackedVector3Array = _n[id]
-		var c: PackedColorArray = _c[id]
-		for i in p.size():
-			var u: float = unter.call(p[i] + n[i] * 0.2)
+		for ab in range(0, _p[id].size(), 24000):
+			teile.append([id, ab, mini(ab + 24000, _p[id].size())])
+	var neu := []
+	neu.resize(teile.size())
+	var eins := func(nr: int) -> void:
+		var t: Array = teile[nr]
+		var p: PackedVector3Array = _p[t[0]]
+		var n: PackedVector3Array = _n[t[0]]
+		var c: PackedColorArray = _c[t[0]].slice(t[1], t[2])
+		for i in c.size():
+			var u: float = unter.call(p[t[1] + i] + n[t[1] + i] * 0.2)
 			if u > 0.0:
 				var a := c[i].a
 				c[i] = c[i] * Color.WHITE.lerp(ton, u)
 				c[i].a = a
-		_c[id] = c
+		neu[nr] = c
+	# Stückweise auf alle Kerne verteilt
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(eins, teile.size(), -1, true))
+	for id: String in _p:
+		_c[id] = PackedColorArray()
+	for k in teile.size():
+		_c[teile[k][0]].append_array(neu[k])
 
 
 func netze() -> Dictionary:
@@ -334,6 +360,34 @@ func krone(id: String, m: Vector3, r: Vector3, anzahl: int, blatt: float, tief: 
 			var c := tief.lerp(hell, clampf(smoothstep(-0.7, 0.75, y) + z(-0.12, 0.12) - (0.0 if lage_ else 0.3), 0, 1))
 			var g := blatt * z(0.85, 1.2) * (1.0 if lage_ else 1.25)
 			blatt_an(id, o, d, n, g, g * 0.72, c.darkened(0.12), c.lightened(0.08), grob)
+
+
+## Kleines Blatt aus zwei Dreiecken, in der Mitte geknickt
+func blatt_klein(id: String, o: Vector3, d: Vector3, n: Vector3, lang: float, breit: float, innen: Color, aussen: Color) -> void:
+	var s := d.cross(n).normalized()
+	var spitze := o + d * lang
+	var bauch := o + d * lang * 0.42
+	var auf := s.cross(d).normalized() * lang * 0.1
+	if auf.dot(n) < 0.0:
+		auf = -auf
+	for v: float in [-1.0, 1.0]:
+		var nn := (n + s * v * 0.45).normalized()
+		tri(id, o + auf, spitze, bauch + s * v * breit * 0.5 - auf, nn, nn, nn, innen, aussen, innen.lerp(aussen, 0.5))
+
+
+## Behauener Stein aus sechs leicht verzogenen Flächen, sparsamer als stein()
+func quader(id: String, a: Vector3, b: Vector3, farbe: Color, oben: Color, schief := 0.02, fase := 0.028) -> void:
+	var fl := _quader(a, b)
+	var weg := {}
+	for i in fl.size():
+		var q: PackedVector3Array = fl[i]
+		for k in q.size():
+			if not weg.has(q[k]):
+				var m := (a + b) * 0.5
+				weg[q[k]] = q[k] + (m - q[k]).sign() * Vector3(z(0, schief), z(0, schief), z(0, schief))
+			q[k] = weg[q[k]]
+		fl[i] = q
+	koerper(id, fl, fase, farbe, oben)
 
 
 ## Ein gewölbtes Blatt mit gezacktem Rand

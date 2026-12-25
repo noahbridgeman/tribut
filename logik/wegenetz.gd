@@ -11,6 +11,7 @@ var punkte: PackedVector3Array = []
 var _netz: Array[AStar3D] = [AStar3D.new(), AStar3D.new(), AStar3D.new()]
 var _zelle := {}  # Vector2i: [Nummern]
 var _kaesten := {}  # Vector2i: Kästen, die eine Figur dort berühren könnte
+var _gemerkt := {}  # nur beim Bauen
 var _nx: int
 var _nz: int
 
@@ -36,6 +37,14 @@ func _welche(x: float, z: float) -> Vector2i:
 	return Vector2i(clampi(int((x + karte.halb_x) / ZELLE), 0, _nx - 1), clampi(int((z + karte.halb_z) / ZELLE), 0, _nz - 1))
 
 
+## Wie _boden, merkt sich aber die Antwort: beim Bauen wird jede Stelle von allen Nachbarn gefragt
+func _stand(c: Vector2i, y: float) -> float:
+	var k := Vector3(c.x, y, c.y)
+	if not _gemerkt.has(k):
+		_gemerkt[k] = _boden(c, y)
+	return _gemerkt[k]
+
+
 ## Standhöhe in dieser Zelle, wenn man aus der Höhe y kommt. -1 = kein Platz
 func _boden(c: Vector2i, y: float) -> float:
 	var p := _mitte(c)
@@ -53,6 +62,10 @@ func _boden(c: Vector2i, y: float) -> float:
 			if t + 0.01 < karte.bis[i].y - 1e-4 and t + 0.01 + Werte.HOEHE > karte.von[i].y:
 				frei = false
 				break
+		if frei and t < y - Werte.STUFE:  # Hinabfallen geht nur, wenn dazwischen nichts liegt
+			for i in l:
+				if karte.bis[i].y > t + 0.01 and karte.von[i].y < y + Werte.HOEHE:
+					return -1.0
 		if frei:
 			if karte.toedlich and (t < 0.9 and karte.nass(p.x, 0.0, p.y) < 1.0 or karte.abgrund(p.x, t - 0.5, p.y, 0.1)):
 				return -1.0
@@ -104,8 +117,8 @@ func _baue(k: Karte) -> void:
 			var z := c + d
 			if z.x < 0 or z.y < 0 or z.x >= _nx or z.y >= _nz:
 				continue
-			var h := _boden(z, y)
-			if h < 0.0 or (d.x != 0 and d.y != 0 and (_boden(c + Vector2i(d.x, 0), y) < 0.0 or _boden(c + Vector2i(0, d.y), y) < 0.0)):
+			var h := _stand(z, y)
+			if h < 0.0 or (d.x != 0 and d.y != 0 and (_stand(c + Vector2i(d.x, 0), y) < 0.0 or _stand(c + Vector2i(0, d.y), y) < 0.0)):
 				continue
 			if k.schraeg and _ecke(c, z, maxf(y, h)):
 				continue
@@ -115,6 +128,7 @@ func _baue(k: Karte) -> void:
 				offen.append([n, z])
 			nachbarn[von_] += 1
 			kanten.append([von_, n])
+	_gemerkt.clear()
 	for v in 3:
 		_netz[v].reserve_space(maxi(1, punkte.size()))
 		for n in punkte.size():
@@ -137,7 +151,7 @@ func _ecke(c: Vector2i, z: Vector2i, y: float) -> bool:
 				continue
 			for u: float in [0.25, 0.5, 0.75]:
 				var p := _mitte(c).lerp(_mitte(z), u)
-				if karte._trifft(i, p.x, p.y, SCHULTER):
+				if p.x + SCHULTER > karte.von[i].x and p.x - SCHULTER < karte.bis[i].x and p.y + SCHULTER > karte.von[i].z and p.y - SCHULTER < karte.bis[i].z and karte._trifft(i, p.x, p.y, SCHULTER):
 					return true
 	return false
 
