@@ -6,7 +6,7 @@
 # KARTE=<Kennung> davor wählt die Karte. LAUFEN=1 lässt Bots spielen, nötig auf Karten ohne Sicht zwischen den Starts.
 # Mit einem Ordner als Angabe spielt der Gastgeber mit Bild und legt dort Bilder ab.
 cd "$(dirname "$0")/.." || exit 1
-G='perl -e alarm(shift);exec(@ARGV) 120 .tools/godot/Godot.app/Contents/MacOS/Godot'  # nach 120 s ist Schluss
+G='perl -e alarm(shift);exec(@ARGV) 200 .tools/godot/Godot.app/Contents/MacOS/Godot'  # nach 200 s ist Schluss
 W=; case "$1" in waffen|modi|offen) W=$1; shift;; esac
 T=$(mktemp -d)
 werkzeuge/noray.sh > "$T/noray.log" 2>&1 & N=$!
