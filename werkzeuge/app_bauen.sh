@@ -8,9 +8,16 @@ Z=${1:-build}
 [ -f .tools/vorlagen/macos.zip ] || { echo "Es fehlt .tools/vorlagen/macos.zip"; exit 1; }
 rm -rf $Z/tribut.app $Z/tribut $Z/tribut-mac.zip
 mkdir -p build "$Z" && touch build/.gdignore
+# Nur Ordner aus dem Git kommen in die App. Alles andere, etwa Vorlagen und private Bilder, übersieht Godot dann.
+for o in */; do
+	[ -n "$(git ls-files "$o" | head -1)" ] || touch "$o.gdignore"
+done
 $G --headless --path . --import > /dev/null 2>&1
 $G --headless --path . --export-release Mac $Z/tribut.app || exit 1
 [ -d $Z/tribut.app ] || { echo "Keine App entstanden"; exit 1; }
+# Gegenprobe: Jedes Bild und jeder Klang in der App muss aus dem Git stammen
+fremd=$(python3 -I werkzeuge/inhalt_pruefen.py $Z/tribut.app/Contents/Resources/tribut.pck)
+[ -z "$fremd" ] || { echo "Nicht aus dem Git, aber in der App. So nicht weitergeben:"; echo "$fremd"; exit 1; }
 codesign --verify --deep --strict --verbose=2 $Z/tribut.app || exit 1
 mkdir $Z/tribut && cp -R $Z/tribut.app $Z/tribut/ && cp werkzeuge/freunde.txt "$Z/tribut/Lies mich zuerst.txt" && cp werkzeuge/lizenzen.txt $Z/tribut/Lizenzen.txt
 ditto -c -k --norsrc --keepParent $Z/tribut $Z/tribut-mac.zip && rm -rf $Z/tribut
