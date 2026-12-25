@@ -2287,6 +2287,7 @@ misrepresented as being the original software.
 == Almendra, Alegreya Sans ==
 
 Copyright (c) 2011-2012, Ana Sanfelippo (anasanfe@gmail.com), with Reserved Font Name 'Almendra'
+tribut_spiel.ttf ist daraus abgeleitet, mit geänderten Ziffern (werkzeuge/ziffern_bauen.py), und steht unter derselben Lizenz.
 Copyright 2013 The Alegreya Sans Project Authors (https://github.com/huertatipografica/Alegreya-Sans)
 
 These fonts are licensed under the SIL Open Font License, Version 1.1.
@@ -2384,3 +2385,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 Die Bilder für Stein, Holz, Boden, Metall, Tuch und die Himmel stammen von https://polyhaven.com und sind gemeinfrei (CC0 1.0).
 Sie wurden verkleinert, entfärbt und neu gepackt (werkzeuge/stoffe_packen.gd, himmel_packen.gd). Danke an alle, die dort beitragen.
+
+
+== Symbole im Spiel ==
+
+Symbole von https://game-icons.net, Lizenz Creative Commons Namensnennung 3.0 (CC BY 3.0),
+https://creativecommons.org/licenses/by/3.0/
+
+Icons made by Skoll, Lorc, DarkZaitzev and Delapouite:
+herz.svg     "Hearts" von Skoll
+gewehr.svg   "AK47" von Skoll
+sandale.svg  Flügel aus "Feathered wing" von Lorc, Schuh für tribut dazugezeichnet
+granate.svg  "Grenade" von Lorc
+messer.svg   "Plain dagger" von Lorc
+rauch.svg    "Smoke bomb" von DarkZaitzev
+haken.svg    "Hook" von Delapouite
+
+Geändert: schwarzer Hintergrund entfernt, Gewehr waagerecht gedreht, Rauch innen gefüllt. Im Spiel eingefärbt.

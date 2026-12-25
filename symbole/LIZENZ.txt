@@ -1,0 +1,13 @@
+Symbole von https://game-icons.net, Lizenz Creative Commons Namensnennung 3.0 (CC BY 3.0),
+https://creativecommons.org/licenses/by/3.0/
+
+Icons made by Skoll, Lorc, DarkZaitzev and Delapouite:
+herz.svg     "Hearts" von Skoll
+gewehr.svg   "AK47" von Skoll
+sandale.svg  Flügel aus "Feathered wing" von Lorc, Schuh für tribut dazugezeichnet
+granate.svg  "Grenade" von Lorc
+messer.svg   "Plain dagger" von Lorc
+rauch.svg    "Smoke bomb" von DarkZaitzev
+haken.svg    "Hook" von Delapouite
+
+Geändert: schwarzer Hintergrund entfernt, Gewehr waagerecht gedreht, Rauch innen gefüllt. Im Spiel eingefärbt.

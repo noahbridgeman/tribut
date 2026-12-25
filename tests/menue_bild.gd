@@ -31,6 +31,8 @@ func _ready() -> void:
 	await _bild("einstellungen", 5)
 	m.grafik(m.haupt)
 	await _bild("grafik", 5)
+	m.waffen(m.haupt)
+	await _bild("waffen", 5)
 	m.steuerung(m.haupt)
 	await _bild("steuerung", 5)
 	m.warten("")

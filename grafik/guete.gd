@@ -29,6 +29,7 @@ static var look := 0  # nur über stelle() ändern
 static var _werte: Dictionary = VORLAGEN["hoch"][1].duplicate()
 static var _kopf: ShaderInclude
 static var _bild: WeakRef  # wofür zuletzt gestellt wurde
+static var _teil := 1.0  # gewählte Auflösung im Verhältnis zum Fenster, siehe Schaerfe
 static var _sonne: WeakRef
 static var _umwelt: WeakRef
 
@@ -86,8 +87,7 @@ static func stelle(w: Dictionary, v: Viewport, neuer_look := 0) -> void:
 	if look == 1 and k >= 3:  # Tuschelinien glätten nur FXAA und SMAA. Dafür reicht bei den Kanten eine Stufe weniger
 		v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][k - 3]
 		v.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if k == 3 else Viewport.SCREEN_SPACE_AA_FXAA
-	v.scaling_3d_scale = _werte["skala"] / 100.0
-	v.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_METALFX_SPATIAL][_werte["hochrechnen"]] if _werte["skala"] < 100 else Viewport.SCALING_3D_MODE_BILINEAR
+	_skaliere(v)
 	v.anisotropic_filtering_level = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X][_werte["flaechen"]]
 	v.positional_shadow_atlas_size = [1024, 2048, 2048, 4096][_werte["schatten"]]
 	var s: int = _werte["schatten"]
@@ -99,6 +99,19 @@ static func stelle(w: Dictionary, v: Viewport, neuer_look := 0) -> void:
 	RenderingServer.environment_set_volumetric_fog_volume_size(96 if _werte["luft"] < 2 else 160, 64 if _werte["luft"] < 2 else 96)
 	if _sonne and _sonne.get_ref():
 		karte(_sonne.get_ref(), _umwelt.get_ref())
+
+
+## Rechnet nur die Spielwelt kleiner, Schrift und Anzeigen bleiben scharf
+static func verkleinere(v: Viewport, teil: float) -> void:
+	_teil = teil
+	_skaliere(v)
+
+
+static func _skaliere(v: Viewport) -> void:
+	var s: float = _teil * _werte["skala"] / 100.0
+	v.scaling_3d_scale = s
+	# Unter einem Drittel können FSR und MetalFX nicht mehr hochrechnen
+	v.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_METALFX_SPATIAL][_werte["hochrechnen"]] if s < 0.99 and s > 0.34 else Viewport.SCALING_3D_MODE_BILINEAR
 
 
 ## Sonne und Stimmung der Karte, die gerade zu sehen ist

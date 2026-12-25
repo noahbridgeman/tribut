@@ -29,7 +29,12 @@ var wahl := Wahl.new()
 var waffenwahl := Waffenwahl.new()
 var menue: Menue
 var _gleiter := Gleiter.new()
-var _maus := Vector2.ZERO
+var _maus := Vector2.ZERO  # Bewegung der Maus für dieses Bild
+var _mausfluss := Mausfluss.new()
+var _bild_t := 0  # Beginn des letzten Bildes in µs
+var _abstand := 0.0  # längster Abstand zweier Bilder in ms, für die Anzeige der Bildrate
+var _abstand_neu := 0.0
+var _abstand_zeit := 0.0
 var _maus_neu := 0
 var _takt := 0.0
 var _zeitlupe := 0.0
@@ -97,6 +102,7 @@ func _ready() -> void:
 	_decke.draw.connect(func() -> void: Stil.wand(_decke, Rect2(Vector2.ZERO, _decke.size)))
 	_decke.set_anchors_preset(Control.PRESET_FULL_RECT)
 	flaeche.add_child(_decke)
+	Input.use_accumulated_input = false  # Mausfluss braucht jede Meldung einzeln
 	_verbinde_signale()
 	_wende_an()
 	duell = Duell.new(karte)
@@ -177,6 +183,7 @@ func _waerme_auf(erstes: bool) -> void:
 	if erstes:
 		await wahl.nimm_bilder_auf()
 		waffenwahl.bilder = wahl.bilder
+		menue.waffenbilder = wahl.bilder
 	var alle: Array = Werte.WAFFEN.keys()
 	var probewahl := Duell.new(karte)
 	probewahl._setze(Duell.WAHL, 12.0)
@@ -193,13 +200,15 @@ func _waerme_auf(erstes: bool) -> void:
 		var o := s.auge()
 		var d := s.blick()
 		for k in 2:
-			figuren[k].visible = false
-			figuren[k] = _alle_figuren[k].values()[i % 5]
-			figuren[k].visible = true
+			# figuren bleibt unberührt, während des Ladens kann schon ein Duell feststehen
+			for f: Figur in _alle_figuren[k].values():
+				f.visible = false
+			var probe_figur: Figur = _alle_figuren[k].values()[i % 5]
+			probe_figur.visible = true
 			var g := Spieler.new(k)
 			g.ruesten(id)
 			g.neu(o + d * 2.5 + Vector3(k - 0.5, -1.6, 0), 0.0)
-			figuren[k].zeige(g, 0.016)
+			probe_figur.zeige(g, 0.016)
 		sicht.zeige(s, 0.016, Vector2.ZERO)
 		sicht.schuss()
 		var p := o + d * 2.0
@@ -232,15 +241,19 @@ func _waerme_auf(erstes: bool) -> void:
 			_ehrungsbild(1.0)
 			waffenwahl.zeige(probewahl, 0, _gegner)
 		await get_tree().process_frame
-	for g in figuren:
-		g.visible = false
+	for alle_k: Dictionary in _alle_figuren:
+		for f: Figur in alle_k.values():
+			f.visible = false
 	effekte.raeume_auf()
 	effekte.verstecke_reste()
 	wahl.hide()
 	waffenwahl.hide()
 	anzeige.kino = ""
 	anzeige.leere()
-	anzeige.spieler = null
+	anzeige.text("")
+	# Auch mitten im Duell wird geladen, danach muss die Anzeige wieder den eigenen Spieler zeigen
+	anzeige.duell = duell
+	anzeige.spieler = null if modus == MENUE else duell.spieler[ich]
 
 
 func _beschrifte_decke() -> void:
@@ -277,7 +290,7 @@ func _lade_karte(id: String) -> bool:
 		return false
 	_laedt = false
 	sicht.zeige_waffe(modus != MENUE)
-	_maus = Vector2.ZERO
+	_mausfluss.leere()
 	_decke.hide()
 	return true
 
@@ -560,6 +573,7 @@ func _fange_maus() -> void:
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_maus_neu = 2
+	_mausfluss.leere()
 
 
 func _pausiere(an: bool) -> void:
@@ -600,7 +614,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			return
 		if r.length() > 1500.0:
 			return
-		_maus += r
+		_mausfluss.dazu(r)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if e.physical_keycode == KEY_ESCAPE and duell.phase != Duell.ENDE:
 			_pausiere(not pausiert)
@@ -649,7 +663,20 @@ func _eingabe(s: Spieler) -> void:
 		s.pitch = clampf(s.pitch - _maus.y * f, -1.5, 1.5)
 
 
+func _miss_abstand() -> void:
+	var t := Time.get_ticks_usec()
+	var ms := (t - _bild_t) / 1000.0
+	_bild_t = t
+	_abstand_neu = maxf(_abstand_neu, ms)
+	_abstand_zeit += ms
+	if _abstand_zeit > 1000.0:
+		_abstand = _abstand_neu
+		_abstand_neu = 0.0
+		_abstand_zeit = 0.0
+
+
 func _process(dt: float) -> void:
+	_miss_abstand()
 	if _speichern > 0.0:
 		_speichern -= dt
 		if _speichern <= 0.0:
@@ -665,9 +692,9 @@ func _process(dt: float) -> void:
 		return
 	var s := duell.spieler[ich]
 	var g := duell.spieler[1 - ich]
+	_maus = _mausfluss.nimm(dt)
 	_eingabe(s)
 	var maus := _maus * 0.0022
-	_maus = Vector2.ZERO
 	var spiel_dt := dt
 	if _zeitlupe > 0.0:
 		_zeitlupe -= dt
@@ -845,7 +872,7 @@ func _anzeige(s: Spieler) -> void:
 	anzeige.uhr = "%d:%02d" % [int(duell.uhr) / 60, int(duell.uhr) % 60] if duell.phase == Duell.KAMPF else "Runde %d" % duell.runde
 	anzeige.streuung = duell.streuung(s)
 	anzeige.sichtfeld = sicht.fov
-	anzeige.bilder = "%d Bilder/s · %d × %d" % [Engine.get_frames_per_second(), schaerfe.groesse().x, schaerfe.groesse().y] if einst.zeig_bilder else ""
+	anzeige.bilder = "%d Bilder/s · längstes %d ms · Maus %d/s · %d × %d" % [Engine.get_frames_per_second(), roundi(_abstand), roundi(_mausfluss.takt()), schaerfe.groesse().x, schaerfe.groesse().y] if einst.zeig_bilder else ""
 	if modus == ONLINE and einst.zeig_bilder:
 		var p := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 		if p and Netz.gegner:
