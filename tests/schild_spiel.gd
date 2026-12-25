@@ -1,9 +1,10 @@
 extends Node
 ## Das Gladiatorenschild im echten Spiel: Schuss prallt ab, Stoß, Killcam durch die Augen des Schildträgers, Waffenwahl und Waffenseite.
-## Godot --path . res://tests/schild_spiel.tscn -- <Ordner>
+## Godot --path . res://tests/schild_spiel.tscn -- <Ordner>    WAFFE=karpfen davor zeigt dasselbe mit der Bratpfanne
 
 var main: Node3D
 var ordner := ""
+var waffe := OS.get_environment("WAFFE") if OS.has_environment("WAFFE") else "igel"
 
 
 func _ready() -> void:
@@ -23,13 +24,23 @@ func _ready() -> void:
 	var s := d.spieler[0]
 	var g := d.spieler[1]
 	s.ruesten("wolf")
-	g.ruesten("igel")
+	g.ruesten(waffe)
+	g.will_zielen = waffe != "igel"  # die Pfanne deckt nur mit Rechtsklick
 	await _stelle(0.6, 5.0)
 	s.will_feuern = true
 	await _stelle(0.3, 5.0)
 	_knipse("abgeprallt")
 	var heil := g.leben == 100.0
 	s.will_feuern = false
+	s.ruesten(waffe)
+	await _stelle(0.7, 5.0)
+	_knipse("hand")
+	s.will_zielen = true
+	await _stelle(0.6, 5.0)
+	_knipse("hand_deckt")
+	s.will_zielen = false
+	s.ruesten("wolf")
+	g.will_zielen = false
 	await _stelle(0.3, 1.9)
 	for i in 2:
 		g.will_feuern = true

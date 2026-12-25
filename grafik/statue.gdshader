@@ -17,6 +17,10 @@ void vertex() {
 void fragment() {
 	float m = step(0.5, marke);
 	ALBEDO = COLOR.rgb * mix(vec3(1.0), farbe, m);
+	if (in_hand) { // Marmor in der Sonne wird sonst reinweiß: gedämpft, und jede Fläche nach ihrer Richtung getönt
+		float hin = dot(normalize(wn), normalize(vec3(0.35, 0.85, 0.4))) * 0.5 + 0.5;
+		ALBEDO *= mix(vec3(0.36, 0.34, 0.4), vec3(0.74, 0.71, 0.66), hin);
+	}
 	EMISSION = farbe * 0.12 * m;
 	IRRADIANCE = raumlicht(welt, vec3(0.0), normalize(wn));
 	ROUGHNESS = 1.0;

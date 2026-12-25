@@ -44,6 +44,7 @@ void fragment() {
 	float d = -1.0;
 	vec3 c = farbe.rgb;
 	float linie = 0.045;
+	bool rand = true; // Staub und Explosion stehen ohne Tuscherand, wie die Karten
 	if (art == 0) {
 		float g = mix(0.75, 1.0, t);
 		d = zacken(p / g, 9.0, 0.62, saat);
@@ -51,6 +52,7 @@ void fragment() {
 		c = innen > 0.0 ? vec3(4.0, 3.6, 2.2) : vec3(3.0, 1.1, 0.12);
 		if (t > 0.6) d = min(d, length(p) - (t - 0.6) * 1.6);
 	} else if (art == 1) {
+		rand = false;
 		float auf = 1.0 - pow(1.0 - t, 2.5);
 		d = ballen(p, saat, auf);
 		float schatten = ballen(p + vec2(0.1, -0.12), saat, auf);
@@ -91,10 +93,11 @@ void fragment() {
 		if (kern > 0.0 && t < 0.42) c = vec3(5.0, 4.4, 2.6);
 		if (t > 0.42 && max(ballen(p * 0.95 + vec2(0.1, -0.12), saat, auf * 0.62), ballen(p * 1.1 + vec2(0.2, -0.02), saat + 0.37, auf * 0.5)) > 0.03) c = vec3(0.5, 0.36, 0.42);
 		d = min(d, mix(1.0, (rauschen(p * 3.5 + saat * 40.0) - t) * 0.6 + 0.15, smoothstep(0.5, 0.65, t)));
-		linie = 0.03;
+		rand = false;
 	}
 	float px = max(fwidth(p.x), fwidth(p.y));
-	c = mix(TINTE, c, smoothstep(linie - px, linie + px, d));
+	if (rand) c = mix(TINTE, c, smoothstep(linie - px, linie + px, d));
 	ALBEDO = c;
 	ALPHA = smoothstep(-px, px, d) * step(t, 0.999);
+	if (art == 1) ALPHA *= 0.85 * smoothstep(0.4, 1.8, length(VERTEX)); // direkt vor dem Auge verdeckt Staub nichts
 }

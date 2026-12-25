@@ -24,6 +24,7 @@ var ortung := Vector2.INF  # wo der geortete Gegner im Bild ist
 var nebel := 0.0  # 1 = mitten im Rauch
 ## Siegerehrung: [Name, [[Beschriftung, Wert], …]], sonst leer
 var ehrung := []
+var _unterlage := StyleBoxFlat.new()
 var tasten := {"haken": "E", "rauch": "F", "granate": "G"}
 var kino := ""  # Titel der Killcam, sonst leer
 
@@ -49,6 +50,8 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_unterlage.bg_color = Color(Stil.TINTE, 0.34)
+	_unterlage.set_corner_radius_all(9)
 
 
 func getroffen_marke(kopf: bool) -> void:
@@ -340,6 +343,7 @@ func _stufen(mitte: float, s: Spieler, seite: float) -> void:
 ## Symbol mit der Taste darunter, blass wenn verbraucht. rest: Abklingzeit von 1 bis 0, füllt den Ring wieder auf
 func _schild(x: float, taste: String, bereit: bool, was: Texture2D, rest: float) -> void:
 	var m := Vector2(x, size.y - 44.0)
+	draw_style_box(_unterlage, Rect2(x - 18.0, size.y - 63.0, 36.0, 52.0))  # sonst verschwinden sie über der hellen Hand
 	Zeichen.bild(self, was, m, 26.0, HELL if bereit else Color(HELL, 0.35), bereit)
 	if rest > 0.0:
 		draw_arc(m, 18.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - clampf(rest, 0.0, 1.0)), 40, Color(HELL, 0.8), 2.0, true)
