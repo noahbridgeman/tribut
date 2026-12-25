@@ -83,6 +83,9 @@ static func stelle(w: Dictionary, v: Viewport, neuer_look := 0) -> void:
 	var k: int = _werte["kanten"]
 	v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_8X][k]
 	v.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA][k] if k < 3 else Viewport.SCREEN_SPACE_AA_DISABLED
+	if look == 1 and k >= 3:  # Tuschelinien glättet nur FXAA. Dafür reicht bei den Kanten eine Stufe weniger
+		v.msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_4X][k - 3]
+		v.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	v.scaling_3d_scale = _werte["skala"] / 100.0
 	v.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_METALFX_SPATIAL][_werte["hochrechnen"]] if _werte["skala"] < 100 else Viewport.SCALING_3D_MODE_BILINEAR
 	v.anisotropic_filtering_level = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X][_werte["flaechen"]]
@@ -108,7 +111,7 @@ static func karte(sonne: DirectionalLight3D, e: Environment) -> void:
 	sonne.directional_shadow_split_1 = [0.1, 0.2, 0.09, 0.09][s]
 	sonne.directional_shadow_blend_splits = s >= 2
 	sonne.light_angular_distance = 0.5 if s == 3 else 0.0  # weiche Ränder je nach Abstand kosten im Vollbild bis zu 5 ms
-	e.ssao_enabled = _werte["ecken"] > 0
+	e.ssao_enabled = _werte["ecken"] > look  # gezeichnet erst ab „Hoch“, dort zeichnen die Linien die Ecken
 	e.ssil_enabled = _werte["streulicht"] > 0
 	e.ssr_enabled = _werte["spiegel"] > 0 and look == 0  # gezeichnete Flächen spiegeln nicht
 	e.ssr_max_steps = 32 if _werte["spiegel"] < 2 else 64

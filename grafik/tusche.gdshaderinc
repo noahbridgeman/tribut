@@ -20,17 +20,20 @@ void fragment() {
 	vec2 e = dicke / VIEWPORT_SIZE * (VIEWPORT_SIZE.y / 1080.0) * mix(1.5, 0.7, smoothstep(3.0, 30.0, m));
 	float lt = 0.0;
 	float ln = 0.0;
+	vec3 nm = normalize(textureLod(richtung, SCREEN_UV, 0.0).xyz * 2.0 - 1.0);
 	bool nah = m < INNEN_BIS;
-	const vec2 r[4] = {vec2(1, 0), vec2(0, 1), vec2(0.7, 0.7), vec2(0.7, -0.7)};
-	for (int i = 0; i < 4; i++) {
+	const vec2 r[2] = {vec2(0.75, 0.75), vec2(0.75, -0.75)}; // zwei Schrägen treffen auch gerade Kanten
+	for (int i = 0; i < 2; i++) {
 		vec2 a = SCREEN_UV + r[i] * e;
 		vec2 b = SCREEN_UV - r[i] * e;
 		lt = max(lt, abs(weit(a, inv) + weit(b, inv) - 2.0 * m) / m);
-		if (nah) ln = max(ln, 1.0 - dot(normalize(textureLod(richtung, a, 0.0).xyz * 2.0 - 1.0), normalize(textureLod(richtung, b, 0.0).xyz * 2.0 - 1.0)));
+		if (nah) { // zum Nachbarn statt über ihn hinweg vergleichen, sonst zerfallen schmale Fugen in Punkte
+			ln = max(ln, 1.0 - dot(nm, normalize(textureLod(richtung, a, 0.0).xyz * 2.0 - 1.0)));
+			ln = max(ln, 1.0 - dot(nm, normalize(textureLod(richtung, b, 0.0).xyz * 2.0 - 1.0)));
+		}
 	}
 	if (lt > SPRUNG) { // flach gesehene Böden sind keine Kante
 		vec3 zum = normalize(-(inv * vec4(SCREEN_UV * 2.0 - 1.0, 0.5, 1.0)).xyz);
-		vec3 nm = normalize(textureLod(richtung, SCREEN_UV, 0.0).xyz * 2.0 - 1.0);
 		lt *= smoothstep(0.0, 0.35, abs(dot(nm, zum)) + clamp(lt - 0.12, 0.0, 1.0) * 3.0);
 	}
 	float innen = smoothstep(KNICK, KNICK + 0.3, ln) * (1.0 - smoothstep(INNEN_AB, INNEN_BIS, m));
