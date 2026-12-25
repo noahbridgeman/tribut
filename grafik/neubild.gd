@@ -639,6 +639,48 @@ func _baum_nah(o: Vector3, g: float) -> void:
 		f.rohr("matt", [o + Vector3(cos(w) * 0.1, 0.35, sin(w) * 0.1), o + Vector3(cos(w) * 0.5, -0.06, sin(w) * 0.5)], [0.16 * g, 0.05 * g], 6, s, s)
 
 
+## Darf hier etwas aus dem Boden wachsen? Jede Karte sagt selbst, wo Erde ist.
+func _waechst(_o: Vector3) -> bool:
+	return true
+
+
+## Bewuchs am Fuß aller Wände dieser Arten: Halme, kleine Blätter, ab und zu eine Blüte. In Büscheln mit Lücken,
+## nie höher als ein Knie, nur Zierde. farben: [Halm unten, Halm oben, Blatt], bluete: Farbe oder null
+func _saum(arten: Array, farben: Array, bluete: Variant = null, dicht := 1.0) -> void:
+	var alt := f.lage
+	f.lage = Transform3D.IDENTITY
+	for i in karte.fest:
+		if not karte.arten[i] in arten or karte.kern_von[i].y > 0.15 or karte.kern_bis[i].y < 0.5:
+			continue
+		var h := (karte.kern_bis[i] - karte.kern_von[i]) * 0.5
+		var t := _ort((karte.kern_von[i] + karte.kern_bis[i]) * 0.5, karte.winkel[i])
+		t.origin.y = 0.0
+		for seite: Array in [[Vector3.RIGHT, Vector3.BACK, h.x, h.z], [Vector3.RIGHT, Vector3.FORWARD, h.x, h.z], [Vector3.BACK, Vector3.RIGHT, h.z, h.x], [Vector3.BACK, Vector3.LEFT, h.z, h.x]]:
+			var x: float = -seite[2] + f.z(0.0, 0.3)
+			var welle := f.z(0, TAU)
+			while x < seite[2]:
+				var stark := 0.55 + 0.45 * sin(x * 1.7 + welle) * cos(x * 0.6 + welle * 2.0)
+				var n: Vector3 = t.basis * seite[1]
+				var o: Vector3 = t * (seite[0] * x + seite[1] * (seite[3] + f.z(0.03, 0.1)))
+				x += f.z(0.16, 0.36) / dicht * (1.6 - stark * 0.8)
+				if f.wuerfel.randf() > stark + 0.45 or not _waechst(o + n * 0.12):
+					continue
+				var quer := Vector3.UP.cross(n)
+				if f.wuerfel.randf() < 0.55:  # Halme
+					for k in 5 + int(stark * 3.0):
+						var d := (Vector3.UP + n * f.z(0.1, 0.7) + quer * f.z(-0.5, 0.5)).normalized()
+						var ton: Color = (farben[0] as Color).lerp(farben[1], f.z(0.2, 1.0))
+						f.blatt_klein("blatt", o + quer * f.z(-0.1, 0.1) + n * f.z(0, 0.08) - Vector3(0, 0.02, 0), d, (Vector3.UP + n).normalized(), f.z(0.18, 0.28) + maxf(stark, 0.0) * f.z(0.05, 0.24), 0.06, farben[0], ton)
+				else:  # kleine Blätter, flach und nach außen
+					for k in 5 + int(stark * 4.0):
+						var d := (n * f.z(0.3, 1.0) + quer * f.z(-1.0, 1.0) + Vector3.UP * f.z(0.15, 0.9)).normalized()
+						var ton: Color = (farben[2] as Color).lerp(farben[1], f.z(0.0, 0.35))
+						f.blatt_klein("blatt", o + Vector3(0, f.z(-0.01, 0.05), 0), d, (Vector3.UP * 1.4 + n * 0.5).normalized(), f.z(0.15, 0.24) + maxf(stark, 0.0) * 0.1, f.z(0.11, 0.17), ton.darkened(0.25), ton)
+					if bluete != null and f.wuerfel.randf() < 0.14:
+						_bluete(o + n * 0.12 + Vector3(0, f.z(0.1, 0.18), 0), 0.045, bluete)
+	f.lage = alt
+
+
 ## Trittstein, der kaum aus dem Boden schaut
 func _trittstein(o: Vector3, g: float) -> void:
 	var stufe := 0

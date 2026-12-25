@@ -24,10 +24,12 @@ void fragment() {
 		c = mix(c, c * vec3(0.80, 0.80, 0.84), smoothstep(0.66, 0.69, ab));
 	}
 	if (boden > 0.5) {
-		float m = COLOR.a + (weich(w * 2.2) - 0.5) * 0.28 + (weich(w * vec3(9.0, 1.0, 9.0)) - 0.5) * 0.16;
-		vec3 g2 = gras * (0.86 + 0.32 * g);
-		c = mix(c, mix(c, g2, 0.55), smoothstep(0.42, 0.45, m));
-		c = mix(c, g2, smoothstep(0.52, 0.55, m));
+		// Von Sand zu Gras in weichem Verlauf: große Flecken, dazwischen feine Tupfer, in der Mitte trockenes Gras
+		float m = COLOR.a + (weich(w * 1.3) - 0.5) * 0.34 + (weich(w * vec3(5.0, 1.0, 5.0)) - 0.5) * 0.2 + (weich(w * vec3(19.0, 1.0, 19.0)) - 0.5) * 0.14;
+		vec3 g2 = gras * (0.80 + 0.36 * g + 0.10 * weich(w * vec3(3.1, 1.0, 3.1)));
+		vec3 halb = mix(c, gras, 0.5) * vec3(1.04, 1.0, 0.86);
+		c = mix(c, halb, smoothstep(0.24, 0.52, m));
+		c = mix(c, g2, smoothstep(0.46, 0.76, m));
 	}
 	ALBEDO = c;
 	ROUGHNESS = 1.0;

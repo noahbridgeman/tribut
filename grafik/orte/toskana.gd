@@ -332,6 +332,7 @@ func _umgebung() -> void:
 			f.grasbueschel("blatt", Vector3(q[0] + f.z(-0.9, 0.9), 0, q[1] + f.z(-0.9, 0.9)), 22, f.z(0.3, 0.5), 0.2, Color("7f9238"), Color("d8d058"))
 	_an_mauern()
 	_wiese()
+	_saum(["mauer", "haus", "haeuschen", "lager", "gang", "trockenmauer", "aussentreppe"], [Color("77883a"), Color("c9c862"), Color("5f9440")], WEISS[1])
 	for q: Array in [[-24, -17.5, 6.5], [-17.5, -17.6, 7.5], [-37.5, 6.0, 7.0], [-22.5, 11.5, 6.0], [-15.5, 12.4, 7.2], [17, 12.6, 7.4], [24.5, 9.8, 6.2], [37.5, -9.8, 7.0], [15.5, -18.4, 6.8], [36, 6.5, 6.4]]:
 		if _draussen(q[0], q[1]):
 			_baum_spitz(f, Vector3(q[0], hoehe(q[0], q[1]), q[1]), q[2])
@@ -457,6 +458,10 @@ func _holzkiste(a: Vector3, b: Vector3) -> void:
 			_block(Vector3(x - 0.012, a.y, z - 0.012), Vector3(x + 0.142, b.y - 0.052, z + 0.142), HOLZ.darkened(0.15), HOLZ, 0.02)
 
 
+func _waechst(o: Vector3) -> bool:
+	return _frei(o, 0.0) and not _draussen(o.x, o.z)
+
+
 ## Fliesen auf dem Boden der Häuser, flach wie Papier
 func _fliesen(a: Vector3, b: Vector3) -> void:
 	var nx := maxi(1, roundi((b.x - a.x) / 0.9))
@@ -542,7 +547,7 @@ func _gelaende() -> void:
 		var hof := Vector2(p.x - 0.6, p.z - 0.2).length()  # Sand auf dem Hof, Wiese in den Gärten
 		var c := SAND.lerp(WEG, smoothstep(9.0, 4.0, hof + g * 2.0) * 0.7)
 		var garten := smoothstep(6.0, 12.0, hof)
-		c.a = clampf(0.5 + (g * 0.9 + garten * 0.4 - 0.22) * 2.0, 0.0, 1.0)
+		c.a = clampf(0.5 + (g * 0.9 + garten * 0.42 - 0.22) * 1.25, 0.0, 1.0)
 		return c
 	for fein in 2:
 		var ziel := fern if fein else f
