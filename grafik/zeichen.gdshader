@@ -44,7 +44,7 @@ void fragment() {
 	float d = -1.0;
 	vec3 c = farbe.rgb;
 	float linie = 0.045;
-	bool rand = true; // Staub und Explosion stehen ohne Tuscherand, wie die Karten
+	bool rand = true; // Staub, Funken und Explosion stehen ohne Tuscherand, wie die Karten
 	if (art == 0) {
 		float g = mix(0.75, 1.0, t);
 		d = zacken(p / g, 9.0, 0.62, saat);
@@ -69,7 +69,7 @@ void fragment() {
 		float quer = abs(fract(w * n) - 0.5) / n * 6.28318 * r;
 		float dick = 0.05 * (1.0 - t) * smoothstep(bis, von, r) + 0.004;
 		d = r > von && r < bis && z > 0.25 ? dick - quer : -1.0;
-		linie = 0.016;
+		rand = false;
 		c = farbe.rgb * 2.6;
 	} else if (art == 3) {
 		float auf = 1.0 - pow(1.0 - t, 3.0);
@@ -88,10 +88,10 @@ void fragment() {
 		float kern = zacken(p / (0.34 + 0.4 * auf), 10.0, 0.4, saat + 0.3);
 		float heiss = 1.0 - smoothstep(0.25, 0.5, t);
 		d = t < 0.34 ? max(stern, rauch) : rauch;
-		c = mix(vec3(0.2, 0.12, 0.2), vec3(3.2, 0.7, 0.08), heiss);
+		c = mix(vec3(0.1, 0.08, 0.085), vec3(3.2, 0.7, 0.08), heiss);
 		if (rauch < 0.05 && t < 0.34) c = vec3(3.6, 1.7, 0.2);
 		if (kern > 0.0 && t < 0.42) c = vec3(5.0, 4.4, 2.6);
-		if (t > 0.42 && max(ballen(p * 0.95 + vec2(0.1, -0.12), saat, auf * 0.62), ballen(p * 1.1 + vec2(0.2, -0.02), saat + 0.37, auf * 0.5)) > 0.03) c = vec3(0.5, 0.36, 0.42);
+		if (t > 0.42 && max(ballen(p * 0.95 + vec2(0.1, -0.12), saat, auf * 0.62), ballen(p * 1.1 + vec2(0.2, -0.02), saat + 0.37, auf * 0.5)) > 0.03) c = mix(vec3(0.24, 0.2, 0.185), vec3(0.34, 0.3, 0.27), clamp(p.y + 0.4, 0.0, 1.0)); // oben heller, sonst wirkt der Qualm flach
 		d = min(d, mix(1.0, (rauschen(p * 3.5 + saat * 40.0) - t) * 0.6 + 0.15, smoothstep(0.5, 0.65, t)));
 		rand = false;
 	}
@@ -99,5 +99,6 @@ void fragment() {
 	if (rand) c = mix(TINTE, c, smoothstep(linie - px, linie + px, d));
 	ALBEDO = c;
 	ALPHA = smoothstep(-px, px, d) * step(t, 0.999);
+	if (art == 4) ALPHA *= 1.0 - 0.35 * smoothstep(0.35, 0.8, t);
 	if (art == 1) ALPHA *= 0.85 * smoothstep(0.4, 1.8, length(VERTEX)); // direkt vor dem Auge verdeckt Staub nichts
 }
