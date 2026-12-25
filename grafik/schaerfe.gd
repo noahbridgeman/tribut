@@ -9,6 +9,7 @@ const STANDARD := 1080
 const LAYOUT := Vector2i(1280, 720)  # dafür sind Menüs und Anzeige gezeichnet
 
 var _zeilen := STANDARD
+var _fest60 := false
 
 
 func _ready() -> void:
@@ -17,7 +18,7 @@ func _ready() -> void:
 
 func stelle(zeilen: int, fest60: bool) -> void:
 	_zeilen = zeilen
-	Engine.max_fps = 60 if fest60 else 0
+	_fest60 = fest60
 	neu()
 
 
@@ -37,5 +38,8 @@ func _teil() -> float:
 
 ## Auch nach neuer Fenstergröße
 func neu() -> void:
+	# Ein Bildschirm mit 60 Hz gibt den Takt schon vor. Eine zweite Grenze daneben lässt Bilder verrutschen.
+	var hz := DisplayServer.screen_get_refresh_rate()
+	Engine.max_fps = 60 if _fest60 and not (hz > 0.0 and hz < 62.0) else 0
 	if is_inside_tree():
 		Guete.verkleinere(get_viewport(), _teil())

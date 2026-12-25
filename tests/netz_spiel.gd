@@ -94,6 +94,11 @@ func _knipse(n: String) -> void:
 
 func _phase(p: int) -> void:
 	var s: Spieler = main.duell.spieler[main.ich]
+	if p in [Duell.COUNTDOWN, Duell.KAMPF, Duell.WAHL, Duell.WAFFENWAHL]:
+		if main.anzeige.spieler != s or main.anzeige.duell != main.duell or not main.anzeige.is_visible_in_tree():
+			_schluss(1, "Runde %d, Phase %d: Anzeige fehlt" % [main.duell.runde, p])
+		if main.figuren[1 - main.ich].gestalt != Netz.seine_figur[0]:
+			_schluss(1, "Runde %d, Phase %d: Gegner sieht falsch aus" % [main.duell.runde, p])
 	if p == Duell.KAMPF and geht == rolle and main.duell.runde == 2:
 		await get_tree().create_timer(0.3).timeout
 		print("geht")

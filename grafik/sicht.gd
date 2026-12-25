@@ -145,6 +145,7 @@ func muendung() -> Vector3:
 
 func zeige(s: Spieler, dt: float, maus: Vector2) -> void:
 	_zeit += dt
+	maus *= 1.0 / 120.0 / maxf(dt, 0.001)  # Die Waffe zieht bei jeder Bildrate gleich weit nach
 	nimm(s.waffe["id"])
 	_hieb += dt
 	_wurf += dt
