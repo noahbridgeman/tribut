@@ -1,7 +1,12 @@
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 // Blätter und Gras: Licht scheint etwas hindurch
-void vertex() { COLOR.rgb = pow(COLOR.rgb, vec3(2.2)); }
+// Auf niedrigen Stufen fehlt jedes zweite Blatt, dafür sind die übrigen breiter (siehe Form._sorte)
+uniform float duenn = 0.0;
+void vertex() {
+	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
+	VERTEX += CUSTOM0.xyz * duenn;
+}
 void fragment() {
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	ALBEDO = COLOR.rgb;

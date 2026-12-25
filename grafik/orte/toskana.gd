@@ -360,12 +360,13 @@ func _an_mauern() -> void:
 				match nr % 6:
 					0, 3:
 						f.lage = t
+						var r := func(u: float, y: float) -> Vector3: return Vector3(clampf(x + u, 0.45 - l, l - 0.45), y, 0)  # nie über das Mauerende hinaus
 						var farben: Array = [ROT, EFEU, FLIEDER, EFEU, WEISS, ROT][nr / 3 % 6]
 						if nr % 4 < 2:  # klettert hinauf
-							_ranke([Vector3(x, 0, 0), Vector3(x + 0.15, 1.1, 0), Vector3(x - 0.1, 2.2, 0), Vector3(x + 0.9, 2.55, 0)], 0.32, farben, 8.0)
+							_ranke([r.call(0, 0), r.call(0.15, 1.1), r.call(-0.1, 2.2), r.call(0.9, 2.55)], 0.32, farben, 8.0)
 						else:  # hängt über die Mauer
-							_ranke([Vector3(x - 0.9, 2.55, 0), Vector3(x, 2.5, 0), Vector3(x + 0.7, 2.5, 0)], 0.3, farben, 7.0, false)
-							_ranke([Vector3(x, 2.4, 0), Vector3(x + 0.1, 1.5, 0)], 0.25, farben, 9.0, false)
+							_ranke([r.call(-0.9, 2.55), r.call(0, 2.5), r.call(0.7, 2.5)], 0.3, farben, 7.0, false)
+							_ranke([r.call(0, 2.4), r.call(0.1, 1.5)], 0.25, farben, 9.0, false)
 						f.lage = Transform3D.IDENTITY
 					1, 4:
 						_busch(t * Vector3(x, 0, 0.42), f.z(0.45, 0.6), [Color.TRANSPARENT, ROT[1], WEISS[1], Color.TRANSPARENT][nr / 2 % 4])

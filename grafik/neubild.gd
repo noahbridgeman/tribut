@@ -22,7 +22,9 @@ var f := Form.new()  # alles in Reichweite, wirft Schatten
 var fern := Form.new()  # Umland, ohne Schatten
 var _decken: Array = []  # [Umkehrung der Lage, halbe Größe]: darunter ist es drinnen
 var _fach := {}
-var _tritte: Array[Vector3] = []
+var _feines: Array[MeshInstance3D] = []  # Blätter, die auf niedrigen Stufen fehlen
+var _laubstufe := -1
+var _tritte: Array[Vector4] = []  # [x, Größe, z, Höhenstufe]
 static var _werke := {}
 
 
@@ -31,6 +33,8 @@ func _stoffe() -> void:
 
 
 static func werk(id: String) -> ShaderMaterial:
+	if id == "blattfein":
+		id = "blatt"
 	if not _werke.has(id):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://grafik/farbe_blatt.gdshader" if id == "blatt" else "res://grafik/farbe.gdshader")
@@ -64,6 +68,8 @@ func _boden(_g: Dictionary) -> void:
 			if k or id.begins_with("boden"):
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(m)
+			if id.begins_with("blattfein"):
+				_feines.append(m)
 	f = null
 	fern = null
 
@@ -89,7 +95,22 @@ func _decke(a: Vector3, b: Vector3) -> void:
 	_decken.append([(_b.lage * Transform3D(Basis.IDENTITY, Vector3(m.x, a.y, m.z))).affine_inverse(), (b - a) * 0.5])
 
 
+## Die Stufe lässt sich jederzeit umstellen, dafür wird nichts neu gebaut
+func _process(h: float) -> void:
+	super(h)
+	if Guete.wert("flaechen") != _laubstufe:
+		stelle_laub(Guete.wert("flaechen"))
+
+
+func stelle_laub(stufe: int) -> void:
+	_laubstufe = stufe
+	for m in _feines:
+		m.visible = stufe >= 2
+	werk("blatt").set_shader_parameter("duenn", 0.0 if stufe >= 2 else 1.0)
+
+
 func _enter_tree() -> void:
+	stelle_laub(Guete.wert("flaechen"))
 	Lichtraum.aus()  # das Umgebungslicht ist hier überall gleich, dunkler sind nur die Farben unter Dächern
 	Guete.karte(_sonne, _umwelt)
 	RenderingServer.global_shader_parameter_set(&"mindestlicht", Vector3(0.05, 0.055, 0.07))
@@ -620,11 +641,18 @@ func _baum_nah(o: Vector3, g: float) -> void:
 
 ## Trittstein, der kaum aus dem Boden schaut
 func _trittstein(o: Vector3, g: float) -> void:
-	for q: Vector3 in _tritte:  # nie aufeinander, sonst flimmern sie
-		if Vector2(q.x - o.x, q.z - o.z).length() < (q.y + g) * 0.85:
+	var stufe := 0
+	for q: Vector4 in _tritte:  # kaum aufeinander, und Nachbarn sind nie gleich hoch, sonst flimmern sie
+		var w := Vector2(q.x - o.x, q.z - o.z).length()
+		if w < (q.y + g) * 0.85:
 			return
-	_tritte.append(Vector3(o.x, g, o.z))
+		if w < (q.y + g) * 1.4:
+			stufe |= 1 << int(q.w)
+	var frei := 0
+	while stufe & (1 << frei):
+		frei += 1
+	_tritte.append(Vector4(o.x, g, o.z, frei))
 	var alt := f.lage
 	f.lage = Transform3D(Basis(Vector3.UP, f.z(0, TAU)), o)
-	f.stein("matt", Vector3(-g, -0.08, -g * 0.8), Vector3(g, 0.028 + (_tritte.size() % 5) * 0.005, g * 0.8), STEIN.lerp(SAND, 0.5), STEIN_OBEN, 0.02, 4, 0.02)
+	f.stein("matt", Vector3(-g, -0.08, -g * 0.8), Vector3(g, 0.028 + frei * 0.005, g * 0.8), STEIN.lerp(SAND, 0.5), STEIN_OBEN, 0.02, 4, 0.02)
 	f.lage = alt

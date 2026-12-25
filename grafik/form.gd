@@ -9,6 +9,9 @@ var wuerfel := RandomNumberGenerator.new()
 var _p := {}
 var _n := {}
 var _c := {}
+## Nur für „blatt“: So weit rückt jede Ecke nach außen, wenn die Hälfte der Blätter fehlt (niedrige Stufen).
+var _breiter := {}
+var _blatt_nr := 0
 
 
 func _init() -> void:
@@ -25,11 +28,13 @@ func _ort(v: Vector3) -> Vector3:
 
 
 ## Dreht sich selbst so, dass es zu seinen Normalen zeigt
-func tri(id: String, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3, ca: Color, cb: Color, cc: Color) -> void:
+func tri(id: String, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3, ca: Color, cb: Color, cc: Color, da := Vector3.ZERO, db := Vector3.ZERO, dc := Vector3.ZERO) -> void:
 	if not _p.has(id):
 		_p[id] = PackedVector3Array()
 		_n[id] = PackedVector3Array()
 		_c[id] = PackedColorArray()
+		if id == "blatt":
+			_breiter[id] = PackedVector3Array()
 	if (c - a).cross(b - a).dot(na + nb + nc) < 0.0:
 		var t := b
 		b = c
@@ -40,10 +45,15 @@ func tri(id: String, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector
 		var k := cb
 		cb = cc
 		cc = k
+		t = db
+		db = dc
+		dc = t
 	_p[id].append_array(PackedVector3Array([_ort(a), _ort(b), _ort(c)]))
 	var g := lage.basis
 	_n[id].append_array(PackedVector3Array([(g * na).normalized(), (g * nb).normalized(), (g * nc).normalized()]))
 	_c[id].append_array(PackedColorArray([ca, cb, cc]))
+	if id == "blatt":
+		_breiter[id].append_array(PackedVector3Array([g * da, g * db, g * dc]))
 
 
 func platt(id: String, p: PackedVector3Array, n: Vector3, c: Color) -> void:
@@ -53,7 +63,8 @@ func platt(id: String, p: PackedVector3Array, n: Vector3, c: Color) -> void:
 
 ## Zerlegt große Netze in Kacheln, damit wegfällt, was hinter dem Rücken liegt. Schlüssel: Stoff_x_z
 func kacheln(weit: float) -> Dictionary:
-	var alt := [_p, _n, _c]
+	var alt := [_p, _n, _c, _breiter]
+	_breiter = {}
 	_p = {}
 	_n = {}
 	_c = {}
@@ -70,15 +81,19 @@ func kacheln(weit: float) -> Dictionary:
 			if kx == ax and kz == az and i > 0:
 				continue
 			if i > ab:
-				_haenge_an("%s_%d_%d" % [id, ax, az], p, n, c, ab, i)
+				_haenge_an("%s_%d_%d" % [id, ax, az], p, n, c, ab, i, alt[3].get(id))
 			ab = i
 			ax = kx
 			az = kz
-		_haenge_an("%s_%d_%d" % [id, ax, az], p, n, c, ab, p.size())
+		_haenge_an("%s_%d_%d" % [id, ax, az], p, n, c, ab, p.size(), alt[3].get(id))
 	return netze()
 
 
-func _haenge_an(k: String, p: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, ab: int, bis: int) -> void:
+func _haenge_an(k: String, p: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, ab: int, bis: int, breiter: Variant) -> void:
+	if breiter != null:
+		if not _breiter.has(k):
+			_breiter[k] = PackedVector3Array()
+		_breiter[k].append_array(breiter.slice(ab, bis))
 	if not _p.has(k):
 		_p[k] = PackedVector3Array()
 		_n[k] = PackedVector3Array()
@@ -125,7 +140,11 @@ func netze() -> Dictionary:
 		a[Mesh.ARRAY_NORMAL] = _n[id]
 		a[Mesh.ARRAY_COLOR] = _c[id]
 		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		var art := 0
+		if _breiter.has(id):
+			a[Mesh.ARRAY_CUSTOM0] = _breiter[id].to_byte_array().to_float32_array()
+			art = Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, art)
 		r[id] = m
 	return r
 
@@ -335,6 +354,13 @@ func rohr(id: String, punkte: Array, radien: Array, seiten: int, unten: Color, o
 
 # --- Pflanzen ---
 
+## Jedes zweite Blatt kommt in ein eigenes Netz, das auf niedrigen Stufen wegfällt. Die übrigen werden dann breiter,
+## der Umriss bleibt gleich: Niemand sieht durch dünneres Laub, was auf anderen Stufen verdeckt ist.
+func _sorte(id: String) -> String:
+	_blatt_nr += 1
+	return id + "fein" if fposmod(_blatt_nr * 0.618034, 1.0) < 0.5 else id
+
+
 ## Laubballen aus großen, überlappenden Blättern wie Schindeln
 func krone(id: String, m: Vector3, r: Vector3, anzahl: int, blatt: float, tief: Color, hell: Color, haengen := 0.75, grob := false) -> void:
 	for i in 5:
@@ -359,11 +385,12 @@ func krone(id: String, m: Vector3, r: Vector3, anzahl: int, blatt: float, tief: 
 			var d := (runter.normalized() * haengen + n * 0.5 + Vector3(z(-0.3, 0.3), z(-0.15, 0.15), z(-0.3, 0.3))).normalized()
 			var c := tief.lerp(hell, clampf(smoothstep(-0.7, 0.75, y) + z(-0.12, 0.12) - (0.0 if lage_ else 0.3), 0, 1))
 			var g := blatt * z(0.85, 1.2) * (1.0 if lage_ else 1.25)
-			blatt_an(id, o, d, n, g, g * 0.72, c.darkened(0.12), c.lightened(0.08), grob)
+			blatt_an(id, o, d, n, g, g * 0.72, c.darkened(0.12), c.lightened(0.08), grob, lage_ == 0)  # die inneren bleiben immer, sonst sieht man den Kern
 
 
 ## Kleines Blatt aus zwei Dreiecken, in der Mitte geknickt
 func blatt_klein(id: String, o: Vector3, d: Vector3, n: Vector3, lang: float, breit: float, innen: Color, aussen: Color) -> void:
+	id = _sorte(id)
 	var s := d.cross(n).normalized()
 	var spitze := o + d * lang
 	var bauch := o + d * lang * 0.42
@@ -372,7 +399,7 @@ func blatt_klein(id: String, o: Vector3, d: Vector3, n: Vector3, lang: float, br
 		auf = -auf
 	for v: float in [-1.0, 1.0]:
 		var nn := (n + s * v * 0.45).normalized()
-		tri(id, o + auf, spitze, bauch + s * v * breit * 0.5 - auf, nn, nn, nn, innen, aussen, innen.lerp(aussen, 0.5))
+		tri(id, o + auf, spitze, bauch + s * v * breit * 0.5 - auf, nn, nn, nn, innen, aussen, innen.lerp(aussen, 0.5), Vector3.ZERO, Vector3.ZERO, s * v * breit * 0.45)
 
 
 ## Behauener Stein aus sechs leicht verzogenen Flächen, sparsamer als stein()
@@ -391,7 +418,9 @@ func quader(id: String, a: Vector3, b: Vector3, farbe: Color, oben: Color, schie
 
 
 ## Ein gewölbtes Blatt mit gezacktem Rand
-func blatt_an(id: String, o: Vector3, d: Vector3, n: Vector3, lang: float, breit: float, innen: Color, aussen: Color, grob := false) -> void:
+func blatt_an(id: String, o: Vector3, d: Vector3, n: Vector3, lang: float, breit: float, innen: Color, aussen: Color, grob := false, immer := false) -> void:
+	if not immer:
+		id = _sorte(id)
 	var s := d.cross(n).normalized()
 	var auf := s.cross(d).normalized()
 	if auf.dot(n) < 0:
@@ -409,13 +438,17 @@ func blatt_an(id: String, o: Vector3, d: Vector3, n: Vector3, lang: float, breit
 			var rb: Vector3 = mb + s * v * b[1] * breit - auf * b[1] * breit * 0.35
 			var nn := (n * 1.6 + s * v * 0.35 + auf * 0.3).normalized()
 			var nm := (n * 1.6 + auf * 0.4).normalized()
-			tri(id, ma, mb, ra, nm, nm, nn, ca, cb, ca)
+			var wa: Vector3 = s * v * a[1] * breit * 0.8
+			var wb: Vector3 = s * v * b[1] * breit * 0.8
+			tri(id, ma, mb, ra, nm, nm, nn, ca, cb, ca, Vector3.ZERO, Vector3.ZERO, wa)
 			if b[1] > 0.0:
-				tri(id, mb, rb, ra, nm, nn, nn, cb, cb, ca)
+				tri(id, mb, rb, ra, nm, nn, nn, cb, cb, ca, Vector3.ZERO, wb, wa)
 
 
 func grasbueschel(id: String, m: Vector3, halme: int, hoch: float, radius: float, unten: Color, oben: Color) -> void:
+	var art := id
 	for i in halme:
+		id = _sorte(art)
 		var w := z(0, TAU)
 		var r := Vector3(cos(w), 0, sin(w))
 		var o := m + r * z(0, radius)
@@ -425,9 +458,9 @@ func grasbueschel(id: String, m: Vector3, halme: int, hoch: float, radius: float
 		var p2 := o + Vector3.UP * h + r * h * z(0.35, 0.65)
 		var n := (Vector3.UP * 1.5 + r * 0.6).normalized()
 		var mitte := unten.lerp(oben, 0.6)
-		tri(id, o - s, o + s, p1 + s * 0.8, n, n, n, unten, unten, mitte)
-		tri(id, o - s, p1 + s * 0.8, p1 - s * 0.8, n, n, n, unten, mitte, mitte)
-		tri(id, p1 - s * 0.8, p1 + s * 0.8, p2, n, n, n, mitte, mitte, oben)
+		tri(id, o - s, o + s, p1 + s * 0.8, n, n, n, unten, unten, mitte, -s * 0.8, s * 0.8, s * 0.7)
+		tri(id, o - s, p1 + s * 0.8, p1 - s * 0.8, n, n, n, unten, mitte, mitte, -s * 0.8, s * 0.7, -s * 0.7)
+		tri(id, p1 - s * 0.8, p1 + s * 0.8, p2, n, n, n, mitte, mitte, oben, -s * 0.7, s * 0.7)
 
 
 # --- Haus ---
