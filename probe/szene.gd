@@ -2,8 +2,6 @@ extends Node3D
 ## Eine Probestelle im neuen Stil: Hafenort in der Sonne. Hängt an keiner Karte.
 
 const Form := preload("res://probe/form.gd")
-const Statue := preload("res://probe/statue.gd")
-const STUFE := 1  # Vereinfachung der Figuren, siehe statue.gd
 
 const PUTZ := Color("f4ecdc")
 const PUTZ_UNTEN := Color("d9c9b4")
@@ -50,13 +48,11 @@ func _init() -> void:
 
 
 func _statuen() -> void:
-	var sockel := Figur.new(Color("d8432f"), false, false, "hoplit", "", false)
+	var sockel := Figur.new(Color("d8432f"), false, "hoplit")
 	sockel.siegerpose()
-	Statue.ersetze(sockel, "hoplit", STUFE)
 	sockel.transform = Transform3D(Basis(Vector3.UP, PI + 0.35), Vector3(5.0, 1.27, -11.6))
 	add_child(sockel)
-	var gegner := Figur.new(Color("d8432f"), true, false, "medusa", "", false)
-	Statue.ersetze(gegner, "medusa", STUFE)
+	var gegner := Figur.new(Color("d8432f"), true, "medusa")
 	var s := Spieler.new(1)
 	s.neu(Vector3(0.45, 0, -7.2), PI + 0.1)
 	s.ruesten("wolf")
@@ -79,10 +75,7 @@ static func bemale(wurzel: Node) -> void:
 			continue
 		var art := alt.shader.resource_path.get_file()
 		var neu := ShaderMaterial.new()
-		if art == "figur.gdshader":
-			neu.shader = load("res://probe/statue.gdshader")
-			neu.set_shader_parameter("farbe", alt.get_shader_parameter("farbe"))
-		elif art == "waffe.gdshader":
+		if art == "waffe.gdshader":
 			neu.shader = load("res://probe/waffe.gdshader")
 			neu.set_shader_parameter("farbe", _waffenton(alt.get_shader_parameter("farbe")))
 		else:

@@ -83,7 +83,7 @@ func _ready() -> void:
 		get_window().size_changed.connect(schaerfe.neu)
 	for nr in 2:
 		for id: String in Figur.GESTALTEN:
-			var g := Figur.new(Figur.FARBEN["blau"], true, true, id)
+			var g := Figur.new(Figur.FARBEN["blau"], true, id)
 			g.visible = false
 			add_child(g)
 			_alle_figuren[nr][id] = g
@@ -143,7 +143,7 @@ func _baue_ausstellung() -> void:
 	for id: String in Figur.GESTALTEN:
 		var x := (i - 2) * 1.25
 		b.dreh("m", [Vector2(0, 0), Vector2(0.5, 0), Vector2(0.5, 0.1), Vector2(0.42, 0.14), Vector2(0.42, 0.42), Vector2(0.48, 0.46), Vector2(0.48, 0.52), Vector2(0, 0.52)], 28, Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)))
-		var f := Figur.new(Color.WHITE, true, true, id, "wolf")
+		var f := Figur.new(Color.WHITE, true, id, "wolf")
 		f.name = id
 		_ausstellung.add_child(f)
 		i += 1

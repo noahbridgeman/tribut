@@ -36,7 +36,7 @@ func _los() -> void:
 		var m1: Vector3 = netz.punkte[netz.nah(Vector3(-k.halb_x * 0.4, y - 1.64, k.halb_z * 0.55))] + Vector3(0, 1.64, 0)
 		var m2: Vector3 = netz.punkte[netz.nah(Vector3(-k.halb_x * 0.3, y - 1.64, -k.halb_z * 0.2))] + Vector3(0, 1.64, 0)
 		for i in 2:
-			var f := Figur.new(Figur.FARBEN["blau" if i else "rot"], true, true, "hoplit" if i else "medusa")
+			var f := Figur.new(Figur.FARBEN["blau" if i else "rot"], true, "hoplit" if i else "medusa")
 			bild.add_child(f)
 			var s := Spieler.new(i)
 			s.neu(m1 - Vector3(-1.2 * i, 1.64, 0.4 * i), 0.6 - 3.6 * i)
