@@ -3,6 +3,7 @@ extends Neubild
 ## Leuchtturm, im Westen und Süden stehen bunte Hafenhäuser. Aus den Containern der Vorlage sind Frachtkästen aus
 ## bemalten Brettern, ein Speicherturm, ein Torhaus und offene Bretterschuppen geworden.
 
+const Bruchpflaster := preload("res://grafik/bruchpflaster.gd")
 const KALK: Array[Color] = [Color("b5936a"), Color("d8bd8c"), Color("f0dcb2")]  # honigfarbener Stein
 const KAI := Color("a99a8a")
 const KAI_HELL := Color("c9b99e")
@@ -556,36 +557,17 @@ func _dielen(a: Vector3, b: Vector3) -> void:
 			x = x1
 
 
-## Große Kaiplatten in Reihen, nur wenig uneben, mit schmalen Fugen
+## Alte, gesprungene Kaiplatten
 func _pflaster() -> void:
-	f.platt("matt", PackedVector3Array([Vector3(-16.6, -0.05, -18.4), Vector3(18.6, -0.05, -18.4), Vector3(18.6, -0.05, 15.6), Vector3(-16.6, -0.05, 15.6)]), Vector3.UP, KAI.darkened(0.35).lerp(Color("8a8a50"), 0.35))
-	var z := -18.4
-	while z < 15.55:
-		var w := f.z(0.85, 1.3)
-		if 15.6 - z - w < 0.6:
-			w = 15.6 - z
-		var x := -16.6 - f.z(0, 0.8)
-		while x < 18.55:
-			var l := f.z(1.0, 2.0)
-			var x1 := minf(x + l, 18.6)
-			if 18.6 - x1 < 0.5:
-				x1 = 18.6
-			var ton := KAI.lerp(KAI_HELL, f.z(0, 1.0))
-			if f.wuerfel.randf() < 0.13:
-				ton = ton.lerp(KAI_BLAU, f.z(0.3, 0.65))
-			ton = ton.darkened(f.z(0, 0.08))
-			var hoch := f.z(-0.006, 0.018)
-			var teil := [[x, x1]]
-			if l > 1.5 and f.wuerfel.randf() < 0.3:  # gesprungen
-				var m := lerpf(x, x1, f.z(0.35, 0.65))
-				teil = [[x, m], [m, x1]]
-			for t: Array in teil:
-				var p0 := maxf(t[0], -16.6)
-				if t[1] - p0 > 0.15:
-					f.quader("matt", Vector3(p0 + 0.004, -0.1, z + 0.004), Vector3(t[1] - 0.004, hoch, z + w - 0.004), ton, ton.lightened(0.08), 0.014, 0.013)
-					hoch += 0.007
-			x = x1 if x1 < 18.6 else 99.0
-		z += w
+	var p := Bruchpflaster.new(f)
+	p.erde = KAI.darkened(0.35).lerp(Color("8a8a50"), 0.35)
+	p.waechst = func(o: Vector3) -> bool: return _waechst(o) and _frei(o, 0.05)
+	p.farbe = func(_o: Vector2) -> Color:
+		var ton := KAI.lerp(KAI_HELL, f.z(0.1, 1.2))
+		if f.wuerfel.randf() < 0.13:
+			ton = ton.lerp(KAI_BLAU, f.z(0.3, 0.65))
+		return ton.darkened(f.z(0, 0.08))
+	p.lege(Vector2(-16.6, -18.4), Vector2(18.6, 15.6))
 	for i in 90:  # Gras in den Fugen
 		var o := Vector3(f.z(-16, 16), 0, f.z(-15, 15))
 		if _waechst(o) and _frei(o, 0.25):
