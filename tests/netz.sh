@@ -3,6 +3,7 @@
 cd "$(dirname "$0")/.." || exit 1
 G=.tools/godot/Godot.app/Contents/MacOS/Godot
 T=$(mktemp -d)
+. tests/netz_sperre.sh
 werkzeuge/noray.sh > "$T/noray.log" 2>&1 & N=$!
 trap 'kill $N 2>/dev/null; rm -rf "$T"' EXIT
 sleep 1.5

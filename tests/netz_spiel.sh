@@ -10,6 +10,7 @@ cd "$(dirname "$0")/.." || exit 1
 G='perl -e alarm(shift);exec(@ARGV) 200 .tools/godot/Godot.app/Contents/MacOS/Godot'  # nach 200 s ist Schluss
 W=; case "$1" in waffen|modi|offen) W=$1; shift;; esac
 T=$(mktemp -d)
+. tests/netz_sperre.sh
 werkzeuge/noray.sh > "$T/noray.log" 2>&1 & N=$!
 trap 'kill $N 2>/dev/null; rm -rf "$T"' EXIT
 sleep 1.5
@@ -26,4 +27,9 @@ fi
 wait $A; a=$?; wait $H; h=$?
 for r in host gast dritter; do echo "== $r"; grep -vE '^(Godot|Metal|$)|DBG|INF' "$T/$r"; done
 echo "Gastgeber $h, Gast $a, Dritter $d"
+if [ "$W" = waffen ]; then  # Wer zuerst stirbt, feuert nicht. Darum reicht es, wenn eine Seite die Waffe gesehen hat
+	for w in "Geschoss 2" "Geschoss 3" "Schuss mit 0" "Schlag"; do
+		grep -h "vom Gegner gesehen" "$T/host" "$T/gast" | grep -q "$w" || { echo "nie angekommen: $w"; h=1; }
+	done
+fi
 [ $h = 0 ] && [ $a = 0 ] && [ $d = 0 ] && echo "OK" || { echo "FEHLER"; exit 1; }

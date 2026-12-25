@@ -173,8 +173,7 @@ func _phase(p: int) -> void:
 		elif waffen:
 			gesehen.sort()
 			print("vom Gegner gesehen: ", gesehen)
-			var alles := gesehen.has("Geschoss %d" % Werte.BOLZEN) and gesehen.has("Geschoss %d" % Werte.RAKETE) and gesehen.has("Schuss mit 0") and gesehen.has("Schlag")
-			_schluss(0 if alles and brueche == runden else 1, "zersprungen: %d von %d" % [brueche, runden])
+			_schluss(0 if brueche == runden else 1, "zersprungen: %d von %d" % [brueche, runden])
 		elif partien < 2:
 			main.menue.nochmal.emit()
 		else:
