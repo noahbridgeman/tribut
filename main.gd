@@ -521,14 +521,14 @@ func _starte(m: int) -> void:
 			Netz.sende_bruch(duell.runde, nr))
 	duell.haken_fest.connect(func(nr: int) -> void: _ton(nr, "haken_fest", 0.7))
 	duell.tod.connect(_tod)
-	duell.laedt.connect(func(nr: int) -> void: _ton(nr, "laden", 0.7))
+	duell.laedt.connect(_lade_ton)
 	duell.leer.connect(func(nr: int) -> void: _ton(nr, "leer", 0.7))
 	duell.landung.connect(func(nr: int, w: float) -> void:
-		_ton(nr, "landung", clampf(w / 9.0, 0.25, 0.9))
+		_lande_ton(nr, w)
 		if w > 5.0:
 			effekte.staub(duell.spieler[nr].ort + Vector3(0, 0.08, 0)))
 	duell.schritt.connect(func(nr: int) -> void:
-		_ton(nr, "schritt", 0.35)
+		_schritt_ton(nr)
 		_laufstaub(duell.spieler[nr]))
 	duell.rutscht.connect(func(nr: int) -> void:
 		_ton(nr, "rutschen", 0.6)
@@ -866,6 +866,8 @@ func _zeige_gegner(g: Spieler) -> void:
 	if int(w[13]) != duell.runde:
 		return  # Nachricht aus der alten Runde
 	var fl := int(w[12])
+	var fiel := -g.tempo.y
+	var war := [g.boden, g.rutscht > 0.0, g.laden > 0.0, _seil_gegner]
 	g.ort = Vector3(clampf(w[1], -karte.halb_x, karte.halb_x), clampf(w[2], 0.0, 12.0), clampf(w[3], -karte.halb_z, karte.halb_z))
 	g.tempo = Vector3(w[4], w[5], w[6]).limit_length(40.0)
 	g.yaw = w[7]
@@ -879,6 +881,8 @@ func _zeige_gegner(g: Spieler) -> void:
 	g.laden = 1.0 if fl & 8 else 0.0
 	_seil_gegner = fl & 16
 	_seil_ort = Vector3(w[14], w[15], w[16]).limit_length(120.0)
+	if g.lebt and g.leben > 0.0:
+		_gegner_toene(g, war, fiel)
 	if g.leben <= 0.0 and duell.phase != Duell.COUNTDOWN:
 		_gegner_zerspringt()
 	if g.boden and g.lebt and g.rutscht <= 0.0:
@@ -887,7 +891,23 @@ func _zeige_gegner(g: Spieler) -> void:
 			g.schritt = 0.0
 			_laufstaub(g)
 			if g.duck < 0.5:
-				_ton(g.nr, "schritt", 0.8)
+				_schritt_ton(g.nr)
+
+
+## Was der Gegner online tut, ist nur an seinem Stand zu erkennen: Kippt ein Zustand, gehört ein Geräusch dazu.
+func _gegner_toene(g: Spieler, war: Array, fiel: float) -> void:
+	if g.boden and not war[0] and fiel > 1.0:
+		_lande_ton(g.nr, fiel)
+	if g.rutscht > 0.0 and not war[1]:
+		_ton(g.nr, "rutschen", 0.6)
+	if g.laden > 0.0 and not war[2]:
+		_lade_ton(g.nr)
+	if _seil_gegner and not war[3]:
+		_ton(g.nr, "haken", 0.6)
+	var nass := karte.nass(g.ort.x, g.ort.y, g.ort.z) < 1.0
+	if nass and not g.im_wasser:
+		_ton(g.nr, "platsch", 0.9 if fiel > 3.0 else 0.5)
+	g.im_wasser = nass
 
 
 ## Einmal je Runde: Tod und Stand kommen auf verschiedenen Wegen an, in beliebiger Reihenfolge.
@@ -1004,7 +1024,7 @@ func _phase(p: int) -> void:
 			Ton.spiele("los", 0.8)
 		Duell.ENTHUELLT:
 			_kc_aus()
-			Ton.spiele("karte", 0.8)
+			Ton.spiele("upgrade" if duell.besser() else "karte", 0.8)
 			wahl.enthuelle(_ergebnis())
 			if not pausiert:
 				_fange_maus()
@@ -1164,6 +1184,28 @@ func _ton_jetzt(nr: int, n: String, laut: float) -> void:
 	Ton.spiele(n, laut if selbst else minf(1.0, laut * 1.6), null if selbst else _koerper(nr).ort + Vector3(0, 1, 0))
 
 
+## Schritte klingen nach dem Boden. Der Gegner ist deutlich lauter als man selbst, damit man ihn orten kann.
+func _schritt_ton(nr: int, laut := 1.0) -> void:
+	_ton(nr, "schritt_" + karte.tritt_bei(duell.spieler[nr].ort), (0.4 if nr == ich else 0.56) * laut)
+
+
+func _lande_ton(nr: int, wucht: float) -> void:
+	_ton(nr, "landung", clampf(wucht / 9.0, 0.25, 0.9))
+	_schritt_ton(nr, 1.1)
+
+
+## Nachladen besteht aus Einzelteilen und dauert genau so lang wie das Laden selbst.
+func _lade_ton(nr: int) -> void:
+	var s := duell.spieler[nr]
+	var id := str(s.waffe["id"])
+	var d := duell
+	var runde := duell.runde
+	for t: Array in Ton.ladefolge(id, float(s.waffe["nachladen"]) / s.tempo_wert()):
+		get_tree().create_timer(t[0], false).timeout.connect(func() -> void:
+			if d == duell and runde == duell.runde and s.lebt and s.laden > 0.0 and s.waffe["id"] == id:
+				_ton(nr, t[1], 0.7))
+
+
 ## Der Gegner wird online leicht verzögert gezeigt, also auch seine Schüsse in der Killcam.
 func _merke(nr: int, was: Callable) -> void:
 	if not _kc and duell.phase == Duell.KAMPF:
@@ -1192,7 +1234,10 @@ func _abschuss(nr: int) -> Vector3:
 	if not w["leise"]:
 		effekte.leuchte(nr, von)
 		effekte.pulverdampf(von)
-	Ton.spiele("schuss_" + str(w["id"]), 0.75 if nr == _augen() else (0.45 if w["leise"] else 1.0), null if nr == _augen() else von)
+	if nr == _augen():
+		Ton.spiele("schuss_" + str(w["id"]), 0.75)
+	elif not w["leise"]:  # die Armbrust hört nur, wer sie abschießt
+		Ton.spiele("schuss_" + str(w["id"]), 1.0, von)
 	if w["repetiert"] or w["id"] == "dachs":  # Durchladen: Geräusch gleich mit Vorlauf, Hülse später
 		_ton_jetzt(nr, "kammer" if w["repetiert"] else "pumpe", 0.5)
 		if nr == _augen():
@@ -1220,7 +1265,7 @@ func _zeige_schuss(nr: int, enden: Array) -> void:
 			effekte.einschlag(ende, e[1], stoff != "weich", stoff)
 			if toene < 2 and ende.distance_to(sicht.position) < 14.0:
 				toene += 1
-				Ton.spiele({"stein": "stein", "holz": "steckt", "metall": "klonk", "weich": "schritt"}[stoff], 0.35, ende)
+				Ton.spiele("weich" if ende.y < 0.03 and karte.tritt_bei(ende) != "stein" else stoff, 0.5, ende)
 		elif e[2] == 1 and nr == _augen():
 			effekte.blut(ende, (von - ende).normalized())
 
@@ -1261,6 +1306,8 @@ func _zeige_wurf(nr: int, art: int) -> void:
 	else:
 		figuren[nr].hieb()
 	_ton_jetzt(nr, "hieb", 0.7)
+	if art in [Werte.GRANATE, Werte.RAUCH]:
+		_ton_jetzt(nr, "stift", 0.6)
 
 
 func _geschoss_ende(g: Geschoss, was: int, n: Vector3) -> void:
@@ -1268,7 +1315,7 @@ func _geschoss_ende(g: Geschoss, was: int, n: Vector3) -> void:
 		Netz.sende_ende(g, was, n)
 	if was == Geschoss.WEG:
 		if g.steckt and g.nr == ich:
-			Ton.spiele("leer", 0.8)
+			Ton.spiele("aufheben", 0.8)
 		return
 	_zeige_einschlag(g.nr, g.ort, was, n)
 
@@ -1287,7 +1334,7 @@ func _zeige_einschlag(nr: int, ort: Vector3, was: int, n: Vector3) -> void:
 			Ton.spiele("steckt", 0.7, ort)
 		Geschoss.FLEISCH:
 			effekte.blut(ort, n)
-			Ton.spiele("steckt", 0.5, ort)
+			Ton.spiele("fleisch", 0.7, ort)
 		Geschoss.NEBEL:
 			Ton.spiele("zischen", 0.8, ort)
 

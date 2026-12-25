@@ -1,0 +1,238 @@
+{
+ "varianten": {
+  "schuss_wolf": 4,
+  "schuss_luchs": 4,
+  "schuss_wiesel": 4,
+  "schuss_falke": 3,
+  "schuss_gams": 2,
+  "schuss_hirsch": 2,
+  "schuss_keiler": 2,
+  "schuss_dachs": 3,
+  "schuss_baer": 3,
+  "schuss_adler": 3,
+  "schuss_uhu": 3,
+  "lade_raus": 2,
+  "lade_rein": 2,
+  "lade_schluss": 2,
+  "lade_patrone": 3,
+  "lade_auf": 1,
+  "lade_zu": 1,
+  "lade_rakete": 1,
+  "lade_spannen": 1,
+  "lade_bolzen": 1,
+  "leer": 1,
+  "kammer": 2,
+  "pumpe": 2,
+  "hieb": 3,
+  "klonk": 2,
+  "stift": 1,
+  "abprall": 3,
+  "knall": 2,
+  "zischen": 1,
+  "haken": 2,
+  "haken_fest": 2,
+  "aufheben": 1,
+  "schritt_stein": 5,
+  "schritt_holz": 5,
+  "schritt_sand": 5,
+  "schritt_erde": 5,
+  "schritt_wasser": 5,
+  "landung": 3,
+  "rutschen": 2,
+  "platsch": 2,
+  "treffer": 1,
+  "kopf": 1,
+  "kill": 1,
+  "schmerz": 3,
+  "stein": 4,
+  "holz": 3,
+  "metall": 3,
+  "weich": 2,
+  "steckt": 2,
+  "fleisch": 2,
+  "bruch": 2,
+  "klick": 1,
+  "karte": 1,
+  "upgrade": 1,
+  "tick": 1,
+  "los": 1,
+  "sieg": 1,
+  "niederlage": 1
+ },
+ "laden": {
+  "wolf": [
+   [
+    0.08,
+    "lade_raus"
+   ],
+   [
+    0.55,
+    "lade_rein"
+   ],
+   [
+    0.8,
+    "lade_schluss"
+   ]
+  ],
+  "luchs": [
+   [
+    0.08,
+    "lade_raus"
+   ],
+   [
+    0.55,
+    "lade_rein"
+   ],
+   [
+    0.8,
+    "lade_schluss"
+   ]
+  ],
+  "wiesel": [
+   [
+    0.08,
+    "lade_raus"
+   ],
+   [
+    0.55,
+    "lade_rein"
+   ],
+   [
+    0.8,
+    "lade_schluss"
+   ]
+  ],
+  "falke": [
+   [
+    0.08,
+    "lade_raus"
+   ],
+   [
+    0.55,
+    "lade_rein"
+   ],
+   [
+    0.8,
+    "lade_schluss"
+   ]
+  ],
+  "adler": [
+   [
+    0.08,
+    "lade_raus"
+   ],
+   [
+    0.55,
+    "lade_rein"
+   ],
+   [
+    0.8,
+    "lade_schluss"
+   ]
+  ],
+  "gams": [
+   [
+    0.05,
+    "lade_raus"
+   ],
+   [
+    0.3,
+    "lade_patrone"
+   ],
+   [
+    0.45,
+    "lade_patrone"
+   ],
+   [
+    0.6,
+    "lade_patrone"
+   ],
+   [
+    0.82,
+    "lade_schluss"
+   ]
+  ],
+  "hirsch": [
+   [
+    0.05,
+    "lade_raus"
+   ],
+   [
+    0.3,
+    "lade_patrone"
+   ],
+   [
+    0.45,
+    "lade_patrone"
+   ],
+   [
+    0.6,
+    "lade_patrone"
+   ],
+   [
+    0.82,
+    "lade_schluss"
+   ]
+  ],
+  "dachs": [
+   [
+    0.08,
+    "lade_patrone"
+   ],
+   [
+    0.24,
+    "lade_patrone"
+   ],
+   [
+    0.4,
+    "lade_patrone"
+   ],
+   [
+    0.56,
+    "lade_patrone"
+   ],
+   [
+    0.8,
+    "lade_schluss"
+   ]
+  ],
+  "baer": [
+   [
+    0.05,
+    "lade_auf"
+   ],
+   [
+    0.42,
+    "lade_patrone"
+   ],
+   [
+    0.58,
+    "lade_patrone"
+   ],
+   [
+    0.86,
+    "lade_zu"
+   ]
+  ],
+  "keiler": [
+   [
+    0.15,
+    "lade_rakete"
+   ],
+   [
+    0.82,
+    "lade_zu"
+   ]
+  ],
+  "uhu": [
+   [
+    0.08,
+    "lade_spannen"
+   ],
+   [
+    0.72,
+    "lade_bolzen"
+   ]
+  ]
+ }
+}
