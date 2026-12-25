@@ -22,6 +22,8 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 			_fassaden(a, b, i)
 		"hutwall":
 			_q("dunkels", a, b)
+		"budenwand":
+			_budenwand(a, b, i)
 		"counter":
 			_q("holzs", a, b - Vector3(0, 0.06, 0))
 			_platte("marmor", a, b, b.y - 0.06, b.y, 0.05, 0.015)
@@ -95,6 +97,31 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 			_schnee(a + Vector3(0.08, 0, 0.08), b - Vector3(0.08, 0.0, 0.08), 0.05)
 		_:
 			super(art, a, b, i)
+
+
+## Rückwand einer Marktbude: Bretter zwischen Pfosten, darüber ein gestreifter Behang
+func _budenwand(a: Vector3, b: Vector3, i: int) -> void:
+	var o := _lokal(a, b)
+	var t: Transform3D = o["t"]
+	var l: float = o["l"] * 0.5
+	var w: float = o["w"] * 0.5
+	var h: float = o["h"]
+	_lq("dunkels", t, -l + 0.06, l - 0.06, 0, h - 0.08, -w + 0.07, w - 0.07)
+	for y: float in [0.3, 1.25]:
+		_lq("balken", t, -l + 0.05, l - 0.05, y, y + 0.12, -w + 0.03, w - 0.03, 0.01)
+	var n := maxi(2, roundi(o["l"] / 1.5))
+	for k in n + 1:
+		var x := lerpf(-l + 0.08, l - 0.08, float(k) / n)
+		_lq("balken", t, x - 0.08, x + 0.08, 0, h - 0.06, -w, w, 0.015)
+	_lq("holz", t, -l - 0.04, l + 0.04, h - 0.09, h, -w - 0.03, w + 0.03, 0.015)
+	var bunt := Color("a8322a") if i % 2 else Color("2f6a58")
+	var m := roundi(o["l"] / 0.4)
+	for s: float in [-1.0, 1.0]:
+		for k in m:
+			var x0 := lerpf(-l, l, float(k) / m)
+			var x1 := lerpf(-l, l, float(k + 1) / m)
+			_lq("farbe", t, x0, x1, h - 0.52 - 0.06 * (k % 2), h - 0.092, minf(s * w, s * (w + 0.03)), maxf(s * w, s * (w + 0.03)), 0.0, bunt if k % 2 else Color("f0e2c6"))
+	_schnee(a, b, 0.07)
 
 
 func _schild(m: Vector3) -> void:
