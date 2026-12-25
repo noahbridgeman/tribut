@@ -13,8 +13,8 @@ func _grund() -> Dictionary:
 
 func _stoffe() -> void:
 	super()
-	_b.stoff("kachel", stein("a9412f", "d9b9a0", Vector2(0.3, 0.3), 0.12, 0.008, 0.45))
-	_b.stoff("kachelh", stein("e3d8c2", "a99a84", Vector2(0.3, 0.3), 0.06, 0.008, 0.45))
+	_b.stoff("kachel", stein("a9412f", "d9b9a0", Vector2(0.3, 0.3), 0.12, 0.008, 0.32, "marmor", 1.5, 0.6))
+	_b.stoff("kachelh", stein("e3d8c2", "a99a84", Vector2(0.3, 0.3), 0.06, 0.008, 0.32, "marmor", 1.5, 0.6))
 	_b.stoff("fuge", Bau.matt(Color("e9ddc6"), 0.8))
 
 

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dmjewtfyqjn2n"
+path="res://.godot/imported/lichtraum.glsl-ee010feffeb43e04ab512f69b6773000.res"
+
+[deps]
+
+source_file="res://grafik/lichtraum.glsl"
+dest_files=["res://.godot/imported/lichtraum.glsl-ee010feffeb43e04ab512f69b6773000.res"]
+
+[params]
+

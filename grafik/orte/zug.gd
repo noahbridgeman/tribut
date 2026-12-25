@@ -103,10 +103,11 @@ func _radknoten(p: Vector3, r: float) -> void:
 	var k := Node3D.new()
 	k.position = p
 	k.scale = Vector3.ONE * r
+	var alt_balken: Material = _b.stoffe["balken"]
 	for q: Array in _radnetz:
 		var m := MeshInstance3D.new()
 		m.mesh = q[0]
-		m.material_override = _b.stoffe["balken" if q[1].metallic < 0.1 else "eisen"]
+		m.material_override = _b.stoffe["balken" if q[1] == alt_balken else "eisen"]
 		k.add_child(m)
 	add_child(k)
 	_dreht.append([k, -karte.laufband / r])

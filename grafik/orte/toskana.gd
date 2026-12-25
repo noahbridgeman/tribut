@@ -12,9 +12,9 @@ func _grund() -> Dictionary:
 
 func _stoffe() -> void:
 	super()
-	_b.stoff("wand", stein("eec58c", "e0b478", Vector2(3.3, 2.1), 0.02, 0.001, 0.95))
-	_b.stoff("feld", stein("cbb48c", "94815e", Vector2(0.55, 0.24), 0.16, 0.022, 0.95))
-	_b.stoff("fliese", stein("c98a5c", "a46a42", Vector2(0.4, 0.4), 0.09, 0.008, 0.8))
+	_b.stoff("wand", stein("eec58c", "e0b478", Vector2(3.3, 2.1), 0.02, 0.001, 0.92, "putz", 2.8, 1.2))
+	_b.stoff("feld", stein("cbb48c", "94815e", Vector2(0.55, 0.24), 0.0, 0.0, 0.92, "bruchstein", 1.7, 1.0))
+	_b.stoff("fliese", stein("c98a5c", "a46a42", Vector2(0.4, 0.4), 0.14, 0.008, 0.7, "ton", 1.2, 0.7))
 
 
 func _blueten(p: Vector3, r: Vector3, n: int, farben: Array) -> void:

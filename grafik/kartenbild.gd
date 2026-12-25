@@ -11,6 +11,11 @@ var _feuer: Array[OmniLight3D] = []
 var _dreht: Array = []  # [Knoten, Bogenmaß je Sekunde] um die eigene z-Achse
 var _attrappen: Array[Node3D] = []
 var _t := 0.0
+var _sonne: DirectionalLight3D
+var _umwelt: Environment
+var _raum: Lichtraum
+var _lampen: Array[OmniLight3D] = []
+var _lichtwerte := {}
 
 
 ## Das passende Bild zur Karte
@@ -31,6 +36,16 @@ func _init(k: Karte) -> void:
 	_b.fertig(self)
 	_boden(_grund())
 	_licht(_stimmung())
+
+
+## Das Umgebungslicht dieser Karte gilt, solange sie zu sehen ist.
+func _enter_tree() -> void:
+	if _raum == null:
+		_raum = Lichtraum.new()
+		_raum.rechne(karte, _lichtwerte, _lampen.map(func(l: OmniLight3D) -> Array:
+			return [l.position, l.omni_range, l.light_color.srgb_to_linear() * float(l.get_meta("kraft"))]))
+	_raum.an()
+	Guete.karte(_sonne, _umwelt)
 
 
 ## Von den Karten überschrieben
@@ -59,7 +74,8 @@ func heil() -> void:
 		a.visible = true
 
 
-static func stein(farbe: String, fuge: String, groesse: Vector2, wechsel := 0.07, breite := 0.012, rau := 0.85) -> ShaderMaterial:
+## bild: Oberfläche aus grafik/stoffe, mass: so viele Meter deckt sie ab
+static func stein(farbe: String, fuge: String, groesse: Vector2, wechsel := 0.07, breite := 0.012, rau := 0.85, bild := "putz", mass := 2.2, tief := 1.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://grafik/stein.gdshader")
 	m.set_shader_parameter("farbe", Color(farbe))
@@ -68,7 +84,25 @@ static func stein(farbe: String, fuge: String, groesse: Vector2, wechsel := 0.07
 	m.set_shader_parameter("wechsel", wechsel)
 	m.set_shader_parameter("fugenbreite", breite)
 	m.set_shader_parameter("rau", rau)
+	return _bild(m, bild, mass, tief)
+
+
+static func _bild(m: ShaderMaterial, bild: String, mass: float, tief: float) -> ShaderMaterial:
+	m.set_shader_parameter("bild_f", load("res://grafik/stoffe/%s_f.webp" % bild))
+	m.set_shader_parameter("bild_n", load("res://grafik/stoffe/%s_n.webp" % bild))
+	m.set_shader_parameter("mass", mass)
+	m.set_shader_parameter("tief", tief)
 	return m
+
+
+## Ein Stoff ohne Fugen
+static func glatt(farbe: Color, rau: float, metall := 0.0, bild := "putz", mass := 1.6, tief := 1.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://grafik/glatt.gdshader")
+	m.set_shader_parameter("farbe", farbe)
+	m.set_shader_parameter("rau", rau)
+	m.set_shader_parameter("metall", metall)
+	return _bild(m, bild, mass, tief)
 
 
 static func laub() -> ShaderMaterial:
@@ -78,8 +112,8 @@ static func laub() -> ShaderMaterial:
 
 
 ## Holz aus Brettern. art 1: liegend, 2: stehend bzw. entlang z
-static func holz(farbe: String, art := 1, breite := 0.17, laenge := 2.3) -> ShaderMaterial:
-	var m := stein(farbe, Color(farbe).darkened(0.55).to_html(false), Vector2(laenge, breite), 0.1, 0.006, 0.88)
+static func holz(farbe: String, art := 1, breite := 0.17, laenge := 2.3, bild := "bretter") -> ShaderMaterial:
+	var m := stein(farbe, Color(farbe).darkened(0.55).to_html(false), Vector2(laenge, breite), 0.0, 0.0, 0.8, bild, 1.4 if bild == "bretter" else 1.6, 1.0)
 	m.set_shader_parameter("bretter", art)
 	m.set_shader_parameter("schmutz", 0.12)
 	m.set_shader_parameter("regen", 0.03)
@@ -95,36 +129,42 @@ static func leuchtend(farbe: String, kraft := 1.0) -> StandardMaterial3D:
 
 
 func _stoffe() -> void:
-	_b.stoff("travertin", stein("dfcba6", "a08a66", Vector2(1.15, 0.5)))
-	_b.stoff("marmor", stein("f0e7d8", "b9ab95", Vector2(1.7, 1.7), 0.03, 0.006, 0.55))
-	_b.stoff("ziegel", stein("cd9069", "e0c8a6", Vector2(0.42, 0.125), 0.13, 0.011, 0.92))
-	_b.stoff("dach", stein("c97650", "8d4a30", Vector2(0.32, 0.45), 0.12, 0.018, 0.9))
-	_b.stoff("quader", stein("c3b8a4", "82786a", Vector2(0.95, 0.42), 0.1, 0.014, 0.92))
-	_b.stoff("putz", stein("ecdcc0", "e2cfae", Vector2(3.1, 2.3), 0.02, 0.001, 0.95))
-	_b.stoff("holz", holz("b98a5c"))
-	_b.stoff("holzs", holz("b98a5c", 2))
-	_b.stoff("dunkel", holz("80593c"))
-	_b.stoff("dunkels", holz("80593c", 2))
-	_b.stoff("balken", Bau.matt(Color("8a6242"), 0.9))
-	_b.stoff("glatt", Bau.matt(Color("f0e7d8"), 0.55))
-	var bunt := Bau.matt(Color.WHITE, 0.92)  # Farbton steckt in den Eckpunkten
-	bunt.vertex_color_is_srgb = true
+	_b.stoff("travertin", stein("d6c8ae", "857459", Vector2(1.15, 0.5), 0.09, 0.012, 0.8, "travertin", 1.9, 0.7))
+	_b.stoff("marmor", stein("efe8dc", "a39580", Vector2(1.7, 1.7), 0.03, 0.006, 0.42, "marmor", 2.4, 0.6))
+	_b.stoff("ziegel", stein("a06a52", "cbb594", Vector2(0.42, 0.125), 0.0, 0.0, 0.88, "ziegel", 1.3, 1.0))
+	var dach := stein("b9623f", "4a2416", Vector2(0.34, 0.42), 0.2, 0.018, 0.85, "ton", 1.1, 0.8)
+	dach.set_shader_parameter("bretter", 3)
+	dach.set_shader_parameter("moos", 0.5)
+	_b.stoff("dach", dach)
+	var quader := stein("b3a78f", "6b6152", Vector2(0.95, 0.42), 0.0, 0.0, 0.88, "quader", 2.8, 1.0)
+	quader.set_shader_parameter("moos", 0.6)
+	_b.stoff("quader", quader)
+	_b.stoff("putz", stein("e6d5b8", "e2cfae", Vector2(3.1, 2.3), 0.02, 0.001, 0.92, "putz", 3.0, 1.0))
+	_b.stoff("holz", holz("8d7459"))
+	_b.stoff("holzs", holz("8d7459", 2))
+	_b.stoff("dunkel", holz("574537", 1, 0.17, 2.3, "bohlen"))
+	_b.stoff("dunkels", holz("574537", 2, 0.17, 2.3, "bohlen"))
+	_b.stoff("balken", glatt(Color("6f5540"), 0.8, 0.0, "holz", 1.1, 1.0))
+	_b.stoff("glatt", glatt(Color("efe8dc"), 0.46, 0.0, "marmor", 2.0, 0.7))
+	var bunt := glatt(Color.WHITE, 0.88, 0.0, "tuch", 0.5, 0.6)  # Farbton steckt in den Eckpunkten
+	bunt.set_shader_parameter("satt", true)
 	_b.stoff("farbe", bunt)
 	var tuch := laub()  # weht leicht und lässt Licht durch
 	tuch.set_shader_parameter("kraeftig", 1.0)
 	_b.stoff("stoff", tuch)
-	_b.stoff("rot", Bau.matt(Color("a8402c"), 0.95))
-	_b.stoff("bronze", Bau.matt(Color("8a6a3c"), 0.4, 0.7))
-	_b.stoff("gold", Bau.matt(Color("d9a63e"), 0.35, 0.75))
-	_b.stoff("eisen", Bau.matt(Color("4d4a48"), 0.6, 0.5))
-	_b.stoff("ton", Bau.matt(Color("c67a50"), 0.8))
-	_b.stoff("fels", stein("a9a196", "8b8378", Vector2(5.0, 5.0), 0.05, 0.001, 0.97))
+	_b.stoff("rot", glatt(Color("96301f"), 0.7, 0.0, "putz", 2.6, 0.7))
+	_b.stoff("bronze", glatt(Color("a87a3e"), 0.42, 0.9, "metall", 0.7, 1.0))
+	_b.stoff("gold", glatt(Color("e6b04a"), 0.3, 1.0, "metall", 0.6, 0.6))
+	_b.stoff("eisen", glatt(Color("5a5652"), 0.55, 0.85, "metall", 0.6, 1.2))
+	_b.stoff("ton", glatt(Color("b96a42"), 0.78, 0.0, "ton", 0.8, 0.8))
+	_b.stoff("fels", glatt(Color("a1988b"), 0.92, 0.0, "fels", 3.0, 1.2))
 	_b.stoff("laub", laub())
-	_b.stoff("stamm", Bau.matt(Color("7a5b42"), 0.95))
+	var stamm := glatt(Color("6e523c"), 0.95, 0.0, "rinde", 1.4, 1.2)
+	_b.stoff("stamm", stamm)
 	_b.stoff("fern", Bau.matt(Color.WHITE, 1.0))
 	_b.stoff("licht", leuchtend("ffc873", 2.6))
-	_b.stoff("schnee", Bau.matt(Color("eef3f8"), 0.75))
-	_b.stoff("schwarz", Bau.matt(Color("2b2523"), 1.0))
+	_b.stoff("schnee", glatt(Color("eef3f8"), 0.7, 0.0, "schnee", 1.6, 0.8))
+	_b.stoff("schwarz", glatt(Color("2b2523"), 1.0, 0.0, "putz", 1.5, 0.5))
 
 
 func _q(id: String, a: Vector3, b: Vector3, fase := 0.0) -> void:
@@ -752,6 +792,8 @@ func _boden(g: Dictionary) -> void:
 	m.position.y = g.get("tiefe", 0.0)
 	var sm := ShaderMaterial.new()
 	sm.shader = preload("res://grafik/boden.gdshader")
+	var o: Array = [["platten", 10.2, 1.0], ["schnee", 2.6, 0.8], ["laub", 3.0, 1.0], ["sand", 4.5, 1.0], ["marmor", 2.2, 1.0], ["strasse", 2.6, 1.0]][g.get("art", 0)]
+	_bild(sm, o[0], o[1], o[2])
 	for k: String in g:
 		sm.set_shader_parameter(k, Color(g[k]) if g[k] is String else g[k])
 	m.material_override = sm
@@ -829,7 +871,9 @@ func _lampe(p: Vector3, farbe := "ffb060", weit := 6.0, kraft := 1.2, flackert :
 	l.omni_range = weit
 	l.light_energy = kraft
 	l.set_meta("kraft", kraft)
+	l.omni_attenuation = 1.3
 	add_child(l)
+	_lampen.append(l)
 	if flackert:
 		_feuer.append(l)
 
@@ -842,6 +886,17 @@ func _process(dt: float) -> void:
 		(d[0] as Node3D).rotate_object_local(Vector3.BACK, float(d[1]) * dt)
 
 
+## Mittlere Farben einzelner Kastenarten, wenn die Schätzung in Lichtraum nicht passt
+func _toene() -> Dictionary:
+	return {}
+
+
+func _bodenton() -> Color:
+	var g := _grund()
+	var c := Color(g.get("platte", "dbc4ab")).srgb_to_linear()
+	return c.lerp(Color(g.get("fleck", "99b05e")).srgb_to_linear(), 0.4 if g.get("art", 0) in [2, 4] else 0.0) * 0.9
+
+
 ## Sonne, Himmel und Farbstimmung. s überschreibt die Werte des Forums.
 func _licht(s: Dictionary) -> void:
 	var w: Callable = func(k: String, sonst: Variant) -> Variant: return s.get(k, sonst)
@@ -849,17 +904,13 @@ func _licht(s: Dictionary) -> void:
 	sonne.rotation = Vector3(deg_to_rad(w.call("hoch", -44.0)), deg_to_rad(w.call("seite", -38.0)), 0)
 	sonne.light_color = Color(w.call("sonne", "ffe6bd"))
 	sonne.light_energy = w.call("kraft", 1.55)
-	sonne.light_angular_distance = 0.0  # weiche Ränder kommen vom Filter, die Suche nach Halbschatten kostet im Vollbild bis zu 5 ms
 	sonne.shadow_enabled = true
 	sonne.shadow_bias = 0.04
 	sonne.shadow_normal_bias = 2.0
-	sonne.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sonne.directional_shadow_max_distance = 75.0
-	sonne.directional_shadow_split_1 = 0.09
 	sonne.directional_shadow_split_2 = 0.24
 	sonne.directional_shadow_split_3 = 0.52
-	sonne.directional_shadow_blend_splits = true
 	add_child(sonne)
+	_sonne = sonne
 	var n := FastNoiseLite.new()
 	n.seed = 4
 	n.frequency = 0.008
@@ -892,11 +943,19 @@ func _licht(s: Dictionary) -> void:
 		e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	e.tonemap_mode = Environment.TONE_MAPPER_AGX
 	e.tonemap_exposure = w.call("belichtung", 1.02)
-	e.ssao_enabled = true
-	e.ssao_radius = 0.9
-	e.ssao_intensity = 1.6
-	e.ssao_power = 1.4
-	e.glow_enabled = true
+	e.ssao_radius = 0.7  # nur die kleinen Ecken, das Große rechnet Lichtraum
+	e.ssao_intensity = 1.5
+	e.ssao_power = 1.3
+	e.ssil_radius = 3.0
+	e.ssil_intensity = 0.8
+	e.ssr_fade_in = 0.15
+	e.ssr_fade_out = 2.0
+	e.volumetric_fog_density = w.call("dunst", 0.006)
+	e.volumetric_fog_albedo = Color(w.call("sonne", "ffe6bd"))
+	e.volumetric_fog_anisotropy = 0.65
+	e.volumetric_fog_length = 60.0
+	e.volumetric_fog_ambient_inject = 0.0
+	e.volumetric_fog_sky_affect = 0.0
 	e.glow_intensity = w.call("schein", 0.35)
 	e.glow_bloom = 0.03
 	e.glow_hdr_threshold = 1.15
@@ -909,8 +968,13 @@ func _licht(s: Dictionary) -> void:
 	e.fog_density = w.call("nebel_dicht", 0.55)
 	e.fog_sky_affect = w.call("nebel_himmel", 0.0)
 	e.adjustment_enabled = true
-	e.adjustment_saturation = w.call("satt", 1.22)
-	e.adjustment_contrast = 1.12
+	e.adjustment_saturation = w.call("satt", 1.12)
+	e.adjustment_contrast = 1.06
+	_umwelt = e
+	var lin := func(k: String, sonst: String) -> Color: return Color(w.call(k, sonst)).srgb_to_linear()
+	var um: float = w.call("umlicht", 1.0)
+	_lichtwerte = {"sonne": sonne.basis.z, "sonnenfarbe": sonne.light_color.srgb_to_linear() * sonne.light_energy, "umlicht": um, "toene": _toene(),
+		"oben": lin.call("oben", "5c99cc"), "mitte": lin.call("mitte", "a8d1db"), "rand": lin.call("rand", "f7e6c2"), "grund": _bodenton()}
 	var u := WorldEnvironment.new()
 	u.environment = e
 	add_child(u)

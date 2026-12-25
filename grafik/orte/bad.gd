@@ -12,8 +12,8 @@ func _grund() -> Dictionary:
 
 func _stoffe() -> void:
 	super()
-	_b.stoff("kachel", stein("4f97a4", "dfe8dc", Vector2(0.24, 0.24), 0.16, 0.009, 0.35))
-	_b.stoff("wiese", stein("aab56a", "97a45c", Vector2(9, 9), 0.05, 0.001, 1.0))
+	_b.stoff("kachel", stein("4f97a4", "dfe8dc", Vector2(0.24, 0.24), 0.16, 0.009, 0.2, "marmor", 1.5, 0.5))
+	_b.stoff("wiese", stein("aab56a", "97a45c", Vector2(9, 9), 0.05, 0.001, 1.0, "sand", 1.2, 1.0))
 
 
 func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:

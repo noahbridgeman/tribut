@@ -44,6 +44,30 @@ rauschbild={
 "type": "sampler2D",
 "value": "res://grafik/rauschen.png"
 }
+lr_r={
+"type": "sampler3D",
+"value": "res://grafik/leer3d.res"
+}
+lr_g={
+"type": "sampler3D",
+"value": "res://grafik/leer3d.res"
+}
+lr_b={
+"type": "sampler3D",
+"value": "res://grafik/leer3d.res"
+}
+lr_von={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+lr_mass={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+lr_an={
+"type": "float",
+"value": 0.0
+}
 
 [rendering]
 

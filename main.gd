@@ -130,7 +130,7 @@ func _besetze_bot(nr: int) -> void:
 
 func _baue_ausstellung() -> void:
 	var b := Bau.new()
-	b.stoff("m", Kartenbild.stein("f0e7d8", "b9ab95", Vector2(1.7, 1.7), 0.03, 0.006, 0.55))
+	b.stoff("m", Kartenbild.stein("f0e7d8", "b9ab95", Vector2(1.7, 1.7), 0.03, 0.006, 0.42, "marmor", 2.4, 0.6))
 	var i := 0
 	for id: String in Figur.GESTALTEN:
 		var x := (i - 2) * 1.25
