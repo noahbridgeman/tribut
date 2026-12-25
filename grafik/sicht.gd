@@ -98,6 +98,13 @@ func nimm(id: String) -> void:
 	_anlegen = 0.0
 
 
+## Sofort in die Augen dieses Spielers, mit der Waffe in der Hand und so weit gezoomt wie er gerade ist
+func springe(s: Spieler) -> void:
+	nimm(s.waffe["id"])
+	_wechsel = 1.0
+	_anlegen = smoothstep(0.0, 1.0, s.anlegen)
+
+
 func alle() -> Array:
 	return _waffen.values()
 

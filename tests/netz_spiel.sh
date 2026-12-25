@@ -4,6 +4,7 @@
 # Mit "modi": eine Arena-Serie mit neuer Karte in jeder Runde, bis zur Siegerehrung.
 # Mit "offen": Beitritt über die öffentliche Liste wie von Hand, braucht Internet, ohne dritten Spieler.
 # KARTE=<Kennung> davor wählt die Karte. LAUFEN=1 lässt Bots spielen, nötig auf Karten ohne Sicht zwischen den Starts.
+# ZOOM=1: alle spielen mit dem Zielfernrohr, die Killcam muss mitzoomen.
 # Mit einem Ordner als Angabe spielt der Gastgeber mit Bild und legt dort Bilder ab.
 cd "$(dirname "$0")/.." || exit 1
 G='perl -e alarm(shift);exec(@ARGV) 200 .tools/godot/Godot.app/Contents/MacOS/Godot'  # nach 200 s ist Schluss
