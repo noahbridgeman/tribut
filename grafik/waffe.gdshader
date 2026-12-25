@@ -1,5 +1,6 @@
 shader_type spatial;
 // Waffen: einfache Farbflächen mit hellen Kanten (COLOR.a = 0) und einem weichen Glanz
+#define WEICHER_SCHATTEN
 #define OHNE_SCHRAFFUR
 #include "licht.gdshaderinc"
 #include "handsicht.gdshaderinc"
