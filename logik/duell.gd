@@ -263,6 +263,7 @@ func aufstellen() -> void:
 	geschosse.clear()
 	wolken.clear()
 	karte.heil()
+	karte.stelle(0.0)
 	_dampf_nr = -1
 	for s in spieler:
 		s.waffe = Werte.waffe(Werte.WAFFEN.keys()[arena[s.nr]] if arena[s.nr] >= 0 else waffe_der_stufe(s.stufen[Werte.WAFFE]))
@@ -270,6 +271,7 @@ func aufstellen() -> void:
 		var hier := seite if s.nr == 0 else 1 - seite
 		var p: Array = karte.starts[hier][plaetze[s.nr]]
 		s.neu(Vector3(p[0], p[2] if p.size() > 2 else 0.0, p[1]), PI / 2 if hier else -PI / 2)
+		s.mit = karte.tempo_bei(s.ort)
 
 
 func _setze(p: int, t: float) -> void:
@@ -370,6 +372,8 @@ func tick(dt: float) -> void:
 	var n := maxi(1, ceili(dt / SCHRITT - 0.01))
 	var h := dt / n
 	for i in n:
+		if karte.einheiten and phase == KAMPF:
+			karte.stelle(maxf(0.0, uhr - dt + h * (i + 1)))
 		for s in spieler:
 			if s.fern:
 				continue
@@ -413,7 +417,34 @@ func _gleite(s: Spieler, v: Vector2, h: float, hoch: float, steig: float) -> Vec
 	return v
 
 
+## Das Floß nimmt mit, wer darauf steht. Im Sprung bleibt die Fahrt erhalten.
+## Gibt true zurück, solange Ladung die Figur zur Seite drängt: Dann läuft sie nicht selbst.
+func _fahre_mit(s: Spieler, h: float) -> bool:
+	if s.haken_zieht():
+		s.mit = 0.0
+	elif s.boden:
+		var neu := karte.tempo_bei(s.ort)
+		s.tempo.x += s.mit - neu
+		s.mit = neu
+	var hoch := s.hoehe()
+	var nx := clampf(s.ort.x + s.mit * h, -karte.halb_x + 0.35, karte.halb_x - 0.35)
+	if karte.hoechste(nx, s.ort.y + 0.002, s.ort.z, hoch) < 0.0:
+		s.ort.x = nx
+		return false
+	var weg := karte.gedraengt(s.ort, hoch)
+	if weg.x != 0.0:
+		s.ort.x += weg.x
+		return false
+	if weg.y == 0.0:
+		return false
+	s.ort.z += clampf(weg.y, -4.0 * h, 4.0 * h)
+	s.tempo = Vector3.ZERO
+	return absf(weg.y) > 4.0 * h
+
+
 func _bewege(s: Spieler, h: float) -> void:
+	if karte.einheiten and phase == KAMPF and _fahre_mit(s, h):
+		return
 	var starr := phase in [COUNTDOWN, WARTEN, ENDE, WAFFENWAHL, LADEN]
 	var lauf := Vector2.ZERO if starr else s.lauf.limit_length(1.0)
 	var nass := karte.nass(s.ort.x, s.ort.y, s.ort.z)
@@ -560,10 +591,6 @@ func _bewege(s: Spieler, h: float) -> void:
 		s.tempo.y = 0.0
 		s.boden = true
 	s.ort.y = y
-	if karte.laufband and s.boden and s.ort.y < 0.05 and not starr:
-		var nx := s.ort.x - karte.laufband * h
-		if karte.hoechste(nx, 0.002, s.ort.z, hoch) < 0.0:
-			s.ort.x = nx
 	if karte.toedlich and phase == KAMPF and s.ort.y < 0.85 and karte.nass(s.ort.x, 0.0, s.ort.z) < 1.0:
 		s.ertrunken = true
 		platsch.emit(s.nr, true)
@@ -615,6 +642,7 @@ func _wirf_haken(s: Spieler) -> void:
 			k.ort = o + d * weit
 			k.normale = n
 			k.t = weit / Werte.HAKEN_FLUG
+			k.mit = karte.tempo_von(wand["i"])
 			var y := k.ort.y + 0.02 if n.y > 0.3 else (k.ort.y - 1.9 if n.y < -0.3 else maxf(0.0, k.ort.y - 0.9))
 			var i: int = wand["i"]
 			if absf(n.y) < 0.3 and i >= 0 and i < karte.fest and karte.bis[i].y - k.ort.y < 1.25 and karte.bis[i].y < 6.2:
@@ -651,6 +679,8 @@ func _ziehe(s: Spieler, h: float) -> bool:
 		s.haken = null
 		return false
 	k.t -= h
+	k.ort.x += k.mit * h
+	k.ziel.x += k.mit * h
 	if k.lage == Spieler.Haken.DANEBEN:
 		if k.t <= 0.0:
 			s.haken = null
@@ -941,6 +971,7 @@ func _beende(g: Geschoss, was: int, n: Vector3) -> void:
 		wolken.append([g.ort, 0.0, Werte.RAUCH_WEIT, Werte.RAUCH_DAUER])
 	if was == Geschoss.STECKT:
 		g.steckt = true
+		g.mit = karte.tempo_bei(g.ort, 0.1)
 		g.t = 0.0
 	else:
 		geschosse.erase(g)
@@ -953,6 +984,11 @@ func _fliege(h: float) -> void:
 		g.t += h
 		var s := spieler[g.nr]
 		if g.steckt:
+			g.ort.x += g.mit * h if phase == KAMPF else 0.0
+			if absf(g.ort.x) > karte.halb_x:  # mit dem Floß davongefahren
+				g.steckt = false
+				_beende(g, Geschoss.WEG, Vector3.UP)
+				continue
 			if not g.fern and s.lebt and g.t > 0.5:
 				_hebe_auf(s, g)
 			continue
@@ -1009,6 +1045,12 @@ func _fliege(h: float) -> void:
 ## Granate und Rauch: prallen ab und rollen aus. Beide Rechner rechnen gleich, das Ende meldet der Werfer.
 func _rolle(g: Geschoss, s: Spieler, h: float) -> void:
 	g.tempo.y -= 13.0 * h
+	if karte.einheiten and phase == KAMPF:
+		var mit := karte.tempo_bei(g.ort - Vector3(0, 0.06, 0), 0.08)
+		if mit != 0.0 or g.ort.y < 0.2:
+			g.mit = mit
+		if not karte.stoesst(g.ort + Vector3(g.mit * h, 0.0, 0.0), 0.07):
+			g.ort.x += g.mit * h
 	for ax in 3:
 		var q := g.ort
 		q[ax] += g.tempo[ax] * h
@@ -1020,8 +1062,6 @@ func _rolle(g: Geschoss, s: Spieler, h: float) -> void:
 			g.tempo.z *= 0.82
 		else:
 			g.ort = q
-	if karte.laufband and g.ort.y < 0.16:
-		g.ort.x = maxf(-karte.halb_x + 0.2, g.ort.x - karte.laufband * h)
 	if g.fern:
 		if g.t > 6.0:
 			_beende(g, Geschoss.WEG, Vector3.UP)

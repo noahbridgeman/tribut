@@ -158,7 +158,7 @@ func _phase(p: int) -> void:
 				main.menue.nochmal.emit()
 				return
 			await get_tree().create_timer(2.5).timeout
-			geehrt = int(main._ehrt > 0.0 and main._rom.is_inside_tree())
+			geehrt = int(main._ehrt > 0.0 and main._siegerplatz.is_inside_tree())
 			var g: Spieler = main.duell.spieler[1 - main.ich]
 			print("Serie ", main.duell.duelle, " Karten ", karten.keys(), " Werte des Gegners ", [g.schuesse, g.treffer, roundi(g.schaden)])
 			fertig = true
