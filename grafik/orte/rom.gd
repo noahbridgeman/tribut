@@ -60,21 +60,21 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 				_mauerwerk(a, b - Vector3(0, e, 0), lang, 0.52, 0.2, 1.15, 0.07)
 				if a.y < 0.2 and b.y > 0.9 and i % 3 != 1:
 					_efeuwand(a, b, lang, i)
-		"crate":
+		"altar":
 			if g.z > 2.0:
 				_hauptaltar(a, b)
 			else:
 				_altar(a, b)
-		"faesser":
-			_kolossalfuss(a, b)
+		"sockel":
+			_kolossalfuss(a, Vector3(b.x, karte.kern_bis[i + 1].y, b.z))  # der runde Teil folgt als eigener Kasten
 		"trommel":
-			_saeulenstumpf(a, b)
-		"contside":
-			if g.x > 3.0:
-				_hallenwand(a, b)
-			else:
-				_torfluegel(a, b)
-		"controof":
+			if a.y < 0.1:
+				_saeulenstumpf(a, b)
+		"hallenwand":
+			_hallenwand(a, b)
+		"torfluegel":
+			_torfluegel(a, b)
+		"hallendecke":
 			_hallendach(a, b)
 
 
@@ -105,9 +105,9 @@ func _saeulenstumpf(a: Vector3, b: Vector3) -> void:
 		var n := 28
 		var oben := []
 		for k in n:
-			var bruch := 0.0 if t < 2 else 0.34 * (0.5 + 0.5 * sin(TAU * k / n * 1.0 + m.x)) + f.z(0, 0.09)
+			var bruch := 0.0 if t < 2 else 0.17 * (0.5 + 0.5 * sin(TAU * k / n * 1.0 + m.x)) + f.z(0, 0.06)
 			oben.append((y + h - 0.012) if t < 2 else b.y - bruch)
-		var mitte := Vector3(0.05, (y + h - 0.012) if t < 2 else b.y - 0.3, 0.02)
+		var mitte := Vector3(0.05, (y + h - 0.012) if t < 2 else b.y - 0.15, 0.02)
 		for k in n:
 			var l := (k + 1) % n
 			var pkt := func(q: int, hoch: float) -> Vector3: return Vector3(cos(TAU * q / n), 0, sin(TAU * q / n)) * r * (0.9 if q % 2 else 0.8) + Vector3(0, hoch, 0)
@@ -299,6 +299,10 @@ func _kolossalfuss(a: Vector3, b: Vector3) -> void:
 	var c := STUFE
 	f.quader("matt", Vector3(-r, -0.05, -r), Vector3(r, 0.36, r), c, MARMOR_HELL, 0.015, 0.05)
 	f.dreh("matt", [Vector2(r * 0.97, 0.35), Vector2(r, 0.46), Vector2(r * 0.97, 0.58), Vector2(r * 0.9, 0.62), Vector2(r * 0.9, 0.68), Vector2(r * 0.95, 0.74), Vector2(r * 0.9, 0.8)], 24, [c, c.lightened(0.18), c, c.darkened(0.15), c.lightened(0.1), c])
+	for k in 20:  # Gras am Fuß
+		var u := f.z(-r, r)
+		var o: Vector3 = [Vector3(u, 0, r + 0.05), Vector3(u, 0, -r - 0.05), Vector3(r + 0.05, 0, u), Vector3(-r - 0.05, 0, u)][k % 4]
+		f.grasbueschel("blatt", o, 6, f.z(0.16, 0.34), 0.07, HALMGRUEN[0], HALMGRUEN[1])
 	var n := 40
 	var mitte := Vector3(0, b.y - 0.04, 0)
 	for k in n:
@@ -322,7 +326,7 @@ func _pylon(a: Vector3, b: Vector3) -> void:
 	_mauerwerk(a, b, 0, 0.55, 0.24, 1.4, 0.07)
 	var alt := f.lage
 	for q: Array in [[0.0, h.z, h.x], [PI, h.z, h.x], [PI * 0.5, h.x, h.z], [-PI * 0.5, h.x, h.z]]:
-		f.lage = alt * Transform3D(Basis(Vector3.UP, q[0]), Vector3(m.x, 0, m.z)) * Transform3D(Basis.IDENTITY, Vector3(0, 0, q[1]))
+		f.lage = alt * Transform3D(Basis(Vector3.UP, q[0]), Vector3(m.x, 0, m.z)) * Transform3D(Basis.IDENTITY, Vector3(0, 0, q[1] + 0.02))
 		_feld(q[2] - 0.2, 0.62, 2.34, 0, OCKER)
 	f.lage = alt * Transform3D(Basis.IDENTITY, Vector3(m.x, b.y, m.z))
 	f.dreh("matt", [Vector2(0.34, -0.01), Vector2(0.3, 0.1), Vector2(0.12, 0.18), Vector2(0.12, 0.3), Vector2(0.46, 0.52), Vector2(0.62, 0.74), Vector2(0.66, 0.76), Vector2(0.64, 0.84), Vector2(0.5, 0.78), Vector2(0.0, 0.7)], 18, [GOLD.darkened(0.2), GOLD, GOLD.darkened(0.25), GOLD.darkened(0.1), GOLD, GOLD.lightened(0.2), GOLD.lightened(0.3), GOLD.darkened(0.3), Color("5a2a1c")])
@@ -363,7 +367,7 @@ func _hallenwand(a: Vector3, b: Vector3) -> void:
 	var halle := karte.kern_von.find(a)
 	var dach := -1
 	for k in range(halle, halle + 3):  # das Dach folgt in den Daten kurz nach den Wänden
-		if karte.arten[k] == "controof":
+		if karte.arten[k] == "hallendecke":
 			dach = k
 			break
 	var m := (a + b) * 0.5
@@ -422,23 +426,23 @@ func _hallendach(a: Vector3, b: Vector3) -> void:
 	var t := (b.z - a.z) * 0.5
 	var y := b.y + 0.3
 	var hoch := 0.95
-	_glatt("matt", Vector3(-l, a.y - 0.0, -t), Vector3(l, y, t), _hallenton(m.x).darkened(0.2), _hallenton(m.x).darkened(0.1), a.y, y)
+	_glatt("matt", Vector3(-l, a.y + 0.07, -t), Vector3(l, y, t), _hallenton(m.x).darkened(0.2), _hallenton(m.x).darkened(0.1), a.y, y)
 	var altb := _b.lage
 	_b.lage = hin
-	_decke(Vector3(-l, a.y, -t), Vector3(l, a.y + 0.1, t))
+	_decke(Vector3(-l, a.y + 0.07, -t), Vector3(l, a.y + 0.17, t))
 	_b.lage = altb
 	for k in 8:
 		var x := lerpf(-l + 0.1, l - 0.1, k / 7.0)
-		_block(Vector3(x - 0.1, a.y - 0.08, -t + 0.1), Vector3(x + 0.1, a.y + 0.02, t - 0.1), MARMOR, MARMOR, 0.02)
+		_block(Vector3(x - 0.1, a.y - 0.012, -t + 0.1), Vector3(x + 0.1, a.y + 0.09, t - 0.1), MARMOR, MARMOR, 0.02)
 	for z: float in [-0.4, 0.4]:
-		_block(Vector3(-l + 0.02, a.y - 0.074, z - 0.09), Vector3(l - 0.02, a.y + 0.02, z + 0.09), MARMOR, MARMOR, 0.02)
+		_block(Vector3(-l + 0.02, a.y - 0.006, z - 0.09), Vector3(l - 0.02, a.y + 0.09, z + 0.09), MARMOR, MARMOR, 0.02)
 	for s: float in [-1.0, 1.0]:
-		_gesims(f, -l - 0.1, l + 0.1, a.y + 0.02, y + 0.06, minf(s * t, s * (t + 0.12)), maxf(s * t, s * (t + 0.12)), 1.5)
+		_gesims(f, -l - 0.1, l + 0.1, a.y - 0.015, y + 0.06, minf(s * t, s * (t + 0.12)), maxf(s * t, s * (t + 0.12)), 1.5)
 	for s in 2:
 		f.lage = hin * Transform3D(Basis(Vector3.UP, PI * s), Vector3.ZERO)
-		_bronzedach(-l - 0.28, l + 0.28, t + 0.34, y + 0.06, hoch)
+		_bronzedach(-l - 0.28, l + 0.28, t + 0.34, y + 0.06, hoch, s == 0)
 		var x := l + 0.06
-		_block(Vector3(l - 0.05, a.y + 0.02, -t - 0.12), Vector3(l + 0.14, y + 0.06, t + 0.12), MARMOR, MARMOR_HELL, 0.03)
+		_block(Vector3(l - 0.05, a.y - 0.02, -t - 0.12), Vector3(l + 0.14, y + 0.06, t + 0.12), MARMOR, MARMOR_HELL, 0.03)
 		var h := hoch * t / (t + 0.34)
 		f.platt("putz", PackedVector3Array([Vector3(x, y, -t), Vector3(x, y, t), Vector3(x, y + hoch - h + 0.06, t), Vector3(x, y + hoch + 0.06, 0), Vector3(x, y + hoch - h + 0.06, -t)]), Vector3.RIGHT, _hallenton(m.x))
 		for q: float in [-1.0, 1.0]:
@@ -449,7 +453,7 @@ func _hallendach(a: Vector3, b: Vector3) -> void:
 
 
 ## Eine Dachhälfte aus gefalzten Bronzeplatten, First bei z = 0, Traufe bei z = weit
-func _bronzedach(x0: float, x1: float, weit: float, y: float, hoch: float) -> void:
+func _bronzedach(x0: float, x1: float, weit: float, y: float, hoch: float, first: bool) -> void:
 	var auf := Vector3(0, hoch, -weit).normalized()
 	var n := Vector3(0, weit, hoch).normalized()
 	var u := [Vector3(x0, y, weit), Vector3(x1, y, weit), Vector3(x1, y + hoch, 0), Vector3(x0, y + hoch, 0)]
@@ -463,7 +467,8 @@ func _bronzedach(x0: float, x1: float, weit: float, y: float, hoch: float) -> vo
 	for i in k + 1:
 		var x := lerpf(x0 + 0.05, x1 - 0.05, float(i) / k)
 		f.balken("matt", Vector3(x, y, weit) + n * 0.1, Vector3(x, y + hoch, 0) + n * 0.1, 0.09, 0.09, PATINA.darkened(0.06), n, 0.02)
-	f.balken("matt", Vector3(x0 - 0.02, y + hoch + 0.1, 0), Vector3(x1 + 0.02, y + hoch + 0.1, 0), 0.24, 0.16, GOLD.darkened(0.1), Vector3.UP, 0.04)
+	if first:
+		f.balken("matt", Vector3(x0 - 0.02, y + hoch + 0.1, 0), Vector3(x1 + 0.02, y + hoch + 0.1, 0), 0.24, 0.16, GOLD.darkened(0.1), Vector3.UP, 0.04)
 
 
 # --- Rand des Platzes ---
@@ -472,7 +477,7 @@ func _bronzedach(x0: float, x1: float, weit: float, y: float, hoch: float) -> vo
 func _sockelmauer(nr: int) -> void:
 	var t := _mauern[nr]
 	var l := _halbe[nr]
-	f.lage = t
+	f.lage = t * Transform3D(Basis.IDENTITY, Vector3(0, nr * 0.009, 0))  # sonst liegen an den Ecken Flächen aufeinander
 	_glatt("putz", Vector3(-l, -0.1, -0.5), Vector3(l, 3.3, 0), TERRA.darkened(0.3), TERRA, 0.0, 2.8)
 	_gesims(f, -l, l, -0.05, 0.38, -0.05, 0.16, 2.2, STUFE)
 	_gesims(f, -l, l, 0.37, 0.62, -0.05, 0.1, 2.6)
@@ -501,7 +506,7 @@ func _teile(nr: int) -> int:
 
 ## Säulenreihe auf dem Sockel, so hoch wie ein Palast. zu: mit Rückwand, Bannern und Attika, sonst frei gegen den Himmel
 func _kolonnade(nr: int, x0: float, x1: float, zu: bool) -> void:
-	f.lage = _mauern[nr]
+	f.lage = _mauern[nr] * Transform3D(Basis.IDENTITY, Vector3(0, nr * 0.009 + (0.002 if x0 < 0.0 else 0.0), 0))
 	var n := maxi(1, roundi((x1 - x0 - 1.8) / 3.3))
 	var z := -1.35
 	var y0 := 3.95
@@ -598,7 +603,7 @@ func _tempel(o: Vector3) -> void:
 	for s: float in [-1.0, 1.0]:
 		f.balken("matt", Vector3(s * (hb + 1.2), yg + 0.1, -7.0), Vector3(0, yg + g + 0.25, -7.0), 1.1, 0.65, MARMOR, Vector3.BACK, 0.08)
 		f.lage = hin * Transform3D(Basis(Vector3.UP, s * PI * 0.5), Vector3(0, 0, -18.4))
-		_bronzedach(-12.0, 12.0, hb + 1.2, yg, g)
+		_bronzedach(-12.0, 12.0, hb + 1.2, yg, g, s > 0.0)
 		f.lage = hin
 	f.lage = Transform3D.IDENTITY
 
@@ -720,7 +725,7 @@ func _umgebung() -> void:
 	for q: Array in [[-6.8, 24, 1.5], [6.8, 24, 1.55], [0, 25, 1.6], [-13.5, 25, 1.5], [13.5, 25, 1.5], [-34, 1, 1.15], [34, -1, 1.15]]:
 		_pinie_rund(f, Vector3(q[0], 0, q[1]), q[2])
 	_pflaster()
-	_saum(["wand", "rmauer", "trommel", "crate", "faesser", "contside"], HALMGRUEN, Color("fff1c4"), 0.55)
+	_saum(["wand", "rmauer", "trommel", "altar", "hallenwand"], HALMGRUEN, Color("fff1c4"), 0.55)
 	_fugengras()
 	_stadt()
 
@@ -746,47 +751,141 @@ func _zum_rand(o: Vector3) -> float:
 	return d
 
 
-## Große Marmor- und Tuffplatten in Reihen, in der Mitte ein Rund aus rotem Porphyr. Schmale, flache Fugen, leicht uneben.
-## Zum Rand hin bricht das Pflaster auf, dort wächst Gras. Gelaufen wird auf der glatten Ebene y = 0.
+## Alte Marmor- und Tuffplatten im wilden Verband, in der Mitte ein Rund aus rotem Porphyr. Viele sind gesprungen, manchen
+## fehlt eine Ecke, keine liegt ganz gerade. Fugen und Risse sind schmal und flach, gelaufen wird auf der glatten Ebene y = 0.
 func _pflaster() -> void:
-	var linien := []  # Fugen zwischen den Reihen, leicht krumm
-	var z := -16.4
-	while z < 16.4:
-		linien.append([z, f.z(0, TAU)])
-		z += f.z(1.45, 1.75)
-	var hoehe_bei := func(r: int, x: float) -> float: return linien[r][0] + 0.035 * sin(x * 0.45 + linien[r][1])
-	for r in linien.size() - 1:
-		var x := -24.4 - f.z(0, 1.2)
-		while x < 24.4:
-			var x1 := x + f.z(2.0, 2.9)
-			var o := Vector2((x + x1) * 0.5, (linien[r][0] + linien[r + 1][0]) * 0.5)
-			var a := x
-			x = x1
-			var rand := _zum_rand(Vector3(o.x, 0, o.y))
-			var g := _rauschen.get_noise_2d(o.x * 1.4, o.y * 1.4)
-			if rand < 0.75 + g * 1.5:
+	var zelle := 0.7
+	var nx := 72
+	var nz := 48
+	var pkt := {}  # verschobenes Raster: Nachbarn teilen sich die Ecken, so bleiben die Fugen überall gleich schmal
+	for x in nx + 1:
+		for z in nz + 1:
+			pkt[Vector2i(x, z)] = Vector2(x - nx * 0.5 + f.z(-0.07, 0.07), z - nz * 0.5 + f.z(-0.07, 0.07)) * zelle
+	var belegt := {}
+	var formen := [Vector2i(3, 2), Vector2i(2, 3), Vector2i(4, 2), Vector2i(3, 3), Vector2i(2, 2), Vector2i(4, 3), Vector2i(2, 4), Vector2i(3, 2)]
+	var rest := [Vector2i(2, 2), Vector2i(3, 1), Vector2i(1, 3), Vector2i(2, 1), Vector2i(1, 2), Vector2i(1, 1)]
+	for z in nz:
+		for x in nx:
+			if belegt.has(Vector2i(x, z)):
 				continue
-			var weg := Vector2(o.x, o.y + 0.35).length()
-			var ton := PLATTE.lerp(PLATTE_HELL, f.z(0, 1.0)).darkened(f.z(0, 0.07))
-			if f.wuerfel.randf() < 0.1:
-				ton = ton.lerp(Color("b98f88"), 0.6)
-			if weg < 4.6:
-				ton = PORPHYR.lerp(PLATTE, f.z(0.0, 0.35))
-			elif weg < 5.9 or absf(absf(o.x) - 14.8) < 0.85:
-				ton = Color("f6e2c6").darkened(f.z(0, 0.07))
-			ton = ton.lerp(Color("93a052"), clampf(maxf(0.42 - rand * 0.16, g * 0.9), 0.0, 0.42) * f.z(0.3, 1.0))  # zum Rand hin bemoost
-			var s0 := f.z(-0.04, 0.04)
-			var q := PackedVector2Array([Vector2(a, hoehe_bei.call(r, a)), Vector2(x1, hoehe_bei.call(r, x1)), Vector2(x1, hoehe_bei.call(r + 1, x1)), Vector2(a, hoehe_bei.call(r + 1, a))])
-			var hoehe_ := f.z(-0.007, 0.012)
-			_fugen.append([Vector3(q[0].x, 0, q[0].y), Vector3(q[1].x, 0, q[1].y)])
-			_fugen.append([Vector3(q[1].x, 0, q[1].y), Vector3(q[2].x, 0, q[2].y)])
-			if f.wuerfel.randf() < 0.22:  # gesprungen
-				var ri := Vector2.from_angle(f.z(-0.7, 0.7) + s0)
-				var m := o + Vector2(f.z(-0.3, 0.3), 0)
-				for s: float in [-1.0, 1.0]:
-					_bruchstueck(_halb(q, m, ri * s), hoehe_ + f.z(-0.005, 0.005), ton)
-			else:
-				_bruchstueck(q, hoehe_, ton)
+			var i := wuerfel(formen.size())
+			var liste: Array = [formen[i], formen[(i + 3) % formen.size()], formen[(i + 5) % formen.size()]] + rest
+			for g: Vector2i in liste:
+				if _passt(belegt, x, z, g, nx, nz):
+					_steinplatte(pkt, x, z, g)
+					break
+
+
+## Passt eine Platte der Größe g hierher? Wenn ja, ist der Platz danach belegt.
+func _passt(belegt: Dictionary, x: int, z: int, g: Vector2i, nx: int, nz: int) -> bool:
+	if x + g.x > nx or z + g.y > nz:
+		return false
+	for u in g.x:
+		for v in g.y:
+			if belegt.has(Vector2i(x + u, z + v)):
+				return false
+	for u in g.x:
+		for v in g.y:
+			belegt[Vector2i(x + u, z + v)] = true
+	return true
+
+
+func _steinplatte(pkt: Dictionary, x: int, z: int, g: Vector2i) -> void:
+	var q := PackedVector2Array()
+	for u in g.x:
+		q.append(pkt[Vector2i(x + u, z)])
+	for v in g.y:
+		q.append(pkt[Vector2i(x + g.x, z + v)])
+	for u in g.x:
+		q.append(pkt[Vector2i(x + g.x - u, z + g.y)])
+	for v in g.y:
+		q.append(pkt[Vector2i(x, z + g.y - v)])
+	var o := (q[0] + q[g.x + g.y]) * 0.5
+	var rand := _zum_rand(Vector3(o.x, 0, o.y))
+	var rau := _rauschen.get_noise_2d(o.x * 1.4, o.y * 1.4)
+	if rand < 0.75 + rau * 1.5:  # am Rand bricht das Pflaster auf
+		return
+	var weg := Vector2(o.x, o.y + 0.35).length()
+	var ton := PLATTE.lerp(PLATTE_HELL, f.z(0, 1.0)).darkened(f.z(0, 0.1))
+	if f.wuerfel.randf() < 0.1:
+		ton = ton.lerp(Color("b98f88"), 0.6)
+	if weg < 4.6:
+		ton = PORPHYR.lerp(PLATTE, f.z(0.0, 0.35))
+	elif weg < 5.9 or absf(absf(o.x) - 14.8) < 0.85:
+		ton = Color("eed6b4").darkened(f.z(0, 0.1))
+	ton = ton.lerp(Color("93a052"), clampf(maxf(0.42 - rand * 0.16, rau * 0.9), 0.0, 0.42) * f.z(0.3, 1.0))  # bemoost
+	for i in q.size():
+		var a := q[i]
+		var b := q[(i + 1) % q.size()]
+		_fugen.append([Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y)])
+	var hoch := f.z(-0.01, 0.016)
+	var stuecke := [q]
+	if g.x * g.y >= 4 and f.wuerfel.randf() < 0.78:
+		stuecke = _spalte(q, wuerfel(3) if g.x * g.y > 5 else wuerfel(2))
+	for n in stuecke.size():
+		# Letztes Stück ist oft eine abgebrochene Ecke, manchmal fehlt sie ganz und Erde und Gras kommen durch
+		if n > 0 and n == stuecke.size() - 1 and _flaeche(stuecke[n]) < 0.34 and f.wuerfel.randf() < 0.6:
+			_loch(stuecke[n])
+			continue
+		_bruchstueck(stuecke[n], hoch + (f.z(-0.012, 0.008) if n else 0.0), ton.darkened(f.z(0.0, 0.1) if n else 0.0))
+
+
+## Zerbricht eine Platte: mehr Risse quer hindurch, am Ende bricht eine Ecke ab
+func _spalte(q: PackedVector2Array, risse: int) -> Array:
+	var teile := [q]
+	for k in risse:
+		teile.sort_custom(func(a: PackedVector2Array, b: PackedVector2Array) -> bool: return _flaeche(a) > _flaeche(b))
+		var t: PackedVector2Array = teile.pop_front()
+		var m := _mitte(t) + Vector2(f.z(-0.22, 0.22), f.z(-0.22, 0.22))
+		var lang := Vector2.ZERO  # quer zur längsten Ausdehnung
+		for p in t:
+			if (p - m).length() > lang.length():
+				lang = p - m
+		var n := lang.normalized().rotated(f.z(-0.5, 0.5))
+		teile.append_array([_halb(t, m, n), _halb(t, m, -n)])
+	if f.wuerfel.randf() < 0.75:
+		teile.sort_custom(func(a: PackedVector2Array, b: PackedVector2Array) -> bool: return _flaeche(a) > _flaeche(b))
+		var t: PackedVector2Array = teile.pop_front()
+		var mitte := _mitte(t)
+		var ecke := t[0]
+		for p in t:
+			if (p - mitte).length() * f.z(0.8, 1.0) > (ecke - mitte).length():
+				ecke = p
+		var n := (ecke - mitte).normalized().rotated(f.z(-0.35, 0.35))
+		var m := ecke.lerp(mitte, f.z(0.28, 0.55))
+		teile.append_array([_halb(t, m, -n), _halb(t, m, n)])
+	return teile
+
+
+static func _mitte(q: PackedVector2Array) -> Vector2:
+	var m := Vector2.ZERO
+	for p in q:
+		m += p / q.size()
+	return m
+
+
+static func _flaeche(q: PackedVector2Array) -> float:
+	var fl := 0.0
+	for i in q.size():
+		fl += q[i].cross(q[(i + 1) % q.size()]) * 0.5
+	return absf(fl)
+
+
+## Fehlende Ecke: ein paar Splitter und Gras
+func _loch(q: PackedVector2Array) -> void:
+	var m := _mitte(q)
+	for k in 3:
+		var p := m.lerp(q[wuerfel(q.size())], f.z(0.1, 0.6))
+		var r := f.z(0.05, 0.1)
+		var w := f.z(0, TAU)
+		var stein := PackedVector2Array()
+		for e in 5:
+			stein.append(p + Vector2.from_angle(w + TAU * e / 5.0) * r * f.z(0.7, 1.2))
+		_bruchstueck(stein, f.z(-0.016, 0.0), PLATTE.darkened(f.z(0.0, 0.15)), 0.004)
+	for k in 3:
+		var p := m.lerp(q[wuerfel(q.size())], f.z(0.0, 0.7))
+		if _platz(Vector3(p.x, 0, p.y), 0.05):
+			f.grasbueschel("blatt", Vector3(p.x, 0, p.y), 5, f.z(0.09, 0.16), 0.07, HALMGRUEN[0], HALMGRUEN[1])
 
 
 ## Niedriges Gras und Klee in Fugen und Rissen, in Flecken. Bleibt unter Knöchelhöhe, damit es keine Sicht nimmt
@@ -825,36 +924,37 @@ func _halb(q: PackedVector2Array, m: Vector2, n: Vector2) -> PackedVector2Array:
 	return r
 
 
-func _bruchstueck(q: PackedVector2Array, hoch: float, ton: Color) -> void:
-	var m := Vector2.ZERO
-	var fl := 0.0
-	for i in q.size():
-		m += q[i] / q.size()
-		fl += q[i].cross(q[(i + 1) % q.size()]) * 0.5
-	if q.size() < 3 or absf(fl) < 0.03:
+## Ein Stück Platte: Kanten ausgebrochen, Oberfläche leicht gekippt und in flachen Facetten
+func _bruchstueck(q: PackedVector2Array, hoch: float, ton: Color, klein := 0.03) -> void:
+	if q.size() < 3 or _flaeche(q) < klein:
 		return
-	var kipp := Vector2(f.z(-0.008, 0.008), f.z(-0.008, 0.008))
-	var oben := PackedVector3Array()
-	var unten := PackedVector3Array()
+	var m := _mitte(q)
+	var rand := PackedVector2Array()
 	for i in q.size():
 		var a := q[i]
 		var b := q[(i + 1) % q.size()]
-		var n := maxi(1, roundi(a.distance_to(b) / 0.7))
+		var n := maxi(1, roundi(a.distance_to(b) / 0.42))
 		for k in n:
-			var p := a.lerp(b, float(k) / n)
-			p += (m - p).normalized() * f.z(0.004, 0.02 if k == 0 else 0.009)
-			var v := p + (m - p).normalized() * 0.022
-			oben.append(Vector3(v.x, clampf(hoch + kipp.dot(v - m), -0.015, 0.026), v.y))
-			unten.append(Vector3(p.x, -0.05, p.y))
-	var g := Vector3(m.x, hoch, m.y)
-	for i in oben.size():
-		var j := (i + 1) % oben.size()
+			var p := a.lerp(b, (k + (f.z(-0.25, 0.25) if k else 0.0)) / n)
+			var tief := f.z(0.05, 0.09) if klein > 0.01 and f.wuerfel.randf() < 0.07 else f.z(0.006, 0.02 if k == 0 else 0.014)  # hier und da ausgeschlagen
+			rand.append(p + (m - p).normalized() * tief)
+	var kipp := Vector2(f.z(-0.015, 0.015), f.z(-0.015, 0.015))
+	var oben := PackedVector3Array()
+	var unten := PackedVector3Array()
+	for p in rand:
+		var i := p + (m - p).normalized() * f.z(0.012, 0.026)
+		oben.append(Vector3(i.x, clampf(hoch + kipp.dot(i - m) + f.z(-0.01, 0.006), -0.02, 0.03), i.y))
+		unten.append(Vector3(p.x, -0.05, p.y))
+	var g := Vector3(m.x, minf(hoch + f.z(-0.006, 0.008), 0.032), m.y)
+	for i in rand.size():
+		var j := (i + 1) % rand.size()
 		var n := (oben[i] - g).cross(oben[j] - g).normalized()
 		if n.y < 0.0:
 			n = -n
-		f.tri("matt", g, oben[i], oben[j], n, n, n, ton, ton, ton)
-		var aus := Vector3(unten[i].x + unten[j].x - 2.0 * m.x, 0, unten[i].z + unten[j].z - 2.0 * m.y).normalized()
-		f.platt("matt", PackedVector3Array([unten[i], unten[j], oben[j], oben[i]]), (aus + Vector3.UP * 0.9).normalized(), ton.lightened(0.12))
+		var c := ton.darkened(f.z(0.0, 0.035))
+		f.tri("matt", g, oben[i], oben[j], n, n, n, c, c, c)
+		var aus := Vector3(rand[i].x + rand[j].x - 2.0 * m.x, 0, rand[i].y + rand[j].y - 2.0 * m.y).normalized()
+		f.platt("matt", PackedVector3Array([unten[i], unten[j], oben[j], oben[i]]), (aus + Vector3.UP * 0.8).normalized(), ton.darkened(0.24))
 
 
 ## Kein Kasten steht näher als r, und der Ort liegt auf dem Platz
