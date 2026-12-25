@@ -17,8 +17,10 @@ signal schlag_da
 signal wurf_da(kennung: int, art: int, ort: Vector3, tempo: Vector3)
 signal ende_da(kennung: int, was: int, ort: Vector3, normale: Vector3)
 signal wahl_da(runde: int, reihe: int)
-signal schaden_da(runde: int, schaden: float, kopf: bool)
-signal tod_da(runde: int, ertrunken: bool)
+## art: 0 = Treffer, 1 = am Kopf, 2 = Faustschlag
+signal schaden_da(runde: int, schaden: float, art: int)
+## art: 0 = getötet, 1 = ertrunken, 2 = mit der Faust erschlagen
+signal tod_da(runde: int, art: int)
 signal phase_da(p: Dictionary)
 signal revanche_da
 signal waffe_da(runde: int, waffe: int)
@@ -26,7 +28,7 @@ signal geladen_da(runde: int)
 ## Werte des Gegners für die Siegerehrung: Schüsse, Treffer, Kopftreffer, Schaden
 signal werte_da(w: PackedInt32Array)
 
-const FASSUNG := 13
+const FASSUNG := 14
 const WLAN_PORT := 27555
 const NORAY_PORT := 8890
 const WERTE := 17
@@ -577,14 +579,14 @@ func sende_wahl(runde: int, reihe: int) -> void:
 		_wahl.rpc_id(gegner, runde, reihe)
 
 
-func sende_schaden(runde: int, sch: float, kopf: bool) -> void:
+func sende_schaden(runde: int, sch: float, art: int) -> void:
 	if aktiv():
-		_schaden.rpc_id(gegner, runde, sch, kopf)
+		_schaden.rpc_id(gegner, runde, sch, art)
 
 
-func sende_tod(runde: int, ertrunken := false) -> void:
+func sende_tod(runde: int, art := 0) -> void:
 	if aktiv():
-		_tod.rpc_id(gegner, runde, ertrunken)
+		_tod.rpc_id(gegner, runde, art)
 
 
 ## Arena: Der Gast nennt dem Gastgeber seine Waffe
@@ -672,8 +674,8 @@ func _wahl(runde: int, reihe: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)
-func _schaden(runde: int, sch: float, kopf: bool) -> void:
-	if not _echt() or not is_finite(sch) or sch <= 0.0 or sch > 210.0:
+func _schaden(runde: int, sch: float, art: int) -> void:
+	if not _echt() or art < 0 or art > 2 or not is_finite(sch) or sch <= 0.0 or sch > 210.0:
 		return
 	# Mehr Treffer pro Sekunde, als die Waffe schießen kann, zählen nicht
 	var jetzt := Time.get_ticks_msec()
@@ -682,13 +684,13 @@ func _schaden(runde: int, sch: float, kopf: bool) -> void:
 	if _schaden_fenster.size() >= 28:
 		return
 	_schaden_fenster.append(jetzt)
-	schaden_da.emit(runde, sch, kopf)
+	schaden_da.emit(runde, sch, art)
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)
-func _tod(runde: int, ertrunken: bool) -> void:
-	if _echt() and gastgeber:
-		tod_da.emit(runde, ertrunken)
+func _tod(runde: int, art: int) -> void:
+	if _echt() and gastgeber and art >= 0 and art <= 2:
+		tod_da.emit(runde, art)
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)

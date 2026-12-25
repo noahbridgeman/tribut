@@ -2,7 +2,7 @@
 
 Duell-Shooter für zwei Spieler in antiken Arenen. Neubau mit Godot 4.8 und GDScript.
 
-Stand: alle 11 Karten, 14 Waffen, vier Modi, Bots in drei Stärken und Online-Duelle per Code. `werkzeuge/app_bauen.sh` baut daraus `build/tribut-mac.zip` zum Verschicken.
+Stand: alle 11 Karten, 14 Waffen, fünf Modi, Bots in drei Stärken und Online-Duelle per Code. `werkzeuge/app_bauen.sh` baut daraus `build/tribut-mac.zip` zum Verschicken.
 
 Nach jedem Kill wird der Sieger schwächer: Der Getötete wählt, ob er Tempo, Leben oder Waffe eine Stufe verliert.
 
@@ -12,6 +12,7 @@ Nach jedem Kill wird der Sieger schwächer: Der Getötete wählt, ob er Tempo, L
 | Reverse | Beide starten ganz unten, der Getötete wird stärker. |
 | Random | Stufen und Waffen werden jede Runde gewürfelt, für beide gleich. |
 | Arena | Volle Stärke, beide wählen vor jeder Runde eine Waffe. |
+| Gungame | Jeder Kill bringt die nächste von 14 Waffen, vom Sturmgewehr bis zum Dolch. Der Kampf läuft ohne Pause, Tote kommen nach 2 Sekunden wieder. Ein Kill mit der Faust bringt nichts, wirft den anderen aber eine Waffe zurück, Ertrinken auch. |
 
 Mit „Unfair“ hilft die Wahl dem Führenden statt dem Verlierer. Unter „Regeln“ stehen Siegkills, Serien, Kartenwechsel, Haken und Waffen.
 
@@ -84,10 +85,10 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `godot --headless --path . -s tests/test_bots.gd [-- <Karte>]`: Bots kämpfen auf jeder Karte, prüft auch Wege und Startplätze
 - `godot --headless --path . -s tests/test_karten.gd`: Kartendaten, störende Kleinteile, schräge Wände
 - `godot --headless --path . -s tests/test_floesse.gd`: Floßketten, Mitfahren, Umsteigen, Ertrinken
-- `godot --headless --path . -s tests/test_modi.gd`: Modi, Serien, Kartenwechsel, Arena-Wahl, Übertragung an den Gast
+- `godot --headless --path . -s tests/test_modi.gd`: Modi, Serien, Kartenwechsel, Arena-Wahl, Gungame, Übertragung an den Gast
 - `godot --headless --path . -s tests/test_flimmern.gd [-- <Karte>]`: sucht Flächen, die genau aufeinander liegen
 - `tests/netz.sh`: Duell direkt, weitergeleitet und per Adresse
-- `tests/netz_spiel.sh`: ganze Partien samt Revanche, ein dritter Spieler wird abgewiesen. Mit `waffen`: Armbrust, Raketenrohr, Nahkampf, Haken. Mit `modi`: Arena-Serie mit neuer Karte in jeder Runde
+- `tests/netz_spiel.sh`: ganze Partien samt Revanche, ein dritter Spieler wird abgewiesen. Mit `waffen`: Armbrust, Raketenrohr, Nahkampf, Haken. Mit `modi`: Arena-Serie mit neuer Karte in jeder Runde, mit `gungame` ein ganzes Gungame
 - `godot --headless --path . -s tests/test_treff.gd`: Unsinn und Angriffe von Fremden auf Liste und Verbindungsaufbau
 - `tests/netz_internet.sh`: Duell per Code und aus der Liste über die echten öffentlichen Dienste. `tests/netz_spiel.sh offen` spielt es mit allen Menüs
 - `godot --headless --path . -s tests/test_schaerfe.gd`: Auflösung aus den Einstellungen (`grafik/schaerfe.gd`)

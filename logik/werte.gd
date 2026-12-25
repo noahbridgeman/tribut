@@ -41,6 +41,12 @@ const TEMPO_WEG := ["Haken nur 1×", "Kein Haken", "Kein Rutschen", "Kein Spring
 ## Was beim Schritt zurück auf diese Stufe wiederkommt
 const TEMPO_DAZU := ["Haken lädt nach", "Haken 1×", "Rutschen", "Springen", "Sprint"]
 
+## Gungame: alle Waffen von der leichtesten zur schwersten. Wer mit jeder getötet hat, gewinnt.
+const LEITER := ["wolf", "luchs", "wiesel", "falke", "gams", "hirsch", "keiler", "dachs", "baer", "adler", "uhu", "igel", "karpfen", "marder"]
+const WIEDER := 2.0  # so lange ist man im Gungame tot
+const WIEDER_KURZ := 1.2  # mindestens so lange, wenn der andere schon länger tot ist
+const SCHUTZ := 1.5  # danach so lange unverwundbar, oder bis man selbst angreift
+
 const WAHL := 12.0
 const WAFFENWAHL := 14.0
 const ENTHUELLUNG := 1.7

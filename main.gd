@@ -354,7 +354,8 @@ func _verbinde_signale() -> void:
 			g.koepfe = w[2]
 			g.schaden = w[3])
 	Netz.bruch_da.connect(func(r: int, nr: int) -> void:
-		if modus == ONLINE and r == duell.runde and duell.karte.zerbrich(nr):
+		var gilt := r == duell.runde or duell.regeln.modus == Regeln.GUNGAME and absi(r - duell.runde) <= 1  # dort beginnt mitten im Kampf eine neue Runde
+		if modus == ONLINE and gilt and duell.karte.zerbrich(nr):
 			_zeige_bruch(nr))
 	menue.karte_gewaehlt.connect(func() -> void:
 		if modus == MENUE:
@@ -414,11 +415,13 @@ func _verbinde_signale() -> void:
 	Netz.schuss_da.connect(_fremder_schuss)
 	Netz.schlag_da.connect(func() -> void:
 		if modus == ONLINE and duell.spieler[1 - ich].lebt:
+			duell.spieler[1 - ich].schutz = 0.0
 			_zeige_schlag(1 - ich, false))
 	Netz.schaden_da.connect(_schaden_kommt)
-	Netz.tod_da.connect(func(r: int, nass: bool) -> void:
+	Netz.tod_da.connect(func(r: int, art: int) -> void:
 		if modus == ONLINE and r == duell.runde and duell.phase == Duell.KAMPF:
-			duell.spieler[1].ertrunken = nass
+			duell.spieler[1].ertrunken = art == 1
+			duell.spieler[1].faust = art == 2
 			_gegner_zerspringt()
 			duell.zaehle_tod(1))
 	Netz.phase_da.connect(_phase_kommt)
@@ -530,6 +533,8 @@ func _starte(m: int) -> void:
 	_gleiter.leere()
 	_revanche = [false, false]
 	duell.phase_neu.connect(_phase)
+	duell.abschuss.connect(_abschuss_gungame)
+	duell.wieder_da.connect(_wieder_da)
 	duell.schuss.connect(_schuss)
 	duell.treffer.connect(_treffer)
 	duell.stich.connect(_stich)
@@ -1003,17 +1008,19 @@ func _gegner_zerspringt() -> void:
 func _fremder_schuss(enden: Array) -> void:
 	if modus != ONLINE or not duell.spieler[1 - ich].lebt:
 		return
+	duell.spieler[1 - ich].schutz = 0.0
 	if enden.is_empty():
 		_zeige_stich(1 - ich, false)
 	else:
 		_zeige_schuss(1 - ich, enden)
 
 
-func _schaden_kommt(runde: int, sch: float, _kopf: bool) -> void:
+func _schaden_kommt(runde: int, sch: float, art: int) -> void:
 	if modus != ONLINE or runde != duell.runde or duell.phase != Duell.KAMPF or not duell.spieler[ich].lebt:
 		return
 	sch = minf(sch, Werte.hoechstschaden(duell.spieler[1 - ich].waffe))
 	_ich_getroffen(sch)
+	duell.spieler[ich].faust = art == 2
 	duell.verletze(duell.spieler[ich], sch)
 
 
@@ -1097,7 +1104,9 @@ func _phase(p: int) -> void:
 			if duell.regeln.modus == Regeln.RANDOM:
 				var s := duell.spieler[ich]
 				unter = "%s   %d HP   %d %% Tempo" % [s.waffe["name"], int(s.max_leben), roundi(s.tempo_wert() * 100)]
-			if duell.runde > 1 or modus == UEBUNG or unter:
+			if duell.regeln.modus == Regeln.GUNGAME:
+				anzeige.text("Gungame", duell.spieler[ich].waffe["name"], 2.2)
+			elif duell.runde > 1 or modus == UEBUNG or unter:
 				anzeige.text("Runde %d" % duell.runde, unter, 2.2 if unter else 1.4)
 			_uebung_t = 0.0
 		Duell.KAMPF:
@@ -1139,6 +1148,38 @@ func _phase(p: int) -> void:
 				if modus == ONLINE:
 					Netz.sende_werte(duell.spieler[ich])
 				_zeige_ende(gewonnen, duell, 1.7 if nass else 3.9)
+
+
+## Gungame: Der Kampf läuft weiter, also keine Zeitlupe und keine Killcam
+func _abschuss_gungame(nr: int) -> void:
+	if modus == ONLINE and duell.fuehrt:
+		Netz.sende_phase(duell.als_nachricht())
+	var s := duell.spieler[nr]
+	var waffe: String = Werte.waffe(duell.leiter_waffe(ich))["name"]
+	var letzte: int = duell.ziel - 1
+	if nr == ich:
+		var unter := "Zurück auf %s" % waffe if s.faust or s.ertrunken else "%s hat die letzte Waffe" % _gegner if duell.punkte[1 - ich] == letzte else ""
+		anzeige.text("Ertrunken" if s.ertrunken else "Getötet", unter, 1.8)
+		return
+	if s.ertrunken:
+		anzeige.text("", "%s ist ertrunken" % _gegner, 1.6)
+		return
+	anzeige.kill_marke(_letzter_kopf)
+	Ton.spiele("kill")
+	if s.faust:
+		anzeige.text("", "%s fällt eine Waffe zurück" % _gegner, 1.6)
+	else:
+		anzeige.text("", ("Letzte Waffe: %s" if duell.punkte[ich] == letzte else "%s") % waffe, 1.4)
+
+
+func _wieder_da(wer: Array) -> void:
+	if modus == ONLINE and duell.fuehrt:
+		Netz.sende_phase(duell.als_nachricht())
+	_aufnahme.leere()  # die Killcam am Ende soll nicht über das Wiederkommen springen
+	if ich in wer:
+		anzeige.leere()
+		anzeige.text("", duell.spieler[ich].waffe["name"], 1.2)
+		sicht.springe(duell.spieler[ich])
 
 
 func _zeige_wahl() -> void:
@@ -1283,7 +1324,7 @@ func _lade_ton(nr: int) -> void:
 	var runde := duell.runde
 	for t: Array in Ton.ladefolge(id, float(s.waffe["nachladen"]) / s.tempo_wert()):
 		get_tree().create_timer(t[0], false).timeout.connect(func() -> void:
-			if d == duell and runde == duell.runde and s.lebt and s.laden > 0.0 and s.waffe["id"] == id:
+			if d == duell and (runde == duell.runde or d.regeln.modus == Regeln.GUNGAME) and s.lebt and s.laden > 0.0 and s.waffe["id"] == id:
 				_ton(nr, t[1], 0.7))
 
 
@@ -1479,13 +1520,13 @@ func _treffer(von: int, _an: int, sch: float, kopf: bool) -> void:
 	anzeige.getroffen_marke(kopf)
 	Ton.spiele("kopf" if kopf else "treffer", 0.8)
 	if modus == ONLINE:
-		Netz.sende_schaden(duell.runde, sch, kopf)
+		Netz.sende_schaden(duell.runde, sch, 2 if duell.spieler[1 - ich].faust else int(kopf))
 
 
 func _tod(nr: int) -> void:
 	_zerspringt(duell.spieler[nr])
 	if modus == ONLINE and nr == ich and not duell.fuehrt:
-		Netz.sende_tod(duell.runde, duell.spieler[ich].ertrunken)
+		Netz.sende_tod(duell.runde, 1 if duell.spieler[ich].ertrunken else 2 if duell.spieler[ich].faust else 0)
 
 
 ## Ein Standbild zerspringt wie ein Spieler

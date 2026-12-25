@@ -36,7 +36,7 @@ func _ready() -> void:
 	var i := 0
 	for id: String in karten:
 		e.karte = id
-		e.regeln.modus = [Regeln.KLASSISCH, Regeln.REVERSE, Regeln.RANDOM, Regeln.ARENA][i % 4]
+		e.regeln.modus = [Regeln.KLASSISCH, Regeln.REVERSE, Regeln.RANDOM, Regeln.ARENA, Regeln.GUNGAME][i % 5]
 		e.regeln.ziel = 25
 		var t0 := Time.get_ticks_msec()
 		main._menueduell()

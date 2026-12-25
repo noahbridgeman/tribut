@@ -13,6 +13,8 @@ var zoom := OS.has_environment("ZOOM")
 const BESONDERE := ["uhu", "keiler", "karpfen", "marder", "dachs"]
 var waffen := false
 var modi := false
+var gungame := false  # ein ganzes Gungame, Bots spielen
+var _wieder := 0
 var offen := false  # über die öffentliche Liste, braucht Internet
 var karten := {}
 var geehrt := 0
@@ -35,10 +37,11 @@ func _ready() -> void:
 		waffen = a[2] == "waffen"
 		modi = a[2] == "modi"
 		offen = a[2] == "offen"
-		ordner = "" if geht or waffen or modi or offen else a[2]
+		gungame = a[2] == "gungame"
+		ordner = "" if geht or waffen or modi or offen or gungame else a[2]
 	if a.size() > 3:
 		ordner = a[3]
-	get_tree().create_timer(180.0 if OS.get_environment("LAUFEN") else 105.0 if waffen or modi else 70.0).timeout.connect(func() -> void:
+	get_tree().create_timer(400.0 if gungame else 180.0 if OS.get_environment("LAUFEN") else 105.0 if waffen or modi else 70.0).timeout.connect(func() -> void:
 		var x: Spieler = main.duell.spieler[main.ich]
 		var y: Spieler = main.duell.spieler[1 - main.ich]
 		_schluss(1, "Zeit abgelaufen: Partie %d Runde %d Phase %d Uhr %.1f, ich %s Leben %.0f Munition %d Schüsse %d, Gegner %s, freie Sicht %s" % [partien, main.duell.runde, main.duell.phase, main.duell.uhr, x.ort, x.leben, x.munition, x.schuesse, y.ort, main.karte.frei(x.auge(), y.ort + Vector3.UP)]))
@@ -50,13 +53,15 @@ func _ready() -> void:
 	main.einst.name = {"host": "Ajax", "gast": "Hektor", "dritter": "Paris"}[rolle]
 	main.einst.karte = OS.get_environment("KARTE") if OS.has_environment("KARTE") else ("hafen" if modi else "rom")
 	main.einst.regeln.nimm(PackedInt32Array([Regeln.ARENA, 0, 2, 1, 3, Regeln.RUNDE, 1, 1, 1] if modi and rolle == "host" else [0, 0, 3 if waffen else 2, 1, 1, 0, 1, 1, 1]))
+	if gungame and rolle == "host":
+		main.einst.regeln.modus = Regeln.GUNGAME
 	Netz.getrennt.connect(func(g: String) -> void:
 		if rolle == "dritter":
 			_schluss(0 if g == Netz.M_VOLL else 1, g)
 		elif geht:  # der andere ist mitten im Duell gegangen, wir müssen heil im Menü landen
 			await get_tree().create_timer(1.0).timeout
 			_schluss(0 if main.modus == main.MENUE and g == Netz.M_ABBRUCH else 1, "allein im Menü: " + g)
-		elif partien < (1 if waffen else 2) and not fertig:
+		elif partien < (1 if waffen or gungame else 2) and not fertig:
 			_schluss(1, g))
 	Netz.verbunden.connect(func(n: String) -> void:
 		Netz.wurf_da.connect(func(_k: int, art: int, _o: Vector3, _t: Vector3) -> void: _zaehle("Geschoss %d" % art))
@@ -67,6 +72,10 @@ func _ready() -> void:
 				_zaehle("abgewehrt"))
 		Netz.schlag_da.connect(func() -> void: _zaehle("Schlag"))
 		main.duell.phase_neu.connect(_phase)
+		main.duell.wieder_da.connect(func(wer: Array) -> void:
+			_wieder += 1
+			if main.anzeige.spieler != main.duell.spieler[main.ich] or not main.duell.spieler.all(func(q: Spieler) -> bool: return q.lebt):
+				_schluss(1, "nach dem Wiederkommen fehlt jemand: %s" % [wer]))
 		print("verbunden mit ", n, " ", Netz.weg)
 		if rolle == "dritter":
 			_schluss(1, "Dritter wurde angenommen"))
@@ -100,6 +109,13 @@ func _knipse(n: String) -> void:
 
 func _phase(p: int) -> void:
 	var s: Spieler = main.duell.spieler[main.ich]
+	if gungame:
+		if p == Duell.ENDE:
+			partien += 1
+			print("Gungame: ", main.duell.punkte, " Sieger ", main.duell.sieger, " Kills ", main.duell.kills, " wiedergekommen ", _wieder, ", Uhr %d s" % main.duell.uhr)
+			await get_tree().create_timer(3.0).timeout
+			_schluss(0 if _wieder == main.duell.runde - 1 and main.duell.punkte.max() == 14 and s.schuesse > 0 else 1, "Runden %d" % main.duell.runde)
+		return
 	if p in [Duell.COUNTDOWN, Duell.KAMPF, Duell.WAHL, Duell.WAFFENWAHL]:
 		if main.anzeige.spieler != s or main.anzeige.duell != main.duell or not main.anzeige.is_visible_in_tree():
 			_schluss(1, "Runde %d, Phase %d: Anzeige fehlt" % [main.duell.runde, p])
@@ -241,7 +257,7 @@ var _bot: Bot
 
 
 func _lenke(s: Spieler) -> void:
-	if OS.get_environment("LAUFEN"):  # auf großen Karten sehen sich zwei Stehende nie
+	if gungame or OS.get_environment("LAUFEN"):  # auf großen Karten sehen sich zwei Stehende nie
 		if _bot == null or _bot.d != main.duell:
 			_bot = Bot.new(main.duell, main.ich, "schwer")
 		_bot.denke(get_process_delta_time())

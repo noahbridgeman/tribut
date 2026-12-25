@@ -28,6 +28,9 @@ signal platsch(nr: int, stark: bool)
 signal bricht(nr: int, von_nr: int)
 signal haken_los(nr: int)
 signal haken_fest(nr: int)
+## Gungame: nr ist gestorben, der Kampf läuft weiter. Danach kommen alle Toten zusammen wieder.
+signal abschuss(nr: int)
+signal wieder_da(wer: Array)
 
 enum { WARTEN, COUNTDOWN, KAMPF, PAUSE, ENDE, WAHL, ENTHUELLT, WAFFENWAHL, LADEN }
 
@@ -45,7 +48,7 @@ var plaetze := [0, 0]
 var sieger := -1
 var regeln := Regeln.new()
 var ziel: int:
-	get: return regeln.ziel
+	get: return Werte.LEITER.size() if regeln.modus == Regeln.GUNGAME else regeln.ziel
 	set(v): regeln.ziel = v
 ## Serie: gewonnene Duelle und alle Kills
 var duelle := [0, 0]
@@ -72,6 +75,12 @@ var opfer := -1
 var reihe := -1
 var geschosse: Array[Geschoss] = []
 var _geschoss_nr := 0
+## Gungame: punkte ist hier die Stufe auf Werte.LEITER, jedes Wiederkommen beginnt eine neue Runde ohne Pause
+var _wieder := 0.0  # Zeit, bis die Toten wiederkommen
+var _wieder_orte: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _gezaehlt := [false, false]
+var _ruestet := false  # eine Stufe hat sich geändert, die Waffe wechselt am Ende des Schritts
+var _ortung_ab := 0.0
 ## Rauch- und Dampfwolken: [Ort, Alter, Radius, Dauer]
 var wolken: Array[Array] = []
 var _dampf_nr := -1
@@ -213,6 +222,7 @@ func als_nachricht() -> Dictionary:
 	var alle := Karte.alle()
 	return {"karte": alle.find(neue_karte if phase == LADEN else karte.id), "regeln": regeln.als_liste(), "d0": duelle[0], "d1": duelle[1], "g0": kills[0], "g1": kills[1],
 		"a0": arena[0], "a1": arena[1], "v0": verbraucht[0], "v1": verbraucht[1], "killer": killer, "nass": int(spieler[0].ertrunken) + 2 * int(spieler[1].ertrunken),
+		"faust": int(spieler[0].faust) + 2 * int(spieler[1].faust), "o0": _wieder_orte[0], "o1": _wieder_orte[1],
 		"phase": phase, "uhr": uhr, "runde": runde, "seite": seite, "p0": plaetze[0], "p1": plaetze[1], "k0": punkte[0], "k1": punkte[1],
 		"sieger": sieger, "s0": st[0], "s1": st[1], "auswahl": w, "waehler": waehler, "opfer": opfer, "reihe": reihe}
 
@@ -222,16 +232,20 @@ static func nachricht_gut(p: Dictionary) -> bool:
 	var n := Werte.WAFFEN.size()
 	var GRENZEN := {"phase": [0, 8], "runde": [0, 9999], "seite": [0, 1], "p0": [0, 2], "p1": [0, 2], "k0": [0, 25], "k1": [0, 25], "sieger": [-1, 1],
 		"s0": [0, 215], "s1": [0, 215], "auswahl": [0, 728], "waehler": [-1, 1], "opfer": [-1, 1], "reihe": [-1, 2], "karte": [0, Karte.alle().size() - 1],
-		"d0": [0, 3], "d1": [0, 3], "g0": [0, 125], "g1": [0, 125], "a0": [-1, n - 1], "a1": [-1, n - 1], "v0": [0, (1 << n) - 1], "v1": [0, (1 << n) - 1], "nass": [0, 3], "killer": [-1, 1]}
+		"d0": [0, 3], "d1": [0, 3], "g0": [0, 125], "g1": [0, 125], "a0": [-1, n - 1], "a1": [-1, n - 1], "v0": [0, (1 << n) - 1], "v1": [0, (1 << n) - 1], "nass": [0, 3], "faust": [0, 3], "killer": [-1, 1]}
 	for k: String in GRENZEN:
 		if not p.get(k) is int or p[k] < GRENZEN[k][0] or p[k] > GRENZEN[k][1]:
 			return false
 	if p["phase"] in [WAHL, ENTHUELLT] and p["opfer"] < 0 or p["phase"] == ENTHUELLT and p["reihe"] < 0:
 		return false
+	for k: String in ["o0", "o1"]:
+		if not p.get(k) is Vector3 or not (p[k] as Vector3).is_finite():
+			return false
 	return p.get("uhr") is float and is_finite(p["uhr"]) and p.get("regeln") is PackedInt32Array and p["regeln"].size() == Regeln.FELDER.size()
 
 
 func uebernimm(p: Dictionary) -> void:
+	var neu: bool = p["runde"] != runde
 	runde = p["runde"]
 	seite = p["seite"]
 	plaetze = [p["p0"], p["p1"]]
@@ -254,6 +268,19 @@ func uebernimm(p: Dictionary) -> void:
 	for i in range(5, -1, -1):
 		auswahl[i] = w % 3
 		w /= 3
+	if regeln.modus == Regeln.GUNGAME and phase == KAMPF and p["phase"] == KAMPF:  # mitten im Kampf: Abschuss oder Wiederkommen
+		_ruestet = true
+		if opfer >= 0:
+			var s := spieler[opfer]
+			s.ertrunken = bool(int(p["nass"]) >> opfer & 1)
+			s.faust = bool(int(p["faust"]) >> opfer & 1)
+			abschuss.emit(opfer)
+		if neu:
+			for i in 2:
+				var o: Vector3 = p["o%d" % i]
+				_wieder_orte[i] = Vector3(clampf(o.x, -karte.halb_x + 0.35, karte.halb_x - 0.35), clampf(o.y, 0.0, 12.0), clampf(o.z, -karte.halb_z + 0.35, karte.halb_z - 0.35))
+			_steht_auf()
+		return
 	if p["phase"] == COUNTDOWN or p["phase"] == WAFFENWAHL:
 		if kills == [0, 0]:
 			_neue_serie()
@@ -270,13 +297,22 @@ func aufstellen() -> void:
 	karte.heil()
 	karte.stelle(0.0)
 	_dampf_nr = -1
+	_wieder = 0.0
+	_gezaehlt = [false, false]
+	_ruestet = false
+	_ortung_ab = 0.0
 	for s in spieler:
-		s.waffe = Werte.waffe(Werte.WAFFEN.keys()[arena[s.nr]] if arena[s.nr] >= 0 else waffe_der_stufe(s.stufen[Werte.WAFFE]))
+		if regeln.modus == Regeln.GUNGAME:
+			s.waffe = Werte.waffe(leiter_waffe(s.nr))
+		else:
+			s.waffe = Werte.waffe(Werte.WAFFEN.keys()[arena[s.nr]] if arena[s.nr] >= 0 else waffe_der_stufe(s.stufen[Werte.WAFFE]))
 		s.haken_erlaubt = regeln.haken
 		var hier := seite if s.nr == 0 else 1 - seite
 		var p: Array = karte.starts[hier][plaetze[s.nr]]
 		s.neu(Vector3(p[0], p[2] if p.size() > 2 else 0.0, p[1]), PI / 2 if hier else -PI / 2)
 		s.mit = karte.tempo_bei(s.ort)
+		if regeln.modus == Regeln.GUNGAME:
+			s.granaten = 0  # es zählt nur die eigene Waffe
 
 
 func _setze(p: int, t: float) -> void:
@@ -285,9 +321,130 @@ func _setze(p: int, t: float) -> void:
 	phase_neu.emit(p)
 
 
+# Gungame
+
+func leiter_waffe(nr: int) -> String:
+	return Werte.LEITER[clampi(punkte[nr], 0, Werte.LEITER.size() - 1)]
+
+
+## Ein Kill mit der Waffe bringt den Killer weiter. Ein Faustschlag tut das nicht, wirft aber den Getöteten zurück. Ertrinken auch.
+func _zaehle_abschuss(nr: int) -> void:
+	if _gezaehlt[nr]:
+		return
+	_gezaehlt[nr] = true
+	var s := spieler[nr]
+	var k := 1 - nr
+	s.lebt = false
+	killer = k
+	opfer = nr
+	if s.ertrunken or s.faust:
+		punkte[nr] = maxi(0, punkte[nr] - 1)
+	if not s.ertrunken:
+		kills[k] = mini(kills[k] + 1, 125)
+		if not s.faust:
+			punkte[k] += 1
+	if punkte[k] >= ziel:
+		_wieder = 0.0
+		sieger = k
+		duelle[k] += 1
+		_setze(ENDE, 0.0)
+		return
+	_ruestet = true
+	_wieder = maxf(_wieder, Werte.WIEDER_KURZ) if _wieder > 0.0 else Werte.WIEDER
+	abschuss.emit(nr)
+
+
+## Gibt beiden die Waffe ihrer Stufe. Was sie noch von der alten geworfen oder geschossen haben, verschwindet.
+func _rueste() -> void:
+	_ruestet = false
+	if phase != KAMPF:
+		return
+	for s in spieler:
+		var id := leiter_waffe(s.nr)
+		if s.waffe["id"] == id:
+			continue
+		_raeume_geschosse(s.nr)
+		s.ruesten(id)
+		s.messer = 1
+		s.pfanne_t = 0.0
+		s.anlegen = 0.0
+		s.holt_aus = 0
+		s.hebt = 1.0
+		s.pause = 0.3
+
+
+func _raeume_geschosse(nr: int) -> void:
+	geschosse.assign(geschosse.filter(func(g: Geschoss) -> bool: return g.nr != nr or g.art == Werte.RAUCH))
+
+
+func _belebe() -> void:
+	runde += 1
+	opfer = -1
+	for s in spieler:  # für beide, falls der andere Rechner noch von einem weiteren Tod weiß
+		var f := spieler[1 - s.nr]
+		_wieder_orte[s.nr] = _wieder_ort(f.ort if f.lebt or s.nr == 0 else _wieder_orte[f.nr], f)
+	_steht_auf()
+
+
+func _steht_auf() -> void:
+	_gezaehlt = [false, false]
+	_ortung_ab = uhr
+	var wer := []
+	for s in spieler:
+		if s.lebt:
+			continue
+		var o := _wieder_orte[s.nr]
+		_raeume_geschosse(s.nr)
+		s.waffe = Werte.waffe(leiter_waffe(s.nr))
+		s.neu(o, PI / 2 if o.x > 0.0 else -PI / 2)
+		s.mit = karte.tempo_bei(o)
+		s.granaten = 0
+		s.schutz = Werte.SCHUTZ
+		wer.append(s.nr)
+	wieder_da.emit(wer)
+
+
+## Der Startplatz, der weit weg vom Gegner und nicht in seinem Blick liegt
+func _wieder_ort(feind_ort: Vector3, f: Spieler) -> Vector3:
+	var plaetze_: Array[Vector3] = []
+	if karte.einheiten:
+		plaetze_ = _flossplaetze()
+	if plaetze_.is_empty():
+		for p: Array in karte.starts[0] + karte.starts[1]:
+			plaetze_.append(Vector3(p[0], p[2] if p.size() > 2 else 0.0, p[1]))
+	var best := -INF
+	var ort := plaetze_[0]
+	for p in plaetze_:
+		var wert := p.distance_to(feind_ort) + zufall.randf() * 6.0
+		if f.lebt and karte.frei(f.auge(), p + Vector3(0, 1.2, 0)):
+			wert -= 25.0
+		if wert > best:
+			best = wert
+			ort = p
+	return ort
+
+
+## Auf fahrenden Flößen: freie Stellen, die noch eine Weile auf der Karte bleiben
+func _flossplaetze() -> Array[Vector3]:
+	var l: Array[Vector3] = []
+	var netz := Wegenetz.von(karte)
+	for i in 300:
+		var p := netz.wo(netz.punkte[zufall.randi() % netz.punkte.size()], karte.zeit)
+		var v := karte.tempo_bei(p)
+		if absf(p.x) < karte.halb_x - 3.0 and absf(p.x + v * 6.0) < karte.halb_x - 2.0 and not karte.abgrund(p.x, p.y, p.z, 0.6) \
+				and karte.hoechste(p.x, p.y + 0.02, p.z, Werte.HOEHE, 0.5) < 0.0:
+			l.append(p)
+			if l.size() >= 12:
+				break
+	return l
+
+
 ## Nur der Gastgeber zählt Kills.
 func zaehle_tod(nr: int) -> void:
 	if not fuehrt or phase != KAMPF:
+		return
+	if regeln.modus == Regeln.GUNGAME:
+		_zaehle_abschuss(nr)
 		return
 	var k := 1 - nr
 	killer = k
@@ -370,6 +527,10 @@ func tick(dt: float) -> void:
 	elif phase != KAMPF:
 		uhr = maxf(0.0, uhr - dt)
 	if phase == KAMPF:
+		if fuehrt and _wieder > 0.0:
+			_wieder -= dt
+			if _wieder <= 0.0:
+				_belebe()
 		uhr += dt
 		if karte.dampf and int(uhr / Werte.DAMPF_ALLE) != _dampf_nr:  # Badehaus: abwechselnd aus den Quellen
 			_dampf_nr = int(uhr / Werte.DAMPF_ALLE)
@@ -386,11 +547,14 @@ func tick(dt: float) -> void:
 				_bewege(s, h)
 				_waffe(s, h)
 		_fliege(h)
+	if _ruestet:
+		_rueste()
 	for i in range(wolken.size() - 1, -1, -1):
 		wolken[i][1] += dt
 		if wolken[i][1] > wolken[i][3]:
 			wolken.remove_at(i)
 	for s in spieler:
+		s.schutz -= dt
 		if not s.lebt:
 			s.tod_t += dt
 			s.haken = null
@@ -399,7 +563,7 @@ func tick(dt: float) -> void:
 
 ## Weiß der Gegner, wo dieser Spieler steckt? Nach langer Runde oder wenn er zu lange auf dem Dach steht.
 func geortet(nr: int) -> bool:
-	return phase == KAMPF and spieler[nr].lebt and (uhr > karte.ortung or spieler[nr].dach_t > Werte.DACH_ZEIT)
+	return phase == KAMPF and spieler[nr].lebt and (uhr - _ortung_ab > karte.ortung or spieler[nr].dach_t > Werte.DACH_ZEIT)
 
 
 static func _wickel(a: float) -> float:
@@ -881,6 +1045,7 @@ func _feuere(s: Spieler) -> void:
 	# Restzeit mitnehmen, damit die Feuerrate nicht von der Bildrate abhängt
 	s.pause = 60.0 / float(w["rpm"]) + (s.pause if s.pause > -SCHRITT * 1.5 else 0.0)
 	s.munition -= 1
+	s.schutz = 0.0
 	s.schuesse += 1
 	s.schuss_t = 0.0
 	if int(w["flug"]) != Werte.KUGEL:
@@ -925,6 +1090,7 @@ func _feuere(s: Spieler) -> void:
 func _stich(s: Spieler) -> void:
 	var w := s.waffe
 	s.pause = 60.0 / float(w["rpm"])
+	s.schutz = 0.0
 	s.schuesse += 1
 	s.schuss_t = 0.0
 	var trifft := _in_reichweite(s, w["nah"])
@@ -936,13 +1102,14 @@ func _stich(s: Spieler) -> void:
 ## Schwacher Faustschlag, mit jeder Waffe
 func _schlage(s: Spieler) -> void:
 	s.schlag_t = 0.0
+	s.schutz = 0.0
 	s.salve = 0
 	s.gemerkt = false
 	s.pause = maxf(s.pause, Werte.SCHLAG_SPERRE)
 	s.schuesse += 1
 	var trifft := _in_reichweite(s, Werte.SCHLAG_WEIT)
 	schlag.emit(s.nr, trifft)
-	_hiebfolge(s, trifft, Werte.SCHLAG, Werte.SCHLAG_WEIT)
+	_hiebfolge(s, trifft, Werte.SCHLAG, Werte.SCHLAG_WEIT, true)
 
 
 func _in_reichweite(s: Spieler, weit: float) -> bool:
@@ -954,9 +1121,9 @@ func _in_reichweite(s: Spieler, weit: float) -> bool:
 			and (flach.length() < 0.9 or flach.normalized().dot(vor) > 0.72) and karte.frei(s.auge(), feind.brust())
 
 
-func _hiebfolge(s: Spieler, trifft: bool, sch: float, weit: float) -> void:
+func _hiebfolge(s: Spieler, trifft: bool, sch: float, weit: float, faust := false) -> void:
 	if trifft:
-		_triff(s, spieler[1 - s.nr], sch, false)
+		_triff(s, spieler[1 - s.nr], sch, false, faust)
 	elif karte.attrappen:
 		var v := s.blick()
 		var wand := karte.strahl(s.auge() - Vector3(0, 0.3, 0), Vector3(v.x, minf(0.0, v.y), v.z).normalized(), weit)
@@ -977,9 +1144,10 @@ func _brich_um(p: Vector3, weit: float, von_nr: int) -> void:
 
 
 ## Treffer am Gegner: zählt für die Statistik und zieht Leben ab, wenn er auf diesem Rechner lebt
-func _triff(s: Spieler, feind: Spieler, sch: float, kopf: bool) -> void:
-	if phase != KAMPF or not feind.lebt:
+func _triff(s: Spieler, feind: Spieler, sch: float, kopf: bool, faust := false) -> void:
+	if phase != KAMPF or not feind.lebt or feind.schutz > 0.0:
 		return
+	feind.faust = faust
 	s.treffer += 1
 	s.schaden += minf(sch, 100.0)
 	if kopf:
@@ -992,6 +1160,7 @@ func _triff(s: Spieler, feind: Spieler, sch: float, kopf: bool) -> void:
 # Fliegende Geschosse
 
 func _schiesse_ab(s: Spieler, art: int, vor: float) -> void:
+	s.schutz = 0.0
 	var f: Dictionary = Werte.FLUG[art]
 	var geworfen := art == Werte.GRANATE or art == Werte.RAUCH
 	var r := 0.0 if art in [Werte.MESSER, Werte.PFANNE] or geworfen else streuung(s) * sqrt(zufall.randf())
@@ -1019,6 +1188,7 @@ func fremdes_geschoss(kennung: int, art: int, ort: Vector3, tempo: Vector3) -> v
 	g.art = art
 	g.ort = ort
 	g.tempo = tempo.limit_length(Werte.FLUG[art]["tempo"])
+	spieler[g.nr].schutz = 0.0
 	geschosse.append(g)
 	wurf.emit(g)
 
