@@ -207,7 +207,14 @@ var _rohr := false
 var _schief := 0.0
 
 
+var _lahm := OS.has_environment("LANGSAM")
+
+
 func _process(dt: float) -> void:
+	if _lahm and rolle == "host" and is_instance_valid(main) and main.modus == main.ONLINE and main._laedt:
+		_lahm = false
+		print("lädt absichtlich 10 Sekunden länger")
+		OS.delay_msec(10000)
 	if not zoom or not is_instance_valid(main) or main.duell == null:
 		return
 	var k: int = main._aufnahme.killer

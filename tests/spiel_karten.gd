@@ -24,7 +24,7 @@ func _ready() -> void:
 		var t := 0.0
 		var film := false
 		var schief := 0.0
-		while t < 50.0 and not film:
+		while t < 120.0 and not film:
 			await get_tree().process_frame
 			t += get_process_delta_time()
 			film = main._kc
