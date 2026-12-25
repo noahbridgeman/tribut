@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://dpu8rwkhggc1q"
-path="res://.godot/imported/sofia_eng_900.woff2-69264ba5e6ff7a3d5a86fe752cf57499.fontdata"
+uid="uid://c5370d4u6kimu"
+path="res://.godot/imported/alegreya_sans_800.ttf-8a004ca9c737b37224cdccec63502fd6.fontdata"
 
 [deps]
 
-source_file="res://schriften/sofia_eng_900.woff2"
-dest_files=["res://.godot/imported/sofia_eng_900.woff2-69264ba5e6ff7a3d5a86fe752cf57499.fontdata"]
+source_file="res://schriften/alegreya_sans_800.ttf"
+dest_files=["res://.godot/imported/alegreya_sans_800.ttf-8a004ca9c737b37224cdccec63502fd6.fontdata"]
 
 [params]
 

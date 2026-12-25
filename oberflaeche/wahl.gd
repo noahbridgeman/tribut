@@ -23,7 +23,6 @@ var bilder := {}
 var klein := false
 var _k := 0.0
 
-var _fett := Stil.fett
 var _t := 0.0
 var _seit := 0.0
 
@@ -89,7 +88,7 @@ func _feld(r: int) -> Rect2:
 
 
 func _mitte(t: String, x: float, y: float, groesse: int, farbe: Color) -> void:
-	draw_string(_fett, Vector2(x - 320, y), t, HORIZONTAL_ALIGNMENT_CENTER, 640, groesse, farbe)
+	draw_string(Stil.fuer(groesse, t), Vector2(x - 320, y), t, HORIZONTAL_ALIGNMENT_CENTER, 640, groesse, farbe)
 
 
 func _draw() -> void:
@@ -100,7 +99,7 @@ func _draw() -> void:
 	draw_set_transform_matrix(_lage())
 	var m := size / 2.0
 	var oben := _feld(0).position.y
-	_mitte(titel, m.x, oben - 26, 56, Color(Anzeige.HELL, auf))
+	_mitte(titel, m.x, oben - 26, 52, Color(Anzeige.HELL, auf))
 	var maus := _lage().affine_inverse() * get_local_mouse_position()
 	for r in 3:
 		var a := auf
@@ -142,7 +141,7 @@ func _karte(r: int, f: Rect2, a: float, drauf: bool) -> void:
 	if drauf:
 		draw_rect(f.grow(3.0), PAPIER, false, 3.0)
 	var x := f.get_center().x
-	_mitte(Werte.REIHEN[r], x, f.position.y + 48, 42, Color(tinte, a))
+	_mitte(Stil.gross(Werte.REIHEN[r]), x, f.position.y + 46, 36, Color(tinte, a))
 	if darf and not tief:
 		_mitte(str(r + 1), f.end.x - 20, f.position.y + 34, 22, Color(tinte, a * 0.55))
 	var mitte := Vector2(x, f.position.y + 112)
@@ -157,15 +156,15 @@ func _karte(r: int, f: Rect2, a: float, drauf: bool) -> void:
 		var neu := stufe + ri
 		match r:
 			Werte.TEMPO:
-				_mitte("%d → %d %%" % [roundi(Werte.TEMPO_STUFEN[stufe] * 100), roundi(Werte.TEMPO_STUFEN[neu] * 100)], x, y, 34, Color(betont, a))
+				_mitte("%d → %d %%" % [roundi(Werte.TEMPO_STUFEN[stufe] * 100), roundi(Werte.TEMPO_STUFEN[neu] * 100)], x, y, 32, Color(betont, a))
 				if minf(stufe, neu) >= 2 or duell.regeln.haken:
-					_mitte(Werte.TEMPO_WEG[stufe] if ri > 0 else Werte.TEMPO_DAZU[neu], x, y + 25, 21, Color(tinte, a))
+					_mitte(Werte.TEMPO_WEG[stufe] if ri > 0 else Werte.TEMPO_DAZU[neu], x, y + 25, 19, Color(tinte, a))
 			Werte.LEBENSPUNKTE:
-				_mitte("%d → %d" % [int(Werte.LEBEN_STUFEN[stufe]), int(Werte.LEBEN_STUFEN[neu])], x, y, 34, Color(betont, a))
-				_mitte("Lebenspunkte", x, y + 25, 21, Color(tinte, a))
+				_mitte("%d → %d" % [int(Werte.LEBEN_STUFEN[stufe]), int(Werte.LEBEN_STUFEN[neu])], x, y, 32, Color(betont, a))
+				_mitte("Lebenspunkte", x, y + 25, 19, Color(tinte, a))
 			Werte.WAFFE:
-				_mitte(Werte.waffe(duell.waffe_der_stufe(neu))["name"], x, y, 34, Color(betont, a))
-				_mitte("statt " + str(Werte.waffe(duell.waffe_der_stufe(stufe))["name"]), x, y + 25, 21, Color(tinte, a))
+				_mitte(Werte.waffe(duell.waffe_der_stufe(neu))["name"], x, y, 32, Color(betont, a))
+				_mitte("statt " + str(Werte.waffe(duell.waffe_der_stufe(stufe))["name"]), x, y + 25, 19, Color(tinte, a))
 	for i in Werte.TIEFSTE:
 		var p := Vector2(x + (i - 2) * 17.0, f.end.y - 24)
 		var rest := Werte.TIEFSTE - stufe

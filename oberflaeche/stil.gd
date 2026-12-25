@@ -1,5 +1,5 @@
 class_name Stil
-## Das Aussehen aller Menüs und Anzeigen an einer Stelle: rote Wand mit Kanneluren, Knochenweiß, enge schwere Schrift.
+## Das Aussehen aller Menüs und Anzeigen an einer Stelle: rote Wand mit Kanneluren, Knochenweiß, dazu eine Zierschrift für Titel und Knöpfe und eine schlichte für Zahlen und alles Kleine.
 
 const KNOCHEN := Color("f6efe1")
 const TINTE := Color("1c1411")
@@ -10,9 +10,10 @@ const GEGNER := Color("ff6b3d")
 const MULDE := Color(0.125, 0.03, 0.012, 0.52)  # Knöpfe in der Wand
 const DUNKEL := Color(0.08, 0.05, 0.04, 0.62)  # hinter Zahlen im Kampf
 
-static var fett: Font = _schrift(preload("res://schriften/sofia_eng_900.woff2"))
-static var halb: Font = _schrift(preload("res://schriften/sofia_eng_800.woff2"))
-static var text: Font = _schrift(preload("res://schriften/sofia_700.woff2"))
+static var fett: Font = _schrift(preload("res://schriften/almendra_700.ttf"))
+static var halb: Font = _schrift(preload("res://schriften/alegreya_sans_800.ttf"))
+static var text: Font = _schrift(preload("res://schriften/alegreya_sans_700.ttf"))
+const MASS := 0.95  # Größe der Zierschrift im Verhältnis zu den Angaben in den Menüs
 static var _thema: Theme
 
 
@@ -20,6 +21,7 @@ static func _schrift(f: FontFile) -> Font:
 	var v := FontVariation.new()
 	v.base_font = f
 	v.fallbacks = [ThemeDB.fallback_font]
+	v.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("lnum"): 1}  # Ziffern alle gleich hoch
 	return v
 
 
@@ -51,6 +53,21 @@ static func zweig(c: CanvasItem, p: Vector2, laenge: float, farbe: Color) -> voi
 			var g := 21.0 * (1.0 - 0.4 * i / n)
 			var q := Vector2(-d.y, d.x) * g * 0.2
 			c.draw_colored_polygon(PackedVector2Array([stiel[i], stiel[i] + d * g * 0.35 + q, stiel[i] + d * g * 0.7 + q * 0.8, stiel[i] + d * g, stiel[i] + d * g * 0.7 - q * 0.8, stiel[i] + d * g * 0.35 - q]), farbe)
+
+
+## Großes steht in der Zierschrift, Kleines und alles mit Ziffern schlicht: Almendras 0 und 1 liest man im Kampf zu schlecht
+static func fuer(groesse: int, t: String) -> Font:
+	if groesse < 30:
+		return halb
+	for i in t.length():
+		if t.unicode_at(i) >= 48 and t.unicode_at(i) <= 57:
+			return halb
+	return fett
+
+
+## Überschriften und Knöpfe stehen in Großbuchstaben, nur der Name des Spiels bleibt klein
+static func gross(t: String) -> String:
+	return t if t == "tribut" else t.to_upper()
 
 
 static func kasten(f: Color, seite := 16.0, hoch := 7.0) -> StyleBoxFlat:
@@ -101,7 +118,7 @@ static func thema() -> Theme:
 		return _thema
 	var t := Theme.new()
 	t.default_font = halb
-	t.default_font_size = 22
+	t.default_font_size = 20
 	for z: Array in [["normal", MULDE], ["hover", Color(MULDE, 0.8)], ["pressed", TIEF], ["disabled", Color(MULDE, 0.3)]]:
 		t.set_stylebox(z[0], "Button", kasten(z[1]))
 	t.set_stylebox("focus", "Button", rahmen())

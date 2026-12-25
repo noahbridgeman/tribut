@@ -244,7 +244,7 @@ func _waerme_auf(erstes: bool) -> void:
 func _beschrifte_decke() -> void:
 	_schild.text = "tribut"
 	_schild.add_theme_font_override("font", Stil.fett)
-	_schild.add_theme_font_size_override("font_size", 150)
+	_schild.add_theme_font_size_override("font_size", 140)
 	_schild.add_theme_color_override("font_color", Stil.KNOCHEN)
 	_schild.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_schild.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -258,7 +258,7 @@ func _lade_karte(id: String) -> bool:
 	var l := _lauf
 	_laedt = true
 	_ehrung_aus()
-	_schild.text = Karte.name_von(id)
+	_schild.text = Stil.gross(Karte.name_von(id))
 	_decke.show()
 	for i in 2:
 		await get_tree().process_frame
@@ -1126,9 +1126,9 @@ func _ehrung_an(s: Spieler, serie: bool) -> void:
 
 func _ehrungsbild(t: float) -> void:
 	var u := smoothstep(0.0, 1.0, minf(1.0, t / 6.0))
-	sicht.position = Vector3(lerpf(-7.5, -7.35, u), lerpf(1.75, 1.6, u), lerpf(1.4, 0.35, u))
-	sicht.look_at(Vector3(-7.45, 1.95, -6.2))
-	sicht.fov = 38.0
+	sicht.position = Vector3(-8.25, lerpf(1.75, 1.6, u), lerpf(-1.9, -2.8, u))  # zwischen den Ruinen, sonst verdecken sie das Podest
+	sicht.look_at(Vector3(-7.3, 2.0, -6.4))
+	sicht.fov = 50.0
 
 
 func _ehrung_aus() -> void:

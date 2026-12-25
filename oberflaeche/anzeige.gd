@@ -33,7 +33,6 @@ var _pfeile := []
 var _gross := ""
 var _klein := ""
 var _text_t := 0.0
-var _fett := Stil.fett
 
 
 func _init() -> void:
@@ -86,8 +85,8 @@ func _process(dt: float) -> void:
 func _schreibe(p: Vector2, t: String, groesse: int, farbe := HELL, seite := HORIZONTAL_ALIGNMENT_CENTER) -> void:
 	var b := 600.0
 	var x := p.x - (b / 2.0 if seite == HORIZONTAL_ALIGNMENT_CENTER else (b if seite == HORIZONTAL_ALIGNMENT_RIGHT else 0.0))
-	draw_string_outline(_fett, Vector2(x, p.y), t, seite, b, groesse, clampi(groesse / 7, 3, 7), Color(0.08, 0.05, 0.04, 0.6 * farbe.a))
-	draw_string(_fett, Vector2(x, p.y), t, seite, b, groesse, farbe)
+	draw_string_outline(Stil.fuer(groesse, t), Vector2(x, p.y), t, seite, b, groesse, clampi(groesse / 7, 3, 7), Color(0.08, 0.05, 0.04, 0.6 * farbe.a))
+	draw_string(Stil.fuer(groesse, t), Vector2(x, p.y), t, seite, b, groesse, farbe)
 
 
 func _draw() -> void:
@@ -112,10 +111,11 @@ func _draw() -> void:
 	if kino:
 		for y: float in [0.0, size.y - 54.0]:
 			draw_rect(Rect2(0, y, size.x, 54), Color(Stil.TINTE, 0.88))
-		var bk := _fett.get_string_size(kino, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 40.0
+		var titel := Stil.gross(kino)
+		var bk := Stil.fett.get_string_size(titel, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 40.0
 		draw_rect(Rect2(m.x - bk / 2.0, 36, bk, 38), Stil.WAND)
 		draw_rect(Rect2(m.x - bk / 2.0, 36, bk, 38), Stil.TIEF, false, 3.0)
-		draw_string(_fett, Vector2(m.x - bk / 2.0, 65), kino, HORIZONTAL_ALIGNMENT_CENTER, bk, 30, HELL)
+		draw_string(Stil.fett, Vector2(m.x - bk / 2.0, 65), titel, HORIZONTAL_ALIGNMENT_CENTER, bk, 30, HELL)
 		_marken(m)
 		return
 	_tafel_oben(m.x)
@@ -198,7 +198,7 @@ func _draw() -> void:
 		draw_arc(m, 120.0, ri - 0.3, ri + 0.3, 16, Color(ROT, minf(1.0, p[1] * 1.6)), 7.0, true)
 	if _text_t > 0.0:
 		var a := minf(1.0, _text_t * 4.0)
-		_schreibe(m + Vector2(0, -122), _gross, 84, Color(HELL, a))
+		_schreibe(m + Vector2(0, -122), Stil.gross(_gross), 78, Color(HELL, a))
 		_schreibe(m + Vector2(0, -86), _klein, 28, Color(HELL, a))
 
 
@@ -208,7 +208,7 @@ func _ehre() -> void:
 	var d := Color(0.2, 0.055, 0.035, 0.85)
 	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(b, 0), Vector2(b, size.y), Vector2(0, size.y)]), PackedColorArray([d, Color(d, 0), Color(d, 0), d]))
 	var y := size.y * 0.42
-	_schreibe(Vector2(76, y), ehrung[0], 96, HELL, HORIZONTAL_ALIGNMENT_LEFT)
+	_schreibe(Vector2(76, y), ehrung[0], 90, HELL, HORIZONTAL_ALIGNMENT_LEFT)
 	y += 40.0
 	Stil.zweig(self, Vector2(236, y), -160.0, Stil.TON)
 	Stil.zweig(self, Vector2(236, y), 160.0, Stil.TON)
@@ -239,7 +239,7 @@ func _marken(m: Vector2) -> void:
 
 
 func _breit(t: String, g: int) -> float:
-	return _fett.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, g).x
+	return Stil.fuer(g, t).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, g).x
 
 
 ## Stand: ich knochenweiß, der Gegner orange, dazwischen Uhr und Ziel
@@ -247,13 +247,13 @@ func _tafel_oben(x: float) -> void:
 	for i in 2:
 		var f := Rect2(x - 92.0 + i * 130.0, 8, 54, 48)
 		draw_rect(f, Stil.GEGNER if i else HELL)
-		draw_string(_fett, Vector2(f.position.x, 47), str(punkte[i]), HORIZONTAL_ALIGNMENT_CENTER, 54, 43, Stil.TINTE)
+		draw_string(Stil.halb, Vector2(f.position.x, 46), str(punkte[i]), HORIZONTAL_ALIGNMENT_CENTER, 54, 42, Stil.TINTE)
 	draw_rect(Rect2(x - 38, 8, 76, 48), Color(Stil.TINTE, 0.82))
-	draw_string(_fett, Vector2(x - 38, 30), uhr, HORIZONTAL_ALIGNMENT_CENTER, 76, 21, HELL)
-	draw_string(_fett, Vector2(x - 38, 49), bis, HORIZONTAL_ALIGNMENT_CENTER, 76, 18, Color(HELL, 0.8))
+	draw_string(Stil.halb, Vector2(x - 38, 29), uhr, HORIZONTAL_ALIGNMENT_CENTER, 76, 19, HELL)
+	draw_string(Stil.halb, Vector2(x - 38, 48), bis, HORIZONTAL_ALIGNMENT_CENTER, 76, 16, Color(HELL, 0.8))
 	if serie:
 		for i in serie.get_slice_count("\n"):  # schmal genug für die Lücke zwischen den Stufen
-			_schreibe(Vector2(x, 78 + i * 21), serie.get_slice("\n", i), 19, HELL)
+			_schreibe(Vector2(x, 78 + i * 21), serie.get_slice("\n", i), 16, HELL)
 
 
 ## Drei Reihen mit je fünf Steinen: gefüllt = noch übrig. seite -1 = links vom Stand, 1 = rechts
@@ -261,7 +261,7 @@ func _stufen(mitte: float, s: Spieler, seite: float) -> void:
 	for r in 3:
 		var f := Rect2(mitte + 40.0 if seite > 0.0 else mitte - 164.0, 61 + r * 23.0, 124, 20)
 		draw_rect(f, DUNKEL)
-		draw_string(_fett, f.position + Vector2(6, 16), Werte.REIHEN[r], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, HELL)
+		draw_string(Stil.halb, f.position + Vector2(6, 15), Werte.REIHEN[r], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, HELL)
 		var a := 1.0
 		if duell.phase == Duell.ENTHUELLT and duell.opfer == s.nr and duell.reihe == r:
 			a = 0.3 + 0.7 * absf(sin(Time.get_ticks_msec() / 90.0))

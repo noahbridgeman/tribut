@@ -72,9 +72,9 @@ func _neu(titel: String, breite := 420.0, spalte := 104.0) -> VBoxContainer:
 
 func _titel(v: Control, t: String, g: int) -> Label:
 	var l := Label.new()
-	l.text = t
-	l.add_theme_font_override("font", Stil.fett)
-	l.add_theme_font_size_override("font_size", g)
+	l.text = Stil.gross(t)
+	l.add_theme_font_override("font", Stil.fuer(g, t) if g > 30 else Stil.fett)
+	l.add_theme_font_size_override("font_size", roundi(g * Stil.MASS))
 	l.add_theme_constant_override("line_spacing", 0)
 	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.25))
 	l.add_theme_constant_override("shadow_offset_y", 3)
@@ -111,12 +111,12 @@ func _reihe(v: Container, abstand := 8) -> HBoxContainer:
 
 func _knopf(v: Container, t: String, f: Callable, haupt_ := false) -> Button:
 	var b := Button.new()
-	b.text = t
+	b.text = Stil.gross(t)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_font_override("font", Stil.fett)
+	b.add_theme_font_size_override("font_size", roundi((33 if haupt_ else 23) * Stil.MASS))
 	if haupt_:
 		Stil.knopf(b, true, 9.0)
-		b.add_theme_font_override("font", Stil.fett)
-		b.add_theme_font_size_override("font_size", 31)
 	else:
 		Stil.knopf(b, false, 9.0)
 	b.pressed.connect(func() -> void:
@@ -131,6 +131,9 @@ func _weiter(v: Container, name_: String, wert: String, f: Callable) -> void:
 	var h := _reihe(v, 3)
 	_name(h, name_, _spalte)
 	var b := _knopf(h, wert, f)
+	b.text = wert
+	b.add_theme_font_override("font", Stil.halb)
+	b.add_theme_font_size_override("font_size", 20)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	Stil.knopf(b, false, 6.0, 12.0)
 	b.draw.connect(func() -> void:
@@ -198,8 +201,7 @@ func karten() -> void:
 		b.add_child(p)
 		var l := Label.new()
 		l.text = Karte.name_von(id)
-		l.add_theme_font_override("font", Stil.fett)
-		l.add_theme_font_size_override("font_size", 21)
+		l.add_theme_font_size_override("font_size", 19)
 		l.add_theme_color_override("font_color", Stil.TINTE if an else Stil.KNOCHEN)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.position = Vector2(0, 91)
@@ -308,7 +310,7 @@ func _auswahl(v: Container, name_: String, werte: Dictionary, wert: Variant, f: 
 		b.button_group = gruppe
 		b.button_pressed = k == wert
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 21)
+		b.add_theme_font_size_override("font_size", 19)
 		Stil.knopf(b, false, 6.0, 5.0)
 		b.pressed.connect(func() -> void:
 			Ton.spiele("klick", 0.6)
@@ -338,7 +340,7 @@ func figur() -> void:
 		b.button_pressed = einst.gestalt == id
 		Stil.knopf(b, false, 7.0)
 		b.add_theme_font_override("font", Stil.fett)
-		b.add_theme_font_size_override("font_size", 25)
+		b.add_theme_font_size_override("font_size", 24)
 	var f := HBoxContainer.new()
 	f.alignment = BoxContainer.ALIGNMENT_CENTER
 	f.add_theme_constant_override("separation", 12)
@@ -435,6 +437,7 @@ func zeige_code(code: String, wlan: bool) -> void:
 	if code.is_empty():
 		_meldung.text = "Dein Duell steht in der Liste.\nEs geht los, sobald jemand beitritt."
 		return
+	_code.add_theme_font_override("font", Stil.halb)
 	_code.text = code
 	_code.add_theme_font_size_override("font_size", 44 if wlan else 92)
 	_code.show()
@@ -474,7 +477,7 @@ func _regler_alle(v: Container) -> void:
 		var voll := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if voll else DisplayServer.WINDOW_MODE_FULLSCREEN))
 	var b := _knopf(h, "", func() -> void: pass)
-	var zeig := func() -> void: b.text = "Bildrate zeigen: " + ("an" if einst.zeig_bilder else "aus")
+	var zeig := func() -> void: b.text = Stil.gross("Bildrate zeigen: " + ("an" if einst.zeig_bilder else "aus"))
 	zeig.call()
 	b.pressed.connect(func() -> void:
 		einst.zeig_bilder = not einst.zeig_bilder
@@ -515,7 +518,7 @@ func ende(titel: String, stand: String, werte: Array, knopf: String) -> void:
 		v.add_child(linie)
 		var h := _reihe(v)
 		_name(h, z[0], 0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_name(h, z[1], 0).add_theme_font_override("font", Stil.fett)
+		_name(h, z[1], 0)
 	_meldung = _text(v, "", 15)
 	_knopf(v, knopf, func() -> void: nochmal.emit(), true)
 	_knopf(v, "Zum Menü", func() -> void: zum_menue.emit())
