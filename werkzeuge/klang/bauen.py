@@ -1,4 +1,6 @@
-"""Baut alle Geräusche von tribut nach klang/ und schreibt daten/klang.json.
+"""Berechnet alle Geräusche von tribut nach klang/ und schreibt daten/klang.json.
+
+Das Spiel nimmt inzwischen Aufnahmen, siehe schneiden.py. Ohne Namen aufgerufen überschreibt dieses Skript sie.
 
 Aufruf: python3 werkzeuge/klang/bauen.py [Name ...]   (braucht numpy und scipy)
 Mit Namen werden nur diese Geräusche neu gebaut.
