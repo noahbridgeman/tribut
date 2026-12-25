@@ -384,6 +384,19 @@ func _lochwand(x0: float, x1: float, y0: float, y1: float, dick: float, loecher:
 	us = Form._dicht(us, 0.8)
 	var d := dick * 0.5
 	var ton := func(y: float, vorn: bool) -> Color: return (unten.lerp(oben, clampf((y - y0) / 1.3, 0.0, 1.0)) if y0 < 1.0 else oben) if vorn else innen
+	# Höhen, in denen eine senkrechte Kante knickt. Nachbarn teilen sie sich, sonst klaffen an krummen Wänden Risse.
+	var stufen := maxi(1, ceili((y1 - y0) / 0.9))
+	var kante := func(x: float, von: float, bis: float) -> Array:
+		var r := [von]
+		for k in range(1, stufen):
+			r.append(lerpf(y0, y1, float(k) / stufen))
+		for l: Array in loecher:
+			if l[5] != "blind" and absf(absf(x - l[0]) - l[1] * 0.5) < 0.001:
+				r.append_array([l[2], l[3] - l[4]])
+		r = r.filter(func(h: float) -> bool: return h == von or (h > von + 0.001 and h < bis - 0.001))
+		r.append(bis)
+		r.sort()
+		return r
 	for i in us.size() - 1:
 		var u: float = us[i]
 		var v: float = us[i + 1]
@@ -401,19 +414,23 @@ func _lochwand(x0: float, x1: float, y0: float, y1: float, dick: float, loecher:
 				f.platt("putz", PackedVector3Array([Vector3(u, loch[2], -d), Vector3(v, loch[2], -d), Vector3(v, loch[2], d), Vector3(u, loch[2], d)]), Vector3.UP, oben)
 			f.platt("putz", PackedVector3Array([Vector3(u, ou, -d), Vector3(v, ov, -d), Vector3(v, ov, d), Vector3(u, ou, d)]), Vector3(ov - ou, -(v - u), 0).normalized(), oben.darkened(0.08))
 		for t: Array in teile:
-			var n := maxi(1, ceili((maxf(t[2] - t[0], t[3] - t[1])) / 0.9))
-			for k in n:
-				var a0 := lerpf(t[0], t[2], float(k) / n)
-				var a1 := lerpf(t[1], t[3], float(k) / n)
-				var b0 := lerpf(t[0], t[2], float(k + 1) / n)
-				var b1 := lerpf(t[1], t[3], float(k + 1) / n)
-				for vorn: bool in [true, false]:
-					var z := d if vorn else -d
-					var nn := Vector3(0, 0, 1 if vorn else -1)
-					var c := [ton.call(a0, vorn), ton.call(a1, vorn), ton.call(b1, vorn), ton.call(b0, vorn)]
-					var p := [Vector3(u, a0, z), Vector3(v, a1, z), Vector3(v, b1, z), Vector3(u, b0, z)]
-					f.tri("putz", p[0], p[1], p[2], nn, nn, nn, c[0], c[1], c[2])
-					f.tri("putz", p[0], p[2], p[3], nn, nn, nn, c[0], c[2], c[3])
+			var links: Array = kante.call(u, t[0], t[2])
+			var rechts: Array = kante.call(v, t[1], t[3])
+			for vorn: bool in [true, false]:
+				var z := d if vorn else -d
+				var nn := Vector3(0, 0, 1 if vorn else -1)
+				var i0 := 0
+				var i1 := 0
+				while i0 < links.size() - 1 or i1 < rechts.size() - 1:  # beide Kanten wie eine Leiter hinauf
+					var a0: float = links[i0]
+					var a1: float = rechts[i1]
+					var c := [ton.call(a0, vorn), ton.call(a1, vorn)]
+					if i1 == rechts.size() - 1 or (i0 < links.size() - 1 and links[i0 + 1] <= rechts[i1 + 1]):
+						i0 += 1
+						f.tri("putz", Vector3(u, a0, z), Vector3(v, a1, z), Vector3(u, links[i0], z), nn, nn, nn, c[0], c[1], ton.call(links[i0], vorn))
+					else:
+						i1 += 1
+						f.tri("putz", Vector3(u, a0, z), Vector3(v, a1, z), Vector3(v, rechts[i1], z), nn, nn, nn, c[0], c[1], ton.call(rechts[i1], vorn))
 	for l: Array in loecher:  # Laibungen
 		if l[5] == "blind":
 			continue

@@ -15,6 +15,8 @@ done
 $G --headless --path . --import > /dev/null 2>&1
 $G --headless --path . --export-release Mac $Z/tribut.app || exit 1
 [ -d $Z/tribut.app ] || { echo "Keine App entstanden"; exit 1; }
+# Startet die App einmal ohne Bild: Ein Skript, das nicht lädt, fällt sonst erst beim Spielen auf
+$Z/tribut.app/Contents/MacOS/tribut --headless --audio-driver Dummy --quit-after 200 2>&1 | grep -E "SCRIPT ERROR|Parse Error" && { echo "Die App startet nicht sauber. So nicht weitergeben."; exit 1; }
 # Gegenprobe: Jedes Bild und jeder Klang in der App muss aus dem Git stammen
 fremd=$(python3 -I werkzeuge/inhalt_pruefen.py $Z/tribut.app/Contents/Resources/tribut.pck)
 [ -z "$fremd" ] || { echo "Nicht aus dem Git, aber in der App. So nicht weitergeben:"; echo "$fremd"; exit 1; }

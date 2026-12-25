@@ -2,6 +2,7 @@ extends Neubild
 ## Kerker tief unter der Arena: Wände und Gewölbe aus grobem, warmem Sandstein, dicke Holzbalken, rauer dunkler Boden,
 ## Zwischenwände in seiner Farbe, Zellen und Bohlentüren in den Wänden. Inseln aus Feuerlicht gegen violettblaue Schatten.
 
+const Deko := preload("res://grafik/kerker_deko.gd")
 const KALK: Array[Color] = [Color("c9a873"), Color("ead6a2"), Color("fff0cc")]  # Deckungen, Pfeiler und Bögen
 const FUGE := Color("3a3046")
 const MOERTEL := Color("5e4238")  # zwischen den Steinen von Decke und Wänden
@@ -98,6 +99,7 @@ func _umgebung() -> void:
 	_gitterrahmen()
 	_kram()
 	_saum(["zwand", "dusche", "pfeiler"], [Color("4f5f38"), Color("90a058"), Color("5c7a40")], null, 0.42)
+	Deko.new().baue(f)
 
 
 ## Alte Platten, grob rechteckig, verschieden groß und eng im wilden Verband verlegt, manche gesprungen. Rau wirken sie durch
