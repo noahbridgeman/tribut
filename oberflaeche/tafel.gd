@@ -15,8 +15,8 @@ func _init(breite: float) -> void:
 	var s := StyleBoxEmpty.new()
 	s.content_margin_left = 30
 	s.content_margin_right = 30
-	s.content_margin_top = Stil.FRIES + 14
-	s.content_margin_bottom = Stil.FRIES + 18
+	s.content_margin_top = 26
+	s.content_margin_bottom = 30
 	add_theme_stylebox_override("panel", s)
 	resized.connect(queue_redraw)
 

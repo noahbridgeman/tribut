@@ -10,7 +10,6 @@ const PAPIER := Stil.KNOCHEN
 const TINTE := Stil.TINTE
 const ROT := Stil.WAND
 const GRUEN := Color("1f6a4b")  # im Reverse-Modus geht es aufwärts
-const HELL_AN := Color("ffb184")
 const VORLAUF := 0.9  # erst der Kill, dann die Karten
 const SPERRE := 0.35  # so lange zählen Klicks nicht, damit kein Schuss wählt
 
@@ -121,6 +120,7 @@ func _draw() -> void:
 
 
 func _karte(r: int, f: Rect2, a: float, drauf: bool) -> void:
+	f = f.grow_individual(0, -16, 0, 0)
 	var stufe: int = duell.spieler[duell.opfer].stufen[r]
 	var ri := -1 if duell.besser() else 1  # im Reverse-Modus geht es aufwärts
 	var ende := 0 if ri < 0 else Werte.TIEFSTE
@@ -139,20 +139,18 @@ func _karte(r: int, f: Rect2, a: float, drauf: bool) -> void:
 	var betont := PAPIER if gewaehlt_ else ton
 	draw_rect(Rect2(f.position + Vector2(0, 7), f.size).grow(5.0), Color(0, 0, 0, 0.22 * a))
 	draw_rect(f, Color(grund, a))
-	draw_rect(Rect2(f.position, Vector2(f.size.x, 26)), Color(TINTE, a))
-	Stil.maeander(self, Rect2(f.position + Vector2(6, 6), Vector2(f.size.x - 12, 14)), Color(HELL_AN if drauf else Stil.TON, a))
 	if drauf:
 		draw_rect(f.grow(3.0), PAPIER, false, 3.0)
 	var x := f.get_center().x
-	_mitte(Werte.REIHEN[r], x, f.position.y + 66, 42, Color(tinte, a))
+	_mitte(Werte.REIHEN[r], x, f.position.y + 48, 42, Color(tinte, a))
 	if darf and not tief:
-		_mitte(str(r + 1), f.end.x - 20, f.position.y + 52, 22, Color(tinte, a * 0.55))
-	var mitte := Vector2(x, f.position.y + 128)
+		_mitte(str(r + 1), f.end.x - 20, f.position.y + 34, 22, Color(tinte, a * 0.55))
+	var mitte := Vector2(x, f.position.y + 112)
 	match r:
 		Werte.TEMPO: _sandale(mitte, tinte, Stil.TIEF if gewaehlt_ else ton, a)
 		Werte.LEBENSPUNKTE: _amphore(mitte, 1.0 - float(stufe if tief else stufe + ri) / Werte.TIEFSTE, tinte, Stil.TIEF if gewaehlt_ else ton, a)
 		Werte.WAFFE: _waffe(mitte, f.size.x - 22, stufe if tief else stufe + ri, a)
-	var y := f.position.y + 224
+	var y := f.position.y + 208
 	if tief:
 		_mitte("Maximum" if ri < 0 else "Tiefpunkt", x, y, 32, Color(tinte, a))
 	else:

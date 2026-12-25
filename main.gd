@@ -94,7 +94,7 @@ func _ready() -> void:
 	menue = Menue.new(einst)
 	flaeche.add_child(menue)
 	_decke.color = Stil.WAND
-	_decke.draw.connect(func() -> void: Stil.wand(_decke, Rect2(Vector2.ZERO, _decke.size), 44.0))
+	_decke.draw.connect(func() -> void: Stil.wand(_decke, Rect2(Vector2.ZERO, _decke.size)))
 	_decke.set_anchors_preset(Control.PRESET_FULL_RECT)
 	flaeche.add_child(_decke)
 	_verbinde_signale()
@@ -785,6 +785,11 @@ func _verfolge(dt: float) -> void:
 	var p := z + r * weit
 	var sprung := sicht.position.distance_to(p) > 7.0
 	sicht.position = p if sprung else sicht.position.lerp(p, 1.0 - exp(-4.0 * dt))
+	# Die Kamera hinkt nach: steht inzwischen eine Wand dazwischen, rückt sie davor
+	var ab := sicht.position - z
+	var wand := karte.strahl(z, ab.normalized(), ab.length() + 0.3)
+	if wand["i"] != -2:
+		sicht.position = z + ab.normalized() * maxf(0.5, float(wand["t"]) - 0.3)
 	var blick := (z + s.blick() * 5.0 - sicht.position).normalized()
 	var vorn := -sicht.basis.z
 	blick = blick if sprung else vorn.lerp(blick, 1.0 - exp(-4.0 * dt)).normalized()
