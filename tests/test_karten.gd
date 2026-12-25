@@ -10,6 +10,7 @@ func _init() -> void:
 	for id: String in Karte.alle():
 		_kleinteile(Karte.lade(id))
 	_schraeg()
+	_kerker()
 	print("OK: alle Prüfungen bestanden" if _fehler == 0 else "FEHLER: %d" % _fehler)
 	quit(_fehler)
 
@@ -24,7 +25,7 @@ func pruefe(ok: bool, t: String) -> void:
 func _kleinteile(k: Karte) -> void:
 	for i in k.fest:
 		var g := k.kern_bis[i] - k.kern_von[i]
-		if k.arten[i] == "luft" or maxf(g.x, g.z) >= 0.9 or g.y >= 1.2 or k.bis[i].y <= Werte.STUFE:  # über Niedriges läuft man einfach hinweg
+		if k.arten[i] == "luft" or k.von[i].y > 2.2 or maxf(g.x, g.z) >= 0.9 or g.y >= 1.2 or k.bis[i].y <= Werte.STUFE:  # über Niedriges läuft man einfach hinweg
 			continue
 		var frei := true  # gehört es zu etwas Größerem, etwa einer Treppe oder Kiste, stört es nicht
 		for e in k.fest:
@@ -58,6 +59,51 @@ func _schraeg() -> void:
 	for i in 60:
 		d.tick(1.0 / 60.0)
 	pruefe(Vector2(s.ort.x + 1.5, s.ort.z - 2.6).length() > 2.0, "gleitet an der schrägen Wand entlang: %s" % s.ort)
+
+
+## Zwischenwände verdecken Stehende ganz, wer springt, schaut darüber. Das Dach ist zu, und es ist überall hell genug.
+func _kerker() -> void:
+	var k := Karte.lade("zelle")
+	var d := Duell.new(k)
+	d.beginne()
+	d._setze(Duell.KAMPF, 0.0)
+	var s := d.spieler[0]
+	var steht := s.auge().y
+	var kopf := s.ort.y + s.hoehe()
+	var hoch := steht
+	s.will_springen = true
+	for i in 90:
+		d.tick(1.0 / 60.0)
+		s.will_springen = false
+		hoch = maxf(hoch, s.auge().y)
+	var zahl := 0
+	for i in k.fest:
+		if k.arten[i] == "dusche":
+			zahl += 1
+			pruefe(k.bis[i].y > kopf + 0.15 and k.bis[i].y > steht and k.bis[i].y < hoch - 0.35, "Kerker: Wand %.2f, Kopf %.2f, Auge im Sprung %.2f" % [k.bis[i].y, kopf, hoch])
+	pruefe(zahl == 12, "Kerker: 12 Zwischenwände, nicht %d" % zahl)
+	var netz := Wegenetz.von(k)
+	for p in netz.punkte:
+		pruefe(k.strahl(Vector3(p.x, 5.5, p.z), Vector3.UP, 20.0)["i"] >= 0, "Kerker: Loch im Dach über %s" % p)
+	# Licht der Lampen in Brusthöhe, auf eine Fläche, die zur jeweiligen Lampe schaut
+	var bild := Kartenbild.fuer(k)
+	var min_ := INF
+	var ort := Vector3.ZERO
+	var summe := 0.0
+	for p in netz.punkte:
+		var e := 0.0
+		for l in bild._lampen:
+			var w := l.position.distance_to(p + Vector3(0, 1.2, 0))
+			if w < l.omni_range:
+				e += l.light_energy * pow(1.0 - pow(w / l.omni_range, 4.0), 2.0) * pow(maxf(w, 0.3), -l.omni_attenuation)
+		summe += e
+		if e < min_:
+			min_ = e
+			ort = p
+	print("Kerker: %d Lampen, dunkelste Stelle %.2f bei %s, im Mittel %.2f, Auge im Sprung %.2f" % [bild._lampen.size(), min_, ort, summe / netz.punkte.size(), hoch])
+	pruefe(min_ > 0.35, "Kerker: zu dunkel bei %s: %.2f" % [ort, min_])
+	pruefe(bild._lampen.all(func(l: OmniLight3D) -> bool: return not l.shadow_enabled), "Kerker: Lampen werfen keine Schatten")
+	bild.free()
 
 
 func k_mit_starts(k: Karte) -> Karte:

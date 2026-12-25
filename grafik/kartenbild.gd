@@ -65,7 +65,7 @@ func _enter_tree() -> void:
 	Guete.karte(_sonne, _umwelt)
 	var s := _stimmung()
 	RenderingServer.global_shader_parameter_set(&"schraffiert", 0.0 if s.has("innen") or s.has("nacht") else 1.0)
-	RenderingServer.global_shader_parameter_set(&"mindestlicht", Vector3(0.2, 0.25, 0.4) if s.has("nacht") else Vector3(0.05, 0.055, 0.07))
+	RenderingServer.global_shader_parameter_set(&"mindestlicht", s.get("mindestlicht", Vector3(0.2, 0.25, 0.4) if s.has("nacht") else Vector3(0.05, 0.055, 0.07)))
 	RenderingServer.global_shader_parameter_set(&"schattenton", Vector3(0.95, 0.85, 1.05) if s.has("innen") else Vector3(0.62, 0.66, 1.25))
 
 
@@ -996,6 +996,7 @@ func _licht(s: Dictionary) -> void:
 	sonne.light_color = Color(w.call("sonne", "ffe6bd"))
 	sonne.light_energy = w.call("kraft", 1.55) * (1.0 if s.has("innen") or s.has("nacht") else SONNE)
 	sonne.shadow_enabled = true
+	sonne.visible = sonne.light_energy > 0.0  # ganz ohne Fenster spart das alle Sonnenschatten
 	sonne.shadow_bias = 0.04
 	sonne.shadow_normal_bias = 2.0
 	sonne.directional_shadow_split_2 = 0.24
