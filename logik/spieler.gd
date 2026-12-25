@@ -81,6 +81,7 @@ class Haken:
 	var t := 0.0
 	var alter := 0.0
 	var steht := 0.0
+	var seite := Vector3.ZERO  # Schwung quer zum Seil
 	var kante := false
 	var gegner := false
 

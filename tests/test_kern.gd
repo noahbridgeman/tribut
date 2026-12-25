@@ -324,6 +324,32 @@ func _haken() -> void:
 	d.tick(DT)
 	pruefe(s.haken == null, "Abklingzeit sperrt den nächsten Haken")
 	s.will_haken = false
+	# Lenken: rechts und links schwingen gleich weit, nie schneller als der Zug, und man kommt trotzdem an
+	var bogen := []
+	for seite: float in [0.0, 1.0, -1.0]:
+		var e := kampf()
+		var p := e.spieler[0]
+		e.spieler[1].ort = Vector3(12, 0, 8)
+		p.neu(Vector3(0, 0, 0), PI / 2)
+		e.tick(DT)
+		var hk := Spieler.Haken.new()
+		hk.ort = Vector3(-8, 5, 0)
+		hk.ziel = hk.ort
+		p.haken = hk
+		p.ort = Vector3(8, 5, 0)
+		p.lauf.x = seite
+		var ab := 0.0
+		var spitze := 0.0
+		for i in 200:
+			if p.haken == null:
+				break
+			ab = p.ort.z if absf(p.ort.z) > absf(ab) else ab
+			e.tick(DT)
+			if p.haken:
+				spitze = maxf(spitze, p.tempo.length())
+		bogen.append(ab)
+		pruefe(p.haken == null and p.ort.distance_to(hk.ziel) < 2.0 and spitze < Werte.HAKEN_ZUG + 0.1, "Lenken %+.0f: Bogen %.1f m, Spitze %.1f m/s, Ende %.1f m vom Ziel" % [seite, ab, spitze, p.ort.distance_to(hk.ziel)])
+	pruefe(absf(bogen[0]) < 0.1 and bogen[1] < -2.5 and absf(bogen[1] + bogen[2]) < 0.2, "gerade ohne Lenken, sonst Bogen %s" % [bogen])
 	# in den Himmel: Fehlwurf
 	s.neu(Vector3(-11, 0, 0), PI / 2)
 	s.pitch = 1.3

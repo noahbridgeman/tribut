@@ -649,7 +649,7 @@ func _ziehe(s: Spieler, h: float) -> bool:
 	var weg := k.ziel - s.ort
 	var l := weg.length()
 	k.alter += h
-	if l < (1.5 if k.gegner else 0.55) or k.alter > 2.0:
+	if l < (1.5 if k.gegner else 0.55) or k.alter > 2.6:
 		if k.kante:  # oben angekommen: über die Kante heben
 			var n := k.normale
 			_loese(s, 0.1)
@@ -658,8 +658,23 @@ func _ziehe(s: Spieler, h: float) -> bool:
 		else:
 			_loese(s, 0.25 if k.gegner else 0.6)
 		return false
-	s.tempo = weg / l * Werte.HAKEN_ZUG * minf(1.0, 0.45 + k.alter * 3.0)
+	# Lenken: Links und rechts schwingt um das Ziel herum, der Blick zieht etwas mit. Ohne Lenken geht es geradeaus.
+	var r := weg / l
+	var quer := _lenkung(s, r) * Werte.HAKEN_SEITE * clampf(l / 3.0, 0.0, 1.0)
+	k.seite = k.seite.lerp(quer, 1.0 - exp(-Werte.HAKEN_LENKEN * h)).slide(r)
+	var zug := sqrt(Werte.HAKEN_ZUG * Werte.HAKEN_ZUG - k.seite.length_squared())
+	s.tempo = (r * zug + k.seite) * minf(1.0, 0.45 + k.alter * 3.0)
 	return true
+
+
+## Wohin der Spieler am Seil will: quer zur Richtung r, Länge 0 bis 1
+func _lenkung(s: Spieler, r: Vector3) -> Vector3:
+	var rechts := Vector3(cos(s.yaw), 0, -sin(s.yaw))
+	var taste := (rechts * clampf(s.lauf.x, -1.0, 1.0)).slide(r)
+	var blick := Vector3(-sin(s.yaw) * cos(s.pitch), sin(s.pitch), -cos(s.yaw) * cos(s.pitch)).slide(r)
+	var b := blick.length()  # knapp neben das Ziel schauen lenkt noch nicht
+	blick = blick / b * maxf(0.0, b - 0.15) * Werte.HAKEN_BLICK if b > 0.15 else Vector3.ZERO
+	return (taste + blick).limit_length(1.0)
 
 
 # Waffen

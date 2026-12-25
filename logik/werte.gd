@@ -48,6 +48,9 @@ const ENTHUELLUNG := 1.7
 const HAKEN_WEIT := 25.0
 const HAKEN_FLUG := 85.0
 const HAKEN_ZUG := 19.0
+const HAKEN_SEITE := 14.0  # so schnell schwingt man höchstens seitlich um das Ziel
+const HAKEN_LENKEN := 6.0  # wie rasch der Schwung dem Lenken folgt
+const HAKEN_BLICK := 0.55  # Umsehen lenkt schwächer als die Tasten
 const HAKEN_LADEN := 6.0
 const HAKEN_LEER := 0.8
 
