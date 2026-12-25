@@ -217,6 +217,8 @@ const HOLZ := ["hutwall", "budenwand", "counter", "hutroof", "gable", "crate", "
 	"planke", "tritt", "faesser", "kiel", "rumpf", "ramme", "deck", "heck", "reling", "mast", "aufbau", "balliste", "schildwand", "bruecke", "regal",
 	"baum", "tisch", "gift", "van", "cont", "contside", "controof", "kranbein", "carroof", "post", "roof", "thron", "strebe"]
 const METALL := ["speaker", "kohlebecken", "wanne", "kultbild"]
+## Karten, deren Boden nicht aus Stein ist
+const BODEN := {"Wald": "erde", "Kolosseum": "sand"}
 const WEICH := ["tree", "sand", "zelt", "reben", "heu", "heuwagen", "plane", "planedach", "segel", "taue", "olive", "planter", "pflanztrog", "palmstamm", "cane"]
 
 
@@ -226,6 +228,15 @@ func stoff_bei(p: Vector3) -> String:
 		if arten[i] != "luft" and p.x > von[i].x and p.x < bis[i].x and p.z > von[i].z and p.z < bis[i].z and p.y > von[i].y and p.y < bis[i].y:
 			return "holz" if arten[i] in HOLZ else ("metall" if arten[i] in METALL else ("weich" if arten[i] in WEICH else "stein"))
 	return "stein"
+
+
+## Worauf tritt man hier? stein, holz, sand, erde oder wasser. Bestimmt den Klang der Schritte.
+func tritt_bei(p: Vector3) -> String:
+	if nass(p.x, p.y, p.z) < 1.0:
+		return "wasser"
+	if p.y < 0.05:
+		return BODEN.get(name, "stein")
+	return {"holz": "holz", "weich": "erde"}.get(stoff_bei(p - Vector3(0, 0.05, 0)), "stein")
 
 
 func ist_luft(i: int) -> bool:

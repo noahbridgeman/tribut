@@ -46,6 +46,13 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
+== Geräusche ==
+
+Aus Aufnahmen geschnitten, die unter CC0 1.0 (gemeinfrei) stehen:
+The Free Firearm Sound Library (Ben Jaszczak), Fantozzi's Footsteps, Kenney (kenney.nl),
+rubberduck und weitere auf OpenGameArt, VSCO 2 Community Edition (Versilian Studios).
+
+
 == In Godot enthaltene Bestandteile ==
 
 Godot Engine
