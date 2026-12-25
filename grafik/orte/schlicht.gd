@@ -10,8 +10,8 @@ const ORTE := {
 		{"art": 5, "platte": "d6c6a8", "ritze": "8f8268", "wiese": "d8c79c", "fleck": "b7ae7c", "feld": Vector2(60, 60)}],
 	"kolosseum": [{"hoch": -56.0, "seite": -30.0, "sonne": "ffe9c0", "kraft": 1.75, "oben": "4f96cc", "mitte": "a9d3de", "rand": "f4e8c8", "grund": "c8a878", "nebel": "e8d6b0", "nebel_ab": 50.0},
 		{"art": 3, "platte": "e8c48c", "ritze": "cf9f66", "feld": Vector2(60, 60)}],
-	"zelle": [{"hoch": -68.0, "seite": 24.0, "sonne": "e4ecff", "kraft": 1.7, "innen": "a99c92", "umlicht": 0.62, "belichtung": 1.2, "schein": 0.5,
-			"nebel": "6b655f", "nebel_ab": 10.0, "nebel_bis": 90.0, "nebel_dicht": 0.4, "satt": 1.15},
+	"zelle": [{"hoch": -68.0, "seite": 24.0, "sonne": "ffd9a8", "kraft": 0.0, "innen": "b39a80", "umlicht": 0.62, "belichtung": 1.2, "schein": 0.5, "mindestlicht": Vector3(0.24, 0.19, 0.14),
+			"nebel": "5f5246", "nebel_ab": 10.0, "nebel_bis": 90.0, "nebel_dicht": 0.4, "satt": 1.15},
 		{"art": 4, "platte": "cfc3b0", "ritze": "7d7265", "fleck": "b5a48c", "feld": Vector2(60, 60)}],
 	"toskana": [{"himmel": "abend", "hoch": -36.0, "seite": -28.0, "sonne": "ffdda6", "kraft": 1.75, "oben": "5a9cc8", "mitte": "b4d6d8", "rand": "f8e4ba", "grund": "9a9a58", "nebel": "ead9b4", "nebel_ab": 40.0, "nebel_bis": 280.0},
 		{"art": 0, "platte": "dcbf98", "ritze": "9a8a5c", "wiese": "9fb053", "fleck": "c9b268", "feld": Vector2(6, 17)}],
@@ -23,7 +23,7 @@ const ORTE := {
 }
 ## Stoff je Kastenart, alles andere ist Travertin
 const STOFF := {
-	"wand": "putz", "haus": "putz", "zwand": "putz", "schuppen": "holzs", "cella": "putz", "decke": "putz", "glas": "",
+	"wand": "putz", "haus": "putz", "zwand": "putz", "schuppen": "holzs", "cella": "putz", "decke": "putz", 
 	"felswand": "fels", "stein": "fels", "block": "fels", "bound": "quader", "amauer": "quader", "ufer": "quader", "tor": "quader", "dachplatte": "dach",
 	"boden": "holz", "balkon": "holz", "huettenboden": "holz", "huettendach": "dunkel", "huettenwand": "dunkel", "aussentreppe": "holz", "stufe": "holz",
 	"palisade": "dunkels", "pfosten": "balken", "gitter": "eisen", "dusche": "marmor", "pfeiler": "marmor", "floss": "holz", "stamm": "stamm",
@@ -46,10 +46,8 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 	a += e
 	b -= e
 	var m := (a + b) * 0.5
-	if art == "glas":
-		for k in 9:
-			var x := lerpf(a.x + 0.1, b.x - 0.1, k / 8.0)
-			_q("eisen", Vector3(x - 0.04, a.y, a.z), Vector3(x + 0.04, b.y, b.z))
+	if art == "laterne":
+		_laterne(a, b)
 	elif art == "fracht":
 		_kiste(a, b)
 	elif FARBE.has(art):
@@ -68,10 +66,49 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 			_q("schwarz", Vector3(minf(x, m.x), 0.0, -7.2), Vector3(maxf(x, m.x), 4.2, 7.2))
 
 
+## Hängt an einer Kette von der Decke
+func _laterne(a: Vector3, b: Vector3) -> void:
+	var m := (a + b) * 0.5
+	_b.stab("eisen", Vector3(m.x, b.y, m.z), Vector3(m.x, karte.strahl(Vector3(m.x, b.y + 0.05, m.z), Vector3.UP, 20.0)["t"] + b.y + 0.05, m.z), 0.02, 0.02, 5)
+	_q("eisen", a, Vector3(b.x, a.y + 0.06, b.z))
+	_q("eisen", Vector3(a.x, b.y - 0.1, a.z), b)
+	_q("licht", a + Vector3(0.07, 0.06, 0.07), b - Vector3(0.07, 0.1, 0.07))
+	for x: float in [a.x + 0.025, b.x - 0.025]:
+		for z: float in [a.z + 0.025, b.z - 0.025]:
+			_q("eisen", Vector3(x - 0.02, a.y + 0.06, z - 0.02), Vector3(x + 0.02, b.y - 0.1, z + 0.02))
+	_lampe(m, "ffb468", 14.0, 3.4)
+
+
+## Fackel an der Wand. n zeigt von ihr weg.
+func _fackel(p: Vector3, n: Vector3) -> void:
+	_b.stab("eisen", p, p + n * 0.2 + Vector3(0, 0.12, 0), 0.025, 0.025, 5)
+	_schale_klein(p + n * 0.22 + Vector3(0, 0.12, 0))
+	_lampe(p + n * 0.5 + Vector3(0, 0.45, 0), "ffa04c", 10.0, 2.4, true)
+
+
+func _schale_klein(p: Vector3) -> void:
+	_b.dreh("eisen", [Vector2(0, -0.05), Vector2(0.05, -0.05), Vector2(0.09, 0.08), Vector2(0.0, 0.08)], 8, _ort(p))
+	var m := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.26, 0.42)
+	q.center_offset = Vector3(0, 0.19, 0)
+	m.mesh = q
+	var sm := ShaderMaterial.new()
+	sm.shader = preload("res://grafik/flamme.gdshader")
+	m.material_override = sm
+	m.position = p + Vector3(0, 0.05, 0)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+
+
 func _umgebung() -> void:
 	if karte.einheiten:
 		var p := PlaneMesh.new()
 		p.size = Vector2(karte.halb_x * 2.0 + 1.0, karte.halb_z * 2.0 + 1.0)
 		_wasser(p, Vector3(0, 0.62, 0))
-	if karte.id != "zelle":
+	if karte.id == "zelle":  # Lampen ohne Schatten, damit es auch auf dem MacBook Air flüssig bleibt
+		for s: float in [-1.0, 1.0]:
+			for x: float in [-18.0, -9.5, 0.0, 9.5, 18.0]:
+				_fackel(Vector3(x, 2.7, s * 9.5), Vector3(0, 0, -s))
+	else:
 		_huegel([[120.0, 12.0, "b4b668"], [170.0, 30.0, "a9ba86"], [240.0, 56.0, "abc4b8"]])

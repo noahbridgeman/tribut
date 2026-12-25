@@ -645,7 +645,7 @@ func _wirf_haken(s: Spieler) -> void:
 			k.mit = karte.tempo_von(wand["i"])
 			var y := k.ort.y + 0.02 if n.y > 0.3 else (k.ort.y - 1.9 if n.y < -0.3 else maxf(0.0, k.ort.y - 0.9))
 			var i: int = wand["i"]
-			if absf(n.y) < 0.3 and i >= 0 and i < karte.fest and karte.bis[i].y - k.ort.y < 1.25 and karte.bis[i].y < 6.2:
+			if absf(n.y) < 0.3 and i >= 0 and i < karte.fest and karte.bis[i].y - k.ort.y < 1.25 and karte.bis[i].y < 6.2 and karte.arten[i] != "laterne":
 				y = karte.bis[i].y + 0.12
 				k.kante = true
 			k.ziel = Vector3(k.ort.x + n.x * 0.43, minf(y, 7.0), k.ort.z + n.z * 0.43)
