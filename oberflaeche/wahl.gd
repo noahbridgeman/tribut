@@ -200,10 +200,10 @@ func nimm_bilder_auf() -> void:
 		if id == "igel":  # von der Seite nur ein Strich und von vorn nur ein Kasten, darum das Symbol
 			var schild := Zeichen.SCHILD.get_image()
 			schild.convert(Image.FORMAT_RGBA8)
-			schild.resize(236, 236, Image.INTERPOLATE_LANCZOS)
+			schild.resize(204, 204, Image.INTERPOLATE_LANCZOS)
 			var blatt := Image.create(512, 256, false, Image.FORMAT_RGBA8)
 			blatt.fill(Color(1, 1, 1, 0))
-			blatt.blit_rect(schild, Rect2i(0, 0, 236, 236), Vector2i(138, 10))
+			blatt.blit_rect(schild, Rect2i(0, 0, 204, 204), Vector2i(154, 14))
 			blatt.generate_mipmaps()
 			bilder[id] = ImageTexture.create_from_image(blatt)
 			continue
