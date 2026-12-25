@@ -13,7 +13,8 @@ func stoff(id: String, m: Material) -> void:
 	stoffe[id] = m
 
 
-## Zusatz für eigene Netze, die außerhalb des Blicks wegfallen: „@…“ ohne Schatten, „!…“ nur Schatten
+## Zusatz für eigene Netze, die außerhalb des Blicks wegfallen: „@…“ ohne Schatten, „!…“ nur Schatten,
+## „~…“ lassen sich im Spiel ausblenden
 var fern := ""
 
 
@@ -271,7 +272,7 @@ func fertig(eltern: Node3D, schatten := true, ebene := 1) -> void:
 		var m := MeshInstance3D.new()
 		m.name = id
 		m.mesh = (_st[id] as SurfaceTool).commit()
-		m.material_override = stoffe[id.get_slice("@", 0).get_slice("!", 0)]
+		m.material_override = stoffe[id.get_slice("@", 0).get_slice("!", 0).get_slice("~", 0)]
 		m.layers = ebene
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if schatten and not "@" in id else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if "!" in id:

@@ -94,6 +94,7 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `godot --path . res://tests/menue_bild.tscn -- <Ordner>`: Bilder aller Menüs
 - `godot --path . res://tests/spiel_modi.tscn -- <Ordner> [Sekunden] [Karte]`: spielt jede Karte an, misst die Bildrate und macht Bilder
 - `godot --path . -s tests/ansicht.gd -- <Ordner> <Karte>`: Bilder einer Karte
+- `godot --resolution 320x200 --path . -s tests/ehrung_bild.gd -- <Datei>`: Bild der Siegerehrung
 - `godot --resolution 320x200 --path . -s tests/hand.gd -- <Datei> <Waffe> …`: Waffen in der eigenen Hand. `tests/figur_nah.gd` zeigt die Figuren aus der Nähe, `tests/blick.gd` Karten auf jeder Grafikstufe
 - `godot --path . res://tests/waffen_ansicht.tscn -- <Ordner>`: Bilder aller Waffen
 

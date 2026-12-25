@@ -30,7 +30,9 @@ func _init(k: Karte) -> void:
 	_stoffe()
 	for i in k.fest:
 		if k.arten[i] != "luft":
+			_b.fern = "~weg" if _im_weg(k.von[i], k.bis[i]) else ""
 			_kasten(k.arten[i], k.von[i], k.bis[i], i)
+	_b.fern = ""
 	_umgebung()
 	_b.lage = Transform3D.IDENTITY
 	_b.fertig(self)
@@ -48,6 +50,16 @@ func _enter_tree() -> void:
 			return [l.position, l.omni_range, l.light_color.srgb_to_linear() * float(l.get_meta("kraft"))]))
 	_raum.an()
 	Guete.karte(_sonne, _umwelt)
+
+
+## Kästen, die bei der Siegerehrung im Bild stünden
+func _im_weg(_a: Vector3, _c: Vector3) -> bool:
+	return false
+
+
+func raeume_weg(weg: bool) -> void:
+	for m: Node3D in find_children("*~weg", "MeshInstance3D", true, false):
+		m.visible = not weg
 
 
 ## Von den Karten überschrieben
@@ -569,9 +581,10 @@ func _laubbaum(p: Vector3, h: float, r: float, ton := Color("7c9a4c")) -> void:
 
 
 func _gras(p: Vector3, h := 0.26, ton_a := Color("9dbb58"), ton_b := Color("6f9445")) -> void:
+	var vorher := _b.fern
 	_b.fern = "@gras"
 	Gruen.gras(_b, p, h * 1.15, ton_a.lerp(ton_b, _z.randf()), _z)
-	_b.fern = ""
+	_b.fern = vorher
 
 
 ## Hügel rundum: [[Abstand, Höhe, Farbe], …], je weiter, desto blasser

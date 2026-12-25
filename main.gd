@@ -1115,6 +1115,7 @@ func _ehrung_an(s: Spieler, serie: bool) -> void:
 		f.visible = false
 	sicht.zeige_waffe(false)
 	_ehrung.visible = true
+	_rom.raeume_weg(true)
 	_ehrt = 0.0
 	anzeige.leere()
 	anzeige.ehrung = [einst.name if s.nr == ich else _gegner, _werte(s, serie)]
@@ -1135,6 +1136,7 @@ func _ehrung_aus() -> void:
 		return
 	_ehrt = -1.0
 	_ehrung.visible = false
+	_rom.raeume_weg(false)
 	sicht.zeige_waffe(modus != MENUE)
 	if _bild != _rom:
 		remove_child(_rom)
