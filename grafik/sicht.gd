@@ -18,6 +18,7 @@ var _halten := 0.0
 var _was := 0
 var _blitz := MeshInstance3D.new()
 var _blitz_t := 0.0
+var _blitz_gez: StandardMaterial3D
 var _anlegen := 0.0
 var _stoss := 0.0
 var _stoss_v := 0.0
@@ -57,6 +58,10 @@ func _init() -> void:
 	WaffeModell.handsicht(m)
 	q.material = m
 	_blitz.mesh = q
+	_blitz_gez = m.duplicate()
+	_blitz_gez.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	_blitz_gez.albedo_texture = _stern_gezeichnet()
+	_blitz_gez.albedo_color = Color(1.6, 1.6, 1.6)
 	_blitz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_blitz.visible = false
 	add_child(_blitz)
@@ -125,6 +130,7 @@ func schuss(blitzt := true) -> void:
 	_kipp = randf_range(-1, 1)
 	_blitz_t = 0.035 if blitzt else 0.0
 	_blitz.rotation.z = randf() * TAU
+	_blitz.material_override = _blitz_gez if Guete.look == 1 else null
 	_blitz.scale = Vector3.ONE * randf_range(0.8, 1.25) * lerpf(1.0, 0.6, _anlegen) * sqrt(modell.wucht)
 
 
@@ -239,3 +245,22 @@ func _kamera(s: Spieler, dt: float, e: float) -> void:
 	rotation = Vector3(clampf(s.pitch + s.rueck.x, -1.54, 1.54) + sin(_zeit * 47.0) * ruettel, s.yaw + s.rueck.y + sin(_zeit * 39.0) * ruettel, 0)
 	var senkrecht := 2.0 * atan(tan(deg_to_rad(sichtfeld) / 2.0) * 9.0 / 16.0)
 	fov = rad_to_deg(senkrecht) * lerpf(1.0, float(s.waffe["zoom"]), e) + _sprint * 2.0
+
+
+## Mündungsstern in drei Farben mit Tuscherand
+static func _stern_gezeichnet() -> ImageTexture:
+	var n := 192
+	var b := Image.create(n, n, true, Image.FORMAT_RGBA8)
+	var lang := [1.0, 0.62, 0.86, 0.55, 0.95, 0.66, 0.8, 0.58, 0.9]
+	for y in n:
+		for x in n:
+			var p := (Vector2(x, y) + Vector2(0.5, 0.5)) / n * 2.0 - Vector2.ONE
+			var w := fposmod(p.angle() / TAU, 1.0) * 9.0
+			var k := int(w)
+			var r: float = lang[k] * (1.0 - 0.66 * absf(fposmod(w, 1.0) - 0.5) * 2.0)
+			var d := r - p.length()
+			var f := Color(0.02, 0.01, 0.03) if d < 0.05 else (Color(1.0, 0.36, 0.04) if d < 0.2 else (Color(1.0, 0.8, 0.2) if d < 0.34 else Color(1.0, 0.98, 0.86)))
+			f.a = clampf(d * n * 0.4 + 0.5, 0.0, 1.0)
+			b.set_pixel(x, y, f)
+	b.generate_mipmaps()
+	return ImageTexture.create_from_image(b)

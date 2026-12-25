@@ -1,6 +1,7 @@
 shader_type spatial;
 // Wasser mit kleinen Wellen. tiefe < 1: Man sieht den Grund. Der Himmel spiegelt sich in flachem Winkel.
 
+#define OHNE_SCHRAFFUR
 #include "res://grafik/licht.gdshaderinc"
 
 uniform vec3 flach : source_color = vec3(0.30, 0.66, 0.68);

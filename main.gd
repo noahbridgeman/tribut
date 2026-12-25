@@ -426,7 +426,7 @@ func _wende_an() -> void:
 	sicht.sichtfeld = einst.sichtfeld
 	Ton.lautstaerke(einst.laut)
 	schaerfe.stelle(einst.zeilen, einst.fest60)
-	Guete.stelle(einst.grafik, get_viewport())
+	Guete.stelle(einst.grafik, get_viewport(), einst.look)
 	for a: String in anzeige.tasten:
 		anzeige.tasten[a] = einst.tastenname(a).left(6)
 

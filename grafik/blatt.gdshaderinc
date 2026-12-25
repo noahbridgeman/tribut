@@ -1,5 +1,6 @@
 // Blattwerk aus Karten mit gemalten Büscheln (grafik/stoffe/blaetter.webp). Die Normalen zeigen vom Kern der Krone weg,
 // so wirkt die Krone rund. UV2.x: Schwingen im Wind.
+#define OHNE_SCHRAFFUR
 #include "res://grafik/licht.gdshaderinc"
 
 uniform sampler2D bild : repeat_disable, filter_linear_mipmap;

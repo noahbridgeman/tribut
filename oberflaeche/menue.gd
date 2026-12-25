@@ -485,6 +485,7 @@ func _regler_alle(v: Container) -> void:
 func grafik(zurueck: Callable) -> void:
 	var v := _neu("Grafik", 860, 136)
 	v.add_theme_constant_override("separation", 6)
+	_auswahl(v, "Look", Guete.LOOKS, einst.look, func(x: int) -> void: einst.look = x)
 	var vorlagen := {}
 	for id: String in Guete.VORLAGEN:
 		vorlagen[id] = Guete.VORLAGEN[id][0]

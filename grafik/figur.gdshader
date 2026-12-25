@@ -2,6 +2,7 @@ shader_type spatial;
 stencil_mode write, compare_always, 3;
 // Marmor der Figuren. Die Formen backt werkzeuge/figuren_bauen.gd, sie tragen im Eckpunkt: Ton, Verdeckung (COLOR.a),
 // Anteil der Spielerfarbe (UV.x) und des Goldes (UV.y).
+#define OHNE_SCHRAFFUR
 #include "res://grafik/licht.gdshaderinc"
 #include "res://grafik/handsicht.gdshaderinc"
 
@@ -59,5 +60,11 @@ void fragment() {
 	BACKLIGHT = c * vec3(0.16, 0.11, 0.08) * (1.0 - gold);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float rand = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+#if LOOK == 1
+	rand = smoothstep(0.42, 0.5, 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0));
+	ALBEDO = mix(mix(stein, vec3(0.62, 0.58, 0.54), 0.6), c, max(bunt, gold));
+	EMISSION = farbe * (bunt * 0.35 + rand * 0.75 * saum); // klarer Rand in Spielerfarbe
+#else
 	EMISSION = farbe * (bunt * 0.12 + rand * 0.22 * saum);
+#endif
 }

@@ -8,6 +8,7 @@ const LOECHER := 60
 const HUELSEN := 16
 const STUECKE := 70
 const GESCHOSSE := 10
+const ZEICHEN := 32
 
 var _spur: Array[MeshInstance3D] = []
 var _spur_t: Array[float] = []
@@ -42,6 +43,9 @@ var _flug := {}  # Art: [Modelle]
 var _schweif: Array[GPUParticles3D] = []
 var _seil: Array[MeshInstance3D] = []
 var _klaue: Array[MeshInstance3D] = []
+var _zeichen: Array[MeshInstance3D] = []  # gezeichnete Effekte, nur in diesem Look
+var _zeichen_t: Array[Vector2] = []  # Alter, Dauer
+var _zeichen_i := 0
 var _nebel: Array[MultiMeshInstance3D] = []  # je Wolke dichte Ballen, die man nicht durchschaut
 
 
@@ -146,6 +150,19 @@ func _init() -> void:
 	ballen.radial_segments = 14
 	ballen.rings = 7
 	ballen.material = nm
+	var bild := QuadMesh.new()
+	bild.size = Vector2(2, 2)
+	var zm := ShaderMaterial.new()
+	zm.shader = preload("res://grafik/zeichen.gdshader")
+	bild.material = zm
+	for i in ZEICHEN:
+		var m := MeshInstance3D.new()
+		m.mesh = bild
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.visible = false
+		add_child(m)
+		_zeichen.append(m)
+		_zeichen_t.append(Vector2(9, 1))
 	for i in 4:
 		var m := MultiMeshInstance3D.new()
 		_vorrat(m, ballen, 40)
@@ -348,6 +365,10 @@ func knall(p: Vector3, n: Vector3) -> void:
 	_qualm[i].restart()
 	_knall_licht.position = o + n * 0.4
 	_knall_t = 0.3
+	if zeichne(5, o, 4.2, 0.4, Color("fff0c0")):
+		zeichne(4, o + Vector3(0, 0.3, 0), 2.6, 0.85)
+		_feuer[i].emitting = false
+		_qualm[i].emitting = false
 	for k in 3:
 		einschlag(p + _richte(n) * Vector3(_z.randf_range(-0.4, 0.4), 0, _z.randf_range(-0.4, 0.4)), n, false)
 
@@ -411,7 +432,26 @@ static func _richte(n: Vector3) -> Basis:
 	return Basis(x, n, x.cross(n))
 
 
+## Gezeichneter Effekt, art siehe zeichen.gdshader. Im realistischen Look passiert nichts.
+func zeichne(art: int, p: Vector3, groesse: float, dauer: float, farbe := Color.WHITE) -> bool:
+	if Guete.look != 1:
+		return false
+	var m := _zeichen[_zeichen_i]
+	_zeichen_t[_zeichen_i] = Vector2(0, dauer)
+	_zeichen_i = (_zeichen_i + 1) % ZEICHEN
+	m.position = p
+	m.scale = Vector3.ONE * groesse
+	m.set_instance_shader_parameter(&"art", art)
+	m.set_instance_shader_parameter(&"saat", _z.randf())
+	m.set_instance_shader_parameter(&"farbe", farbe)
+	m.set_instance_shader_parameter(&"t", 0.0)
+	m.visible = true
+	return true
+
+
 func leuchte(nr: int, wo: Vector3) -> void:
+	if nr == 1:  # die eigene Waffe hat ihr Mündungsfeuer in der Hand
+		zeichne(0, wo, 0.42, 0.07)
 	_blitz[nr].position = wo
 	_blitz_t[nr] = 0.05
 
@@ -443,7 +483,11 @@ func einschlag(p: Vector3, n: Vector3, loch := true, stoff := "stein") -> void:
 		_splitter_i[stoff] = (_splitter_i[stoff] + 1) % 8
 	e.transform = Transform3D(_richte(n), p + n * 0.02)
 	e.restart()
-	if stoff == "stein":
+	if stoff == "metall":
+		zeichne(2, p + n * 0.05, 0.45, 0.22, Color("ffc24a"))
+	else:
+		zeichne(1, p + n * 0.12, 0.3, 0.42, {"holz": Color("c08a50"), "weich": Color("9cc04a")}.get(stoff, Color("e8d9bd")))
+	if stoff == "stein" and Guete.look == 0:
 		staub(p + n * 0.1)
 	if not loch:
 		return
@@ -468,6 +512,7 @@ func blut(p: Vector3, n: Vector3) -> void:
 	var e := _blut[_blut_i]
 	_blut_i = (_blut_i + 1) % EINSCHLAEGE
 	e.transform = Transform3D(_richte(n.normalized()), p)
+	zeichne(3, p, 0.5, 0.34, Color("e01438"))
 	e.restart()
 
 
@@ -482,6 +527,9 @@ func huelse(p: Vector3, b: Basis, tempo: Vector3) -> void:
 
 func zerspringe(s: Spieler) -> void:
 	_s_t = 0.0
+	var mitte := s.ort + Vector3(0, s.hoehe() * 0.55, 0)
+	zeichne(5, mitte, 2.4, 0.5, Color("fff0c0"))
+	zeichne(1, mitte, 1.3, 0.8, Color("efe6d4"))
 	for i in STUECKE:
 		var q: Dictionary = _s[i]
 		var y := _z.randf() * s.hoehe()
@@ -529,6 +577,13 @@ func _process(dt: float) -> void:
 				e.visible = true
 	_knall_t = maxf(0.0, _knall_t - dt)
 	_knall_licht.light_energy = 9.0 * pow(_knall_t / 0.3, 2.0)
+	for i in ZEICHEN:
+		var z := _zeichen_t[i]
+		if z.x < z.y:
+			z.x += dt
+			_zeichen_t[i] = z
+			_zeichen[i].visible = z.x < z.y
+			_zeichen[i].set_instance_shader_parameter(&"t", clampf(z.x / z.y, 0.0, 1.0))
 	for i in SPUREN:
 		if _spur_t[i] > 0.0:
 			_spur_t[i] -= dt

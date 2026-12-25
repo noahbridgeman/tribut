@@ -55,6 +55,9 @@ func _enter_tree() -> void:
 			return [l.position, l.omni_range, l.light_color.srgb_to_linear() * float(l.get_meta("kraft"))]))
 	_raum.an()
 	Guete.karte(_sonne, _umwelt)
+	var s := _stimmung()
+	RenderingServer.global_shader_parameter_set(&"schraffiert", 0.0 if s.has("innen") or s.has("nacht") else 1.0)
+	RenderingServer.global_shader_parameter_set(&"schattenton", Vector3(0.95, 0.85, 1.05) if s.has("innen") else Vector3(0.62, 0.66, 1.25))
 
 
 ## Kästen, die bei der Siegerehrung im Bild stünden
@@ -106,23 +109,29 @@ static func stein(farbe: String, fuge: String, groesse: Vector2, wechsel := 0.07
 	return _bild(m, bild, mass, tief)
 
 
-static var _probe := {}
+## Alle Stoffe mit Bildern und alle Karten, damit der Look im laufenden Spiel wechseln kann
+static var _bebildert: Array[Array] = []
+static var _karten: Array[WeakRef] = []
 
 
-static func _hole(n: String) -> Texture2D:
-	var o := OS.get_environment("GEMALT")
-	if Guete.look == 0 or o == "":
-		return load("res://grafik/stoffe/%s.webp" % n)
-	if not _probe.has(n):
-		var i := Image.load_from_file("%s/%s.webp" % [o, n])
-		i.generate_mipmaps()
-		_probe[n] = ImageTexture.create_from_image(i)
-	return _probe[n]
+## Farben sind je Look verschieden: Fotos oder daraus gemalte Flächen (werkzeuge/stoffe_bemalen.gd)
+static func _farben(bild: String) -> Texture2D:
+	return load("res://grafik/%s/%s_f.webp" % ["gemalt" if Guete.look == 1 else "stoffe", bild])
+
+
+static func look_neu() -> void:
+	_bebildert = _bebildert.filter(func(q: Array) -> bool: return q[0].get_ref() != null)
+	for q in _bebildert:
+		q[0].get_ref().set_shader_parameter("bild_f", _farben(q[1]))
+	_karten = _karten.filter(func(q: WeakRef) -> bool: return q.get_ref() != null)
+	for q in _karten:
+		q.get_ref()._stil()
 
 
 static func _bild(m: ShaderMaterial, bild: String, mass: float, tief: float) -> ShaderMaterial:
-	m.set_shader_parameter("bild_f", _hole(bild + "_f"))
-	m.set_shader_parameter("bild_n", _hole(bild + "_n"))
+	m.set_shader_parameter("bild_f", _farben(bild))
+	_bebildert.append([weakref(m), bild])
+	m.set_shader_parameter("bild_n", load("res://grafik/stoffe/%s_n.webp" % bild))
 	m.set_shader_parameter("mass", mass)
 	m.set_shader_parameter("tief", tief)
 	return m
@@ -894,8 +903,7 @@ func _flocken(farbe: String, groesse: float, menge: int, fall: float, hoch := 7.
 	s.albedo_color = Color(farbe)
 	s.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	s.alpha_scissor_threshold = 0.5
+	s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA  # ohne Tiefe, sonst bekommt jede Flocke eine Tuschelinie
 	var g := GradientTexture2D.new()
 	g.width = 16
 	g.height = 16
@@ -1020,15 +1028,21 @@ func _licht(s: Dictionary) -> void:
 	e.adjustment_enabled = true
 	e.adjustment_saturation = w.call("satt", 1.12) * 0.9
 	e.adjustment_contrast = 1.1
-	if Guete.look == 1:
-		e.tonemap_mode = Environment.TONE_MAPPER_FILMIC  # hält die Farben kräftig
-		e.tonemap_white = 5.0
-		e.tonemap_exposure *= 0.66
-		e.adjustment_saturation *= 1.3
-		e.adjustment_contrast = 1.12
-	else:
-		e.tonemap_exposure *= 0.72
 	_umwelt = e
+	_grundwerte = [e.tonemap_exposure, e.adjustment_saturation]
+	for k in 2:  # Tuschelinien: einmal für die Welt, einmal ruhiger für die Figuren
+		var q := MeshInstance3D.new()
+		var netz := QuadMesh.new()
+		q.mesh = netz
+		q.extra_cull_margin = 16000.0
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		q.material_override = ShaderMaterial.new()
+		q.material_override.shader = load("res://grafik/tusche%s.gdshader" % ("_figur" if k else ""))
+		q.material_override.render_priority = -100 + k  # vor allem Durchsichtigen
+		add_child(q)
+		_tusche.append(q)
+	_karten.append(weakref(self))
+	_stil()
 	var lin := func(k: String, sonst: String) -> Color: return Color(w.call(k, sonst)).srgb_to_linear()
 	var um: float = w.call("umlicht", 1.0)
 	_lichtwerte = {"sonne": sonne.basis.z, "sonnenfarbe": sonne.light_color.srgb_to_linear() * sonne.light_energy, "umlicht": um, "toene": _toene(),
@@ -1036,3 +1050,20 @@ func _licht(s: Dictionary) -> void:
 	var u := WorldEnvironment.new()
 	u.environment = e
 	add_child(u)
+
+
+var _grundwerte := []
+var _tusche: Array[MeshInstance3D] = []
+
+
+## Belichtung, Farben und Linien des gewählten Looks
+func _stil() -> void:
+	var e := _umwelt
+	var gez := Guete.look == 1
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC if gez else Environment.TONE_MAPPER_AGX
+	e.tonemap_white = 5.0 if gez else 16.29
+	e.tonemap_exposure = _grundwerte[0] * (0.66 if gez else 0.72)
+	e.adjustment_saturation = _grundwerte[1] * (1.3 if gez else 1.0)
+	e.adjustment_contrast = 1.12 if gez else 1.1
+	for q in _tusche:
+		q.visible = gez

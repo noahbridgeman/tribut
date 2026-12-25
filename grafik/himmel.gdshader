@@ -21,13 +21,13 @@ float dichte(vec2 p) {
 // Wolken wie mit Pinsel und Tusche: drei Töne, feste Kanten, eine Linie darum
 vec4 gezeichnet(vec3 blick, vec3 zur) {
 	float h = blick.y;
-	vec2 p = blick.xz / (h + 0.22) * 0.075 + vec2(TIME * 0.0005, 0.0);
+	vec2 p = blick.xz / (h + 0.16) * 0.13 + vec2(TIME * 0.0005, 0.0);
 	vec2 q = p + (vec2(texture(wolken, p * 1.3 + 0.2).r, texture(wolken, p * 1.3 + 0.7).r) - 0.5) * 0.14;
 	float d = texture(wolken, q).r * 0.72 + texture(wolken, q * 3.1 + 0.4).r * 0.28;
 	vec2 z = normalize(zur.xz + 1e-4) * 0.02;
 	float e = texture(wolken, q + z).r * 0.72 + texture(wolken, (q + z) * 3.1 + 0.4).r * 0.28;
 	float w = max(fwidth(d), 0.002);
-	float rand_ = 0.545;
+	float rand_ = 0.6;
 	float da = smoothstep(rand_ - w, rand_ + w, d);
 	float druck = 0.006 + 0.016 * texture(wolken, p * 5.0).r;
 	float linie = da * (1.0 - smoothstep(rand_ + druck - w, rand_ + druck + w, d));

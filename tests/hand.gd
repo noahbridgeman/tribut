@@ -16,7 +16,7 @@ func _los() -> void:
 	v.own_world_3d = true
 	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(v)
-	Guete.stelle(Guete.VORLAGEN["hoch"][1], v)
+	Guete.stelle(Guete.VORLAGEN["hoch"][1], v, int(OS.get_environment("LOOK")))
 	v.add_child(Kartenbild.fuer(Karte.lade("rom")))
 	var sicht := Sicht.new()
 	v.add_child(sicht)

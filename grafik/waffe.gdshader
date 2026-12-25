@@ -1,5 +1,6 @@
 shader_type spatial;
 // Metall, Holz und Tuch der Waffen. Das Bild haftet am Modell. Gefaste Kanten (COLOR.a = 0) sind blank gerieben.
+#define OHNE_SCHRAFFUR
 #include "res://grafik/licht.gdshaderinc"
 #include "res://grafik/handsicht.gdshaderinc"
 

@@ -32,6 +32,7 @@ float rauschen(vec2 p) {
 	return textureLod(rauschbild, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r;
 }
 
+global uniform float schraffiert; // wie viel im Schatten schraffiert wird, nachts und drinnen wenig
 global uniform vec3 schattenton; // Farbe der Schatten im gezeichneten Look
 
 #if LOOK == 1
@@ -72,8 +73,10 @@ vec4 raumlicht_(vec3 ort, vec3 flaeche, vec3 n, vec3 auge) {
 #if LOOK == 1
 	// Schatten sind farbig statt grau und werden mit Federstrichen dunkler
 	float d = clamp(1.0 - h * 1.5, 0.0, 1.0);
-	c = mix(c, vec3(h), 0.35) * schattenton;
-	c *= mix(0.42, 1.0, schraffur(ort, flaeche == vec3(0.0) ? n : flaeche, d * 0.8, length(ort - auge)));
+	c = mix(c, vec3(h), 0.35) * schattenton * max(1.0, 0.3 / h); // auch unter Dächern bleibt alles lesbar
+#ifndef OHNE_SCHRAFFUR
+	c *= mix(0.42, 1.0, schraffur(ort, flaeche == vec3(0.0) ? n : flaeche, clamp(d * 0.8 - (1.0 - schraffiert) * 0.62, 0.0, 1.0), length(ort - auge)));
+#endif
 #endif
 	return vec4(max(c, vec3(0.02)), w);
 }
@@ -92,7 +95,11 @@ void light() {
 	float an;
 	if (LIGHT_IS_DIRECTIONAL) {
 		float roh = smoothstep(0.0, 0.5, nl);
+#ifdef OHNE_SCHRAFFUR
+		float s = 1.0;
+#else
 		float s = schraffur(welt, nw, clamp(1.15 - roh * 1.3, 0.0, 0.85), length(welt - (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz));
+#endif
 		an = smoothstep(0.03, 0.07, nl) * mix(s, 1.0, smoothstep(0.75, 1.0, roh)) * smoothstep(0.35, 0.65, ATTENUATION);
 	} else {
 		float r = ATTENUATION * smoothstep(0.0, 0.25, nl);
@@ -101,6 +108,6 @@ void light() {
 	}
 	DIFFUSE_LIGHT += LIGHT_COLOR * an * 0.85 / PI;
 	float s = pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), mix(220.0, 12.0, ROUGHNESS));
-	SPECULAR_LIGHT += LIGHT_COLOR * an * smoothstep(0.45, 0.55, s) * SPECULAR_AMOUNT * (1.0 - ROUGHNESS) * mix(vec3(0.6), ALBEDO * 3.0, METALLIC);
+	SPECULAR_LIGHT += LIGHT_COLOR * an * smoothstep(0.45, 0.55, s) * SPECULAR_AMOUNT * pow(1.0 - ROUGHNESS, 2.0) * mix(vec3(0.8), ALBEDO * 4.0, METALLIC);
 }
 #endif

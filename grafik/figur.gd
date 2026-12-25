@@ -112,6 +112,8 @@ func _teil(id: String, an: Node3D, lage := Transform3D.IDENTITY) -> void:
 func faerbe(farbe: Color) -> void:
 	akzent = farbe
 	_stoff.set_shader_parameter("farbe", farbe)
+	if _stoff.next_pass:
+		(_stoff.next_pass as ShaderMaterial).set_shader_parameter("spieler", farbe)
 
 
 func kraenze(an: bool) -> void:

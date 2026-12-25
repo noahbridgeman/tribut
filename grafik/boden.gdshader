@@ -100,6 +100,9 @@ void fragment() {
 		c *= mix(vec3(1.0), vec3(0.86, 0.82, 0.76), smoothstep(0.5, 0.8, rauschen(q * 0.55 + 3.0) * 0.7 + mittel * 0.3) * (art == 1 ? 0.0 : 0.7)); // Staub und Schmutz
 #endif
 	}
+#if LOOK == 1
+	grad *= 0.3;
+#endif
 	vec3 n = normalize(vec3(-grad.x, 1.0, -grad.y));
 	vec4 l = raumlicht(welt, vec3(0, 1, 0), n);
 	IRRADIANCE = l;

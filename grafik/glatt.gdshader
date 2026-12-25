@@ -66,7 +66,7 @@ void fragment() {
 	float mulde = 1.0;
 	float rauh = rau;
 #if STUFE > 0
-	n = normalize(nn + kipp * 2.0 * tief);
+	n = normalize(nn + kipp * (LOOK == 1 ? 0.6 : 2.0) * tief);
 	mulde = mix(1.0, bn.a, min(tief, 1.0));
 	rauh = clamp(rau + (bn.b - 0.5) * 0.5, 0.08, 1.0);
 #endif

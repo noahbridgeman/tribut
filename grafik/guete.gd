@@ -22,8 +22,10 @@ const VORLAGEN := {
 	"ultra": ["Ultra", {"schatten": 3, "flaechen": 2, "kanten": 4, "ecken": 2, "streulicht": 1, "spiegel": 1, "luft": 1, "schein": 1, "skala": 100, "hochrechnen": 2}],
 }
 
-## 0 = realistisch, 1 = gezeichnet
-static var look := int(OS.get_environment("LOOK"))
+## Zwei Looks, unabhängig von den Stufen
+const LOOKS := {0: "Realistisch", 1: "Gezeichnet"}
+
+static var look := 0  # nur über stelle() ändern
 static var _werte: Dictionary = VORLAGEN["hoch"][1].duplicate()
 static var _kopf: ShaderInclude
 static var _bild: WeakRef  # wofür zuletzt gestellt wurde
@@ -62,9 +64,11 @@ static func wert(f: String) -> int:
 	return _werte[f]
 
 
-static func stelle(w: Dictionary, v: Viewport) -> void:
+static func stelle(w: Dictionary, v: Viewport, neuer_look := 0) -> void:
 	var neu := pruefe(w, "hoch")
-	if RenderingServer.get_rendering_device() == null or (neu == _werte and _bild and _bild.get_ref() == v):
+	var anders := look != neuer_look
+	look = neuer_look
+	if RenderingServer.get_rendering_device() == null or (neu == _werte and not anders and _bild and _bild.get_ref() == v):
 		_werte = neu
 		return
 	_werte = neu
@@ -74,6 +78,8 @@ static func stelle(w: Dictionary, v: Viewport) -> void:
 	var zeile := "#define STUFE %d\n#define LOOK %d\n" % [_werte["flaechen"], look]
 	if _kopf.code != zeile:
 		_kopf.code = zeile
+	if anders:
+		Kartenbild.look_neu()
 	var k: int = _werte["kanten"]
 	v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_8X][k]
 	v.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA][k] if k < 3 else Viewport.SCREEN_SPACE_AA_DISABLED

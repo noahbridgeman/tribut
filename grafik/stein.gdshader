@@ -120,6 +120,9 @@ void fragment() {
 	}
 #endif
 	c *= 1.0 + 0.16 * (1.0 - COLOR.a) * (bretter == 0 ? 1.0 : 0.4); // ausgeblichene Kanten
+#if LOOK == 1
+	grad *= 0.3;
+#endif
 	vec3 n = normalize(nn - ax * grad.x - ay * grad.y);
 	vec4 l = raumlicht(welt, nn, n);
 	IRRADIANCE = l;
