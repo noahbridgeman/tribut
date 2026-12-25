@@ -3,6 +3,7 @@
 cd "$(dirname "$0")/.." || exit 1
 G='perl -e alarm(shift);exec(@ARGV) 85 .tools/godot/Godot.app/Contents/MacOS/Godot'  # nach 85 s ist Schluss
 T=$(mktemp -d)
+. tests/netz_sperre.sh
 werkzeuge/noray.sh > "$T/noray.log" 2>&1 & N=$!
 trap 'kill $N 2>/dev/null; rm -rf "$T"' EXIT
 sleep 1.5
