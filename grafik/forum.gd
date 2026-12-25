@@ -59,7 +59,9 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 				add_child(f)
 		"trommel":
 			var r := g.x * 0.5
-			_b.dreh("glatt", [Vector2(0, 0), Vector2(r, 0), Vector2(r, h - 0.05), Vector2(r * 0.95, h), Vector2(0, h)], 32, Transform3D(Basis.IDENTITY, Vector3(m.x, 0, m.z)), false, 0.05)
+			var t := Transform3D(Basis.IDENTITY, Vector3(m.x, 0, m.z))
+			_b.kehlen("glatt", [Vector2(r, 0), Vector2(r, h - 0.05)], 20, 0.06, t)
+			_b.dreh("glatt", [Vector2(0, h - 0.05), Vector2(r * 0.99, h - 0.05), Vector2(r, h - 0.035), Vector2(r * 0.985, h - 0.008), Vector2(r * 0.95, h), Vector2(0, h)], 48, t, true)
 		"topf":
 			var r := g.x * 0.5
 			_b.dreh("ton", [Vector2(0, 0), Vector2(r * 0.55, 0), Vector2(r * 0.95, h * 0.45), Vector2(r, h * 0.62), Vector2(r * 0.72, h * 0.86), Vector2(r * 0.86, h * 0.93), Vector2(r * 0.86, h), Vector2(r * 0.6, h - 0.05), Vector2(0, h - 0.08)], 14, Transform3D(Basis.IDENTITY, Vector3(m.x, 0, m.z)))

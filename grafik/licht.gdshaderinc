@@ -32,6 +32,7 @@ float rauschen(vec2 p) {
 	return textureLod(rauschbild, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r;
 }
 
+global uniform vec3 mindestlicht; // so hell bleibt es auch im dunkelsten Eck, nachts bläulich
 global uniform float schraffiert; // wie viel im Schatten schraffiert wird, nachts und drinnen wenig
 global uniform vec3 schattenton; // Farbe der Schatten im gezeichneten Look
 
@@ -78,7 +79,7 @@ vec4 raumlicht_(vec3 ort, vec3 flaeche, vec3 n, vec3 auge) {
 	c *= mix(0.42, 1.0, schraffur(ort, flaeche == vec3(0.0) ? n : flaeche, clamp(d * 0.8 - (1.0 - schraffiert) * 0.62, 0.0, 1.0), length(ort - auge)));
 #endif
 #endif
-	return vec4(max(c, vec3(0.02)), w);
+	return vec4(sqrt(c * c + mindestlicht * mindestlicht), w); // weicher Übergang statt harter Grenze
 }
 
 // Unter Dächern spiegelt sich weniger Himmel

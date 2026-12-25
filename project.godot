@@ -64,6 +64,10 @@ lr_mass={
 "type": "vec3",
 "value": Vector3(1, 1, 1)
 }
+mindestlicht={
+"type": "vec3",
+"value": Vector3(0.05, 0.055, 0.07)
+}
 schraffiert={
 "type": "float",
 "value": 1.0

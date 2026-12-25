@@ -57,6 +57,7 @@ func _enter_tree() -> void:
 	Guete.karte(_sonne, _umwelt)
 	var s := _stimmung()
 	RenderingServer.global_shader_parameter_set(&"schraffiert", 0.0 if s.has("innen") or s.has("nacht") else 1.0)
+	RenderingServer.global_shader_parameter_set(&"mindestlicht", Vector3(0.2, 0.25, 0.4) if s.has("nacht") else Vector3(0.05, 0.055, 0.07))
 	RenderingServer.global_shader_parameter_set(&"schattenton", Vector3(0.95, 0.85, 1.05) if s.has("innen") else Vector3(0.62, 0.66, 1.25))
 
 
@@ -469,10 +470,10 @@ func _fass(a: Vector3, b: Vector3, ton := Color.WHITE) -> void:
 	var h := b.y - a.y
 	var t := _ort(Vector3(m.x, a.y, m.z), _z.randf() * 3.0)
 	var p := [Vector2(0, 0), Vector2(r * 0.82, 0), Vector2(r * 0.94, h * 0.22), Vector2(r * 0.99, h * 0.5), Vector2(r * 0.94, h * 0.78), Vector2(r * 0.82, h), Vector2(r * 0.74, h), Vector2(r * 0.72, h - 0.05), Vector2(0, h - 0.05)]
-	_b.dreh("balken", p, 14, t, false, 0.0, Color(1.35, 1.25, 1.12) * ton)
+	_b.dreh("balken", p, 20, t, true, 0.0, Color(1.35, 1.25, 1.12) * ton)
 	for y: float in [0.1, 0.33, 0.67, 0.9]:
 		var q := r * (0.86 + 0.14 * sin(y * PI)) + 0.012
-		_b.dreh("eisen", [Vector2(q - 0.03, h * y - 0.025), Vector2(q, h * y - 0.025), Vector2(q, h * y + 0.025), Vector2(q - 0.03, h * y + 0.025)], 14, t)
+		_b.dreh("eisen", [Vector2(q - 0.03, h * y - 0.025), Vector2(q, h * y - 0.025), Vector2(q, h * y + 0.025), Vector2(q - 0.03, h * y + 0.025)], 20, t, true)
 
 
 ## Mehrere Fässer in einem länglichen Kasten
