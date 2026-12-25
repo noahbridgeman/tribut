@@ -40,6 +40,8 @@ func _init(k: Karte) -> void:
 
 ## Das Umgebungslicht dieser Karte gilt, solange sie zu sehen ist.
 func _enter_tree() -> void:
+	if _sonne == null:  # die Siegerehrung steht im Licht des Forums
+		return
 	if _raum == null:
 		_raum = Lichtraum.new()
 		_raum.rechne(karte, _lichtwerte, _lampen.map(func(l: OmniLight3D) -> Array:

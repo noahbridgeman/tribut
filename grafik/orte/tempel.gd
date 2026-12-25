@@ -64,7 +64,7 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 			var f := Figur.new(Figur.FARBEN.values()[(k * 5 + 2) % 8], true, false, wer, waffen[(k * 4) % waffen.size()], false)
 			add_child(f)
 			var s := Spieler.new(0)
-			s.ruesten(waffen[(k * 4) % waffen.size()], false)
+			s.ruesten(waffen[(k * 4) % waffen.size()])
 			s.neu(Vector3(m.x, 0, m.z), k * 2.4)
 			f.zeige(s, 0.016)
 			_attrappen.append(_backe(f))

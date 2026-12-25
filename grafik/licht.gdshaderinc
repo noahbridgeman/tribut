@@ -17,7 +17,10 @@ vec4 raumlicht(vec3 ort, vec3 flaeche, vec3 n) {
 	float w = clamp(min(r.x, min(r.y, r.z)) * 0.7, 0.0, 1.0) * lr_an;
 	vec4 s = vec4(1.0, 2.0 * n);
 	vec3 c = vec3(dot(textureLod(lr_r, q, 0.0), s), dot(textureLod(lr_g, q, 0.0), s), dot(textureLod(lr_b, q, 0.0), s));
-	return vec4(max(c, vec3(0.012)), w);
+	// Augen gewöhnen sich an Farbe und Dunkel: Innenräume bleiben warm, aber nicht orange, und Ecken bleiben lesbar
+	float h = max(dot(c, vec3(0.3, 0.5, 0.2)), 0.02);
+	c = mix(c, vec3(h), 0.4) * min(pow(h, -0.22), 1.9);
+	return vec4(max(c, vec3(0.02)), w);
 }
 
 // Unter Dächern spiegelt sich weniger Himmel

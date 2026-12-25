@@ -29,6 +29,8 @@ func _ready() -> void:
 			m.figurenwahl.emit(false)
 	m.einstellungen(m.haupt)
 	await _bild("einstellungen", 5)
+	m.grafik(m.haupt)
+	await _bild("grafik", 5)
 	m.steuerung(m.haupt)
 	await _bild("steuerung", 5)
 	m.warten("")

@@ -24,6 +24,7 @@ const VORLAGEN := {
 
 static var _werte: Dictionary = VORLAGEN["hoch"][1].duplicate()
 static var _kopf: ShaderInclude
+static var _bild: WeakRef  # wofür zuletzt gestellt wurde
 static var _sonne: WeakRef
 static var _umwelt: WeakRef
 
@@ -60,9 +61,12 @@ static func wert(f: String) -> int:
 
 
 static func stelle(w: Dictionary, v: Viewport) -> void:
-	_werte = pruefe(w, "hoch")
-	if RenderingServer.get_rendering_device() == null:
+	var neu := pruefe(w, "hoch")
+	if RenderingServer.get_rendering_device() == null or (neu == _werte and _bild and _bild.get_ref() == v):
+		_werte = neu
 		return
+	_werte = neu
+	_bild = weakref(v)
 	if _kopf == null:
 		_kopf = load("res://grafik/guete.gdshaderinc")
 	var zeile := "#define STUFE %d\n" % _werte["flaechen"]

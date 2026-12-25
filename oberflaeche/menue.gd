@@ -446,7 +446,9 @@ func zeige_code(code: String, wlan: bool) -> void:
 func pause(online_: bool) -> void:
 	var v := _neu("Einstellungen" if online_ else "Pause", 600, 142)
 	_regler_alle(v)
-	_knopf(v, "Steuerung", steuerung.bind(pause.bind(online_)))
+	var h := _reihe(v)
+	_knopf(h, "Grafik", grafik.bind(pause.bind(online_)))
+	_knopf(h, "Steuerung", steuerung.bind(pause.bind(online_)))
 	_knopf(v, "Weiterspielen", func() -> void: weiter.emit(), true)
 	_knopf(v, "Zum Menü", func() -> void: zum_menue.emit())
 
@@ -454,7 +456,9 @@ func pause(online_: bool) -> void:
 func einstellungen(zurueck: Callable) -> void:
 	var v := _neu("Einstellungen", 600, 142)
 	_regler_alle(v)
-	_knopf(v, "Steuerung", steuerung.bind(einstellungen.bind(zurueck)))
+	var h := _reihe(v)
+	_knopf(h, "Grafik", grafik.bind(einstellungen.bind(zurueck)))
+	_knopf(h, "Steuerung", steuerung.bind(einstellungen.bind(zurueck)))
 	_text(v, "Eigener Vermittler (noray), sonst leer lassen", 15)
 	var f := _feld(v, einst.vermittler, "Adresse", 80)
 	f.text_changed.connect(func(t: String) -> void:
@@ -467,9 +471,28 @@ func _regler_alle(v: Container) -> void:
 	_regler(v, "Sichtfeld", 80, 120, 1, einst.sichtfeld, "%d°", func(x: float) -> void: einst.sichtfeld = x)
 	_regler(v, "Empfindlichkeit", 0.1, 3, 0.05, einst.maus, "%.2f", func(x: float) -> void: einst.maus = x)
 	_regler(v, "Lautstärke", 0, 100, 1, einst.laut * 100.0, "%d %%", func(x: float) -> void: einst.laut = x / 100.0)
+
+
+## Alles zur Grafik. Die Vorlage setzt alle Werte darunter, jeder lässt sich danach einzeln ändern.
+func grafik(zurueck: Callable) -> void:
+	var v := _neu("Grafik", 720, 142)
+	v.add_theme_constant_override("separation", 6)
+	var vorlagen := {}
+	for id: String in Guete.VORLAGEN:
+		vorlagen[id] = Guete.VORLAGEN[id][0]
+	_auswahl(v, "Vorlage", vorlagen, Guete.vorlage(einst.grafik), func(x: String) -> void:
+		einst.grafik = Guete.VORLAGEN[x][1].duplicate()
+		grafik.call_deferred(zurueck))
 	_auswahl(v, "Auflösung", Schaerfe.WAHL, einst.zeilen, func(x: int) -> void: einst.zeilen = x)
 	_auswahl(v, "Bildrate", {0: "Maximal", 1: "Fest 60"}, int(einst.fest60), func(x: int) -> void: einst.fest60 = x == 1)
+	for f: String in ["schatten", "flaechen", "kanten"]:
+		_grafikfeld(v, f, zurueck)
+	for paar: Array in [["skala", "hochrechnen"], ["ecken", "spiegel"], ["luft", "streulicht"]]:
+		var h := _reihe(v, 18)
+		for f: String in paar:
+			_grafikfeld(h, f, zurueck).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var h := _reihe(v)
+	_grafikfeld(h, "schein", zurueck).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_knopf(h, "Vollbild", func() -> void:
 		var voll := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if voll else DisplayServer.WINDOW_MODE_FULLSCREEN))
@@ -480,6 +503,15 @@ func _regler_alle(v: Container) -> void:
 		einst.zeig_bilder = not einst.zeig_bilder
 		zeig.call()
 		geaendert.emit())
+	_knopf(v, "Fertig", zurueck, true)
+
+
+func _grafikfeld(v: Container, f: String, zurueck: Callable) -> HBoxContainer:
+	return _auswahl(v, Guete.FELDER[f][0], Guete.FELDER[f][1], einst.grafik[f], func(x: int) -> void:
+		var vorher := Guete.vorlage(einst.grafik)
+		einst.grafik[f] = x
+		if Guete.vorlage(einst.grafik) != vorher:  # die Zeile „Vorlage“ stimmt nicht mehr
+			grafik.call_deferred(zurueck))
 
 
 func _regler(v: Container, name_: String, von: float, bis: float, schritt: float, wert: float, form: String, f: Callable) -> void:
