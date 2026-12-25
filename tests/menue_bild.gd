@@ -88,8 +88,21 @@ func _ready() -> void:
 	_spiel.beende()
 
 
+## Kein Kasten darf seinen Text abschneiden, keine Beschriftung die Spalte sprengen
+func _pruefe(n: String) -> void:
+	for b: Button in _spiel.menue.find_children("*", "Button", true, false):
+		if b.clip_text and b.is_visible_in_tree():
+			var platz := b.size.x - b.get_theme_stylebox("normal").get_minimum_size().x
+			if b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x > platz:
+				print("FALSCH: %s: „%s“ passt nicht" % [n, b.text])
+	for l: Label in _spiel.menue.find_children("*", "Label", true, false):
+		if l.is_visible_in_tree() and l.custom_minimum_size.x > 60 and l.size.x > l.custom_minimum_size.x + 1.0 and l.size_flags_horizontal == Control.SIZE_FILL:
+			print("FALSCH: %s: „%s“ ist breiter als die Spalte" % [n, l.text])
+
+
 func _bild(n: String, warten: int) -> void:
 	for i in warten:
 		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
+	_pruefe(n)
+	RenderingServer.force_draw(false)  # macOS zeichnet verdeckte Fenster nicht
 	get_viewport().get_texture().get_image().save_jpg(OS.get_cmdline_user_args()[0] + "/m_%s.jpg" % n, 0.9)

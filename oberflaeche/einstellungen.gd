@@ -108,7 +108,8 @@ func lade() -> void:
 	fest60 = bool(c.get_value("bild", "fest60", fest60))
 	var g := {}
 	for f: String in Guete.FELDER:
-		g[f] = c.get_value("grafik", f, null)
+		if c.has_section_key("grafik", f):  # ältere Dateien kennen die Grafikstufen nicht
+			g[f] = c.get_value("grafik", f)
 	grafik = Guete.pruefe(g, Guete.vorschlag())
 	maus = clampf(float(c.get_value("maus", "empfindlichkeit", maus)), 0.1, 3.0)
 	laut = clampf(float(c.get_value("ton", "laut", laut)), 0, 1)

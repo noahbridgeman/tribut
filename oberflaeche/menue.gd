@@ -45,7 +45,7 @@ var _offene: VBoxContainer  # Liste auf der Online-Seite
 var _oeffentlich := false
 
 
-func _neu(titel: String, breite := 420.0, spalte := 104.0) -> VBoxContainer:
+func _neu(titel: String, breite := 420.0, spalte := 112.0) -> VBoxContainer:
 	_spalte = spalte
 	_belegt = ""
 	if _offene:
@@ -73,7 +73,7 @@ func _neu(titel: String, breite := 420.0, spalte := 104.0) -> VBoxContainer:
 func _titel(v: Control, t: String, g: int) -> Label:
 	var l := Label.new()
 	l.text = Stil.gross(t)
-	l.add_theme_font_override("font", Stil.fuer(g, t) if g > 30 else Stil.fett)
+	l.add_theme_font_override("font", Stil.fuer(maxi(g, 36), t))
 	l.add_theme_font_size_override("font_size", roundi(g * Stil.MASS))
 	l.add_theme_constant_override("line_spacing", 0)
 	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.25))
@@ -109,13 +109,19 @@ func _reihe(v: Container, abstand := 8) -> HBoxContainer:
 	return h
 
 
+## Macht alle Knöpfe einer Zeile gleich breit
+func _gleich(h: Container) -> void:
+	for b in h.get_children():
+		(b as Button).clip_text = true
+
+
 func _knopf(v: Container, t: String, f: Callable, haupt_ := false) -> Button:
 	var b := Button.new()
 	b.text = Stil.gross(t)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.add_theme_font_override("font", Stil.fett)
-	b.add_theme_font_size_override("font_size", roundi((33 if haupt_ else 23) * Stil.MASS))
 	if haupt_:
+		b.add_theme_font_override("font", Stil.fett)
+		b.add_theme_font_size_override("font_size", 31)
 		Stil.knopf(b, true, 9.0)
 	else:
 		Stil.knopf(b, false, 9.0)
@@ -132,8 +138,6 @@ func _weiter(v: Container, name_: String, wert: String, f: Callable) -> void:
 	_name(h, name_, _spalte)
 	var b := _knopf(h, wert, f)
 	b.text = wert
-	b.add_theme_font_override("font", Stil.halb)
-	b.add_theme_font_size_override("font_size", 20)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	Stil.knopf(b, false, 6.0, 12.0)
 	b.draw.connect(func() -> void:
@@ -153,7 +157,7 @@ func _feld(v: Container, wert: String, hinweis: String, laenge: int) -> LineEdit
 
 
 func haupt() -> void:
-	var v := _neu("", 470)
+	var v := _neu("", 520)
 	var platz := Control.new()  # der Schriftzug braucht weniger Höhe, als die Schrift dafür frei hält
 	platz.custom_minimum_size.y = 86
 	v.add_child(platz)
@@ -171,11 +175,14 @@ func haupt() -> void:
 			frisch.call())
 	_weiter(v, "Regeln", r.kurz(), regeln)
 	_knopf(v, "Online", online.bind(""), true)
-	var h := _reihe(v)
+	var h := _reihe(v, 3)
 	_knopf(h, "Gegen Bot", gegen_bot)
 	_knopf(h, "Figur", figur)
+	_gleich(h)
+	h = _reihe(v, 3)
 	_knopf(h, "Einstellungen", einstellungen.bind(haupt))
-	_knopf(v, "Beenden", func() -> void: beenden.emit())
+	_knopf(h, "Beenden", func() -> void: beenden.emit())
+	_gleich(h)
 
 
 ## Alle Karten mit kleinem Grundriss. Die Auswahl lädt die Karte gleich in den Hintergrund.
@@ -201,14 +208,13 @@ func karten() -> void:
 		b.add_child(p)
 		var l := Label.new()
 		l.text = Karte.name_von(id)
-		l.add_theme_font_size_override("font_size", 19)
 		l.add_theme_color_override("font_color", Stil.TINTE if an else Stil.KNOCHEN)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.position = Vector2(0, 91)
 		l.size = Vector2(160, 26)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(l)
-	var h := _reihe(v)
+	var h := _reihe(v, 3)
 	_knopf(h, "Zufall", func() -> void:
 		einst.karte = "zufall"
 		geaendert.emit()
@@ -218,7 +224,7 @@ func karten() -> void:
 
 
 func regeln() -> void:
-	var v := _neu("Regeln", 560, 142)
+	var v := _neu("Regeln", 580, 152)
 	var r := einst.regeln
 	_regler(v, "Siegkills", 3, 25, 1, r.ziel, "%d", func(x: float) -> void: r.ziel = int(x))
 	if r.waehlt():
@@ -292,7 +298,7 @@ func _input(e: InputEvent) -> void:
 
 
 func gegen_bot() -> void:
-	var v := _neu("Gegen Bot", 480)
+	var v := _neu("Gegen Bot", 540, 80)
 	_auswahl(v, "Gegner", {"ziel": "Übungsziel", "leicht": "Leicht", "mittel": "Mittel", "schwer": "Schwer"}, einst.bot, func(x: String) -> void: einst.bot = x)
 	_knopf(v, "Start", func() -> void: ueben.emit(), true)
 	_knopf(v, "Zurück", haupt)
@@ -310,7 +316,7 @@ func _auswahl(v: Container, name_: String, werte: Dictionary, wert: Variant, f: 
 		b.button_group = gruppe
 		b.button_pressed = k == wert
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 19)
+		b.clip_text = true  # der Text zählt nicht zur Mindestbreite, so werden alle Kästen einer Zeile gleich breit
 		Stil.knopf(b, false, 6.0, 5.0)
 		b.pressed.connect(func() -> void:
 			Ton.spiele("klick", 0.6)
@@ -339,8 +345,7 @@ func figur() -> void:
 		b.button_group = gruppe
 		b.button_pressed = einst.gestalt == id
 		Stil.knopf(b, false, 7.0)
-		b.add_theme_font_override("font", Stil.fett)
-		b.add_theme_font_size_override("font_size", 24)
+		b.clip_text = true
 	var f := HBoxContainer.new()
 	f.alignment = BoxContainer.ALIGNMENT_CENTER
 	f.add_theme_constant_override("separation", 12)
@@ -449,7 +454,7 @@ func zeige_code(code: String, wlan: bool) -> void:
 func pause(online_: bool) -> void:
 	var v := _neu("Einstellungen" if online_ else "Pause", 600, 142)
 	_regler_alle(v)
-	var h := _reihe(v)
+	var h := _reihe(v, 3)
 	_knopf(h, "Grafik", grafik.bind(pause.bind(online_)))
 	_knopf(h, "Steuerung", steuerung.bind(pause.bind(online_)))
 	_knopf(v, "Weiterspielen", func() -> void: weiter.emit(), true)
@@ -459,7 +464,7 @@ func pause(online_: bool) -> void:
 func einstellungen(zurueck: Callable) -> void:
 	var v := _neu("Einstellungen", 600, 142)
 	_regler_alle(v)
-	var h := _reihe(v)
+	var h := _reihe(v, 3)
 	_knopf(h, "Grafik", grafik.bind(einstellungen.bind(zurueck)))
 	_knopf(h, "Steuerung", steuerung.bind(einstellungen.bind(zurueck)))
 	_text(v, "Eigener Vermittler (noray), sonst leer lassen", 15)
@@ -478,7 +483,7 @@ func _regler_alle(v: Container) -> void:
 
 ## Alles zur Grafik. Die Vorlage setzt alle Werte darunter, jeder lässt sich danach einzeln ändern.
 func grafik(zurueck: Callable) -> void:
-	var v := _neu("Grafik", 720, 142)
+	var v := _neu("Grafik", 860, 136)
 	v.add_theme_constant_override("separation", 6)
 	var vorlagen := {}
 	for id: String in Guete.VORLAGEN:
@@ -487,26 +492,26 @@ func grafik(zurueck: Callable) -> void:
 		einst.grafik = Guete.VORLAGEN[x][1].duplicate()
 		grafik.call_deferred(zurueck))
 	_auswahl(v, "Auflösung", Schaerfe.WAHL, einst.zeilen, func(x: int) -> void: einst.zeilen = x)
-	_auswahl(v, "Bildrate", {0: "Maximal", 1: "Fest 60"}, int(einst.fest60), func(x: int) -> void: einst.fest60 = x == 1)
 	for f: String in ["schatten", "flaechen", "kanten"]:
 		_grafikfeld(v, f, zurueck)
 	for paar: Array in [["skala", "hochrechnen"], ["ecken", "spiegel"], ["luft", "streulicht"]]:
 		var h := _reihe(v, 18)
 		for f: String in paar:
-			_grafikfeld(h, f, zurueck).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var h := _reihe(v)
-	_grafikfeld(h, "schein", zurueck).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_knopf(h, "Vollbild", func() -> void:
-		var voll := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if voll else DisplayServer.WINDOW_MODE_FULLSCREEN))
-	var b := _knopf(h, "", func() -> void: pass)
-	var zeig := func() -> void: b.text = Stil.gross("Bildrate zeigen: " + ("an" if einst.zeig_bilder else "aus"))
-	zeig.call()
-	b.pressed.connect(func() -> void:
-		einst.zeig_bilder = not einst.zeig_bilder
-		zeig.call()
-		geaendert.emit())
+			_halb(_grafikfeld(h, f, zurueck))
+	var h := _reihe(v, 18)
+	_halb(_grafikfeld(h, "schein", zurueck))
+	var voll := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	_halb(_auswahl(h, "Vollbild", {0: "Aus", 1: "An"}, int(voll), func(x: int) -> void:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if x else DisplayServer.WINDOW_MODE_WINDOWED)))
+	h = _reihe(v, 18)
+	_halb(_auswahl(h, "Bildrate", {0: "Maximal", 1: "Fest 60"}, int(einst.fest60), func(x: int) -> void: einst.fest60 = x == 1))
+	_halb(_auswahl(h, "Bildrate zeigen", {0: "Aus", 1: "An"}, int(einst.zeig_bilder), func(x: int) -> void: einst.zeig_bilder = x == 1))
 	_knopf(v, "Fertig", zurueck, true)
+
+
+## Zwei Auswahlreihen nebeneinander, beide genau halb so breit
+func _halb(h: HBoxContainer) -> void:
+	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 func _grafikfeld(v: Container, f: String, zurueck: Callable) -> HBoxContainer:
@@ -518,7 +523,7 @@ func _grafikfeld(v: Container, f: String, zurueck: Callable) -> HBoxContainer:
 
 
 func _regler(v: Container, name_: String, von: float, bis: float, schritt: float, wert: float, form: String, f: Callable) -> void:
-	var h := _reihe(v)
+	var h := _reihe(v, 3)
 	_name(h, name_, _spalte)
 	var s := HSlider.new()
 	s.min_value = von
