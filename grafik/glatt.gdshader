@@ -9,7 +9,7 @@ uniform float mass = 1.6;
 uniform float tief = 1.0;
 uniform float kraft = 0.0; // leuchtet von selbst
 uniform bool satt = false; // Farbton der Ecken ist wie im Farbwähler gemeint
-uniform bool laengs = false; // Maserung läuft entlang der längsten Ausdehnung nach oben
+uniform bool faser = false; // Holz: UV.x nennt die Achse der Maserung, UV.y verschiebt das Bild je Balken
 uniform sampler2D bild_f : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D bild_n : repeat_enable, filter_linear_mipmap_anisotropic;
 
@@ -32,32 +32,35 @@ void fragment() {
 	vec3 q = welt / mass;
 	vec3 dx = dFdx(q);
 	vec3 dy = dFdy(q);
+	int achse = faser ? int(UV.x + 0.5) : -1;
+	if (faser) q += zufall(vec2(floor(UV.y * 997.0), 3.0)) * 7.0;
+	bvec3 l3 = bvec3(achse == 1, achse == 2, achse == 1); // auf dieser Seite Bild drehen
 	vec4 bf = vec4(0.0);
 	vec4 bn = vec4(0.0);
 	vec3 kipp = vec3(0.0);
 	if (w.x > 0.02) {
 		vec4 t;
-		bf += textureGrad(bild_f, laengs ? q.yz : q.zy, laengs ? dx.yz : dx.zy, laengs ? dy.yz : dy.zy) * w.x;
+		bf += textureGrad(bild_f, l3.x ? q.yz : q.zy, l3.x ? dx.yz : dx.zy, l3.x ? dy.yz : dy.zy) * w.x;
 #if STUFE > 0
-		t = textureGrad(bild_n, laengs ? q.yz : q.zy, laengs ? dx.yz : dx.zy, laengs ? dy.yz : dy.zy);
+		t = textureGrad(bild_n, l3.x ? q.yz : q.zy, l3.x ? dx.yz : dx.zy, l3.x ? dy.yz : dy.zy);
 		bn += t * w.x;
-		kipp += (laengs ? vec3(0.0, t.x - 0.5, t.y - 0.5) : vec3(0.0, t.y - 0.5, t.x - 0.5)) * w.x;
+		kipp += (l3.x ? vec3(0.0, t.x - 0.5, t.y - 0.5) : vec3(0.0, t.y - 0.5, t.x - 0.5)) * w.x;
 #endif
 	}
 	if (w.y > 0.02) {
-		bf += textureGrad(bild_f, q.xz, dx.xz, dy.xz) * w.y;
+		bf += textureGrad(bild_f, l3.y ? q.zx : q.xz, l3.y ? dx.zx : dx.xz, l3.y ? dy.zx : dy.xz) * w.y;
 #if STUFE > 0
-		vec4 t = textureGrad(bild_n, q.xz, dx.xz, dy.xz);
+		vec4 t = textureGrad(bild_n, l3.y ? q.zx : q.xz, l3.y ? dx.zx : dx.xz, l3.y ? dy.zx : dy.xz);
 		bn += t * w.y;
-		kipp += vec3(t.x - 0.5, 0.0, t.y - 0.5) * w.y;
+		kipp += (l3.y ? vec3(t.y - 0.5, 0.0, t.x - 0.5) : vec3(t.x - 0.5, 0.0, t.y - 0.5)) * w.y;
 #endif
 	}
 	if (w.z > 0.02) {
-		bf += textureGrad(bild_f, laengs ? q.yx : q.xy, laengs ? dx.yx : dx.xy, laengs ? dy.yx : dy.xy) * w.z;
+		bf += textureGrad(bild_f, l3.z ? q.yx : q.xy, l3.z ? dx.yx : dx.xy, l3.z ? dy.yx : dy.xy) * w.z;
 #if STUFE > 0
-		vec4 t = textureGrad(bild_n, laengs ? q.yx : q.xy, laengs ? dx.yx : dx.xy, laengs ? dy.yx : dy.xy);
+		vec4 t = textureGrad(bild_n, l3.z ? q.yx : q.xy, l3.z ? dx.yx : dx.xy, l3.z ? dy.yx : dy.xy);
 		bn += t * w.z;
-		kipp += (laengs ? vec3(t.y - 0.5, t.x - 0.5, 0.0) : vec3(t.x - 0.5, t.y - 0.5, 0.0)) * w.z;
+		kipp += (l3.z ? vec3(t.y - 0.5, t.x - 0.5, 0.0) : vec3(t.x - 0.5, t.y - 0.5, 0.0)) * w.z;
 #endif
 	}
 	vec3 n = nn;

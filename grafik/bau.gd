@@ -16,6 +16,8 @@ func stoff(id: String, m: Material) -> void:
 ## Zusatz für eigene Netze, die außerhalb des Blicks wegfallen: „@…“ ohne Schatten, „!…“ nur Schatten,
 ## „~…“ lassen sich im Spiel ausblenden
 var fern := ""
+## Bei Kästen: längste Achse in der Welt (0, 1, 2) und eine Zufallszahl, damit Holz der Länge nach gemasert ist
+var _faser := Vector2.ZERO
 
 
 func _werk(id: String) -> SurfaceTool:
@@ -40,6 +42,7 @@ func dreieck(id: String, a: Vector3, b: Vector3, c: Vector3, ton := Color.WHITE,
 	for i in 3:
 		st.set_color(ton)
 		st.set_normal(weich[i] if weich else n)
+		st.set_uv(_faser)
 		st.add_vertex(p[i])
 
 
@@ -54,6 +57,7 @@ func kasten(id: String, a: Vector3, b: Vector3, t := Transform3D.IDENTITY, fase 
 	var m := (a + b) * 0.5
 	var h := (b - a) * 0.5
 	var f := minf(fase, minf(h.x, minf(h.y, h.z)) * 0.5)
+	_faser = Vector2(_achse(h, t), fposmod(a.x * 7.31 + a.y * 3.17 + a.z * 5.71 + b.x * 1.93, 1.0))
 	var ecke := func(s: Vector3, achse: int) -> Vector3:
 		var q := Vector3(s.x * (h.x - f), s.y * (h.y - f), s.z * (h.z - f))
 		q[achse] = s[achse] * h[achse]
@@ -71,6 +75,7 @@ func kasten(id: String, a: Vector3, b: Vector3, t := Transform3D.IDENTITY, fase 
 				p.append(ecke.call(e, ax))
 			_nach_aussen(id, p, t * m, ton)
 	if f <= 0.0:
+		_faser = Vector2.ZERO
 		return
 	var rand := Color(ton, 0.0)  # Alpha 0 = Kante, dort sind Waffen blank und Steine ausgeblichen
 	var nor := func(s: Vector3, achse: int) -> Vector3:
@@ -96,6 +101,13 @@ func kasten(id: String, a: Vector3, b: Vector3, t := Transform3D.IDENTITY, fase 
 				var e := Vector3(x, y, z)
 				var p: Array[Vector3] = [ecke.call(e, 0), ecke.call(e, 1), ecke.call(e, 2)]
 				_nach_aussen(id, p, t * m, rand, [nor.call(e, 0), nor.call(e, 1), nor.call(e, 2)])
+	_faser = Vector2.ZERO
+
+
+func _achse(h: Vector3, t: Transform3D) -> int:
+	var v := Vector3.ZERO
+	v[h.max_axis_index()] = 1.0
+	return (lage.basis * t.basis * v).abs().max_axis_index()
 
 
 ## Konvexe Fläche so drehen, dass sie vom Mittelpunkt weg zeigt
@@ -134,6 +146,28 @@ func dreh(id: String, profil: Array, seiten: int, t := Transform3D.IDENTITY, wei
 				dreieck(id, t * a, t * b, t * c, ton, n0)
 			if q.x > 1e-5:
 				dreieck(id, t * a, t * c, t * d, ton, n1)
+
+
+## Säulenschaft mit runden Kehlen und scharfen Graten dazwischen
+func kehlen(id: String, profil: Array, zahl: int, tief: float, t := Transform3D.IDENTITY, fein := 4) -> void:
+	var n := zahl * fein
+	for i in profil.size() - 1:
+		var p: Vector2 = profil[i]
+		var q: Vector2 = profil[i + 1]
+		for k in n:
+			var e := []
+			var nor := []
+			for s in 2:
+				var u := float(k % fein + s) / fein
+				var w := TAU * (k + s) / n
+				var r := 1.0 - tief * sin(u * PI)
+				var ab := tief * cos(u * PI) * PI * zahl / TAU  # wie schräg die Kehle hier steht
+				var v := Vector3(cos(w), 0, sin(w))
+				var y := Vector3(-sin(w), 0, cos(w))
+				e.append([t * Vector3(v.x * p.x * r, p.y, v.z * p.x * r), t * Vector3(v.x * q.x * r, q.y, v.z * q.x * r)])
+				nor.append((t.basis * (v + y * ab)).normalized())
+			dreieck(id, e[0][0], e[1][0], e[1][1], Color.WHITE, [nor[0], nor[1], nor[1]])
+			dreieck(id, e[0][0], e[1][1], e[0][1], Color.WHITE, [nor[0], nor[1], nor[0]])
 
 
 ## Seitenprofil [nach vorn, nach oben], zur Breite w aufgezogen, Kanten gefast. Vorn ist -z.

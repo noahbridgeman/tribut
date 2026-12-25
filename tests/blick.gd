@@ -48,6 +48,13 @@ func _los() -> void:
 		c.far = 700.0
 		bild.add_child(c)
 		c.make_current()
+		if Guete.look == 2:
+			var q2 := MeshInstance3D.new()
+			q2.mesh = QuadMesh.new()
+			q2.extra_cull_margin = 9999.0
+			q2.material_override = ShaderMaterial.new()
+			q2.material_override.shader = load("res://grafik/tusche.gdshader")
+			c.add_child(q2)
 		var orte := [[start, Vector3(0, y, 0)], [start2, Vector3(0, y + 0.5, 3)], [m1 + Vector3(-1.5, 0, 2.2), Vector3(6, m1.y - 0.3, -4)], [m2, Vector3(-k.halb_x, m2.y + 0.3, -k.halb_z * 0.6)],
 			[Vector3(k.halb_x * 0.2, y, k.halb_z * 0.75), Vector3(-2, y - 0.8, -k.halb_z)], [Vector3(k.halb_x * 0.9, 17, k.halb_z * 1.25), Vector3.ZERO], [m1 + Vector3(-0.9, 0.0, 1.9), m1 - Vector3(-0.6, 0.55, 0)]]
 		var zeiten := []

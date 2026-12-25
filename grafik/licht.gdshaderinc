@@ -48,3 +48,28 @@ float rauschen(vec2 p) {
 	vec2 f = fract(p);
 	return textureLod(rauschbild, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r;
 }
+
+#if LOOK == 1
+// Gemalt: Der Übergang zum Schatten ist schmal und ausgefranst wie ein Pinselstrich, an der Grenze glüht die Farbe
+void light() {
+	float nl = dot(NORMAL, LIGHT);
+	float k = smoothstep(-0.02, 0.42, nl) * (0.55 + 0.45 * clamp(nl, 0.0, 1.0));
+	float grenze = smoothstep(0.0, 0.12, nl) * (1.0 - smoothstep(0.12, 0.4, nl));
+	vec3 glut = mix(vec3(1.0), vec3(1.35, 0.92, 0.72), grenze * 0.7);
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * k * glut / PI;
+	vec3 h = normalize(LIGHT + VIEW);
+	float a = max(ROUGHNESS * ROUGHNESS, 0.02);
+	float s = pow(max(dot(NORMAL, h), 0.0), 2.0 / (a * a));
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * smoothstep(0.25, 0.6, s) * SPECULAR_AMOUNT * (1.0 - ROUGHNESS) * step(0.0, nl) * mix(vec3(0.6), ALBEDO * 3.0, METALLIC);
+}
+#elif LOOK == 2
+// Tusche: Licht oder kein Licht
+void light() {
+	float nl = dot(NORMAL, LIGHT);
+	float an = LIGHT_IS_DIRECTIONAL ? smoothstep(0.02, 0.05, nl) * smoothstep(0.4, 0.6, ATTENUATION) : smoothstep(0.0, 0.1, nl) * (floor(ATTENUATION * 4.0 + 0.5) / 4.0);
+	DIFFUSE_LIGHT += LIGHT_COLOR * an * 0.8 / PI;
+	vec3 h = normalize(LIGHT + VIEW);
+	float s = pow(max(dot(NORMAL, h), 0.0), mix(160.0, 6.0, ROUGHNESS));
+	SPECULAR_LIGHT += LIGHT_COLOR * an * step(0.5, s) * SPECULAR_AMOUNT * (1.0 - ROUGHNESS) * mix(vec3(0.7), ALBEDO * 3.0, METALLIC);
+}
+#endif

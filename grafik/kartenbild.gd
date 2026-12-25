@@ -106,9 +106,23 @@ static func stein(farbe: String, fuge: String, groesse: Vector2, wechsel := 0.07
 	return _bild(m, bild, mass, tief)
 
 
+static var _probe := {}
+
+
+static func _hole(n: String) -> Texture2D:
+	var o := OS.get_environment("GEMALT")
+	if Guete.look == 0 or o == "":
+		return load("res://grafik/stoffe/%s.webp" % n)
+	if not _probe.has(n):
+		var i := Image.load_from_file("%s/%s.webp" % [o, n])
+		i.generate_mipmaps()
+		_probe[n] = ImageTexture.create_from_image(i)
+	return _probe[n]
+
+
 static func _bild(m: ShaderMaterial, bild: String, mass: float, tief: float) -> ShaderMaterial:
-	m.set_shader_parameter("bild_f", load("res://grafik/stoffe/%s_f.webp" % bild))
-	m.set_shader_parameter("bild_n", load("res://grafik/stoffe/%s_n.webp" % bild))
+	m.set_shader_parameter("bild_f", _hole(bild + "_f"))
+	m.set_shader_parameter("bild_n", _hole(bild + "_n"))
 	m.set_shader_parameter("mass", mass)
 	m.set_shader_parameter("tief", tief)
 	return m
@@ -139,6 +153,13 @@ static func holz(farbe: String, art := 1, breite := 0.17, laenge := 2.3, bild :=
 	return m
 
 
+## Holz ohne Fugen, die Maserung folgt der langen Seite
+static func maser(farbe: String) -> ShaderMaterial:
+	var m := glatt(Color(farbe), 0.82, 0.0, "maser", 1.3, 1.0)
+	m.set_shader_parameter("faser", true)
+	return m
+
+
 static func leuchtend(farbe: String, kraft := 1.0) -> StandardMaterial3D:
 	var m := Bau.matt(Color(farbe))
 	m.emission_enabled = true
@@ -165,7 +186,8 @@ func _stoffe() -> void:
 	_b.stoff("holzs", holz("8d7459", 2))
 	_b.stoff("dunkel", holz("574537", 1, 0.17, 2.3, "bohlen"))
 	_b.stoff("dunkels", holz("574537", 2, 0.17, 2.3, "bohlen"))
-	_b.stoff("balken", glatt(Color("6f5540"), 0.8, 0.0, "holz", 1.1, 1.0))
+	_b.stoff("balken", maser("6a5242"))
+	_b.stoff("latte", maser("8f7355"))
 	_b.stoff("glatt", glatt(Color("cfc6b6"), 0.46, 0.0, "marmor", 2.0, 0.7))
 	var bunt := glatt(Color.WHITE, 0.88, 0.0, "tuch", 0.5, 0.6)  # Farbton steckt in den Eckpunkten
 	bunt.set_shader_parameter("satt", true)
@@ -208,10 +230,10 @@ func _saeule(x: float, z: float, y: float, h: float, r: float, seiten := 28) -> 
 	_b.dreh("glatt", [Vector2(r * 1.25, r * 0.3), Vector2(r * 1.3, r * 0.45), Vector2(r * 1.12, r * 0.62), Vector2(r * 1.02, r * 0.7)], 24, t, true)
 	var oben := h - r * 1.0
 	var p := []
-	for i in 7:
-		var u := i / 6.0
+	for i in 5:
+		var u := i / 4.0
 		p.append(Vector2(r * (1.0 - 0.15 * pow(u, 1.7)), lerpf(r * 0.7, oben, u)))
-	_b.dreh("glatt", p, seiten, t, false, 0.075)
+	_b.kehlen("glatt", p, 20 if seiten > 20 else 16, 0.075, t, 4 if seiten > 20 else 2)
 	_b.dreh("glatt", [Vector2(r * 0.86, oben), Vector2(r * 0.95, oben + r * 0.12), Vector2(r * 0.9, oben + r * 0.2), Vector2(r * 1.22, oben + r * 0.62)], 24, t, true)
 	_b.kasten("glatt", Vector3(-s, oben + r * 0.62, -s), Vector3(s, h, s), t, 0.012)
 
@@ -317,7 +339,7 @@ func _schnee(a: Vector3, b: Vector3, h := 0.07) -> void:
 func _kiste(a: Vector3, b: Vector3, ton := Color.WHITE, band := Color.TRANSPARENT) -> void:
 	var r := 0.09
 	var e := Vector3.ONE * 0.025
-	_b.kasten("holz", a + e, b - e, Transform3D.IDENTITY, 0.0, ton)
+	_bretter(a, b, ton)
 	var dk := ton * Color(0.8, 0.76, 0.72)
 	for ax in 3:
 		var u := (ax + 1) % 3
@@ -345,6 +367,33 @@ func _kiste(a: Vector3, b: Vector3, ton := Color.WHITE, band := Color.TRANSPAREN
 		_b.kasten("farbe", Vector3(a.x - 0.012, a.y, m.z - w), Vector3(b.x + 0.012, b.y + 0.016, m.z + w), Transform3D.IDENTITY, 0.0, band)
 		for s: float in [-1.0, 1.0]:
 			_b.brocken("farbe", Vector3(m.x + s * 0.13, b.y + 0.05, m.z), Vector3(0.14, 0.05, 0.08), Transform3D.IDENTITY, 0, band)
+
+
+## Einzelne Bretter vor dunklem Grund, jedes etwas anders getönt und verschieden tief
+func _bretter(a: Vector3, b: Vector3, ton: Color) -> void:
+	_b.kasten("schwarz", a + Vector3.ONE * 0.045, b - Vector3.ONE * 0.045)
+	for ax in 3:
+		var quer := 2 if ax != 2 else 0  # Richtung, in der die Bretter nebeneinander liegen
+		if ax != 1:
+			quer = 1
+		var g := b[quer] - a[quer] - 0.14
+		var n := maxi(2, roundi(g / 0.17))
+		for s in 2:
+			if ax == 1 and s == 0:
+				continue
+			for k in n:
+				var c := a + Vector3.ONE * 0.05
+				var d := b - Vector3.ONE * 0.05
+				c[quer] = a[quer] + 0.07 + g * k / n + _z.randf_range(0.001, 0.006)
+				d[quer] = a[quer] + 0.07 + g * (k + 1) / n - _z.randf_range(0.001, 0.006)
+				var tiefe := _z.randf_range(0.016, 0.032)
+				if s:
+					d[ax] = b[ax] - tiefe
+					c[ax] = d[ax] - 0.02
+				else:
+					c[ax] = a[ax] + tiefe
+					d[ax] = c[ax] + 0.02
+				_b.kasten("latte", c, d, Transform3D.IDENTITY, 0.006, ton * Color.WHITE.lerp(Color(0.66, 0.6, 0.56), _z.randf()))
 
 
 ## Großer Stapel aus Frachtkisten, füllt den Kasten genau aus
@@ -971,6 +1020,16 @@ func _licht(s: Dictionary) -> void:
 	e.adjustment_enabled = true
 	e.adjustment_saturation = w.call("satt", 1.12) * 0.9
 	e.adjustment_contrast = 1.1
+	if Guete.look == 1:
+		e.adjustment_saturation *= 1.12
+		e.tonemap_exposure *= 0.86
+		e.ambient_light_energy *= 0.9
+	elif Guete.look == 2:
+		e.adjustment_saturation *= 1.3
+		e.adjustment_contrast = 1.16
+		e.tonemap_exposure *= 0.8
+	else:
+		e.tonemap_exposure *= 0.72
 	_umwelt = e
 	var lin := func(k: String, sonst: String) -> Color: return Color(w.call(k, sonst)).srgb_to_linear()
 	var um: float = w.call("umlicht", 1.0)
