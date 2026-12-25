@@ -746,10 +746,12 @@ func _killcam(dt: float) -> bool:
 			anzeige.leere()
 			anzeige.kino = "Siegkill" if duell.phase == Duell.ENDE else "Killcam"
 			wahl.klein = true
+			sicht.springe(_aufnahme.koerper[_kc_sieger])
 	if not _kc:
 		return false
 	var k := _aufnahme.killer
 	var alt := _aufnahme.koerper[k].yaw
+	var film_dt := dt * _aufnahme.gang()  # Zoom und Waffe laufen in der Zeitlupe mit
 	var laeuft := _aufnahme.lauf(dt)
 	_bild.film = _aufnahme.karten_zeit
 	var s := _aufnahme.koerper[k]
@@ -765,8 +767,9 @@ func _killcam(dt: float) -> bool:
 		if _kc_nach <= 0.0:
 			_kc_aus()
 			return false
-	sicht.zeige(s, dt, Vector2(wrapf(alt - s.yaw, -PI, PI), 0.0))
+	sicht.zeige(s, film_dt, Vector2(wrapf(alt - s.yaw, -PI, PI), 0.0))
 	anzeige.fernrohr = sicht.im_rohr
+	anzeige.sichtfeld = sicht.fov
 	figuren[k].visible = false
 	figuren[1 - k].visible = not _kc_tot
 	figuren[1 - k].zeige(o, dt)
@@ -780,6 +783,8 @@ func _killcam(dt: float) -> bool:
 
 
 func _kc_aus() -> void:
+	if _kc:
+		sicht.springe(duell.spieler[ich])
 	_kc = false
 	_bild.film = -1.0
 	_kc_warte = 0.0
@@ -893,7 +898,7 @@ func _sende(s: Spieler, dt: float) -> void:
 	if _takt < SENDETAKT * 0.9:
 		return
 	_takt = 0.0
-	var fl := int(s.boden) | int(s.sprintet) << 1 | int(s.rutscht > 0.0) << 2 | int(s.laden > 0.0) << 3 | int(s.haken != null) << 4
+	var fl := int(s.boden) | int(s.sprintet) << 1 | int(s.rutscht > 0.0) << 2 | int(s.laden > 0.0) << 3 | int(s.haken != null) << 4 | int(s.will_zielen) << 5
 	var h := _haken_spitze(s)
 	Netz.sende_stand([_jetzt(), s.ort.x, s.ort.y, s.ort.z, s.tempo.x, s.tempo.y, s.tempo.z, s.yaw, s.pitch + s.rueck.x * 0.5,
 		s.duck, s.anlegen, s.leben if s.lebt else 0.0, fl, duell.runde, h.x, h.y, h.z])
@@ -920,6 +925,7 @@ func _zeige_gegner(g: Spieler) -> void:
 	g.rutscht = 1.0 if fl & 4 else 0.0
 	g.laden = 1.0 if fl & 8 else 0.0
 	_seil_gegner = fl & 16
+	g.will_zielen = fl & 32  # für die Killcam
 	_seil_ort = Vector3(w[14], w[15], w[16]).limit_length(120.0)
 	if g.lebt and g.leben > 0.0:
 		_gegner_toene(g, war, fiel)

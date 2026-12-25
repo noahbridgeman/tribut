@@ -8,6 +8,7 @@ var rolle := ""
 var datei := ""
 var ordner := ""
 var geht := ""  # diese Rolle verlässt das Duell in Runde 2
+var zoom := OS.has_environment("ZOOM")
 const BESONDERE := ["uhu", "keiler", "karpfen", "marder", "dachs"]
 var waffen := false
 var modi := false
@@ -117,6 +118,10 @@ func _phase(p: int) -> void:
 		karten[main.duell.karte.id] = true
 		if main.karte.id != main.duell.karte.id or main._bild.karte.id != main.karte.id or not main._bild.is_inside_tree():
 			_schluss(1, "falsche Karte im Bild")
+	if p == Duell.KAMPF and zoom:
+		_t = 0.0
+		for x: Spieler in main.duell.spieler:
+			x.ruesten("gams")
 	if p == Duell.KAMPF and waffen:
 		_t = 0.0
 		for x: Spieler in main.duell.spieler:
@@ -187,8 +192,37 @@ func _freier_platz(n: Wegenetz, wer: int) -> Vector3:
 
 
 func _schluss(code: int, t: String) -> void:
+	if zoom:
+		print("Killcams durchs Fernrohr: eigene %d, fremde %d" % _filme)
+		if code == 0 and rolle != "dritter" and _filme[0] + _filme[1] == 0:
+			code = 1
 	print(t)
 	main.beende(code)
+
+
+## Mit ZOOM=1: Jede Killcam muss so gezoomt sein wie der Schütze, bei eigenen und fremden Kills
+var _filme := [0, 0]  # Killcams mit Blick durchs Fernrohr: eigene, fremde
+var _im_film := false
+var _rohr := false
+var _schief := 0.0
+
+
+func _process(dt: float) -> void:
+	if not zoom or not is_instance_valid(main) or main.duell == null:
+		return
+	var k: int = main._aufnahme.killer
+	if main._kc and not _im_film:
+		_rohr = false
+		_schief = 0.0
+	if main._kc:
+		var s: Spieler = main._aufnahme.koerper[k]
+		_rohr = _rohr or main.sicht.im_rohr and main.anzeige.fernrohr and main.sicht.fov < 25.0
+		_schief = _schief + dt if s.will_zielen and s.anlegen > 0.99 and not main.sicht.im_rohr or s.anlegen < 0.01 and main.sicht.im_rohr else 0.0
+		if _schief > 0.3:
+			_schluss(1, "Killcam ist nicht gezoomt wie der Schütze")
+	elif _im_film:
+		_filme[int(k != main.ich)] += int(_rohr)
+	_im_film = main._kc
 
 
 var _bot: Bot
@@ -213,6 +247,10 @@ func _lenke(s: Spieler) -> void:
 		s.will_haken = fmod(_t, 2.0) < 0.2
 		s.will_werfen = (s.waffe["id"] == "marder" or _t > 3.0) and fmod(_t, 1.0) < 0.5
 		s.will_rauch = _t > 1.0 and _t < 1.2
+	if zoom:  # rein und raus, geschossen wird nur gezoomt
+		s.will_zielen = fmod(_t, 2.0) > 0.7
+		s.will_feuern = g.lebt and s.anlegen > 0.9 and fmod(_t, 2.0) > 1.6
+		return
 	s.will_feuern = g.lebt and _t > 0.0 and fmod(_t, 1.0) < 0.6
 	if ordner and int(_t / 2.0) > _bild:
 		_bild = int(_t / 2.0)
