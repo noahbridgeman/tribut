@@ -34,3 +34,12 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 }
+// Nah an einer Lampe würde das Licht überlaufen und aus Orange wird Gelb. Darum läuft seine Helligkeit weich aus, der Farbton bleibt.
+void light() {
+	vec3 l = LIGHT_COLOR * ATTENUATION * max(dot(NORMAL, LIGHT), 0.0) / PI;
+	float h = max(l.r, max(l.g, l.b));
+	if (!LIGHT_IS_DIRECTIONAL && h > 0.8) {
+		l *= (0.8 + 0.7 * (1.0 - exp((0.8 - h) / 0.7))) / h;
+	}
+	DIFFUSE_LIGHT += l;
+}
