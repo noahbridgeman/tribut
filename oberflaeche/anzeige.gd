@@ -4,6 +4,8 @@ extends Control
 
 const HELL := Stil.KNOCHEN
 const ROT := Color("d8412f")
+const GOLD := Color("ffc93c")
+const KRANZ_ZEIT := 0.65  # so lange steht der Lorbeerkranz nach einem Kill
 const BALKEN := 150.0  # Breite von Leben und Magazin
 
 var spieler: Spieler
@@ -81,7 +83,7 @@ func leere() -> void:
 
 func _process(dt: float) -> void:
 	_marke = maxf(0.0, _marke - dt * 5.0)
-	_kill = maxf(0.0, _kill - dt / 0.8)
+	_kill = maxf(0.0, _kill - dt / KRANZ_ZEIT)
 	_wunde = maxf(0.0, _wunde - dt * 1.3)
 	_text_t -= dt
 	_text_seit += dt
@@ -286,14 +288,8 @@ func _marken(m: Vector2) -> void:
 		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			draw_line(m + d * o, m + d * (o + 7.0), Color(f, _marke), 2.4, true)
 	if _kill > 0.0:
-		var zeit := 1.0 - _kill
-		var g := 30.0 * (1.0 + 1.1 * exp(-zeit * 16.0) * cos(zeit * 26.0))
-		var a := minf(1.0, _kill * 3.0)
-		for d: Vector2 in [Vector2(1, 1), Vector2(1, -1)]:
-			draw_line(m - d * g, m + d * g, Color(0.1, 0.05, 0.04, a * 0.8), 13.0, true)
-			draw_line(m - d * g, m + d * g, Color(Color("ffd84a") if _kill_kopf else Color.WHITE, a), 8.0, true)
-			draw_line(m - d * g * 0.9, m + d * g * 0.9, Color(ROT, a), 2.4, true)
-		draw_arc(m, 44.0 + zeit * 40.0, 0, TAU, 48, Color(1, 1, 1, a * 0.4 * _kill), 2.0, true)
+		var zeit := (1.0 - _kill) * KRANZ_ZEIT
+		Zeichen.kranz(self, m, 35.0 + 3.0 * smoothstep(0.38, KRANZ_ZEIT, zeit), zeit / 0.2, Color(GOLD if _kill_kopf else ROT, 1.0 - smoothstep(0.38, KRANZ_ZEIT, zeit)))
 
 
 ## Stand auf zwei kleinen Feldzeichen: meins knochenweiß, das des Gegners orange, dazwischen Uhr und Ziel

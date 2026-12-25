@@ -102,3 +102,37 @@ static func karte(c: CanvasItem, f: Rect2, grund: Color, linie: Color) -> void:
 	c.draw_rect(f.grow(3.5), Color(TINTE, grund.a))
 	c.draw_rect(f, grund)
 	c.draw_rect(f.grow(-6.0), linie, false, 1.6)
+
+
+## Lorbeerkranz um m, unten offen gebunden und oben offen. wuchs von 0 bis 1: Die Blätter treiben von unten nach oben.
+static func kranz(c: CanvasItem, m: Vector2, r: float, wuchs: float, farbe: Color) -> void:
+	for form_: PackedVector2Array in kranz_formen(m + Vector2(0, 1), r, wuchs):
+		c.draw_colored_polygon(form_, Color(TINTE, farbe.a * 0.3))
+	for form_: PackedVector2Array in kranz_formen(m, r, wuchs):
+		flaeche(c, form_, farbe)
+
+
+static func kranz_formen(m: Vector2, r: float, wuchs: float) -> Array[PackedVector2Array]:
+	const PAARE := 8
+	var aus: Array[PackedVector2Array] = []
+	for seite: float in [-1.0, 1.0]:
+		for i in PAARE:
+			var g := smoothstep(0.0, 1.0, clampf(wuchs * 2.0 - i / (PAARE - 1.0), 0.0, 1.0))
+			if g < 0.15:
+				continue
+			var w := deg_to_rad(lerpf(12.0, 150.0, i / (PAARE - 1.0)))  # von unten aus gezählt
+			var fuss := m + Vector2(sin(w) * seite, cos(w)) * r
+			var hinauf := Vector2(cos(w) * seite, -sin(w))
+			var hinaus := Vector2(sin(w) * seite, cos(w))
+			var lang := r * lerpf(0.36, 0.27, i / (PAARE - 1.0)) * g
+			for auswaerts: float in [0.62, -0.5]:
+				aus.append(_blatt(fuss, (hinauf + hinaus * auswaerts).normalized(), lang * (1.0 if auswaerts > 0.0 else 0.8)))
+	return aus
+
+
+static func _blatt(fuss: Vector2, hin: Vector2, lang: float) -> PackedVector2Array:
+	var quer := hin.orthogonal() * lang * 0.19
+	var aus := PackedVector2Array()
+	for p: Vector2 in [Vector2(0, 0), Vector2(0.22, 0.75), Vector2(0.48, 1.0), Vector2(0.76, 0.62), Vector2(1, 0), Vector2(0.76, -0.62), Vector2(0.48, -1.0), Vector2(0.22, -0.75)]:
+		aus.append(fuss + hin * lang * p.x + quer * p.y)
+	return aus
