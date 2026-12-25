@@ -50,6 +50,11 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 				_duenne_mauer(a, b)
 			else:
 				_bohlen(a, b, 1, 0.3, BRETT.lerp(BLAU, 0.25))
+				var dm := (a.z + b.z) * 0.5  # Kern, damit niemand durch die Fugen schaut
+				if b.x - a.x > b.z - a.z:
+					_glatt("matt", Vector3(a.x + 0.02, a.y, dm - 0.02), Vector3(b.x - 0.02, b.y - 0.01, dm + 0.02), HOLZ.darkened(0.5), HOLZ.darkened(0.5))
+				else:
+					_glatt("matt", Vector3((a.x + b.x) * 0.5 - 0.02, a.y, a.z + 0.02), Vector3((a.x + b.x) * 0.5 + 0.02, b.y - 0.01, b.z - 0.02), HOLZ.darkened(0.5), HOLZ.darkened(0.5))
 				if b.x - a.x > 3.0:
 					for y: float in [0.35, 2.05]:
 						_block(Vector3(a.x + 0.02, y, a.z - 0.03), Vector3(b.x - 0.02, y + 0.16, b.z + 0.03), HOLZ.darkened(0.15), HOLZ, 0.015)
@@ -223,10 +228,7 @@ func _mauerkasten(a: Vector3, b: Vector3, lage_h: float) -> void:
 ## Geschlossenes Tor aus Bohlen im Steinbogen. Die Wand liegt bei z = 0.1.
 func _blindtor(x: float, breit: float, hoch: float, farbe: Color) -> void:
 	var loch := [x, breit, 0.0, hoch, breit * 0.5, "tor"]
-	var n := roundi(breit / 0.25)
-	for i in n:
-		var u := x - breit * 0.5 + (i + 0.5) * breit / n
-		f.balken("matt", Vector3(u, 0.01, 0.1), Vector3(u, _bogen(loch, maxf(absf(u - x) - breit * 0.05, 0.0)), 0.1), breit / n - 0.01, 0.07, farbe.darkened(f.z(0, 0.18)), Vector3.BACK)
+	_bogentuer(loch, 0.01, 0.135, roundi(breit / 0.25), farbe)
 	for y: float in [0.4, hoch - breit * 0.5]:
 		_block(Vector3(x - breit * 0.47, y - 0.05, 0.12), Vector3(x + breit * 0.47, y + 0.05, 0.15), EISEN, EISEN.lightened(0.25), 0.01)
 	_steinbogen(loch, 0.0, 0.2, 0.26)
@@ -539,7 +541,7 @@ func _umgebung() -> void:
 ## Dielenboden, bündig mit dem Pflaster
 func _dielen(a: Vector3, b: Vector3) -> void:
 	_innen.append(AABB(a - Vector3.ONE * 0.1, b - a + Vector3.ONE * 0.2) if f.lage == Transform3D.IDENTITY else f.lage * AABB(a - Vector3.ONE * 0.1, b - a + Vector3.ONE * 0.2))
-	_glatt("matt", Vector3(a.x + 0.01, -0.06, a.z + 0.01), Vector3(b.x - 0.01, 0.022, b.z - 0.01), HOLZ.darkened(0.55), HOLZ.darkened(0.55))
+	_glatt("matt", Vector3(a.x + 0.01, -0.06, a.z + 0.01), Vector3(b.x - 0.01, 0.0338, b.z - 0.01), HOLZ.darkened(0.55), HOLZ.darkened(0.55))
 	var n := roundi((b.z - a.z) / 0.3)
 	for i in n:
 		var z0 := lerpf(a.z, b.z, float(i) / n) + 0.005
@@ -550,7 +552,7 @@ func _dielen(a: Vector3, b: Vector3) -> void:
 			if b.x - x1 < 0.8:
 				x1 = b.x
 			var ton := Color("b98452").darkened(f.z(0, 0.2))
-			_block(Vector3(x + 0.004, -0.02, z0), Vector3(x1 - 0.004, f.z(0.034, 0.04), z1), ton, ton.lightened(0.1), 0.008)
+			_block(Vector3(x + 0.004, -0.02, z0), Vector3(x1 - 0.004, f.z(0.037, 0.042), z1), ton, ton.lightened(0.1), 0.008)
 			x = x1
 
 
@@ -586,7 +588,7 @@ func _pflaster() -> void:
 		z += w
 	for i in 90:  # Gras in den Fugen
 		var o := Vector3(f.z(-16, 16), 0, f.z(-15, 15))
-		if _frei(o, 0.25):
+		if _waechst(o) and _frei(o, 0.25):
 			f.grasbueschel("blatt", o, 9, f.z(0.1, 0.2), 0.09, Color("6f8a44"), Color("c4cc74"))
 
 
