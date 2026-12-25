@@ -15,7 +15,7 @@ const DECKE_TIEF := Color("644a62")
 const STROH := Color("e8bc4c")
 const ROTTUCH := Color("c42f2a")
 const TUEREN := [-14.25, -9.6, -6.6, 0.0, 6.6, 9.6, 14.25]
-const LICHT := "ffa24a"
+const LICHT := "ff9640"
 const BOEGEN := [-16.6, -12.0, -2.55, 2.55, 12.0, 16.6]  # hier stehen die Wandpfeiler
 
 
@@ -335,12 +335,10 @@ func _zellentuer(o: Vector3, s: float, breit: float, holz := false) -> void:
 		f.platt("matt", PackedVector3Array([Vector3(x0, 0.0, 0.058), Vector3(x1, 0.0, 0.058), Vector3(x1, _bogen(l, x1), 0.058), Vector3(x0, _bogen(l, x0), 0.058)]), Vector3.BACK, Color("2a2230"))
 	_steinbogen(l, 0.0, 0.16, 0.34)
 	if holz:  # Bohlentür mit Eisenbändern
-		for i in 5:
-			var xx := breit * ((i + 0.5) / 5.0 - 0.5)
-			f.balken("matt", Vector3(xx, 0.02, 0.1), Vector3(xx, _bogen(l, absf(xx) + breit * 0.08), 0.1), breit / 5.0 - 0.012, 0.07, Color("9a5a2c").darkened(f.z(0, 0.2)), Vector3.BACK)
+		_bogentuer(l, 0.0, 0.105, 5, Color("9a5a2c"))
 		for y: float in [0.45, 1.5]:
-			_block(Vector3(-breit * 0.48, y - 0.06, 0.12), Vector3(breit * 0.48, y + 0.06, 0.165), EISEN, EISEN.lightened(0.25), 0.012)
-		_block(Vector3(0.38, 1.0, 0.13), Vector3(0.5, 1.2, 0.2), Color("d9a441"), Color("f0c868"), 0.02)
+			_block(Vector3(-breit * 0.5, y - 0.06, 0.09), Vector3(breit * 0.5, y + 0.06, 0.135), EISEN, EISEN.lightened(0.25), 0.012)
+		_block(Vector3(0.38, 1.0, 0.09), Vector3(0.5, 1.2, 0.17), Color("d9a441"), Color("f0c868"), 0.02)
 		f.lage = Transform3D.IDENTITY
 		return
 	var stab := 0

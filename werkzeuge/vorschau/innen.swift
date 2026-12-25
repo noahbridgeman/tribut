@@ -6,7 +6,7 @@ let sc = SCNScene(); if ProcessInfo.processInfo.environment["LOCH"] != nil { sc.
 func lin(_ v:Double)->Double { pow(v,2.2) }
 var licht = ""
 for z in try! String(contentsOfFile:a[1]+".lampen",encoding:.utf8).split(separator:"\n") { let v=z.split(separator:" ").map{Double($0)!}
- licht += "{ float3 d = float3(\(v[0]),\(v[1]),\(v[2]))-wp; float l=length(d); float q=l/\(v[6]); q=q*q; q=q*q; q=max(1.0-q,0.0); L += float3(\(v[3]),\(v[4]),\(v[5]))*q*q*pow(l,-1.3)*max(dot(wn,d/l),0.0); }\n" }
+ licht += "{ float3 d = float3(\(v[0]),\(v[1]),\(v[2]))-wp; float l=length(d); float q=l/\(v[6]); q=q*q; q=q*q; q=max(1.0-q,0.0); float3 e = float3(\(v[3]),\(v[4]),\(v[5]))*q*q*pow(l,-1.3)*max(dot(wn,d/l),0.0); float h=max(e.x,max(e.y,e.z)); if (h>0.8) { e *= (0.8+0.7*(1.0-exp((0.8-h)/0.7)))/h; } L += e; }\n" }
 let um = (a.count>5 ? a[5] : "8a7fb4,0.5").split(separator:","); let uh = Int(um[0],radix:16)!; let uk = Double(um[1])!
 let ul = [lin(Double(uh>>16)/255)*uk,lin(Double((uh>>8)&255)/255)*uk,lin(Double(uh&255)/255)*uk]
 let frag = "float3 wp=(scn_frame.inverseViewTransform*float4(_surface.position,1.0)).xyz; float3 wn=normalize((scn_frame.inverseViewTransform*float4(_surface.normal,0.0)).xyz); float3 L=float3(\(ul[0]),\(ul[1]),\(ul[2]));\n"+licht+"float3 c=_surface.diffuse.rgb*L; float nb=clamp((length(_surface.position)-14.0)/81.0,0.0,1.0)*0.75; _output.color.rgb=mix(c,float3(0.07,0.05,0.09),nb);"
