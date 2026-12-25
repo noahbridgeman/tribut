@@ -191,7 +191,15 @@ func _schluss(code: int, t: String) -> void:
 	main.beende(code)
 
 
+var _bot: Bot
+
+
 func _lenke(s: Spieler) -> void:
+	if OS.get_environment("LAUFEN"):  # auf großen Karten sehen sich zwei Stehende nie
+		if _bot == null or _bot.d != main.duell:
+			_bot = Bot.new(main.duell, main.ich, "schwer")
+		_bot.denke(get_process_delta_time())
+		return
 	var g: Spieler = main.duell.spieler[1 - main.ich]
 	var z := g.ort + Vector3(0, 1.2, 0) - s.auge()
 	s.yaw = rotate_toward(s.yaw, atan2(-z.x, -z.z), 0.05)
