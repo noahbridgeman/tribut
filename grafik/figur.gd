@@ -25,6 +25,9 @@ var _waffen := {}
 var _rechts := {}  # rechter Arm je Handform: offen am Schaft oder als Faust am Griff
 var _links := []  # linker Arm: an der Waffe, frei
 var _hieb := 9.0
+var _schlag := 9.0
+var _schlagarm: Node3D  # linker Arm gestreckt, nur beim Schlag zu sehen
+var _schulter_l := Vector3.ZERO
 var _phase := 0.0
 var _dreh := 0.0
 var _neige := 0.0
@@ -81,6 +84,9 @@ func _init(farbe: Color, mit_waffe := true, wer := "hoplit", nur_waffe := "") ->
 	_links.append(_arm(Vector3(-0.21 * breit, 0.45, 0), Vector3(-0.2 if mit_waffe else -0.27, 0.2, -0.2 if mit_waffe else -0.06), hand_l))
 	if mit_waffe:
 		_links.append(_arm(Vector3(-0.21 * breit, 0.45, 0), Vector3(-0.29, 0.2, -0.05), Vector3(-0.2, 0.1, -0.26)))
+		_schulter_l = Vector3(-0.21 * breit, 0.45, 0)
+		_schlagarm = _arm(_schulter_l, _schulter_l + Vector3(0.01, -0.03, -0.26), _schulter_l + Vector3(0.1, 0.0, -0.52))
+		_schlagarm.visible = false
 		for id: String in ([nur_waffe] if nur_waffe else Werte.WAFFEN.keys()):
 			var w := WaffeModell.new(id, false)
 			w.position = griff
@@ -189,6 +195,29 @@ func hieb() -> void:
 	_hieb = 0.0
 
 
+func schlag() -> void:
+	_schlag = 0.0
+
+
+## Wie weit die Faust vorn ist, t Sekunden nach dem Schlag: schnell hin, langsamer zurück
+static func schlagkurve(t: float) -> float:
+	return smoothstep(0.0, 0.09, t) * (1.0 - smoothstep(0.15, 0.4, t))
+
+
+func _zeige_schlag(dt: float) -> void:
+	_schlag += dt
+	if _schlagarm == null:
+		return
+	var f := schlagkurve(_schlag)
+	_schlagarm.visible = f > 0.0
+	var kurz: bool = waffe.daten.has("kurz")
+	_links[0].visible = not kurz and f <= 0.0
+	_links[1].visible = kurz and f <= 0.0
+	var b := Basis(Vector3.RIGHT, -1.1 * (1.0 - f))  # schwingt aus der Schulter hoch
+	_schlagarm.transform = Transform3D(b, _schulter_l - b * _schulter_l)
+	_brust.rotation.y -= 0.45 * f
+
+
 ## Wo die rechte Hand ist, für das Seil des Hakens
 func hand() -> Vector3:
 	return _halt.to_global(Vector3(-0.1, 0.25, -0.35))
@@ -230,6 +259,7 @@ func zeige(s: Spieler, dt: float) -> void:
 	_kopf.rotation.x = _neige * 0.8 + s.pitch * 0.4
 	_stoss *= exp(-16.0 * dt)
 	_hieb += dt
+	_zeige_schlag(dt)
 	var schlag := sin(PI * clampf(_hieb / 0.32, 0.0, 1.0))
 	_halt.position = Vector3(0, lerpf(0.0, 0.06, s.anlegen) - (0.08 if s.sprintet else 0.0), _stoss * 0.06 - schlag * 0.16)
 	_halt.rotation = Vector3(s.pitch * 0.5 - (0.35 if s.laden > 0.0 else 0.0) - schlag * 0.7, (0.5 if s.sprintet else 0.0) + schlag * 0.5, 0)

@@ -232,7 +232,7 @@ func _waerme_auf(erstes: bool) -> void:
 		anzeige.kino = "Killcam Siegkill" if i > 20 else ""
 		effekte.seil(i % 2, true, o + d, o + d * 4.0)
 		if i % 6 == 0:
-			effekte.knall(p, -d)
+			effekte.knall(p, -d, i % 12 == 0)
 		if i % 8 == 0:
 			var t := Spieler.new(1)
 			t.neu(p - Vector3(0, 1.4, 0), 0.0)
@@ -411,6 +411,9 @@ func _verbinde_signale() -> void:
 		menue.online(g))
 	Netz.stand_da.connect(func(w: PackedFloat64Array) -> void: _gleiter.dazu(w, _jetzt()))
 	Netz.schuss_da.connect(_fremder_schuss)
+	Netz.schlag_da.connect(func() -> void:
+		if modus == ONLINE and duell.spieler[1 - ich].lebt:
+			_zeige_schlag(1 - ich, false))
 	Netz.schaden_da.connect(_schaden_kommt)
 	Netz.tod_da.connect(func(r: int, nass: bool) -> void:
 		if modus == ONLINE and r == duell.runde and duell.phase == Duell.KAMPF:
@@ -482,10 +485,11 @@ func _menueduell() -> void:
 	Ton.stumm = true
 	duell.schuss.connect(_zeige_schuss)
 	duell.stich.connect(_zeige_stich)
+	duell.schlag.connect(_zeige_schlag)
 	duell.wurf.connect(func(g: Geschoss) -> void: _zeige_wurf(g.nr, g.art))
 	duell.geschoss_ende.connect(func(g: Geschoss, was: int, n: Vector3) -> void:
 		if was != Geschoss.WEG:
-			_zeige_einschlag(g.nr, g.ort, was, n))
+			_zeige_einschlag(g.nr, g.ort, was, n, g.art == Werte.GRANATE))
 	duell.tod.connect(func(nr: int) -> void: _zerspringt(duell.spieler[nr]))
 	duell.phase_neu.connect(func(p: int) -> void:
 		if p == Duell.COUNTDOWN:
@@ -525,6 +529,7 @@ func _starte(m: int) -> void:
 	duell.schuss.connect(_schuss)
 	duell.treffer.connect(_treffer)
 	duell.stich.connect(_stich)
+	duell.schlag.connect(_schlag)
 	duell.wurf.connect(_wurf)
 	duell.geschoss_ende.connect(_geschoss_ende)
 	duell.abprall.connect(func(g: Geschoss) -> void: Ton.spiele("abprall", 0.6, g.ort))
@@ -642,6 +647,7 @@ func _eingabe(s: Spieler) -> void:
 		s.will_laden = false
 		s.will_werfen = false
 		s.will_rauch = false
+		s.will_schlagen = false
 		s.will_haken = false
 		return
 	if fernsteuerung.is_valid():
@@ -655,6 +661,7 @@ func _eingabe(s: Spieler) -> void:
 	s.will_haken = einst.gedrueckt("haken")
 	s.will_werfen = einst.gedrueckt("granate")
 	s.will_rauch = einst.gedrueckt("rauch")
+	s.will_schlagen = einst.gedrueckt("schlagen")
 	s.will_feuern = einst.gedrueckt("feuern")
 	s.will_zielen = einst.gedrueckt("zielen")
 	var f := MAUS * einst.maus * lerpf(1.0, float(s.waffe["zoom"]), s.anlegen)
@@ -1342,6 +1349,23 @@ func _zeige_stich(nr: int, trifft: bool) -> void:
 			_ton_jetzt(nr, "klonk", 0.9)
 
 
+func _schlag(nr: int, trifft: bool) -> void:
+	_zeige_schlag(nr, trifft)
+	if nr == ich and modus == ONLINE:
+		Netz.sende_schlag()
+
+
+func _zeige_schlag(nr: int, trifft: bool) -> void:
+	_merke(nr, _zeige_schlag.bind(nr, trifft))
+	if nr == _augen():
+		sicht.schlag()
+	else:
+		figuren[nr].schlag()
+	_ton_jetzt(nr, "hieb", 0.5)
+	if trifft:
+		_ton_jetzt(nr, "fleisch", 0.8)
+
+
 func _wurf(g: Geschoss) -> void:
 	_zeige_wurf(g.nr, g.art)
 	if not g.fern and modus == ONLINE:
@@ -1369,18 +1393,19 @@ func _geschoss_ende(g: Geschoss, was: int, n: Vector3) -> void:
 		if g.steckt and g.nr == ich:
 			Ton.spiele("aufheben", 0.8)
 		return
-	_zeige_einschlag(g.nr, g.ort, was, n)
+	_zeige_einschlag(g.nr, g.ort, was, n, g.art == Werte.GRANATE)
 
 
-func _zeige_einschlag(nr: int, ort: Vector3, was: int, n: Vector3) -> void:
-	_merke(nr, _zeige_einschlag.bind(nr, ort, was, n))
+func _zeige_einschlag(nr: int, ort: Vector3, was: int, n: Vector3, granate := false) -> void:
+	_merke(nr, _zeige_einschlag.bind(nr, ort, was, n, granate))
 	match was:
 		Geschoss.KNALL:
-			effekte.knall(ort, n)
+			effekte.knall(ort, n, granate)
 			Ton.spiele("knall", 1.0, ort)
 			var weit := ort.distance_to(sicht.position)
-			if weit < 12.0:
-				sicht.getroffen(30.0 * (1.0 - weit / 12.0))
+			var spuerbar := 18.0 if granate else 12.0
+			if weit < spuerbar:
+				sicht.getroffen((42.0 if granate else 30.0) * (1.0 - weit / spuerbar))
 		Geschoss.STECKT:
 			effekte.einschlag(ort, n, false)
 			Ton.spiele("steckt", 0.7, ort)

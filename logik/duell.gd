@@ -15,6 +15,7 @@ signal landung(nr: int, wucht: float)
 signal schritt(nr: int)
 signal rutscht(nr: int)
 signal stich(nr: int, trifft: bool)
+signal schlag(nr: int, trifft: bool)  # mit der Faust
 signal wurf(g: Geschoss)
 ## art siehe Geschoss: STECKT, FLEISCH, KNALL oder WEG (aufgehoben)
 signal geschoss_ende(g: Geschoss, art: int, normale: Vector3)
@@ -747,11 +748,12 @@ func _waffe(s: Spieler, h: float) -> void:
 	var nahkampf: bool = w["nahkampf"]
 	s.pause -= h
 	s.schuss_t += h
+	s.schlag_t += h
 	s.streu *= exp(-7.0 * h)
 	s.rueck *= exp(-(8.0 if s.schuss_t > 0.11 else 1.6) * h)
 	s.hebt = clampf(s.hebt + (h / 0.2 if s.sprintet else -h / float(w["heben"])), 0.0, 1.0)
 	var bereit := nahkampf or s.hebt < 0.3
-	var zielt := s.will_zielen and not s.sprintet and s.laden <= 0.0 and not nahkampf
+	var zielt := s.will_zielen and not s.sprintet and s.laden <= 0.0 and not nahkampf and s.schlag_t > Werte.SCHLAG_SPERRE
 	s.anlegen = clampf(s.anlegen + (h if zielt else -h * 1.25) / float(w["anlegen"]) * s.tempo_wert(), 0.0, 1.0)
 	if s.laden > 0.0:
 		s.laden -= h
@@ -762,6 +764,8 @@ func _waffe(s: Spieler, h: float) -> void:
 	var druck := s.will_feuern and not s._feuer_alt
 	var wirft := s._wurf_alt and not s.will_werfen
 	var raucht := s._rauch_alt and not s.will_rauch
+	var schlaegt := s.will_schlagen and not s._schlag_alt
+	s._schlag_alt = s.will_schlagen
 	s._feuer_alt = s.will_feuern
 	s._wurf_alt = s.will_werfen
 	s._rauch_alt = s.will_rauch
@@ -785,6 +789,8 @@ func _waffe(s: Spieler, h: float) -> void:
 	if raucht and s.rauch > 0:
 		s.rauch -= 1
 		_schiesse_ab(s, Werte.RAUCH, 0.5)
+	if schlaegt and s.schlag_t >= Werte.SCHLAG_PAUSE and s.holt_aus == 0:
+		_schlage(s)
 	if s.will_laden and s.laden <= 0.0 and s.munition < int(w["magazin"]):
 		_lade(s)
 	if s.salve > 0:
@@ -879,22 +885,42 @@ func _feuere(s: Spieler) -> void:
 
 func _stich(s: Spieler) -> void:
 	var w := s.waffe
-	var feind := spieler[1 - s.nr]
 	s.pause = 60.0 / float(w["rpm"])
 	s.schuesse += 1
 	s.schuss_t = 0.0
+	var trifft := _in_reichweite(s, w["nah"])
+	stich.emit(s.nr, trifft)
+	s.rueck.x += 0.01
+	_hiebfolge(s, trifft, w["schaden"], w["nah"])
+
+
+## Schwacher Faustschlag, mit jeder Waffe
+func _schlage(s: Spieler) -> void:
+	s.schlag_t = 0.0
+	s.salve = 0
+	s.gemerkt = false
+	s.pause = maxf(s.pause, Werte.SCHLAG_SPERRE)
+	s.schuesse += 1
+	var trifft := _in_reichweite(s, Werte.SCHLAG_WEIT)
+	schlag.emit(s.nr, trifft)
+	_hiebfolge(s, trifft, Werte.SCHLAG, Werte.SCHLAG_WEIT)
+
+
+func _in_reichweite(s: Spieler, weit: float) -> bool:
+	var feind := spieler[1 - s.nr]
 	var weg := feind.ort - s.ort
 	var flach := Vector2(weg.x, weg.z)
 	var vor := Vector2(-sin(s.yaw), -cos(s.yaw))
-	var trifft := feind.lebt and flach.length() < float(w["nah"]) and absf(weg.y) < 1.5 \
+	return feind.lebt and flach.length() < weit and absf(weg.y) < 1.5 \
 			and (flach.length() < 0.9 or flach.normalized().dot(vor) > 0.72) and karte.frei(s.auge(), feind.brust())
-	stich.emit(s.nr, trifft)
-	s.rueck.x += 0.01
+
+
+func _hiebfolge(s: Spieler, trifft: bool, sch: float, weit: float) -> void:
 	if trifft:
-		_triff(s, feind, w["schaden"], false)
+		_triff(s, spieler[1 - s.nr], sch, false)
 	elif karte.attrappen:
 		var v := s.blick()
-		var wand := karte.strahl(s.auge() - Vector3(0, 0.3, 0), Vector3(v.x, minf(0.0, v.y), v.z).normalized(), float(w["nah"]))
+		var wand := karte.strahl(s.auge() - Vector3(0, 0.3, 0), Vector3(v.x, minf(0.0, v.y), v.z).normalized(), weit)
 		brich(karte.attrappe(wand["i"]), s.nr)
 
 
@@ -1067,20 +1093,30 @@ func _rolle(g: Geschoss, s: Spieler, h: float) -> void:
 			_beende(g, Geschoss.WEG, Vector3.UP)
 	elif g.art == Werte.GRANATE and g.t > Werte.GRANATE_ZEIT:
 		_beende(g, Geschoss.KNALL, Vector3.UP)
-		_brich_um(g.ort, 3.6, s.nr)
+		_brich_um(g.ort, 5.0, s.nr)
 		var o := g.ort + Vector3(0, 0.25, 0)
-		for a in spieler:
-			var weit := a.brust().distance_to(g.ort)
-			if not a.lebt or weit >= Werte.GRANATE_WEIT or not karte.frei(o, a.brust()):
-				continue
-			var sch := float(Werte.FLUG[Werte.GRANATE]["schaden"]) * (1.0 - weit / Werte.GRANATE_WEIT * 0.85)
-			if a != s:
-				_triff(s, a, sch, false)
-			elif phase == KAMPF:  # eigene Granate: 40 % und nie tödlich
-				a.leben = maxf(minf(a.leben, 1.0), a.leben - sch * 0.4)
-				a.treffer_t = 0.0
+		var feind := spieler[1 - s.nr]
+		var sch := granatenschaden(feind.brust().distance_to(g.ort)) if feind.lebt and karte.frei(o, feind.brust()) else 0.0
+		var selbst := granatenschaden(s.brust().distance_to(g.ort)) if s.lebt and karte.frei(o, s.brust()) else 0.0
+		if sch > 0.0:
+			_triff(s, feind, sch, false)
+		if sch >= Werte.LEBEN:  # erwischt es beide, zählt der Kill des Werfers
+			return
+		if selbst >= Werte.LEBEN:
+			verletze(s, selbst)
+		elif selbst > 0.0 and phase == KAMPF:  # am Rand nur 40 % und nie tödlich
+			s.leben = maxf(minf(s.leben, 1.0), s.leben - selbst * 0.4)
+			s.treffer_t = 0.0
 	elif g.art == Werte.RAUCH and g.t > Werte.RAUCH_ZEIT and (g.tempo.length() < 2.5 or g.t > Werte.RAUCH_ZEIT + 1.4):
 		_beende(g, Geschoss.NEBEL, Vector3.UP)
+
+
+static func granatenschaden(weit: float) -> float:
+	if weit <= Werte.GRANATE_TOD:
+		return Werte.FLUG[Werte.GRANATE]["schaden"]
+	if weit >= Werte.GRANATE_WEIT:
+		return 0.0
+	return lerpf(Werte.GRANATE_RAND[0], Werte.GRANATE_RAND[1], inverse_lerp(Werte.GRANATE_TOD, Werte.GRANATE_WEIT, weit))
 
 
 static func wolken_radius(w: Array) -> float:

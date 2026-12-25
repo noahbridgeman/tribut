@@ -12,6 +12,7 @@ var arme := Arme.new()
 var _waffen := {}
 var _hieb := 9.0
 var _wurf := 9.0
+var _schlag := 9.0
 var _wechsel := 1.0
 var _wurfding := {}  # Granate und Rauch in der Hand
 var _halten := 0.0
@@ -103,6 +104,7 @@ func springe(s: Spieler) -> void:
 	nimm(s.waffe["id"])
 	_wechsel = 1.0
 	_anlegen = smoothstep(0.0, 1.0, s.anlegen)
+	_schlag = 9.0
 
 
 func alle() -> Array:
@@ -111,6 +113,10 @@ func alle() -> Array:
 
 func hieb() -> void:
 	_hieb = 0.0
+
+
+func schlag() -> void:
+	_schlag = 0.0
 
 
 func wirf() -> void:
@@ -156,6 +162,7 @@ func zeige(s: Spieler, dt: float, maus: Vector2) -> void:
 	nimm(s.waffe["id"])
 	_hieb += dt
 	_wurf += dt
+	_schlag += dt
 	_wechsel = minf(1.0, _wechsel + dt / 0.35)
 	_zeige_wurfding(s, dt)
 	if s.waffe["nahkampf"]:
@@ -249,7 +256,10 @@ func _kamera(s: Spieler, dt: float, e: float) -> void:
 	for n: Node3D in _wurfding.values():
 		if n.visible:
 			ding = n
-	arme.folge(modell, 1.0 - s.laden / s.laden_dauer if s.laden > 0.0 else 0.0, ding)
+	var faust := Figur.schlagkurve(_schlag) if s.lebt else 0.0
+	modell.position += Vector3(0.05, -0.035, 0.05) * faust  # die Waffe macht der Faust Platz
+	modell.rotation.z -= 0.18 * faust
+	arme.folge(modell, 1.0 - s.laden / s.laden_dauer if s.laden > 0.0 else 0.0, ding, faust)
 	_blitz_t -= dt
 	_blitz.visible = _blitz_t > 0.0
 	_wackeln = maxf(0.0, _wackeln - dt * 3.5)

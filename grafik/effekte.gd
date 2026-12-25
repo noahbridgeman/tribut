@@ -37,6 +37,7 @@ var _z := RandomNumberGenerator.new()
 var _feuer: Array[GPUParticles3D] = []
 var _qualm: Array[GPUParticles3D] = []
 var _knall_licht := OmniLight3D.new()
+var _gross: Array[GPUParticles3D] = []  # Granate: Feuer, Qualm, Staubring
 var _knall_t := 0.0
 var _knall_i := 0
 var _flug := {}  # Art: [Modelle]
@@ -133,6 +134,15 @@ func _init() -> void:
 		var sw := _ballen(28, [Color(2.0, 1.2, 0.5, 0.9), Color(0.6, 0.56, 0.5, 0.5), Color(0.65, 0.62, 0.57, 0)], 0.55, 0.5, 0.3, false)
 		sw.local_coords = false
 		_schweif.append(sw)
+	_gross = [
+		_ballen(56, [Color(4.2, 3.2, 1.5, 1), Color(3.2, 1.0, 0.12, 0.95), Color(0.5, 0.1, 0.03, 0)], 0.7, 14.0, 2.2, true, 1.0),
+		_ballen(22, [Color(0.3, 0.24, 0.2, 0.0), Color(0.42, 0.37, 0.32, 0.6), Color(0.6, 0.57, 0.52, 0)], 1.8, 5.0, 2.6, true, 1.8),
+		_ballen(44, [Color(0.9, 0.74, 0.5, 0.0), Color(0.9, 0.76, 0.54, 0.6), Color(0.92, 0.82, 0.64, 0)], 0.9, 26.0, 0.8, true, 0.5)]
+	var ring: ParticleProcessMaterial = _gross[2].process_material  # Staub läuft flach über den Boden
+	ring.direction = Vector3.RIGHT
+	ring.flatness = 1.0
+	ring.gravity = Vector3.ZERO
+	ring.initial_velocity_min = 17.0
 	_knall_licht.light_color = Color("ffb060")
 	_knall_licht.omni_range = 15.0
 	_knall_licht.light_energy = 0.0
@@ -355,7 +365,12 @@ func seil(nr: int, an: bool, von := Vector3.ZERO, bis := Vector3.ZERO) -> void:
 	_klaue[nr].transform = Transform3D(b, bis - r * 0.05)
 
 
-func knall(p: Vector3, n: Vector3) -> void:
+## gross: Granate. Der Feuerball füllt etwa den tödlichen Bereich, der Staubring läuft bis an den Rand der Wirkung.
+func knall(p: Vector3, n: Vector3, gross := false) -> void:
+	_knall_licht.omni_range = 24.0 if gross else 15.0
+	if gross:
+		_grosser_knall(p)
+		return
 	var i := _knall_i
 	_knall_i = 1 - _knall_i
 	var o := p + n * 0.25
@@ -371,6 +386,22 @@ func knall(p: Vector3, n: Vector3) -> void:
 		_qualm[i].emitting = false
 	for k in 3:
 		einschlag(p + _richte(n) * Vector3(_z.randf_range(-0.4, 0.4), 0, _z.randf_range(-0.4, 0.4)), n, false)
+
+
+func _grosser_knall(p: Vector3) -> void:
+	_gross[0].position = p + Vector3(0, 0.9, 0)
+	_gross[1].position = p + Vector3(0, 1.5, 0)
+	_gross[2].position = p + Vector3(0, 0.35, 0)
+	for e in _gross:
+		e.restart()
+	_knall_licht.position = p + Vector3(0, 1.2, 0)
+	_knall_t = 0.42
+	if zeichne(5, p + Vector3(0, 0.6, 0), Werte.GRANATE_WEIT, 0.45, Color("fff0c0")):
+		zeichne(4, p + Vector3(0, 1.2, 0), 4.6, 1.0)
+		_gross[0].emitting = false
+		_gross[1].emitting = false
+	for k in 5:
+		einschlag(p + Vector3(_z.randf_range(-1.2, 1.2), 0, _z.randf_range(-1.2, 1.2)), Vector3.UP, false)
 
 
 func _vorrat(m: MultiMeshInstance3D, form: Mesh, n: int) -> void:

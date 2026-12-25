@@ -192,6 +192,7 @@ func waffen(zurueck: Callable) -> void:
 	var v := _neu("Waffen", Waffentafel.BREITE + 60.0)
 	v.add_child(Waffentafel.new(waffenbilder))
 	_text(v, "Reichweite: voller Schaden bis zu dieser Entfernung, weit weg noch so viel Prozent. Kill: Treffer bei 100 Leben aus der Nähe.", 15)
+	_text(v, "Mit jeder Waffe: kurzer Schlag auf %s, %d Schaden bis %s m. Granate: tötet bis %s m sicher und trifft bis %s m, Deckung schützt." % [einst.tastenname("schlagen"), int(Werte.SCHLAG), Waffentafel.komma(Werte.SCHLAG_WEIT), Waffentafel.komma(Werte.GRANATE_TOD), Waffentafel.komma(Werte.GRANATE_WEIT)], 15)
 	_knopf(v, "Zurück", zurueck, true)
 
 

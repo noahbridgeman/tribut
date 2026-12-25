@@ -17,6 +17,7 @@ var will_zielen := false
 var will_laden := false
 var will_werfen := false  # Granate, mit Nahkampfwaffe das Messer. Geworfen wird beim Loslassen
 var will_rauch := false
+var will_schlagen := false
 var will_haken := false
 
 ## Stufen für Tempo, Leben und Waffe (0 = beste, 5 = schlechteste)
@@ -56,6 +57,7 @@ var mit := 0.0  # Tempo des Floßes unter den Füßen entlang x, auch noch im Sp
 var schwung := 0.0  # kurz nach dem Haken: Fahrt behalten statt bremsen
 var streu := 0.0
 var schuss_t := 99.0
+var schlag_t := 99.0  # seit dem letzten Faustschlag
 var hebt := 0.0  # 1 = Waffe unten vom Sprint
 var gemerkt := false
 var munition := 0
@@ -71,6 +73,7 @@ var _duck_alt := false
 var _haken_alt := false
 var _wurf_alt := false
 var _rauch_alt := false
+var _schlag_alt := false
 
 
 class Haken:
@@ -120,6 +123,7 @@ func neu(p: Vector3, y: float) -> void:
 	laden = 0.0
 	streu = 0.0
 	schuss_t = 99.0
+	schlag_t = 99.0
 	hebt = 0.0
 	gemerkt = false
 	tod_t = 0.0
