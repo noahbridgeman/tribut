@@ -5,7 +5,7 @@ extends Neubild
 const Plan := preload("res://logik/toskana_plan.gd")
 const LADEN := [Color("4fa08c"), Color("4d86a8")]
 const HAUS := [Color("f4ecdc"), Color("f6dcb0")]
-const HAUSTEILE := ["boden", "balkon", "aussentreppe"]
+const HAUSTEILE := ["boden", "balkon", "aussentreppe", "schwelle"]
 
 var _hin := Transform3D.IDENTITY  # Lage des Hauses, an dem gerade gebaut wird
 
@@ -18,15 +18,8 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 	match art:
 		"mauer":
 			_mauerwerk(a, b - Vector3(0, (i * 3 % 11) * 0.003, 0), 0, 0.48, 0.18, 0.85)
-		"boden":
-			_decke(a, b)
-			var tief := e + (0.012 if b.z - a.z > 3.0 else 0.0)  # die große Fläche liegt etwas unter den kleinen
-			_bohlen(a + Vector3.ONE * tief, b - Vector3.ONE * tief, 0, 0.42, Color("c48a58"), true)
-			for k in int((b.x - a.x) / 1.5):  # Balken unter der Decke
-				var x := a.x + 0.7 + k * 1.5
-				_glatt("matt", Vector3(x - 0.07, a.y - 0.07, a.z + 0.02), Vector3(x + 0.07, a.y + 0.02, b.z - 0.02), HOLZ.darkened(0.2), HOLZ.darkened(0.2))
-			if b.z - a.z > 1.0:
-				_fliesen(Vector3(a.x, 0, a.z), Vector3(b.x, 0.012 + (i % 3) * 0.004, b.z))
+		"schwelle":
+			_block(a + Vector3(0.01, 0, 0.01), b - Vector3(0.01, 0, 0.0 if b.x - a.x > 1.0 else 0.01), HOLZ, HOLZ.lightened(0.1), 0.015)
 		"balkon":
 			if a.y < 2.8:
 				_decke(a, b)
@@ -148,7 +141,10 @@ func _baue_haus(nr: int) -> void:
 		f.platt("putz", PackedVector3Array([Vector3(x[0], p["y"] - 0.01, 4.0), Vector3(x[0], p["y"] - 0.01, 9.2), Vector3(x[0], hoehe_bei.call(9.2), 9.2), Vector3(x[0], hoehe_bei.call(4.0), 4.0)]), Vector3(x[1], 0, 0), ton)
 	for k in 6:
 		f.balken("matt", Vector3(-1.9 + k * 1.3, p["y"] - 0.06, 4.05), Vector3(-1.9 + k * 1.3, p["y"] - 0.06, 9.0), 0.14, 0.12, HOLZ.darkened(0.15))
-	for z: float in [-3.4, -1.4, 0.7]:  # Streben unter dem Balkon
+	_dielen()
+	_fliesen(Vector2(-6.0, -4.0), Vector2(6.0, 4.0))
+	_fliesen(Vector2(-2.6, 4.0), Vector2(5.4, 9.2))
+	for z: float in [-3.35, 0.55]:  # Streben unter dem Balkon, links und rechts der Tür
 		f.balken("matt", Vector3(-6.0, 1.95, z), Vector3(-7.6, 2.68, z), 0.13, 0.13, HOLZ.darkened(0.1))
 	_schmuck(nr)
 	f.biegen = Callable()
@@ -568,15 +564,48 @@ func _waechst(o: Vector3) -> bool:
 	return _frei(o, 0.0) and not _draussen(o.x, o.z)
 
 
-## Fliesen auf dem Boden der Häuser, flach wie Papier
-func _fliesen(a: Vector3, b: Vector3) -> void:
-	var nx := maxi(1, roundi((b.x - a.x) / 0.9))
-	var nz := maxi(1, roundi((b.z - a.z) / 0.9))
+## Terrakotta: ein durchgehendes Raster aus gleich großen Fliesen mit schmaler, heller Fuge
+func _fliesen(a: Vector2, b: Vector2) -> void:
+	f.platt("matt", PackedVector3Array([Vector3(a.x, 0.008, a.y), Vector3(b.x, 0.008, a.y), Vector3(b.x, 0.008, b.y), Vector3(a.x, 0.008, b.y)]), Vector3.UP, Color("b48662"))
+	var nx := roundi((b.x - a.x) / 0.5)
+	var nz := roundi((b.y - a.y) / 0.5)
+	var g := Vector2((b.x - a.x) / nx, (b.y - a.y) / nz)
 	for i in nx:
 		for k in nz:
-			var c := Color("c98a60").lerp(Color("e0b184"), f.z(0, 0.6) + 0.35 * ((i + k) % 2))
-			var p := func(u: int, v: int) -> Vector3: return Vector3(lerpf(a.x, b.x, float(u) / nx), b.y, lerpf(a.z, b.z, float(v) / nz))
-			f.platt("matt", PackedVector3Array([p.call(i, k), p.call(i + 1, k), p.call(i + 1, k + 1), p.call(i, k + 1)]), Vector3.UP, c)
+			var p := a + Vector2(i, k) * g + Vector2(0.006, 0.006)
+			var q := a + Vector2(i + 1, k + 1) * g - Vector2(0.006, 0.006)
+			f.platt("matt", PackedVector3Array([Vector3(p.x, 0.018, p.y), Vector3(q.x, 0.018, p.y), Vector3(q.x, 0.018, q.y), Vector3(p.x, 0.018, q.y)]), Vector3.UP, Color("c97f56").lerp(Color("bd7048"), f.z(0.0, 1.0)))
+
+
+## Holzboden im Obergeschoss: die Dielen laufen über alle Teile der Decke durch, an der Treppe sitzt ein Rahmen
+func _dielen() -> void:
+	var n := 20
+	var breit := 8.0 / n
+	for t: Array in Plan.TEILE:
+		if t[0] != "boden":
+			continue
+		_decke(Vector3(t[1], t[3], t[5]), Vector3(t[2], t[4], t[6]))
+		if t[6] - t[5] < 0.5:  # steckt in der Wand
+			continue
+		for k in n:
+			var z0 := maxf(maxf(-4.0 + k * breit, t[5]), -3.85)
+			var z1 := minf(minf(-4.0 + (k + 1) * breit, t[6]), 3.85)
+			if z1 - z0 < 0.02:
+				continue
+			var x := -6.0 - fposmod(k * 1.37, 3.4)
+			while x < 6.0:
+				var x0 := maxf(maxf(x, t[1]), -5.85)
+				var x1 := minf(minf(x + 3.4, t[2]), 5.85)
+				if x1 - x0 > 0.02:
+					var ton := Color("c48a58").darkened(fposmod(sin(k * 12.9 + roundf(x * 10.0) * 7.3) * 43.7, 1.0) * 0.13)
+					_glatt("matt", Vector3(x0 + 0.003, t[3] + 0.004, z0 + 0.004), Vector3(x1 - 0.003, t[4] - 0.004, z1 - 0.004), ton, ton)
+				x += 3.4
+		for k in 8:  # Balken unter der Decke
+			var x := -5.25 + k * 1.5
+			if x > t[1] + 0.1 and x < t[2] - 0.1:
+				_glatt("matt", Vector3(x - 0.07, t[3] - 0.07, maxf(t[5], -3.85)), Vector3(x + 0.07, t[3] + 0.02, minf(t[6], 3.85)), HOLZ.darkened(0.2), HOLZ.darkened(0.2))
+	_block(Vector3(-2.45, 2.66, 1.76), Vector3(2.45, 2.88, 1.875), HOLZ, HOLZ.lightened(0.1), 0.015)
+	_block(Vector3(2.375, 2.66, 1.87), Vector3(2.5, 2.88, 3.75), HOLZ, HOLZ.lightened(0.1), 0.015)
 
 
 ## Kein Kasten steht näher als r
