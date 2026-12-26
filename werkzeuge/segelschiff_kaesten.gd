@@ -56,6 +56,10 @@ func _rand() -> void:
 	_dazu("luft", 24.4, 24.7, Schiff.VORN, OBEN, -10.1, 10.1)
 	_dazu("rumpf", -24.7, -24.4, 0.0, 4.4, -10.1, 10.1)
 	_dazu("luft", -24.7, -24.4, 4.6, OBEN, -10.1, 10.1)
+	for q: Array in [[-26.0, -24.85], [-27.3, -26.0], [-28.6, -27.3], [-29.8, -28.6], [-31.0, -29.8], [-32.1, -31.0]]:  # Achterdeck, nur Kulisse
+		var h := Schiff.breite((q[0] + q[1]) * 0.5) + 0.15
+		_dazu("rumpf", q[0], q[1], 3.0, Schiff.achter((q[0] + q[1]) * 0.5), -h, h)
+	_dazu("rumpf", -25.0, -24.8, Schiff.ACHTER, Schiff.ACHTER + 1.06, -9.7, 9.7)
 
 
 ## Heck (s = -1) und Bug (s = 1)
@@ -87,10 +91,8 @@ func _mitte(s: float) -> void:
 		_dazu("deck", -8.74, 8.74, 0.0, MITTE, -5.55, 5.55)
 	_dazu("aufbau", s * 8.74, s * 15.3, 0.0, Schiff.TRAUFE, -2.3, 2.3)
 	_dazu("dach", s * 8.55, s * 15.5, Schiff.TRAUFE - 0.04, Schiff.TRAUFE + 0.12, -2.5, 2.5)
-	for z: float in [-1.0, 1.0]:  # geschwungene Borde, an den Enden höher
+	for z: float in [-1.0, 1.0]:  # Borde
 		_dazu("dach", s * 8.4, s * 15.7, Schiff.TRAUFE - 0.13, Schiff.TRAUFE + 0.24, z * 2.4, z * 2.6)
-		for x: Array in [[8.3, 9.4], [14.6, 15.75]]:
-			_dazu("dach", s * x[0], s * x[1], Schiff.TRAUFE + 0.2, Schiff.TRAUFE + 0.5, z * 2.42, z * 2.58)
 	if s < 0.0:  # gespanntes Sonnentuch
 		_dazu("tuch", -15.2, -8.8, Schiff.TRAUFE + 0.75, Schiff.TRAUFE + 0.95, -2.1, 2.1)
 	else:  # Ladung unter Planen auf dem Dach

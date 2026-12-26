@@ -158,7 +158,7 @@ func _feld(v: Container, wert: String, hinweis: String, laenge: int) -> LineEdit
 
 
 func haupt() -> void:
-	var v := _neu("", 520)
+	var v := _neu("", 610)
 	var platz := Control.new()  # der Schriftzug braucht weniger Höhe, als die Schrift dafür frei hält
 	platz.custom_minimum_size.y = 86
 	v.add_child(platz)
@@ -199,9 +199,9 @@ func waffen(zurueck: Callable) -> void:
 
 ## Alle Karten mit kleinem Grundriss. Die Auswahl lädt die Karte gleich in den Hintergrund.
 func karten() -> void:
-	var v := _neu("Karte", 720)
+	var v := _neu("Karte", 880)
 	var g := GridContainer.new()
-	g.columns = 4
+	g.columns = 5
 	g.add_theme_constant_override("h_separation", 6)
 	g.add_theme_constant_override("v_separation", 6)
 	v.add_child(g)
@@ -238,15 +238,17 @@ func karten() -> void:
 func regeln() -> void:
 	var v := _neu("Regeln", 580, 152)
 	var r := einst.regeln
-	_regler(v, "Siegkills", 3, 25, 1, r.ziel, "%d", func(x: float) -> void: r.ziel = int(x))
+	var gungame := r.modus == Regeln.GUNGAME
+	if not gungame:
+		_regler(v, "Siegkills", 3, 25, 1, r.ziel, "%d", func(x: float) -> void: r.ziel = int(x))
 	if r.waehlt():
 		_auswahl(v, "Kills bis tribut", {1: "1", 2: "2", 3: "3"}, r.takt, func(x: int) -> void: r.takt = x)
 	_auswahl(v, "Best of", {1: "1", 3: "3", 5: "5"}, r.serie, func(x: int) -> void: r.serie = x)
-	_auswahl(v, "Kartenwechsel", {0: "Nie", 1: "Jede Runde", 2: "Jedes Duell"}, r.wechsel, func(x: int) -> void: r.wechsel = x)
+	_auswahl(v, "Kartenwechsel", {0: "Nie", 2: "Jedes Duell"} if gungame else {0: "Nie", 1: "Jede Runde", 2: "Jedes Duell"}, Regeln.DUELL if gungame and r.wechsel else r.wechsel, func(x: int) -> void: r.wechsel = x)
 	_auswahl(v, "Haken", {1: "An", 0: "Aus"}, r.haken, func(x: int) -> void: r.haken = x)
 	if r.modus == Regeln.ARENA:
 		_auswahl(v, "Waffe verbraucht", {1: "An", 0: "Aus"}, r.verbraucht, func(x: int) -> void: r.verbraucht = x)
-	else:
+	elif not gungame:
 		_auswahl(v, "Waffen", {0: "Standard", 1: "Gemischt"}, r.gemischt, func(x: int) -> void: r.gemischt = x)
 	_knopf(v, "Fertig", haupt, true)
 

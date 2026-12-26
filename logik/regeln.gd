@@ -2,12 +2,12 @@ class_name Regeln
 extends RefCounted
 ## Einstellungen einer Partie. Online gelten die des Gastgebers.
 
-enum { KLASSISCH, REVERSE, RANDOM, ARENA }
+enum { KLASSISCH, REVERSE, RANDOM, ARENA, GUNGAME }
 enum { NIE, RUNDE, DUELL }
 
-const MODI := {KLASSISCH: "Klassisch", REVERSE: "Reverse", RANDOM: "Random", ARENA: "Arena"}
+const MODI := {KLASSISCH: "Klassisch", REVERSE: "Reverse", RANDOM: "Random", ARENA: "Arena", GUNGAME: "Gungame"}
 ## Name: [kleinster Wert, größter Wert]. In dieser Reihenfolge gehen sie auch übers Netz.
-const FELDER := {"modus": [0, 3], "unfair": [0, 1], "ziel": [1, 25], "takt": [1, 3], "serie": [1, 5], "wechsel": [0, 2],
+const FELDER := {"modus": [0, 4], "unfair": [0, 1], "ziel": [1, 25], "takt": [1, 3], "serie": [1, 5], "wechsel": [0, 2],
 	"haken": [0, 1], "gemischt": [0, 1], "verbraucht": [0, 1]}
 
 var modus := KLASSISCH
@@ -54,8 +54,9 @@ func satz() -> String:
 		REVERSE: return "Ganz unten starten. Der %s wird stärker." % ("Killer" if unfair else "Getötete")
 		RANDOM: return "Jede Runde neu gewürfelt, für beide gleich."
 		ARENA: return "Volle Stärke, freie Waffenwahl."
+		GUNGAME: return "Jeder Kill bringt die nächste Waffe. Wer alle durch hat, gewinnt."
 	return "Der Getötete wird schwächer, der Killer wählt." if unfair else "Der Killer wird schwächer, der Getötete wählt."
 
 
 func kurz() -> String:
-	return "bis %d" % ziel + (" · Bo%d" % serie if serie > 1 else "") + ("" if haken else " · ohne Haken")
+	return ("%d Waffen" % Werte.LEITER.size() if modus == GUNGAME else "bis %d" % ziel) + (" · Bo%d" % serie if serie > 1 else "") + ("" if haken else " · ohne Haken")

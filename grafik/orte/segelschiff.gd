@@ -25,6 +25,7 @@ const GASSEN := [
 	[Vector2(-47, 20), Vector2(-35, 24), Vector2(-24, 22), Vector2(-12, 26), Vector2(-2, 24), Vector2(8, 23), Vector2(20, 27), Vector2(33, 25), Vector2(47, 29)],
 	[Vector2(-42, 34), Vector2(-30, 37), Vector2(-20, 35), Vector2(-10, 39), Vector2(-1.5, 43), Vector2(11, 42), Vector2(22, 39), Vector2(34, 42), Vector2(46, 40)],
 	[Vector2(-30, 37), Vector2(-28, 46), Vector2(-19, 52), Vector2(-5, 51)], [Vector2(22, 39), Vector2(20, 49), Vector2(24, 57)]]
+const ACHTER := 7.4  # Höhe des Achterdecks, nur Kulisse
 const VORN := 2.6  # Höhe der kurzen Decks hinter Heck und Bug
 const RAH := 44.0
 const SEGEL := 27.0
@@ -52,6 +53,11 @@ static func breite(x: float) -> float:
 	if x > 24.4:
 		x = 24.4 + (x - 24.4) * 0.72
 	return 14.2 * (1.0 - pow(minf(absf(x) / 33.0, 1.0), 4.0))
+
+
+## Boden des Achterdecks, er steigt zum Steven hin an
+static func achter(x: float) -> float:
+	return ACHTER + 1.1 * pow(clampf((-24.9 - x) / 7.2, 0.0, 1.0), 1.5)
 
 
 ## An diesen Stellen knickt die Bordwand, im Bild und in den Kartendaten gleich
@@ -214,10 +220,10 @@ func _pfeiler(a: Vector3, b: Vector3) -> void:
 		for y: float in [0.95 if absf(m.x) < 10.0 else 1.75, 3.35]:  # Tauwerk, viermal herumgelegt
 			for k in 4:
 				_block(Vector3(-l - 0.03, y + k * 0.1, -0.1), Vector3(l + 0.03, y + k * 0.1 + 0.094 - w, 0.035 - w), SEIL.darkened(0.12 + 0.06 * (k % 2)), SEIL, 0.03)
-		_block(Vector3(-l - 0.05, b.y - 0.62, -0.1), Vector3(l + 0.05, b.y - 0.28 - w, 0.045 - w), ZIEGEL.lerp(RUMPF, 0.3), ZIEGEL.lerp(RUMPF, 0.15), 0.02)
-		for k in 5:  # geschnitzte Scheiben im roten Band
-			f.lage = hin * (q[0] as Transform3D) * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(lerpf(-l + 0.16, l - 0.16, k / 4.0), b.y - 0.45, 0.03))
-			f.dreh("matt", [Vector2(0.1, 0.0), Vector2(0.085, 0.045), Vector2(0.05, 0.03), Vector2(0.0, 0.055)], 10, [BRONZE.lerp(LEINEN, 0.35)])
+		_block(Vector3(-l - 0.05, b.y - 0.62, -0.1), Vector3(l + 0.05, b.y - 0.28 - w, 0.045 - w), RUMPF, RUMPF.lightened(0.1), 0.02)
+		for k in 3:  # geschnitzte Scheiben, wenig heller als das Holz
+			f.lage = hin * (q[0] as Transform3D) * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(lerpf(-l + 0.16, l - 0.16, (k + 0.5) / 3.0), b.y - 0.45, 0.03))
+			f.dreh("matt", [Vector2(0.1, 0.0), Vector2(0.085, 0.045), Vector2(0.05, 0.03), Vector2(0.0, 0.055)], 10, [DIELE_TIEF.lerp(RUMPF, 0.35)])
 	f.lage = hin
 	for y: Array in [[0.0, 0.2, 0.07], [0.2, 0.34, 0.03]]:  # Fuß
 		_block(Vector3(a.x - y[2], a.y + y[0], a.z - y[2]), Vector3(b.x + y[2], a.y + y[1], b.z + y[2]), RUMPF_TIEF, RUMPF, 0.04)
@@ -307,21 +313,9 @@ func _deckshaus(a: Vector3, b: Vector3) -> void:
 		var ton := DIELE.lerp(RUMPF, f.z(0.15, 0.6))
 		_block(Vector3(-lx + f.z(-0.12, 0.08), TRAUFE + 0.02, z + 0.008), Vector3(lx + f.z(-0.08, 0.12), TRAUFE + 0.09 + f.z(0.0, 0.03), z1 - 0.008), ton, ton.lightened(0.1), 0.016)
 		z = z1
-	for sz: float in [-1.0, 1.0]:  # geschwungene Borde wie an einer Reling, an den Enden zu Schnecken gerollt
-		for k in 10:
-			var x0 := lerpf(-lx, lx, k / 10.0)
-			var x1 := lerpf(-lx, lx, (k + 1) / 10.0)
-			f.balken("matt", Vector3(x0, _schwung(x0 / lx), sz * lz), Vector3(x1, _schwung(x1 / lx), sz * lz), 0.13, 0.35, ZIEGEL.lerp(RUMPF, 0.35), Vector3.UP, 0.02)
-			f.balken("matt", Vector3(x0, _schwung(x0 / lx) + 0.17, sz * lz), Vector3(x1, _schwung(x1 / lx) + 0.17, sz * lz), 0.2, 0.07, RUMPF.lightened(0.1), Vector3.UP, 0.02)
-		for sx: float in [-1.0, 1.0]:
-			var bogen := []
-			var dick := []
-			for k in 11:
-				var w := k / 10.0 * TAU * 1.15
-				var rr := lerpf(0.24, 0.05, k / 10.0)
-				bogen.append(Vector3(sx * (lx + 0.0 + sin(w) * rr), _schwung(1.0) + 0.24 - cos(w) * rr, sz * lz))
-				dick.append(lerpf(0.09, 0.05, k / 10.0))
-			f.rohr("matt", bogen, dick, 7, BRONZE.lerp(RUMPF, 0.2), BRONZE)
+	for sz: float in [-1.0, 1.0]:  # schlichte Borde wie an einer Reling
+		_block(Vector3(-lx, TRAUFE - 0.155, sz * lz - 0.065), Vector3(lx, TRAUFE + 0.17, sz * lz + 0.065), RUMPF.lightened(0.05), RUMPF.lightened(0.12), 0.02)
+		_block(Vector3(-lx - 0.05, TRAUFE + 0.16, sz * lz - 0.1), Vector3(lx + 0.05, TRAUFE + 0.23, sz * lz + 0.1), RUMPF.lightened(0.12), RUMPF.lightened(0.2), 0.02)
 	if a.x > 0.0:
 		_plane(Vector3(-2.3, TRAUFE + 0.1, -1.3), Vector3(0.7, TRAUFE + 0.95, 1.2), SEIL.lerp(LEINEN, 0.35))
 		_plane(Vector3(1.2, TRAUFE + 0.1, -0.9), Vector3(2.7, TRAUFE + 0.7, 1.3), LADEN.lerp(LEINEN, 0.4))
@@ -341,10 +335,6 @@ func _deckshaus(a: Vector3, b: Vector3) -> void:
 
 
 ## Bretterwand in f.lage: die Vorderseite liegt bei z = 0,1. l: halbe Länge, riegel: Höhen der waagerechten Balken
-func _schwung(u: float) -> float:
-	return TRAUFE + 0.02 + 0.3 * u * u * u * u
-
-
 func _holzwand(l: float, y0: float, y1: float, knapp: int, riegel: Array) -> void:
 	var n := roundi((y1 - y0) / 0.31)
 	for k in n:  # liegende Planken wie am Rumpf, an zufälliger Stelle gestoßen
@@ -516,7 +506,7 @@ func _mast(a: Vector3, b: Vector3) -> void:
 	_segel(rah, SEGEL_BREIT, SEGEL)
 	var tau := func(u: Vector3, o: Vector3, r: float) -> void: f.rohr("matt", [u, o], [r, r], 5, SEIL.darkened(0.2), SEIL)
 	for s: float in [-1.0, 1.0]:
-		tau.call(rah + Vector3(0.4, -SEGEL + 0.1, s * (SEGEL_BREIT - 0.3)), Vector3(-12.0, rand(-12.0), s * (breite(-12.0) + 0.1)), 0.06)  # Schoten
+		tau.call(rah + Vector3(1.35, -SEGEL + 0.02, s * (SEGEL_BREIT - 0.05)), Vector3(-12.0, rand(-12.0), s * (breite(-12.0) + 0.1)), 0.06)  # Schoten
 		tau.call(rah + Vector3(0, 1.1, s * 21.4), m + Vector3(0, 48.6, 0), 0.06)
 		var oben := m + Vector3(0, 41.0, s * 0.3)
 		var fuss := range(4).map(func(k: int) -> Vector3: return Vector3(-6.0 + k * 1.5, rand(-6.0 + k * 1.5) + 0.05, s * (breite(-6.0 + k * 1.5) + 0.1)))
@@ -528,7 +518,7 @@ func _mast(a: Vector3, b: Vector3) -> void:
 		for x: float in [-7.1, 7.1]:
 			tau.call(Vector3(x, 5.1, s * 6.2), m + Vector3(0, 42.4, 0), 0.05)
 	tau.call(Vector3(39.4, 21.0, 0), m + Vector3(0, 48.8, 0), 0.07)
-	tau.call(Vector3(-32.6, 6.0, 0), m + Vector3(0, 48.8, 0), 0.07)
+	tau.call(Vector3(-32.0, achter(-32.0) + 1.0, 0), m + Vector3(0, 48.8, 0), 0.07)
 	var w := m + Vector3(0, b.y + 0.6, 0)  # Wimpel weht nach vorn
 	for s: float in [-1.0, 1.0]:
 		var alt := [w, w - Vector3(0, 1.8, 0)]
@@ -748,7 +738,7 @@ func _vorschiff() -> void:
 	f.rohr("matt", [rah - Vector3(0, 0, 8.4), rah, rah + Vector3(0, 0, 8.4)], [0.13, 0.22, 0.13], 7, hell, hell)
 	_segel(rah, 7.6, 8.0)
 	for s: float in [-1.0, 1.0]:
-		f.rohr("matt", [rah + Vector3(0.3, -7.9, s * 7.4), Vector3(31.0, rand(31.0), s * (breite(31.0) + 0.1))], [0.04, 0.04], 4, SEIL.darkened(0.2), SEIL)
+		f.rohr("matt", [rah + Vector3(0.45, -7.98, s * 7.55), Vector3(31.0, rand(31.0), s * (breite(31.0) + 0.1))], [0.04, 0.04], 4, SEIL.darkened(0.2), SEIL)
 	for q: Array in [[Vector3(25.0, VORN, 4.4), Vector3(26.8, VORN + 1.5, 6.2)], [Vector3(25.1, VORN, -5.9), Vector3(26.5, VORN + 1.1, -4.5)]]:
 		_holzkiste(q[0], q[1])
 	for q: Array in [[Vector3(26.0, VORN, 2.2), 1.0], [Vector3(26.2, VORN, -2.4), 1.1]]:
@@ -775,7 +765,130 @@ func _enddeck(x0: float, x1: float, y: float) -> void:
 
 
 ## Hinter dem Heck: hoch geschwungener Achtersteven und zwei Steuerruder
+## Gitter über einer Luke, fast bündig im Deck. m: Mitte auf Deckshöhe, g: halbe Größe
+func _graeting(m: Vector3, g: Vector2) -> void:
+	f.lage = Transform3D(Basis.IDENTITY, m)
+	f.platt("matt", PackedVector3Array([Vector3(-g.x, 0.007, -g.y), Vector3(g.x, 0.007, -g.y), Vector3(g.x, 0.007, g.y), Vector3(-g.x, 0.007, g.y)]), Vector3.UP, Color("1d1412"))
+	var n := roundi(g.x * 2.0 / 0.25)
+	for k in range(1, n):
+		var x := lerpf(-g.x, g.x, float(k) / n)
+		_block(Vector3(x - 0.045, -0.02, -g.y), Vector3(x + 0.045, 0.026, g.y), DIELE_TIEF, DIELE_TIEF.lerp(DIELE, f.z(0.0, 0.5)), 0.008)
+	n = roundi(g.y * 2.0 / 0.25)
+	for k in range(1, n):
+		var z := lerpf(-g.y, g.y, float(k) / n)
+		_block(Vector3(-g.x, -0.02, z - 0.045), Vector3(g.x, 0.02, z + 0.045), DIELE_TIEF, DIELE_TIEF.lerp(DIELE, f.z(0.0, 0.5)), 0.008)
+	for s: float in [-1.0, 1.0]:
+		_block(Vector3(-g.x - 0.14, -0.02, s * (g.y + 0.07) - 0.07), Vector3(g.x + 0.14, 0.032, s * (g.y + 0.07) + 0.07), RUMPF, RUMPF.lightened(0.14), 0.012)
+		_block(Vector3(s * (g.x + 0.07) - 0.07, -0.02, -g.y), Vector3(s * (g.x + 0.07) + 0.07, 0.029, g.y), RUMPF, RUMPF.lightened(0.14), 0.012)
+	f.lage = Transform3D.IDENTITY
+
+
+## Belegnägel innen an der Bordwand, wo die Wanten enden, darüber hängen aufgeschossene Taue
+func _belegnaegel() -> void:
+	for s: float in [-1.0, 1.0]:
+		for x: float in [-12.6, -12.0, -11.4, -6.4, -5.4, -4.4, -3.4, -2.4, -1.4, 6.5, 7.1, 7.7]:
+			var o := Vector3(x, rand(x) - 0.02, s * (breite(x) - 0.1))
+			f.rohr("matt", [o - Vector3(0, 0.5, 0), o - Vector3(0, 0.2, 0), o + Vector3(0, 0.05, 0)], [0.022, 0.035, 0.03], 6, DIELE_TIEF, DIELE)
+			if wuerfel(3) == 0:
+				continue
+			for k in 3:
+				var g := f.z(0.8, 1.1)
+				var ring := range(13).map(func(i: int) -> Vector3:
+					var w := TAU * i / 12.0
+					return o + Vector3(sin(w) * 0.13 * g, -0.52 - cos(w) * -0.24 * g - 0.03 * k, -s * (0.03 + 0.03 * k)))
+				f.rohr("matt", ring, range(13).map(func(_i: int) -> float: return 0.022), 5, SEIL.darkened(0.15), SEIL)
+
+
+## Hohes Achterdeck hinter dem Sonnensegel: nur Kulisse. Eine Kajüte mit Läden, darauf Geländer und Hecklaternen.
+func _achterdeck() -> void:
+	var xs := [-24.9, -26.2, -27.6, -29.0, -30.3, -31.4, -32.1]
+	var halb := func(x: float) -> float: return breite(x) + 0.18
+	for s: float in [-1.0, 1.0]:
+		for i in xs.size() - 1:
+			var a := Vector3(xs[i], 0, s * halb.call(xs[i]))
+			var b := Vector3(xs[i + 1], 0, s * halb.call(xs[i + 1]))
+			_achterwand(a, b, rand(xs[i]) - 0.3, rand(xs[i + 1]) - 0.3, i in [1, 3])
+	var h0: float = halb.call(xs[0])
+	var h1: float = halb.call(xs[-1])
+	_achterwand(Vector3(xs[-1], 0, -h1), Vector3(xs[-1], 0, h1), 4.0, 4.0, false)
+	# Vorderwand über dem Sonnensegel
+	f.lage = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(xs[0], 0, 0)) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.1))
+	_holzwand(h0, 4.2, ACHTER - 0.1, 0, [4.5, ACHTER - 0.24])
+	for x: float in [-7.2, -4.8, -2.4, 0.0, 2.4, 4.8, 7.2]:
+		_fenster([x, 0.95, 5.55, 6.75, 0.0, "blind"], 0.2, LADEN, 0, true)
+	f.lage = Transform3D.IDENTITY
+	for i in xs.size() - 1:  # Boden
+		var u: float = halb.call(xs[i])
+		var v: float = halb.call(xs[i + 1])
+		for y: Array in [[0.0, Vector3.UP, DIELE_TIEF], [-0.12, Vector3.DOWN, RUMPF_TIEF]]:
+			f.platt("matt", PackedVector3Array([Vector3(xs[i], achter(xs[i]) + y[0], -u), Vector3(xs[i + 1], achter(xs[i + 1]) + y[0], -v), Vector3(xs[i + 1], achter(xs[i + 1]) + y[0], v), Vector3(xs[i], achter(xs[i]) + y[0], u)]), y[1], y[2])
+	# Geländer mit gedrechselten Stäben ringsum
+	var rund := []
+	for x: float in xs:
+		rund.append(Vector3(x, achter(x), halb.call(x) - 0.05))
+	for i in xs.size():
+		var x: float = xs[xs.size() - 1 - i]
+		rund.append(Vector3(x, achter(x), 0.05 - halb.call(x)))
+	rund.append(rund[0])
+	for i in rund.size() - 1:
+		var a: Vector3 = rund[i]
+		var b: Vector3 = rund[i + 1]
+		var d := (b - a).normalized()
+		f.lage = Transform3D.IDENTITY
+		f.balken("matt", a - d * 0.05 + Vector3(0, 0.04, 0), b + d * 0.05 + Vector3(0, 0.04, 0), 0.26, 0.16, RUMPF, Vector3.UP, 0.02)
+		f.balken("matt", a - d * 0.05 + Vector3(0, 1.0, 0), b + d * 0.05 + Vector3(0, 1.0, 0), 0.22, 0.12, RUMPF.lightened(0.12), Vector3.UP, 0.025)
+		var n := maxi(1, roundi(a.distance_to(b) / 0.42))
+		for k in n:
+			var o := a.lerp(b, float(k) / n)
+			f.lage = Transform3D(Basis.IDENTITY, o)
+			if k == 0 or (n > 20 and k % 11 == 0):
+				_block(Vector3(-0.11, 0.0, -0.11), Vector3(0.11, 1.2, 0.11), RUMPF, RUMPF.lightened(0.18), 0.03)
+			else:
+				f.dreh("matt", [Vector2(0.05, 0.1), Vector2(0.075, 0.3), Vector2(0.035, 0.52), Vector2(0.06, 0.72), Vector2(0.04, 0.95)], 7, [DIELE_TIEF, DIELE_TIEF, DIELE, DIELE_TIEF])
+	for q: Vector3 in [Vector3(-32.0, achter(-32.0) + 1.1, h1 - 0.1), Vector3(-32.0, achter(-32.0) + 1.1, 0.1 - h1), Vector3(-25.0, ACHTER + 1.1, h0 - 0.1), Vector3(-25.0, ACHTER + 1.1, 0.1 - h0)]:  # Hecklaternen
+		f.lage = Transform3D(Basis.IDENTITY, q)
+		f.rohr("matt", [Vector3.ZERO, Vector3(0, 0.75, 0)], [0.05, 0.04], 6, RUMPF_TIEF, RUMPF)
+		f.dreh("matt", [Vector2(0.0, 0.72), Vector2(0.2, 0.78), Vector2(0.22, 0.84), Vector2(0.17, 0.86)], 8, [BRONZE.darkened(0.25)])
+		f.dreh("matt", [Vector2(0.17, 0.86), Vector2(0.21, 1.3)], 8, [Color("ffe2a0")])
+		f.dreh("matt", [Vector2(0.21, 1.3), Vector2(0.28, 1.32), Vector2(0.12, 1.52), Vector2(0.05, 1.56), Vector2(0.0, 1.68)], 8, [BRONZE.darkened(0.25)])
+		for k in 4:
+			var w := Vector3(cos(PI * 0.5 * k), 0, sin(PI * 0.5 * k))
+			f.rohr("matt", [w * 0.19 + Vector3(0, 0.84, 0), w * 0.23 + Vector3(0, 1.32, 0)], [0.018, 0.018], 4, RUMPF_TIEF, RUMPF_TIEF)
+	f.lage = Transform3D.IDENTITY
+	_holzkiste(Vector3(-27.2, ACHTER, -4.6), Vector3(-25.8, ACHTER + 1.3, -3.0))
+	f.lage = Transform3D.IDENTITY
+
+
+## Ein Stück der hohen Wand am Achterdeck: liegende Planken, unten der Linie der Bordwand nach
+func _achterwand(a: Vector3, b: Vector3, ua: float, ub: float, laden: bool) -> void:
+	var aussen := (b - a).cross(Vector3.UP).normalized()
+	if aussen.dot((a + b) * 0.5 - Vector3(-27.0, 0, 0)) < 0.0:
+		aussen = -aussen
+	var n := 9
+	for k in n:
+		var q := PackedVector3Array()
+		for e: Array in [[a, ua, 0], [b, ub, 0], [b, ub, 1], [a, ua, 1]]:
+			q.append((e[0] as Vector3) + Vector3(0, lerpf(e[1], achter(e[0].x), float(k + e[2]) / n), 0))
+		var ton := DIELE_TIEF.lerp(RUMPF, f.z(0.35, 0.65)) if k < 7 else LEINEN.lerp(DIELE, f.z(0.3, 0.6))
+		f.platt("matt", q, aussen, ton)
+		f.balken("matt", q[0] + aussen * 0.005, q[1] + aussen * 0.005, 0.03, 0.03, RUMPF_TIEF)
+	f.balken("matt", a + Vector3(0, achter(a.x) - 0.1, 0), b + Vector3(0, achter(b.x) - 0.1, 0), 0.24, 0.22, RUMPF.lightened(0.05), Vector3.UP, 0.02)
+	f.balken("matt", a + Vector3(0, ua, 0), a + Vector3(0, achter(a.x), 0), 0.2, 0.16, RUMPF, aussen, 0.02)
+	if laden:
+		f.lage = Transform3D(Basis(Vector3.UP.cross(aussen), Vector3.UP, aussen), (a + b) * 0.5 - aussen * 0.02)
+		_fenster([0.0, 0.8, 5.3, 6.4, 0.0, "blind"], 0.2, LADEN, 0, true)
+		f.lage = Transform3D.IDENTITY
+
+
 func _heckzier() -> void:
+	_achterdeck()
+	_belegnaegel()
+	for s: float in [-1.0, 1.0]:
+		_graeting(Vector3(s * 16.6, 0, 0), Vector2(0.95, 1.5))
+		_graeting(Vector3(s * 6.4, MITTE, -s * 2.6), Vector2(1.25, 1.0))
+		_graeting(Vector3(s * 5.2, 0, s * 10.6), Vector2(1.25, 0.9))
+		_graeting(Vector3(s * 5.2, 0, -s * 10.6), Vector2(1.25, 0.9))
+	_graeting(Vector3(28.6, VORN, 0), Vector2(0.8, 1.6))
 	_enddeck(-32.4, -24.5, VORN)
 	f.platt("matt", PackedVector3Array([Vector3(-24.62, VORN - 0.1, -9.9), Vector3(-24.62, VORN - 0.1, 9.9), Vector3(-24.62, 4.45, 9.9), Vector3(-24.62, 4.45, -9.9)]), Vector3.LEFT, RUMPF)
 	for k in 5:  # fünf Bohlen laufen vom Steven hoch und fächern sich über dem Heck auf

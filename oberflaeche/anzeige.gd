@@ -78,10 +78,11 @@ func wunde(staerke: float, woher: Vector3) -> void:
 
 
 func text(gross: String, klein := "", dauer := 1.2) -> void:
+	if _text_t <= 0.0 or gross != _gross or klein != _klein:  # derselbe Text bleibt einfach stehen, statt neu einzublenden
+		_text_seit = 0.0
 	_gross = gross
 	_klein = klein
 	_text_t = dauer
-	_text_seit = 0.0
 
 
 func leere() -> void:
@@ -152,7 +153,11 @@ func _draw() -> void:
 	_leben()
 	_waffe()
 	var w := spieler.waffe
-	if duell and duell.regeln.modus != Regeln.ARENA:
+	if duell and duell.regeln.modus == Regeln.GUNGAME:  # statt der Stufen: wer gerade welche Waffe hat
+		for i in 2:
+			var nr := spieler.nr if i == 0 else 1 - spieler.nr
+			Zeichen.schrift(self, Vector2(m.x + (i * 2 - 1) * 96.0, 28), Werte.waffe(duell.leiter_waffe(nr))["name"], 20, Stil.GEGNER if i else HELL, HORIZONTAL_ALIGNMENT_LEFT if i else HORIZONTAL_ALIGNMENT_RIGHT)
+	elif duell and duell.regeln.modus != Regeln.ARENA:
 		_stufen(m.x, duell.spieler[spieler.nr], -1.0)
 		_stufen(m.x, duell.spieler[1 - spieler.nr], 1.0)
 	if duell:
@@ -276,7 +281,7 @@ func _waffe() -> void:
 	_schild(links, tasten["rauch"], spieler.rauch > 0, Zeichen.RAUCH, 0.0)
 	if w["nahkampf"] and not w["schild"]:
 		_schild(links - 42.0, tasten["granate"], spieler.messer > 0, Zeichen.PFANNE if w["id"] == "karpfen" else Zeichen.MESSER, 0.0)
-	else:
+	elif duell == null or duell.regeln.modus != Regeln.GUNGAME:
 		_schild(links - 42.0, tasten["granate"], spieler.granaten > 0, Zeichen.GRANATE, 0.0)
 
 
