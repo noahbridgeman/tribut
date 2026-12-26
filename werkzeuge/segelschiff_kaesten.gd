@@ -3,7 +3,7 @@ extends SceneTree
 ## Godot --headless --path . -s werkzeuge/segelschiff_kaesten.gd
 ##
 ## Aufbau: Hauptdeck auf Höhe 0, Heck (-x) und Bug (+x) auf 1,3 m mit je zwei Planken hinunter, in der Mitte das
-## erhöhte Deck auf 2,2 m mit vier Treppen, einem Turm und einem Deckshaus an den Enden und dem schrägen, offenen Haus am Mast.
+## erhöhte Deck auf 2,2 m mit vier Treppen, zwei hölzernen Deckshäusern an den Enden und dem schrägen, offenen Haus am Mast.
 
 const Schiff := preload("res://grafik/orte/segelschiff.gd")
 const SEITE := 1.3  # Höhe von Heck und Bug
@@ -26,7 +26,7 @@ func _init() -> void:
 		for w: Variant in q:
 			teile.append("\"%s\"" % w if w is String else _zahl(w))
 		zeilen.append("[%s]" % ",".join(teile))
-	var kopf := "\"segelschiff\":{\"name\":\"Segelschiff\",\"halbeBreite\":24.4,\"halbeTiefe\":15,\"groesse_m\":[48.8,30],\"ortungNachSekunden\":36,\"dachOrtungAbMeter\":3.4,\n" \
+	var kopf := "\"segelschiff\":{\"name\":\"Segelschiff\",\"halbeBreite\":24.4,\"halbeTiefe\":14.2,\"groesse_m\":[48.8,28.4],\"ortungNachSekunden\":36,\"dachOrtungAbMeter\":3.4,\n" \
 		+ "\"starts\":{\"A\":[[-22.6,-1.2,1.3],[-22.6,0,1.3],[-22.6,1.2,1.3]],\"B\":[[22.6,1.2,1.3],[22.6,0,1.3],[22.6,-1.2,1.3]]},\n\"kaesten\":["
 	var neu := kopf + ",\n".join(zeilen) + "]},\n"
 	var t := FileAccess.get_file_as_string(Karte.DATEI)
@@ -39,63 +39,56 @@ func _init() -> void:
 	quit()
 
 
-## Bordwand ringsum. Sie steigt zu den Enden an, darüber hält eine unsichtbare Grenze.
+## Bordwand ringsum: kurze, gedrehte Stücke entlang der Kurve. Darüber hält eine unsichtbare Grenze.
 func _rand() -> void:
+	var xs := Schiff.stationen()
 	for s: float in [-1.0, 1.0]:
-		var stuecke := [[-6.35, 6.35, 1.5]]
-		var x := 11.6
-		while x < 24.4 - 0.01:
-			var x1 := 12.6 if x < 12.0 else (minf(x + 1.085, 19.11) if x < 19.0 else 24.7)
-			var h := Schiff.rand((x + x1) * 0.5) if x < 19.0 else Schiff.rand(20.0)
-			stuecke.append([x, x1, h])
-			stuecke.append([-x1, -x, h if x < 19.0 else 4.35])
-			x = x1
-		for q: Array in stuecke:
-			var z0 := 15.0 if q[1] < 7.0 and q[0] > -7.0 else 13.0
-			_dazu("rumpf", q[0], q[1], 0.0, q[2], s * z0, s * (z0 + 0.3))
-			if q[2] < 4.0:
-				_dazu("luft", q[0], q[1], q[2], OBEN, s * z0, s * (z0 + 0.3))
-		_dazu("luft", -24.7, -19.11, 4.6, OBEN, s * 13.0, s * 13.3)
-		for e: float in [-1.0, 1.0]:  # die Schrägen zum Bauch des Schiffs
-			var a := Vector2(e * 6.35, s * 15.0)
-			var b := Vector2(e * 11.6, s * 13.0)
+		for i in xs.size() - 1:
+			var a := Vector2(xs[i], s * Schiff.breite(xs[i]))
+			var b := Vector2(xs[i + 1], s * Schiff.breite(xs[i + 1]))
 			var d := (b - a).normalized()
-			var aussen := Vector2(-d.y, d.x)
-			if aussen.y * s < 0.0:
-				aussen = -aussen
-			var m := (a + b) * 0.5 + aussen * 0.15
-			var l := a.distance_to(b) * 0.5 + 0.06
-			for y: Array in [["rumpf", 0.0, 1.5], ["luft", 1.5, OBEN]]:
+			var m := (a + b) * 0.5 + Vector2(-d.y, d.x) * s * 0.15
+			var l := a.distance_to(b) * 0.5 + 0.03
+			var h := Schiff.rand((xs[i] + xs[i + 1]) * 0.5)
+			for y: Array in [["rumpf", 0.0, h], ["luft", h, OBEN]]:
 				_r.append([m.x - l, m.x + l, y[1], y[2], m.y - 0.15, m.y + 0.15, y[0], rad_to_deg(-atan(d.y / d.x))])
-	_dazu("rumpf", 24.4, 24.7, 0.0, Schiff.rand(20.0), -13.3, 13.3)
-	_dazu("luft", 24.4, 24.7, Schiff.rand(20.0), OBEN, -13.3, 13.3)
-	_dazu("rumpf", -24.7, -24.4, 0.0, 4.35, -13.3, 13.3)
-	_dazu("luft", -24.7, -24.4, 4.6, OBEN, -13.3, 13.3)
+	_dazu("rumpf", 24.4, 24.7, 0.0, Schiff.VORN, -10.1, 10.1)
+	_dazu("luft", 24.4, 24.7, Schiff.VORN, OBEN, -10.1, 10.1)
+	_dazu("rumpf", -24.7, -24.4, 0.0, 4.4, -10.1, 10.1)
+	_dazu("luft", -24.7, -24.4, 4.6, OBEN, -10.1, 10.1)
 
 
 ## Heck (s = -1) und Bug (s = 1)
 func _enden(s: float) -> void:
-	_dazu("heck", s * 19.1, s * 24.4, 0.0, SEITE, -13.0, 13.0)
+	for i in 4:
+		var x := 19.1 + i * 1.325
+		var h := Schiff.breite(x) + 0.2
+		_dazu("heck", s * x, s * (x + 1.325), 0.0, SEITE, -h, h)
 	for z: float in [-1.0, 1.0]:
-		for k in 12:  # Planke hinunter
-			_dazu("planke", s * (12.8 + 0.525 * k), s * (12.8 + 0.525 * (k + 1)), 0.0, SEITE * (k + 1) / 13.0, z * 9.22, z * 13.0)
+		for k in 12:  # Planke hinunter, außen bis an die Bordwand
+			var x := 12.8 + 0.525 * k
+			_dazu("planke", s * x, s * (x + 0.525), 0.0, SEITE * (k + 1) / 13.0, z * 9.22, z * (Schiff.breite(x + 0.26) + 0.05))
+		_dazu("querbalken", s * 18.35, s * 18.85, 4.7, 5.05, z * 4.67, z * 7.98)
 		for p: float in [4.05, 8.6]:
 			_dazu("pfeiler", s * 17.95, s * 19.25, 0.0, 5.2, z * (p - 0.62), z * (p + 0.62))
 		_dazu("reling", s * 19.1, s * 19.18, SEITE, SEITE + 0.6, z * 4.67, z * 7.98)
 		_dazu("reling", s * 19.1, s * 19.18, SEITE + 0.95, SEITE + 1.05, z * 4.67, z * 7.98)
-	if s < 0.0:  # das Heck ist überdacht, darauf steht die Kajüte
-		_dazu("roof", -24.4, -19.3, 4.35, 4.6, -13.0, 13.0)
-		_dazu("dach", -23.6, -20.1, 4.6, 4.95, -13.0, 13.0)
-		_dazu("dach", -22.7, -21.0, 4.95, 5.25, -13.0, 13.0)
-		_dazu("aufbau", -24.4, -21.9, 4.6, 7.0, -3.6, 3.6)
+	if s < 0.0:  # Sonnensegel
+		for q: Array in [[-24.4, -23.2, 4.65, 5.02], [-23.2, -20.6, 5.0, 5.2], [-20.6, -19.8, 4.85, 5.02], [-19.8, -19.2, 4.65, 4.87]]:
+			var h := Schiff.breite((q[0] + q[1]) * 0.5)
+			_dazu("tuch", q[0], q[1], q[2], q[3], -h, h)
+		for x: float in [-24.2, -21.85, -19.36]:  # seine Balken
+			var h := Schiff.breite(x) - 0.1
+			_dazu("querbalken", x - 0.1, x + 0.1, 4.37, 4.57, -h, h)
 
 
 func _mitte(s: float) -> void:
 	if s < 0.0:
 		_dazu("deck", -8.74, 8.74, 0.0, MITTE, -5.55, 5.55)
 	_dazu("aufbau", s * 8.74, s * 15.3, 0.0, Schiff.TRAUFE, -2.3, 2.3)
-	if s < 0.0:
-		_zinnen()
+	if s < 0.0:  # gewölbtes Zeltdach
+		for q: Array in [[2.4, 0.0, 0.4], [2.1, 0.4, 0.75], [1.3, 0.75, 1.05]]:
+			_dazu("dach", -15.44, -8.6, Schiff.TRAUFE + q[1], Schiff.TRAUFE + q[2], -q[0], q[0])
 	else:
 		for q: Array in [[0.0, -0.04, 0.2], [0.65, 0.2, 0.55], [1.5, 0.55, 0.9], [2.2, 0.9, 1.1]]:  # Walmdach in Stufen
 			_dazu("dach", 8.49 + q[0], 15.55 - q[0], Schiff.TRAUFE + q[1], Schiff.TRAUFE + q[2], -2.55 + q[0], 2.55 - q[0])
@@ -111,24 +104,13 @@ func _mitte(s: float) -> void:
 			_dazu("luft", x0, x1, y, y + 0.82, z * 5.47, z * 5.55)
 		_dazu("pfeiler", s * 6.48, s * 7.72, 0.0, 5.2, z * 5.58, z * 6.85)
 		_dazu("ballen", s * 6.48, s * 7.72, 0.0, 1.35, z * 6.87, z * 7.92)
-		_dazu("faesser", s * 1.35, s * 3.35, 0.0, 2.2, z * 10.05, z * 12.05)
+		# Fässer sind rund: zwei Kästen über Kreuz sparen die Ecken aus, gezeichnet wird nur beim ersten
+		_dazu("faesser", s * 1.35, s * 3.35, 0.0, 2.2, z * 10.2, z * 11.9)
+		_dazu("fass", s * 1.5, s * 3.2, 0.0, 2.2, z * 10.05, z * 12.05)
 	_dazu("reling", -8.74, 8.74, MITTE, MITTE + 0.6, s * 5.47, s * 5.55)
 	_dazu("reling", -8.74, 8.74, MITTE + 0.95, MITTE + 1.05, s * 5.47, s * 5.55)
 	for k in 5:
 		_dazu("ballen", -3.15 + 1.26 * k, -3.15 + 1.26 * (k + 1), 0.0, 1.35, s * 5.57, s * 6.6)
-
-
-## Brüstung und Zinnen auf dem Turm am Heck
-func _zinnen() -> void:
-	var y := Schiff.TRAUFE
-	for z: float in [-1.0, 1.0]:
-		_dazu("zinne", -15.4, -8.64, y, y + 0.3, z * 1.95, z * 2.4)
-		for k in 5:
-			var x := -15.4 + 1.49 * k
-			_dazu("zinne", x, x + 0.8, y + 0.3, y + 0.95, z * 1.95, z * 2.4)
-	for x: float in [-15.4, -9.09]:
-		_dazu("zinne", x, x + 0.45, y, y + 0.29, -1.95, 1.95)
-		_dazu("zinne", x, x + 0.45, y + 0.29, y + 0.94, -0.4, 0.4)
 
 
 ## Das schräge Haus: zwei Wände und ein Dach, an beiden Enden offen. An der einen Wand stehen die Türflügel offen, an der anderen steht der Mast.
@@ -140,11 +122,11 @@ func _haus() -> void:
 	_schief("roof", -3.05, 3.05, 4.72, 4.86, -1.22, 1.22)
 	_schief("dach", -2.75, 2.75, 4.86, 5.15, -0.85, 0.85)
 	_schief("dach", -2.25, 2.25, 5.15, 5.45, -0.35, 0.35)
-	var m := _stelle(0.0, -1.55)
-	_dazu("mast", m.x - 0.36, m.x + 0.36, MITTE, 17.0, m.y - 0.36, m.y + 0.36)
+	var m := _stelle(0.0, -1.82)
+	_dazu("mast", m.x - 0.5, m.x + 0.5, MITTE, 34.0, m.y - 0.5, m.y + 0.5)
 	for k in 5:  # das gewölbte Segel
-		var x: float = m.x + 0.45 + Schiff.bauch((k + 0.5) / 5.0, 0.0) * 0.8
-		_dazu("segel", x - 0.15, x + 0.15, 14.6 - 1.26 * (k + 1), 14.6 - 1.26 * k, m.y - 9.0, m.y + 9.0)
+		var x: float = m.x + 0.9 + Schiff.bauch((k + 0.5) / 5.0, 0.0) * Schiff.SEGEL / 6.2 * 0.8
+		_dazu("segel", x - 0.2, x + 0.2, Schiff.RAH - Schiff.SEGEL * (k + 1) / 5.0, Schiff.RAH - Schiff.SEGEL * k / 5.0, m.y - 14.0, m.y + 14.0)
 
 
 func _stelle(u: float, v: float) -> Vector2:

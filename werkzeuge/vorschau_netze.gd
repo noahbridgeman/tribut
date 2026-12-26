@@ -97,7 +97,7 @@ func _init() -> void:
 				p = PackedVector3Array(); no = PackedVector3Array(); c = PackedColorArray()
 				for i in range(0, pi.size(), 3):
 					var o := pi[i]
-					var k8 := 10 if not m.name.begins_with("fern") else 1
+					var k8 := 10 if not m.name.begins_with("fern") else 4
 					var ec := func(u: int, v: int) -> void:
 						var x := float(u) / k8
 						var y := float(v) / k8

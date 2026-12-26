@@ -16,8 +16,9 @@ void fragment() {
 		c = mix(vec3(0.02, 0.36, 0.52), vec3(0.17, 0.68, 0.63), nah);
 		c = mix(c, vec3(0.01, 0.13, 0.43), smoothstep(25.0, 130.0, w.z + 0.35 * abs(w.x)));
 	}
-	float l = weich(vec2(w.x * 0.25 + TIME * 0.2, w.z * 1.1));
-	c = mix(c, vec3(0.65, 0.88, 0.90), smoothstep(0.80, 0.84, l) * smoothstep(160.0, 50.0, d) * 0.7);
+	bool still = bucht.x > 0.0; // in der Bucht sind die Glanzlichter feiner und seltener
+	float l = weich(still ? vec2(w.x * 0.7 + TIME * 0.15, w.z * 2.6) : vec2(w.x * 0.25 + TIME * 0.2, w.z * 1.1));
+	c = mix(c, vec3(0.65, 0.88, 0.90), smoothstep(still ? 0.91 : 0.80, still ? 0.95 : 0.84, l) * smoothstep(160.0, 50.0, d) * (still ? 0.45 : 0.7));
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 }

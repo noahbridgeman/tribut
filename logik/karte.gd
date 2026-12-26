@@ -382,8 +382,7 @@ const HOLZ := ["hutwall", "budenwand", "counter", "hutroof", "gable", "crate", "
 const METALL := ["speaker", "kohlebecken", "wanne", "kultbild", "gitter", "laterne", "torfluegel", "kaefig", "jungfrau"]
 ## Karten, deren Boden nicht aus Stein ist
 const BODEN := {"Wald": "erde", "Kolosseum": "sand", "Segelschiff": "holz"}
-const WEICH := ["tree", "sand", "zelt", "reben", "heu", "heuwagen", "plane", "planedach", "segel", "taue", "olive", "planter", "pflanztrog", "palmstamm", "cane", "hecke", "ballen"]
-const VERPUTZT := ["aufbau", "wand", "pfeiler", "dach", "zinne"]  # Putz, Stein und Ziegel auf dem Segelschiff
+const WEICH := ["tree", "sand", "zelt", "reben", "heu", "heuwagen", "plane", "planedach", "segel", "taue", "olive", "planter", "pflanztrog", "palmstamm", "cane", "hecke", "ballen", "tuch"]
 
 
 ## Woraus besteht die Stelle? stein, holz, metall oder weich. Bestimmt Staub, Funken und Klang.
@@ -391,8 +390,6 @@ func stoff_bei(p: Vector3) -> String:
 	var sonst := "holz" if BODEN.get(name) == "holz" else "stein"
 	for i in arten.size():
 		if arten[i] != "luft" and p.x > von[i].x and p.x < bis[i].x and p.z > von[i].z and p.z < bis[i].z and p.y > von[i].y and p.y < bis[i].y and _trifft(i, p.x, p.z, 0.0):
-			if sonst == "holz" and arten[i] in VERPUTZT:
-				return "stein"
 			return "holz" if arten[i] in HOLZ else ("metall" if arten[i] in METALL else ("weich" if arten[i] in WEICH else sonst))
 	return sonst
 
