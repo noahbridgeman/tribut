@@ -66,6 +66,11 @@ func _los() -> void:
 	await _bild("getoetet")
 	_a.leere()
 	_a.serie = ""
+	for hp: float in [300.0, 120.0]:
+		_s.max_leben = 300.0
+		_s.leben = hp
+		_a._rest_leben = 300.0
+		await _bild("viel_leben_%d" % hp)
 	_s.leben = 100.0
 	_s.max_leben = 100.0
 	d.regeln.modus = Regeln.ARENA

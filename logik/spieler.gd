@@ -23,6 +23,7 @@ var will_haken := false
 
 ## Stufen für Tempo, Leben und Waffe (0 = beste, 5 = schlechteste)
 var stufen: Array[int] = [0, 0, 0]
+var viel_leben := 0  # Random: so viele HP statt der Stufe, 0 = Stufe gilt
 var waffe: Dictionary = Werte.waffe("wolf")
 
 var ort := Vector3.ZERO
@@ -119,7 +120,7 @@ func neu(p: Vector3, y: float) -> void:
 	sprintet = false
 	anlegen = 0.0
 	lebt = true
-	max_leben = Werte.LEBEN_STUFEN[stufen[Werte.LEBENSPUNKTE]]
+	max_leben = float(viel_leben) if viel_leben > 0 else Werte.LEBEN_STUFEN[stufen[Werte.LEBENSPUNKTE]]
 	leben = max_leben
 	treffer_t = 99.0
 	hub = 0.0

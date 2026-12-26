@@ -105,7 +105,7 @@ func _process(dt: float) -> void:
 			_punkte_alt[i] = punkte[i]
 		_punkt_t[i] = maxf(0.0, _punkt_t[i] - dt * 2.0)
 	if spieler:
-		_rest_leben = maxf(spieler.leben, move_toward(_rest_leben, spieler.leben, dt * 55.0))
+		_rest_leben = clampf(move_toward(_rest_leben, spieler.leben, dt * 0.55 * _balken_hp()), spieler.leben, maxf(spieler.leben, spieler.max_leben))
 		if spieler.munition < _munition_alt:
 			_schuss = 1.0
 		_munition_alt = spieler.munition
@@ -220,10 +220,15 @@ func _grund() -> void:
 	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, 76), Vector2(0, 76)]), PackedColorArray([Color(da, 0.24), Color(da, 0.24), weg, weg]))
 
 
+## So viel Leben ist der ganze Balken: 100, in Random manchmal mehr
+func _balken_hp() -> float:
+	return maxf(Werte.LEBEN, spieler.max_leben)
+
+
 ## Unten links: Amphore, Zahl und ein schmaler Balken
 func _leben() -> void:
-	var teil := clampf(spieler.leben / Werte.LEBEN, 0.0, 1.0)
-	var grenze := spieler.max_leben / Werte.LEBEN
+	var teil := clampf(spieler.leben / _balken_hp(), 0.0, 1.0)
+	var grenze := spieler.max_leben / _balken_hp()
 	var knapp := clampf(1.4 - teil / grenze * 2.0, 0.0, 1.0)
 	var puls := 1.0 + 0.08 * sin(Time.get_ticks_msec() / 110.0) * knapp
 	var farbe := HELL.lerp(Color("ff6a55"), knapp)
@@ -233,7 +238,7 @@ func _leben() -> void:
 	Zeichen.flaeche(self, _klinge(u, 0.0, grenze), Color(Stil.TINTE, 0.45))
 	if grenze < 1.0:  # verlorenes Maximum: nur noch eine dünne Linie
 		draw_line(u + Vector2(grenze * BALKEN + 5.0, 2.5), u + Vector2(BALKEN, 2.5), Color(HELL, 0.35), 1.0, true)
-	var rest := minf(_rest_leben / Werte.LEBEN, 1.0)
+	var rest := minf(_rest_leben / _balken_hp(), 1.0)
 	if rest > teil + 0.005:
 		Zeichen.flaeche(self, _klinge(u, 0.0, rest), Stil.TON)
 	if teil > 0.0:

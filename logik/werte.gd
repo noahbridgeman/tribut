@@ -37,6 +37,9 @@ const LEBEN_STUFEN := [100.0, 88.0, 75.0, 62.0, 49.0, 36.0]
 const WAFFEN_STUFEN := [["wolf", "luchs"], ["wiesel", "falke"], ["gams", "hirsch", "keiler"], ["dachs", "baer"], ["adler", "uhu"], ["marder", "karpfen", "igel"]]
 ## Random würfelt das Tempo nur bis zu dieser Stufe: Sprinten, Springen und Rutschen gehen immer, nur der Haken bleibt Glückssache.
 const RANDOM_TEMPO := 2
+## Selten gibt es in Random sehr viel Leben: [Chance, kleinster, größter Wert in Schritten von 25]
+const RANDOM_LEBEN := [[0.05, 200, 300], [0.1, 150, 200]]
+const LEBEN_MAX := 300
 ## Was beim Schritt auf die nächste Tempo-Stufe wegfällt
 const TEMPO_WEG := ["Haken nur 1×", "Kein Haken", "Kein Rutschen", "Kein Springen", "Kein Sprint"]
 

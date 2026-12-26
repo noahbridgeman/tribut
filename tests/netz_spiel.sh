@@ -5,6 +5,7 @@
 # Dazu LAUFEN=1 nehmen: Ohne Bots bleiben die beiden leicht hinter einer Mauer hängen.
 # Mit "modi": eine Arena-Serie mit neuer Karte in jeder Runde, bis zum Kameraflug am Ende.
 # Mit "gungame": Bots spielen ein ganzes Gungame, dauert einige Minuten.
+# Mit "random": ab Runde 2 sehr viel Leben, beide Seiten müssen dieselben Werte haben.
 # Mit "offen": Beitritt über die öffentliche Liste wie von Hand, braucht Internet, ohne dritten Spieler.
 # KARTE=<Kennung> davor wählt die Karte. LAUFEN=1 lässt Bots spielen, nötig auf Karten ohne Sicht zwischen den Starts.
 # LANGSAM=1: Der Gastgeber lädt die erste Karte 10 Sekunden länger, die Verbindung muss das überstehen.
@@ -14,7 +15,7 @@
 cd "$(dirname "$0")/.." || exit 1
 case "$1" in gungame) DAUER=420;; esac
 G="perl -e alarm(shift);exec(@ARGV)||exit(127) ${DAUER:-200} .tools/godot/Godot.app/Contents/MacOS/Godot"  # nach 200 s ist Schluss, 127 = Godot fehlt
-W=; case "$1" in waffen|modi|offen|gungame) W=$1; shift;; esac
+W=; case "$1" in waffen|modi|offen|gungame|random) W=$1; shift;; esac
 T=$(mktemp -d)
 . tests/netz_sperre.sh
 werkzeuge/noray.sh > "$T/noray.log" 2>&1 & N=$!
@@ -39,5 +40,9 @@ if [ "$W" = waffen ]; then  # Wer zuerst stirbt, feuert nicht. Darum reicht es, 
 	IFS=,; for w in $SOLL; do
 		grep -h "vom Gegner gesehen" "$T/host" "$T/gast" | grep -q "$w" || { echo "nie angekommen: $w"; h=1; }
 	done
+fi
+if [ "$W" = random ]; then
+	grep -E "^Runde .* HP" "$T/host" > "$T/hp_host"; grep -E "^Runde .* HP" "$T/gast" > "$T/hp_gast"
+	grep -qE "mit (2[2-9][05]|300) und" "$T/hp_host" && cmp "$T/hp_host" "$T/hp_gast" || { echo "Leben nicht gleich oder nie sehr viel"; h=1; }
 fi
 [ $h = 0 ] && [ $a = 0 ] && [ $d = 0 ] && echo "OK" || { echo "FEHLER"; exit 1; }

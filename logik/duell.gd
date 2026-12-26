@@ -141,11 +141,17 @@ func naechste_runde() -> void:
 	arena = [-1, -1]
 	seite = 1 - seite
 	plaetze = [zufall.randi() % 3, zufall.randi() % 3]
+	var viel := 0
 	if regeln.modus == Regeln.RANDOM:
 		var wurf: Array[int] = [zufall.randi() % (Werte.RANDOM_TEMPO + 1), zufall.randi() % 6, zufall.randi() % 6]
+		viel = _viel_leben()
+		if viel:
+			wurf[Werte.LEBENSPUNKTE] = 0
 		_lose_waffen()
 		for s in spieler:
 			s.stufen = wurf.duplicate()
+	for s in spieler:
+		s.viel_leben = viel
 	if (regeln.wechsel == Regeln.RUNDE and runde > 1) or (regeln.wechsel != Regeln.NIE and runde == 1 and _partien > 1):
 		neue_karte = ziehe_karte()
 	if neue_karte == "":
@@ -157,6 +163,16 @@ func naechste_runde() -> void:
 	_setze(LADEN, 0.0)
 	if laedt_selbst:
 		geladen(0, Karte.lade(neue_karte))
+
+
+## Random: meistens 0, dann gilt die gewürfelte Stufe
+func _viel_leben() -> int:
+	var x := zufall.randf()
+	for z: Array in Werte.RANDOM_LEBEN:
+		if x < z[0]:
+			return zufall.randi_range(int(z[1]) / 25, int(z[2]) / 25) * 25
+		x -= z[0]
+	return 0
 
 
 ## Aus einem gemischten Stapel: Keine Karte kommt wieder, bevor alle dran waren.
@@ -224,14 +240,14 @@ func als_nachricht() -> Dictionary:
 		"a0": arena[0], "a1": arena[1], "v0": verbraucht[0], "v1": verbraucht[1], "killer": killer, "nass": int(spieler[0].ertrunken) + 2 * int(spieler[1].ertrunken),
 		"faust": int(spieler[0].faust) + 2 * int(spieler[1].faust), "o0": _wieder_orte[0], "o1": _wieder_orte[1],
 		"phase": phase, "uhr": uhr, "runde": runde, "seite": seite, "p0": plaetze[0], "p1": plaetze[1], "k0": punkte[0], "k1": punkte[1],
-		"sieger": sieger, "s0": st[0], "s1": st[1], "auswahl": w, "waehler": waehler, "opfer": opfer, "reihe": reihe}
+		"sieger": sieger, "s0": st[0], "s1": st[1], "viel": spieler[0].viel_leben, "auswahl": w, "waehler": waehler, "opfer": opfer, "reihe": reihe}
 
 
 ## Prüft eine Nachricht von als_nachricht(), bevor sie ins Spiel kommt.
 static func nachricht_gut(p: Dictionary) -> bool:
 	var n := Werte.WAFFEN.size()
 	var GRENZEN := {"phase": [0, 8], "runde": [0, 9999], "seite": [0, 1], "p0": [0, 2], "p1": [0, 2], "k0": [0, 25], "k1": [0, 25], "sieger": [-1, 1],
-		"s0": [0, 215], "s1": [0, 215], "auswahl": [0, 728], "waehler": [-1, 1], "opfer": [-1, 1], "reihe": [-1, 2], "karte": [0, Karte.alle().size() - 1],
+		"s0": [0, 215], "s1": [0, 215], "viel": [0, Werte.LEBEN_MAX], "auswahl": [0, 728], "waehler": [-1, 1], "opfer": [-1, 1], "reihe": [-1, 2], "karte": [0, Karte.alle().size() - 1],
 		"d0": [0, 3], "d1": [0, 3], "g0": [0, 125], "g1": [0, 125], "a0": [-1, n - 1], "a1": [-1, n - 1], "v0": [0, (1 << n) - 1], "v1": [0, (1 << n) - 1], "nass": [0, 3], "faust": [0, 3], "killer": [-1, 1]}
 	for k: String in GRENZEN:
 		if not p.get(k) is int or p[k] < GRENZEN[k][0] or p[k] > GRENZEN[k][1]:
@@ -264,6 +280,7 @@ func uebernimm(p: Dictionary) -> void:
 	for i in 2:
 		var v: int = p["s%d" % i]
 		spieler[i].stufen = [v / 36, v / 6 % 6, v % 6]
+		spieler[i].viel_leben = p["viel"]
 	var w: int = p["auswahl"]
 	for i in range(5, -1, -1):
 		auswahl[i] = w % 3

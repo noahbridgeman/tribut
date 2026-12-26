@@ -101,6 +101,31 @@ func _random() -> void:
 		pruefe(s.kann_sprinten() and s.kann_springen() and s.kann_rutschen() and s.tempo_wert() >= 0.86, "Random: immer beweglich")
 		for r in 3:
 			werte[r][s.stufen[r]] = true
+	var viel := [0, 0]
+	var schritte := {}
+	for i in 4000:
+		d.naechste_runde()
+		var s := d.spieler[0]
+		var hp := s.max_leben
+		pruefe(hp == s.leben and hp == d.spieler[1].max_leben and (hp <= 100.0 or hp >= 150.0 and hp <= 300.0 and s.stufen[1] == 0), "Random: Leben %d" % hp)
+		if hp > 100.0:
+			viel[int(s.viel_leben > 200)] += 1
+			schritte[s.viel_leben] = true
+	pruefe(viel[0] > 320 and viel[0] < 570 and viel[1] > 90 and viel[1] < 240 and schritte.size() == 7, "Random: selten sehr viel Leben %s" % [viel])
+	d.spieler[0].viel_leben = 300
+	d.aufstellen()
+	_bis(d, Duell.KAMPF)
+	d.verletze(d.spieler[0], 250.0)
+	pruefe(d.spieler[0].lebt and d.spieler[0].leben == 50.0, "300 HP halten 250 Schaden aus")
+	for i in roundi(15.0 / DT):
+		d.tick(DT)
+	pruefe(d.spieler[0].leben == 300.0, "heilt bis 300 HP, nicht nur bis 100")
+	var n := d.als_nachricht()
+	n["viel"] = 301
+	pruefe(not Duell.nachricht_gut(n), "zu viel Leben wird abgelehnt")
+	d.regeln.modus = Regeln.KLASSISCH
+	d.beginne()
+	pruefe(d.spieler[0].max_leben == 100.0, "andere Modi bleiben bei 100 HP")
 	pruefe(werte[0].size() == 3 and werte[1].size() == 6 and werte[2].size() == 6, "Random: Tempo, Leben und Waffe bleiben gewürfelt")
 
 

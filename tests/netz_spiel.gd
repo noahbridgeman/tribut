@@ -13,6 +13,8 @@ var zoom := OS.has_environment("ZOOM")
 const BESONDERE := ["uhu", "keiler", "karpfen", "marder", "dachs"]
 var waffen := false
 var modi := false
+var random := false  # sehr viel Leben, beide Seiten müssen dasselbe sehen
+var _hp_gegner := 0.0
 var gungame := false  # ein ganzes Gungame, Bots spielen
 var _wieder := 0
 var offen := false  # über die öffentliche Liste, braucht Internet
@@ -38,7 +40,8 @@ func _ready() -> void:
 		modi = a[2] == "modi"
 		offen = a[2] == "offen"
 		gungame = a[2] == "gungame"
-		ordner = "" if geht or waffen or modi or offen or gungame else a[2]
+		random = a[2] == "random"
+		ordner = "" if geht or waffen or modi or offen or gungame or random else a[2]
 	if a.size() > 3:
 		ordner = a[3]
 	get_tree().create_timer(400.0 if gungame else 180.0 if OS.get_environment("LAUFEN") else 105.0 if waffen or modi else 70.0).timeout.connect(func() -> void:
@@ -53,6 +56,8 @@ func _ready() -> void:
 	main.einst.name = {"host": "Ajax", "gast": "Hektor", "dritter": "Paris"}[rolle]
 	main.einst.karte = OS.get_environment("KARTE") if OS.has_environment("KARTE") else ("hafen" if modi else "rom")
 	main.einst.regeln.nimm(PackedInt32Array([Regeln.ARENA, 0, 2, 1, 3, Regeln.RUNDE, 1, 1, 1] if modi and rolle == "host" else [0, 0, 3 if waffen else 2, 1, 1, 0, 1, 1, 1]))
+	if random and rolle == "host":
+		main.einst.regeln.modus = Regeln.RANDOM
 	if gungame and rolle == "host":
 		main.einst.regeln.modus = Regeln.GUNGAME
 	Netz.getrennt.connect(func(g: String) -> void:
@@ -61,7 +66,7 @@ func _ready() -> void:
 		elif geht:  # der andere ist mitten im Duell gegangen, wir müssen heil im Menü landen
 			await get_tree().create_timer(1.0).timeout
 			_schluss(0 if main.modus == main.MENUE and g == Netz.M_ABBRUCH else 1, "allein im Menü: " + g)
-		elif partien < (1 if waffen or gungame else 2) and not fertig:
+		elif partien < (1 if waffen or gungame or random else 2) and not fertig:
 			_schluss(1, g))
 	Netz.verbunden.connect(func(n: String) -> void:
 		Netz.wurf_da.connect(func(_k: int, art: int, _o: Vector3, _t: Vector3) -> void: _zaehle("Geschoss %d" % art))
@@ -140,6 +145,23 @@ func _phase(p: int) -> void:
 		karten[main.duell.karte.id] = true
 		if main.karte.id != main.duell.karte.id or main._bild.karte.id != main.karte.id or not main._bild.is_inside_tree():
 			_schluss(1, "falsche Karte im Bild")
+	if random and rolle == "host" and p == Duell.PAUSE:  # die nächste Runde soll sehr viel Leben bringen
+		var probe := Duell.new(Karte.lade(main.duell.karte.id))
+		probe.regeln.modus = Regeln.RANDOM
+		var k := 0
+		while probe.spieler[0].viel_leben <= 200:
+			k += 1
+			probe.zufall.seed = k
+			probe.naechste_runde()
+		main.duell.zufall.seed = k
+	if random and p == Duell.KAMPF:
+		_t = 0.0
+		_hp_gegner = 0.0
+		print("Runde %d mit %d und %d HP, %s" % [main.duell.runde, main.duell.spieler[0].max_leben, main.duell.spieler[1].max_leben, main.duell.spieler[0].waffe["id"]])
+		for x: Spieler in main.duell.spieler:
+			x.ruesten("wolf")
+	if random and p in [Duell.PAUSE, Duell.ENDE] and _hp_gegner < s.max_leben * 0.99:
+		_schluss(1, "Gegner hatte höchstens %d statt %d HP" % [_hp_gegner, s.max_leben])
 	if p == Duell.KAMPF and zoom:
 		_t = 0.0
 		for x: Spieler in main.duell.spieler:
@@ -195,6 +217,8 @@ func _phase(p: int) -> void:
 		elif waffen:
 			gesehen.sort()
 			print("vom Gegner gesehen: ", gesehen)
+			_schluss(0 if brueche == runden else 1, "zersprungen: %d von %d" % [brueche, runden])
+		elif random:
 			_schluss(0 if brueche == runden else 1, "zersprungen: %d von %d" % [brueche, runden])
 		elif partien < 2:
 			main.menue.nochmal.emit()
@@ -264,6 +288,7 @@ func _lenke(s: Spieler) -> void:
 		_bot.denke(get_process_delta_time())
 		return
 	var g: Spieler = main.duell.spieler[1 - main.ich]
+	_hp_gegner = maxf(_hp_gegner, g.leben)
 	var z := g.ort + Vector3(0, 1.2, 0) - s.auge()
 	s.yaw = rotate_toward(s.yaw, atan2(-z.x, -z.z), 0.05)
 	s.pitch = move_toward(s.pitch, atan2(z.y, Vector2(z.x, z.z).length()) - s.rueck.x, 0.03)
