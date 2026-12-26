@@ -18,7 +18,7 @@ while o < data.count {
 let sun = SCNNode(); sun.light = SCNLight(); sun.light!.type = .directional; sun.light!.intensity=1050; sun.light!.color=NSColor(red:stn[0],green:stn[1],blue:stn[2],alpha:1); sun.light!.castsShadow=true; sun.light!.shadowMapSize=CGSize(width:4096,height:4096); sun.light!.orthographicScale=we; sun.light!.shadowColor=NSColor(white:0,alpha:1); sun.light!.shadowMode = .forward; sun.light!.shadowBias=4; sun.light!.zNear=1; sun.light!.zFar=120
 sun.eulerAngles = SCNVector3(st[0],st[1],0); let r = sun.worldFront; sun.position=SCNVector3(-CGFloat(r.x)*40,-CGFloat(r.y)*40,(we>22 ? 0 : -8)-CGFloat(r.z)*40); sc.rootNode.addChildNode(sun)
 let am = SCNNode(); am.light=SCNLight(); am.light!.type = .ambient; am.light!.intensity=550; am.light!.color=NSColor(red:0.66,green:0.70,blue:0.94,alpha:1); sc.rootNode.addChildNode(am)
-let cam = SCNNode(); cam.camera=SCNCamera(); cam.camera!.fieldOfView=a.count>4 ? CGFloat(Double(a[4])!) : 62; cam.camera!.zNear=0.05; cam.camera!.zFar=300
+let cam = SCNNode(); cam.camera=SCNCamera(); cam.camera!.fieldOfView=a.count>4 ? CGFloat(Double(a[4])!) : 62; cam.camera!.zNear=env("NAH",[0.05])[0]; cam.camera!.zFar=300
 let k = a[3].split(separator:",").map{CGFloat(Double($0)!)}
 cam.position=SCNVector3(k[0],k[1],k[2]); cam.look(at:SCNVector3(k[3],k[4],k[5])); sc.rootNode.addChildNode(cam)
 func zf(_ x:Double,_ y:Double)->Double { let v=sin(x*12.9+y*78.2)*43758.5; return v-floor(v) }
@@ -37,5 +37,5 @@ cam.camera!.screenSpaceAmbientOcclusionIntensity=0.28; cam.camera!.screenSpaceAm
 let sea = SCNNode(geometry:SCNPlane(width:600,height:600)); sea.eulerAngles.x = -CGFloat.pi/2; sea.position.y = -2.6; sea.geometry!.firstMaterial!.diffuse.contents=NSColor(red:0.2,green:0.62,blue:0.75,alpha:1); sea.geometry!.firstMaterial!.lightingModel = .constant; if env("MEER",[1])[0]>0 { sc.rootNode.addChildNode(sea) }
 sc.fogColor=NSColor(red:du[0],green:du[1],blue:du[2],alpha:1); sc.fogStartDistance=18; sc.fogEndDistance=250
 let re = SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil); re.scene=sc; re.pointOfView=cam
-let im = re.snapshot(atTime:0,with:CGSize(width:2560,height:1600),antialiasingMode:.multisampling4X)
+let im = re.snapshot(atTime:0,with:CGSize(width:env("GROSS",[2560,1600])[0],height:env("GROSS",[2560,1600])[1]),antialiasingMode:.multisampling4X)
 let b = NSBitmapImageRep(data:im.tiffRepresentation!)!; try! b.representation(using:.jpeg,properties:[.compressionFactor:0.9])!.write(to:URL(fileURLWithPath:a[2]))

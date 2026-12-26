@@ -50,6 +50,11 @@ func _init(waffe: String, in_hand: bool) -> void:
 		add_child(_sehne)
 
 
+## Was Magazin, Vorderschaft oder Läufe gerade tun, für die Hand daran
+func mitnahme() -> Transform3D:
+	return teil.transform * Transform3D(Basis.IDENTITY, -_teil_ort)
+
+
 ## Stoff mit der Spielerfarbe, wie an der Figur
 func faerbe(m: Material) -> void:
 	if _platte:

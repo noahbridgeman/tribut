@@ -12,6 +12,9 @@ const FARBEN := {"orange": Color("e07a2c"), "blau": Color("3f7fd0"), "rot": Colo
 const PFANNE_GROSS := 1.35  # von außen etwas größer, damit man den Schild gut erkennt
 const IGEL_GRIFF := Vector3(-0.06, 0.1, -0.36)  # Griff des Gladiatorenschilds vor dem Körper
 const IGEL_SEITE := Vector3(-0.36, 0.02, -0.02)  # und links daneben
+const GRIFF := Vector3(0.1, 0.3, -0.3)  # hier liegt jede Waffe vor der Brust
+const LINKS_FREI := Vector3(-0.23, 0.13, -0.19)  # linkes Handgelenk, wenn die Waffe nur eine Hand braucht
+const RECHTS_FREI := Vector3(0.27, 0.07, -0.13)
 const SCHILD_GRIFF := Vector3(0.03, -0.1, -0.4)
 
 var akzent: Color
@@ -27,14 +30,10 @@ var _bein: Array[Node3D] = []
 var _knie: Array[Node3D] = []
 var waffe: WaffeModell
 var _waffen := {}
-var _rechts := {}  # rechter Arm je Handform: offen am Schaft oder als Faust am Griff
-var _links := []  # linker Arm: an der Waffe, frei
+var _arme := {}  # true = rechts: [Oberarm, Unterarm, Hand]
 var _hieb := 9.0
 var _schlag := 9.0
-var _schildarm: Node3D  # hält die Pfanne vor die Brust
-var _igelarme: Array[Node3D] = []  # linker Arm am Gladiatorenschild: davor, daneben. Dazu der freie rechte
-var _schlagarm: Node3D  # linker Arm gestreckt, nur beim Schlag zu sehen
-var _schulter_l := Vector3.ZERO
+var _schlug := false
 var _phase := 0.0
 var _dreh := 0.0
 var _neige := 0.0
@@ -45,7 +44,6 @@ var _stoss := 0.0
 ## nur_waffe: Attrappe oder Standbild mit genau dieser einen Waffe
 func _init(farbe: Color, mit_waffe := true, wer := "hoplit", nur_waffe := "") -> void:
 	gestalt = wer if GESTALTEN.has(wer) else "hoplit"
-	var breit := Statue.breite(gestalt)
 	_netze = Statue.netze(gestalt)
 	_stoff = stoff(farbe)
 	faerbe(farbe)
@@ -74,45 +72,27 @@ func _init(farbe: Color, mit_waffe := true, wer := "hoplit", nur_waffe := "") ->
 		_teil("schenkel", u, spiegel)
 		_teil("wade", l, spiegel)
 
-	# Arme
-	var griff := Vector3(0.1, 0.3, -0.3)
-	var hand_r := griff + Vector3(0, -0.05, 0.03)
-	var hand_l := griff + Vector3(-0.005, -0.022, -0.23)
+	for rechts: bool in [true, false]:
+		_arme[rechts] = [_teil("oberarm", _halt), _teil("unterarm", _halt), _teil("unterarm", _halt)]
+	for n in Haende.alle():  # im Kampf wird nichts mehr gebaut
+		Haende.haltung(n)
 	if not mit_waffe:
-		hand_r = Vector3(0.27, -0.02, -0.08)
-		hand_l = Vector3(-0.27, -0.02, -0.08)
-	var schulter_r := Vector3(0.21 * breit, 0.45, 0)
-	var ellbogen_r := Vector3(0.27, 0.2, -0.06)
-	_rechts[""] = _arm(schulter_r, ellbogen_r, hand_r)
-	if mit_waffe:
-		for f: String in ["rund", "flach"]:
-			_rechts[f] = _arm(schulter_r, ellbogen_r, griff + Statue.handgelenk(f), "armstumpf")
-			_teil("faust_" + f, _rechts[f], Transform3D(Basis.IDENTITY, griff))
-	_links.append(_arm(Vector3(-0.21 * breit, 0.45, 0), Vector3(-0.2 if mit_waffe else -0.27, 0.2, -0.2 if mit_waffe else -0.06), hand_l))
-	if mit_waffe:
-		_links.append(_arm(Vector3(-0.21 * breit, 0.45, 0), Vector3(-0.29, 0.2, -0.05), Vector3(-0.2, 0.1, -0.26)))
-		_schulter_l = Vector3(-0.21 * breit, 0.45, 0)
-		_schlagarm = _arm(_schulter_l, _schulter_l + Vector3(0.01, -0.03, -0.26), _schulter_l + Vector3(0.1, 0.0, -0.52))
-		_schlagarm.visible = false
-		_schildarm = _arm(schulter_r, Vector3(0.25, 0.1, -0.16), SCHILD_GRIFF)
-		_schildarm.visible = false
-		_igelarme = [_arm(_schulter_l, Vector3(-0.27, 0.17, -0.17), IGEL_GRIFF), _arm(_schulter_l, Vector3(-0.27, 0.22, 0.02), IGEL_SEITE),
-			_arm(schulter_r, Vector3(0.29, 0.19, 0.05), Vector3(0.25, 0.03, -0.17))]
-		for a in _igelarme:
-			a.visible = false
-		for id: String in ([nur_waffe] if nur_waffe else Werte.WAFFEN.keys()):
-			var w := WaffeModell.new(id, false)
-			w.faerbe(_stoff)
-			w.position = griff
-			if w.daten.has("nahkampf"):  # aufrecht in der Faust
-				w.position += Vector3(0, -0.045, 0.02)
-				w.rotation = Vector3(0.75, 0, 0)
-				if id == "karpfen":
-					w.scale = Vector3.ONE * PFANNE_GROSS
-			w.visible = false
-			_halt.add_child(w)
-			_waffen[id] = w
-		nimm(nur_waffe if nur_waffe else "wolf")
+		_frei(true, "locker", Vector3(0.285, -0.03, -0.05), Vector3(0, 0, -1))
+		_frei(false, "locker", Vector3(-0.285, -0.03, -0.05), Vector3(0, 0, -1))
+		return
+	for id: String in ([nur_waffe] if nur_waffe else Werte.WAFFEN.keys()):
+		var w := WaffeModell.new(id, false)
+		w.faerbe(_stoff)
+		w.position = GRIFF
+		if w.daten.has("nahkampf"):  # aufrecht in der Faust
+			w.position += Vector3(0, -0.045, 0.02)
+			w.rotation = Vector3(0.75, 0, 0)
+			if id == "karpfen":
+				w.scale = Vector3.ONE * PFANNE_GROSS
+		w.visible = false
+		_halt.add_child(w)
+		_waffen[id] = w
+	nimm(nur_waffe if nur_waffe else "wolf")
 
 
 static func stoff(farbe: Color) -> ShaderMaterial:
@@ -143,16 +123,12 @@ func kraenze(an: bool) -> void:
 ## Wie ein Denkmal: Hirschgewehr senkrecht hoch, die andere Hand auf dem Schild, ein Fuß auf einem Helm, Lorbeer im Haar.
 ## Nur für Figuren ohne Waffe.
 func siegerpose() -> void:
-	for n in _halt.get_children():
-		n.queue_free()
-	var breit := Statue.breite(gestalt)
-	var schulter := Vector3(0.21 * breit, 0.45, 0)
-	var hand_r := schulter + Vector3(0.115, 0.53, 0.035)
-	_arm(schulter, schulter + Vector3(0.145, 0.25, -0.035), hand_r)
-	_arm(Vector3(-0.21 * breit, 0.45, 0), Vector3(-0.3 * breit - 0.02, 0.2, -0.06), Vector3(-0.43, -0.02, -0.17))
+	var hand_r := _schulter(true) + Vector3(0.115, 0.53, 0.035)
 	var w := WaffeModell.new("hirsch", false)  # Griff vom Körper weg, sodass man das Gewehr von der Seite sieht
 	w.transform = Transform3D(Basis(Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(0, -1, 0)), hand_r + Vector3(-0.05, 0.03, 0))
 	_halt.add_child(w)
+	_greife(true, "hals_lang", w.transform, Vector3(1, -0.2, 0.1))
+	_frei(false, "locker", Vector3(-0.42, 0.06, -0.12), Vector3(0.6, 0, -0.8))
 	_teil("schild", self, Transform3D(Basis(Vector3.UP, 0.3), Vector3(-0.47, 0, -0.21)))
 	_teil("helm", self, Transform3D(Basis.from_euler(Vector3(0.3, 0.6, 0.2), EULER_ORDER_XYZ), Vector3(-0.1, 0, -0.36)))
 	_huefte.position.x = 0.025
@@ -175,18 +151,43 @@ func gliedere(u: float, v: float) -> void:
 	_halt.rotation.z = u * 0.25
 
 
-## Die Netze laufen entlang +y, Oberarm 0,265 und Unterarm bis zur Faust 0,27 lang. rechts: gespiegelt, der Daumen liegt immer oben.
-func _arm(schulter: Vector3, e: Vector3, h: Vector3, unterarm := "unterarm") -> Node3D:
-	var n := Node3D.new()
-	_halt.add_child(n)
-	var rechts := schulter.x > 0.0
-	for q: Array in [["oberarm", schulter, e, 0.265], [unterarm, e, h, 0.27]]:
-		var y: Vector3 = (q[2] - q[1]).normalized()
-		var oben := Vector3.UP if absf(y.y) < 0.8 else Vector3.FORWARD
-		var z := (oben.cross(y).cross(y)).normalized()  # vom Daumen weg
-		var x := y.cross(z) * (-1.0 if rechts else 1.0)
-		_teil(q[0], n, Transform3D(Basis(x, y * ((q[2] as Vector3).distance_to(q[1]) / q[3]), z), q[1]))
-	return n
+func _schulter(rechts: bool) -> Vector3:
+	return Vector3((0.21 if rechts else -0.21) * Statue.breite(gestalt), 0.45, 0)
+
+
+## Beugt den Arm so, dass Ober- und Unterarm ihre Länge behalten. aus: dorthin zeigt der Ellbogen, oben: dorthin der Daumen
+func _lege(rechts: bool, gelenk: Vector3, oben: Vector3, aus := Vector3.ZERO) -> Transform3D:
+	var schulter := _schulter(rechts)
+	var weg := gelenk - schulter
+	var d := weg.length()
+	var t := weg / d
+	if aus == Vector3.ZERO:
+		aus = Vector3(0.5 if rechts else -0.5, -1.0, 0.2)
+	aus = (aus - t * aus.dot(t)).normalized()
+	var l := maxf(0.267, d * 0.502)  # reicht der Arm nicht ganz, wird er kaum merklich länger
+	var ellbogen := schulter + weg * 0.5 + aus * sqrt(maxf(0.0, l * l - d * d * 0.25))
+	var y := (ellbogen - schulter).normalized()
+	var z := aus.cross(y).cross(y).normalized()
+	(_arme[rechts][0] as Node3D).transform = Transform3D(Basis(y.cross(z), y * (schulter.distance_to(ellbogen) / 0.265), z), schulter)
+	var lage := Arme.lage(gelenk, ellbogen, oben, rechts)
+	var stueck := ellbogen.distance_to(gelenk)
+	(_arme[rechts][1] as Node3D).transform = Transform3D(lage.basis * Basis.from_scale(Vector3(1, stueck / 0.27, 1)), ellbogen)
+	return Transform3D(lage.basis, gelenk)
+
+
+func _greife(rechts: bool, haltung: String, t: Transform3D, aus := Vector3.ZERO) -> void:
+	var h := Haende.haltung(haltung)
+	t.basis = t.basis.orthonormalized()
+	_lege(rechts, t * (h["gelenk"] as Vector3), t.basis * (h["achse"] as Vector3), aus)
+	var m: MeshInstance3D = _arme[rechts][2]
+	m.mesh = h["netz"]
+	m.transform = t
+
+
+func _frei(rechts: bool, haltung: String, gelenk: Vector3, oben := Vector3(0, 1, 0)) -> void:
+	var m: MeshInstance3D = _arme[rechts][2]
+	m.transform = _lege(rechts, gelenk, oben)
+	m.mesh = Haende.haltung(haltung)["netz"]
 
 
 func nimm(id: String) -> void:
@@ -196,32 +197,38 @@ func nimm(id: String) -> void:
 		waffe.visible = false
 	waffe = _waffen[id]
 	waffe.visible = true
-	for f: String in _rechts:
-		_rechts[f].visible = f == waffe.daten.get("faust", "")
-	var kurz: bool = waffe.daten.has("kurz")
-	_links[0].visible = not kurz
-	_links[1].visible = kurz
+	_fasse_an()
+
+
+## Beide Hände an die Waffe, dorthin, wo sie gerade ist
+func _fasse_an(schlag := 0.0) -> void:
+	var g: Array = Haende.GRIFF[waffe.id]
+	if g[0] and waffe.visible:
+		_greife(true, "stiel" if waffe.id == "karpfen" else g[0], waffe.transform)
+	else:
+		_frei(true, "faust" if waffe.id == "karpfen" else "locker", RECHTS_FREI)
+	if schlag > 0.0:
+		var her: Vector3 = waffe.transform * (Haende.haltung(g[1])["gelenk"] as Vector3) if g[1] else LINKS_FREI
+		_frei(false, "faust", her.lerp(_schulter(false) + Vector3(0.1, 0.0, -0.45), schlag))
+	elif g[1]:
+		_greife(false, g[1], waffe.transform)
+	else:
+		_frei(false, "locker", LINKS_FREI)
 
 
 ## In der Faust, als Schild vor der Brust oder gerade geworfen
 func _zeige_pfanne(s: Spieler) -> void:
 	if waffe.id != "karpfen":
-		if _schildarm:
-			_schildarm.visible = false
 		return
 	var e := smoothstep(0.0, 1.0, s.anlegen) if s.hat_pfanne() else 0.0
 	waffe.visible = s.hat_pfanne()
 	waffe.position = Vector3(0.1, 0.255, -0.28).lerp(SCHILD_GRIFF, e)
 	waffe.rotation = Vector3(lerpf(0.75, PI / 2.0, e), 0, 0)
-	_schildarm.visible = e > 0.35
-	_rechts[""].visible = e <= 0.35
 
 
 ## Vor dem Körper, im Sprint links daneben, beim Stoß nach vorn. Kommt zuletzt, weil es die Haltung der Arme überschreibt.
 func _zeige_schild(s: Spieler) -> void:
 	if not s.hat_schild():
-		for a in _igelarme:
-			a.visible = false
 		return
 	var stoss := stosskurve(_hieb)
 	var e := maxf(smoothstep(0.0, 1.0, s.anlegen), 1.0 - smoothstep(0.35, 0.6, _hieb))
@@ -231,14 +238,6 @@ func _zeige_schild(s: Spieler) -> void:
 	var mitte := s.hoehe() * Werte.SCHILD_FUESSE + 0.72 - _huefte.position.y - _brust.position.y
 	waffe.position = IGEL_SEITE.lerp(Vector3(IGEL_GRIFF.x, mitte, IGEL_GRIFF.z), e)
 	waffe.rotation = Vector3(-0.2 * stoss, PI / 2.0 * (1.0 - e), 0)
-	for f: String in _rechts:
-		_rechts[f].visible = false
-	for l: Node3D in _links:
-		l.visible = false
-	_schlagarm.visible = false
-	_igelarme[0].visible = e > 0.5
-	_igelarme[1].visible = e <= 0.5
-	_igelarme[2].visible = true
 
 
 func stoss() -> void:
@@ -265,15 +264,12 @@ static func stosskurve(t: float) -> float:
 
 func _zeige_schlag(dt: float) -> void:
 	_schlag += dt
-	if _schlagarm == null:
+	if waffe == null:
 		return
 	var f := schlagkurve(_schlag)
-	_schlagarm.visible = f > 0.0
-	var kurz: bool = waffe.daten.has("kurz")
-	_links[0].visible = not kurz and f <= 0.0
-	_links[1].visible = kurz and f <= 0.0
-	var b := Basis(Vector3.RIGHT, -1.1 * (1.0 - f))  # schwingt aus der Schulter hoch
-	_schlagarm.transform = Transform3D(b, _schulter_l - b * _schulter_l)
+	if f > 0.0 or _schlug or waffe.daten.has("nahkampf"):  # sonst liegen die Hände schon richtig
+		_fasse_an(f)
+	_schlug = f > 0.0
 	_brust.rotation.y -= 0.45 * f
 
 
@@ -319,9 +315,9 @@ func zeige(s: Spieler, dt: float) -> void:
 	_kopf.rotation.x = _neige * 0.8 + s.pitch * 0.4
 	_stoss *= exp(-16.0 * dt)
 	_hieb += dt
-	_zeige_schlag(dt)
 	var schlag := sin(PI * clampf(_hieb / 0.32, 0.0, 1.0))
 	_halt.position = Vector3(0, lerpf(0.0, 0.06, s.anlegen) - (0.08 if s.sprintet else 0.0), _stoss * 0.06 - schlag * 0.16)
 	_halt.rotation = Vector3(s.pitch * 0.5 - (0.35 if s.laden > 0.0 else 0.0) - schlag * 0.7, (0.5 if s.sprintet else 0.0) + schlag * 0.5, 0)
 	if waffe:
 		_zeige_schild(s)
+	_zeige_schlag(dt)

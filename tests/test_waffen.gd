@@ -64,7 +64,9 @@ func _los() -> void:
 		s.ruesten(id)
 		for n in 40:
 			sicht.zeige(s, 0.03, Vector2.ZERO)
-		pruefe(sicht.arme._faust.visible == sicht.modell.daten.has("faust"), id + ": Faust nur an Waffen mit Pistolengriff")
+		var haltung: String = Haende.GRIFF[id][0]
+		pruefe(haltung.begins_with("pistole") == sicht.modell.daten.has("faust"), id + ": Pistolengriff nur an Waffen mit Pistolengriff")
+		pruefe(sicht.arme._hand[true].visible == (haltung != "") and sicht.arme._hand[false].visible == (Haende.GRIFF[id][1] != ""), id + ": Hände fehlen oder sind zu viel")
 	s.ruesten("keiler")
 	s.laden_dauer = 2.3
 	for rp: float in [0.0, 0.25, 0.4, 0.49, 0.51, 0.6, 0.75, 0.999]:
