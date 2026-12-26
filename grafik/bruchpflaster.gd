@@ -11,6 +11,8 @@ var erde := Color("7f7550")
 var gras: Array[Color] = [Color("6f8a44"), Color("c4cc74")]
 var risse := 0.6  # Anteil der größeren Platten, die gesprungen sind
 var luecken := 0.55  # Anteil der abgebrochenen Ecken, die ganz fehlen
+var umriss := PackedVector2Array()  # wenn gesetzt, reicht der Grund nur bis hier
+var passt: Callable  # (Ecken: Array) -> bool, wenn gesetzt: liegt hier eine Platte?
 
 
 func _init(form: Form) -> void:
@@ -19,7 +21,13 @@ func _init(form: Form) -> void:
 
 ## Pflastert das Rechteck von a bis b (x, z)
 func lege(a: Vector2, b: Vector2) -> void:
-	f.platt("matt", PackedVector3Array([Vector3(a.x, TIEFE + 0.004, a.y), Vector3(b.x, TIEFE + 0.004, a.y), Vector3(b.x, TIEFE + 0.004, b.y), Vector3(a.x, TIEFE + 0.004, b.y)]), Vector3.UP, erde)
+	if umriss:
+		var dreiecke := Geometry2D.triangulate_polygon(umriss)
+		for i in dreiecke.size() / 3:
+			var d := dreiecke.slice(i * 3, i * 3 + 3)
+			f.platt("matt", PackedVector3Array(Array(d).map(func(k: int) -> Vector3: return Vector3(umriss[k].x, TIEFE + 0.004, umriss[k].y))), Vector3.UP, erde)
+	else:
+		f.platt("matt", PackedVector3Array([Vector3(a.x, TIEFE + 0.004, a.y), Vector3(b.x, TIEFE + 0.004, a.y), Vector3(b.x, TIEFE + 0.004, b.y), Vector3(a.x, TIEFE + 0.004, b.y)]), Vector3.UP, erde)
 	var nx := roundi((b.x - a.x) / zelle)
 	var nz := roundi((b.y - a.y) / zelle)
 	var pkt := {}  # verschobenes Raster: Nachbarn teilen sich die Ecken, so bleiben die Fugen überall gleich schmal
@@ -56,6 +64,8 @@ func _platz(belegt: Dictionary, x: int, z: int, g: Vector2i, nx: int, nz: int) -
 
 
 func _platte(pkt: Dictionary, x: int, z: int, g: Vector2i) -> void:
+	if passt.is_valid() and not passt.call([Vector2i.ZERO, Vector2i(g.x, 0), g, Vector2i(0, g.y)].map(func(e: Vector2i) -> Vector2: return pkt[Vector2i(x, z) + e])):
+		return
 	var q := PackedVector2Array()
 	for u in g.x:
 		q.append(pkt[Vector2i(x + u, z)])
