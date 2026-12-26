@@ -36,10 +36,10 @@ func _ready() -> void:
 	Netz.stand_da.connect(func(w: PackedFloat64Array) -> void:
 		staende += 1
 		gleiter.dazu(w, Time.get_ticks_usec() / 1e6))
-	Netz.schaden_da.connect(func(r: int, s: float, _k: bool) -> void:
+	Netz.schaden_da.connect(func(r: int, s: float, _k: int) -> void:
 		if r == duell.runde:
 			duell.verletze(duell.spieler[ich], s))
-	Netz.tod_da.connect(func(r: int, _e: bool) -> void:
+	Netz.tod_da.connect(func(r: int, _e: int) -> void:
 		if r == duell.runde:
 			duell.zaehle_tod(1))
 	duell.phase_neu.connect(func(_p: int) -> void:
@@ -50,7 +50,7 @@ func _ready() -> void:
 		if r == duell.runde:
 			duell.waehle(1, reihe))
 	duell.regeln.gemischt = 0
-	duell.treffer.connect(func(_v: int, _a: int, s: float, k: bool) -> void: Netz.sende_schaden(duell.runde, s, k))
+	duell.treffer.connect(func(_v: int, _a: int, s: float, k: bool) -> void: Netz.sende_schaden(duell.runde, s, int(k)))
 	duell.tod.connect(func(nr: int) -> void:
 		if ich == 1 and nr == 1:
 			Netz.sende_tod(duell.runde))

@@ -103,7 +103,12 @@ void light() {
 #else
 		float s = schraffur(welt, nw, clamp(1.15 - roh * 1.3, 0.0, 0.85), length(welt - (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz));
 #endif
-		an = smoothstep(0.03, 0.07, nl) * mix(s, 1.0, smoothstep(0.75, 1.0, roh)) * smoothstep(0.35, 0.65, ATTENUATION);
+#ifdef WEICHER_SCHATTEN
+		float sonne = ATTENUATION; // Waffe und Arme sind so nah, dass eine harte Grenze das Raster des Schattens zeigt
+#else
+		float sonne = smoothstep(0.35, 0.65, ATTENUATION);
+#endif
+		an = smoothstep(0.03, 0.07, nl) * mix(s, 1.0, smoothstep(0.75, 1.0, roh)) * sonne;
 	} else {
 		float r = ATTENUATION * smoothstep(0.0, 0.25, nl);
 		float k = floor(r * 5.0) / 5.0;

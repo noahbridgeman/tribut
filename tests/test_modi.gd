@@ -11,11 +11,14 @@ func _init() -> void:
 	_reverse()
 	_random()
 	_arena()
+	_gungame()
+	_gungame_gast()
 	_serie()
 	_wechsel()
 	_gast()
 	_regeln()
-	_spielbar()
+	if not OS.has_environment("SCHNELL"):
+		_spielbar()
 	print("OK: alle Prüfungen bestanden" if _fehler == 0 else "FEHLER: %d" % _fehler)
 	quit(_fehler)
 
@@ -115,6 +118,124 @@ func _arena() -> void:
 	pruefe(d.freie_waffen(0).size() == 14, "sind alle verbraucht, sind alle wieder frei")
 
 
+func _gungame() -> void:
+	var l: Array = Werte.LEITER.duplicate()
+	var alle: Array = Werte.WAFFEN.keys()
+	l.sort()
+	alle.sort()
+	pruefe(l == alle, "jede Waffe genau einmal auf der Leiter")
+	var d := _neu(Regeln.GUNGAME, {"ziel": 3})
+	pruefe(d.ziel == 14 and d.spieler[0].waffe["id"] == "wolf" and d.spieler[1].waffe["id"] == "wolf" and d.spieler[0].granaten == 0, "beide beginnen mit dem Wolf, ohne Granate")
+	_kill(d, 1)
+	d.zaehle_tod(1)
+	d.tick(DT)
+	pruefe(d.phase == Duell.KAMPF and d.punkte == [1, 0], "Kampf läuft weiter, doppelte Meldung zählt nicht %s" % [d.punkte])
+	pruefe(d.spieler[0].waffe["id"] == "luchs" and d.spieler[0].munition == 30 and not d.spieler[1].lebt, "Killer hat sofort die nächste Waffe")
+	var ort := d.spieler[0].ort
+	for i in 125:
+		d.tick(DT)
+	pruefe(d.spieler[1].lebt and d.runde == 2 and d.spieler[1].leben == 100.0 and d.spieler[1].waffe["id"] == "wolf" and d.spieler[1].granaten == 0, "Toter kommt wieder")
+	pruefe(d.spieler[0].ort.distance_to(ort) < 0.5 and d.spieler[1].ort.distance_to(ort) > 20.0, "Killer bleibt stehen, der andere kommt weit weg wieder")
+	d._triff(d.spieler[0], d.spieler[1], 500.0, false)
+	pruefe(d.spieler[1].lebt, "kurz geschützt")
+	d.spieler[1].will_feuern = true
+	d.tick(DT)
+	d.spieler[1].will_feuern = false
+	for i in 30:
+		d.tick(DT)
+	pruefe(d.spieler[1].schutz <= 0.0, "wer schießt, verliert den Schutz")
+	d._triff(d.spieler[0], d.spieler[1], 500.0, false)
+	d.verletze(d.spieler[0], 500.0)
+	pruefe(d.punkte == [2, 1], "beide zugleich tot, beide zählen %s" % [d.punkte])
+	for i in 130:
+		d.tick(DT)
+	pruefe(d.spieler[0].lebt and d.spieler[1].lebt and d.runde == 3 and d.spieler[0].ort.distance_to(d.spieler[1].ort) > 20.0, "beide kommen getrennt wieder")
+	for s in d.spieler:
+		s.schutz = 0.0
+	d._triff(d.spieler[1], d.spieler[0], 500.0, false, true)
+	pruefe(d.punkte == [1, 1], "Faust: der Getötete fällt zurück, der Killer bleibt %s" % [d.punkte])
+	for i in 130:
+		d.tick(DT)
+	pruefe(d.spieler[0].waffe["id"] == "luchs", "alte Waffe wieder in der Hand")
+	d.spieler[1].ertrunken = true
+	d.verletze(d.spieler[1], 9999.0)
+	pruefe(d.punkte == [1, 0] and d.phase == Duell.KAMPF, "Ertrinken wirft zurück und bringt dem anderen nichts")
+	for i in 130:
+		d.tick(DT)
+	d.punkte = [13, 13]
+	d._rueste()
+	pruefe(d.spieler[0].waffe["id"] == "marder", "zuletzt der Dolch")
+	d.spieler[0].schutz = 0.0
+	d.verletze(d.spieler[0], 500.0)
+	pruefe(d.phase == Duell.ENDE and d.sieger == 1 and d.punkte == [13, 14] and d.duelle == [0, 1], "wer mit der letzten Waffe tötet, gewinnt")
+	d.beginne()
+	pruefe(d.punkte == [0, 0] and d.spieler[1].waffe["id"] == "wolf", "Revanche beginnt von vorn")
+	# Mitten in der Salve und im Flug eines Geschosses wechselt die Waffe ohne Reste
+	_bis(d, Duell.KAMPF)
+	d.punkte = [12, 10]
+	d._rueste()
+	d._schiesse_ab(d.spieler[0], Werte.PFANNE, 0.3)
+	d.spieler[0].messer = 0
+	d._schiesse_ab(d.spieler[1], Werte.BOLZEN, 0.3)
+	d.verletze(d.spieler[1], 500.0)
+	d.tick(DT)
+	pruefe(d.spieler[0].messer == 1 and d.geschosse.all(func(g: Geschoss) -> bool: return g.nr == 1), "alte Pfanne ist weg, das Messer da")
+	for id: String in Karte.alle():  # überall sichere Plätze
+		d = Duell.new(Karte.lade(id))
+		d.regeln.modus = Regeln.GUNGAME
+		d.beginne()
+		for i in 12:
+			_bis(d, Duell.KAMPF)
+			var nr := i % 2
+			d.punkte = [0, 0]
+			d.verletze(d.spieler[nr], 500.0)
+			for k in 150:
+				d.tick(DT)
+			var s := d.spieler[nr]
+			pruefe(s.lebt and d.karte.hoechste(s.ort.x, s.ort.y + 0.05, s.ort.z, 1.8) < 0.0 and s.ort.distance_to(d.spieler[1 - nr].ort) > 8.0, "%s: Platz %s, Gegner %s" % [id, s.ort, d.spieler[1 - nr].ort])
+
+
+## Der Gast sieht dasselbe Gungame wie der Gastgeber, auch wenn eine Nachricht doppelt kommt
+func _gungame_gast() -> void:
+	var h := Duell.new(Karte.lade("rom"))
+	var g := Duell.new(Karte.lade("rom"))
+	g.fuehrt = false
+	h.regeln.modus = Regeln.GUNGAME
+	h.spieler[1].fern = true
+	g.spieler[0].fern = true
+	var schicke := func(_x: Variant) -> void:
+		var n := h.als_nachricht()
+		pruefe(Duell.nachricht_gut(n), "Nachricht gültig")
+		for i in 2:
+			g.uebernimm(bytes_to_var(var_to_bytes(n)))
+	h.phase_neu.connect(schicke)
+	h.abschuss.connect(schicke)
+	h.wieder_da.connect(schicke)
+	h.beginne()
+	var i := 0
+	while h.phase != Duell.ENDE and i < 60:
+		_bis(h, Duell.KAMPF)
+		var nr := int(i % 3 == 0)
+		for d: Duell in [h, g]:
+			d.spieler[nr].faust = i % 5 == 4
+			d.verletze(d.spieler[nr], 500.0)
+		if nr == 1:
+			h.zaehle_tod(1)
+		for k in 130:
+			h.tick(DT)
+			g.tick(DT)
+		pruefe(h.phase == g.phase and h.punkte == g.punkte and h.runde == g.runde and h.kills == g.kills, "gleicher Stand %s %s" % [h.punkte, g.punkte])
+		if h.phase == Duell.KAMPF:
+			for k in 2:
+				pruefe(g.spieler[k].lebt and h.spieler[k].lebt and g.spieler[k].waffe == h.spieler[k].waffe, "gleiche Waffen")
+			pruefe(h.spieler[nr].ort.distance_to(g.spieler[nr].ort) < 0.1, "gleicher Platz")
+		i += 1
+	pruefe(h.phase == Duell.ENDE and h.sieger == 1 and g.sieger == 1, "Gast sieht das Ende")
+	var n := h.als_nachricht()
+	n["o0"] = Vector3(NAN, 0, 0)
+	pruefe(not Duell.nachricht_gut(n), "Unsinn als Ort wird abgelehnt")
+
+
 func _serie() -> void:
 	var d := _neu(Regeln.KLASSISCH, {"ziel": 1, "serie": 3})
 	_kill(d, 1)
@@ -187,7 +308,7 @@ func _regeln() -> void:
 	var r := Regeln.new()
 	pruefe(not r.nimm(PackedInt32Array([1, 2])) and r.modus == 0, "falsche Länge ändert nichts")
 	pruefe(r.nimm(PackedInt32Array([99, -4, 900, 0, 4, 7, 5, 5, 5])), "Werte werden begrenzt")
-	pruefe(r.als_liste() == PackedInt32Array([3, 0, 25, 1, 5, 2, 1, 1, 1]), "begrenzt auf %s" % [r.als_liste()])
+	pruefe(r.als_liste() == PackedInt32Array([4, 0, 25, 1, 5, 2, 1, 1, 1]), "begrenzt auf %s" % [r.als_liste()])
 
 
 ## Bots spielen jeden Modus zu Ende
@@ -199,7 +320,7 @@ func _spielbar() -> void:
 			bots[0].saat(m)
 			bots[1].saat(m + 9)
 			var t := 0.0
-			while d.phase != Duell.ENDE and t < 600.0:
+			while d.phase != Duell.ENDE and t < (1800.0 if m == Regeln.GUNGAME else 600.0):
 				t += DT
 				for b: Bot in bots:
 					b.denke(DT)

@@ -12,6 +12,7 @@ So startet das Spiel auf Noahs Mac: im Projektordner `build` öffnen und `tribut
 3. **Bots:** je ein Duell gegen Leicht, Mittel und Schwer. Passt der Abstand zwischen den Stufen?
 4. **Karten:** im Menü jede der 11 Karten wählen und kurz hineinlaufen. Welche gefällt nicht? Bleibt man irgendwo hängen?
 5. **Modi:** je einige Runden Klassisch, Reverse, Random und Arena.
+5a. **Gungame:** ein ganzes Spiel gegen den Bot. Passt die Reihenfolge der Waffen, und kommt man an guten Stellen wieder?
 6. **Granate, Rauch, Killcam:** Ist die Killcam verständlich, stört die Zeitlupe?
 7. **Siegerehrung:** ein Duell mit 3 Siegkills zu Ende spielen. Ist das Blut so in Ordnung?
 8. **Menüs:** Steuerung umbelegen, Vollbild an und aus. Ist alles gut lesbar?
