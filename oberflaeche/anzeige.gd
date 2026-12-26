@@ -22,8 +22,6 @@ var selbst_geortet := false
 var pfanne := Vector2.INF  # wo die eigene, geworfene Pfanne im Bild liegt
 var ortung := Vector2.INF  # wo der geortete Gegner im Bild ist
 var nebel := 0.0  # 1 = mitten im Rauch
-## Siegerehrung: [Name, [[Beschriftung, Wert], …]], sonst leer
-var ehrung := []
 var _unterlage := StyleBoxFlat.new()
 var tasten := {"haken": "E", "rauch": "F", "granate": "G"}
 var kino := ""  # Titel der Killcam, sonst leer
@@ -118,9 +116,6 @@ func _process(dt: float) -> void:
 
 
 func _draw() -> void:
-	if ehrung:
-		_ehre()
-		return
 	if spieler == null:
 		return
 	var m := size / 2.0
@@ -283,24 +278,6 @@ func _waffe() -> void:
 		_schild(links - 42.0, tasten["granate"], spieler.messer > 0, Zeichen.PFANNE if w["id"] == "karpfen" else Zeichen.MESSER, 0.0)
 	elif duell == null or duell.regeln.modus != Regeln.GUNGAME:
 		_schild(links - 42.0, tasten["granate"], spieler.granaten > 0, Zeichen.GRANATE, 0.0)
-
-
-## Nur links über einem dunklen Verlauf, damit der Sieger frei steht
-func _ehre() -> void:
-	var b := size.x * 0.5
-	var d := Color(0.2, 0.055, 0.035, 0.85)
-	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(b, 0), Vector2(b, size.y), Vector2(0, size.y)]), PackedColorArray([d, Color(d, 0), Color(d, 0), d]))
-	var y := size.y * 0.42
-	Zeichen.schrift(self, Vector2(76, y), ehrung[0], 90, HELL, HORIZONTAL_ALIGNMENT_LEFT)
-	y += 40.0
-	Stil.zweig(self, Vector2(236, y), -160.0, Stil.TON)
-	Stil.zweig(self, Vector2(236, y), 160.0, Stil.TON)
-	y += 14.0
-	for z: Array in ehrung[1]:
-		draw_rect(Rect2(76, y, 320, 1), Color(HELL, 0.4))
-		y += 36.0
-		Zeichen.schrift(self, Vector2(76, y - 9), z[0], 29, HELL, HORIZONTAL_ALIGNMENT_LEFT)
-		Zeichen.schrift(self, Vector2(396, y - 9), z[1], 29, HELL, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 ## Treffer- und Killmarke

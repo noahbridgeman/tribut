@@ -1,5 +1,5 @@
 extends Node
-## Spielt das echte Spiel mit Bild von selbst: jeder Modus auf jeder Karte ein Stück, samt Laden, Serie und Siegerehrung.
+## Spielt das echte Spiel mit Bild von selbst: jeder Modus auf jeder Karte ein Stück, samt Laden, Serie und Kameraflug am Ende.
 ## Misst dabei jedes Bild im Kampf. Godot --path . [--disable-vsync] res://tests/spiel_modi.tscn -- <Ordner> [Sekunden je Karte] [Karte …]
 ## LOOK=<0|1> wählt den Look, WECHSEL=1 schaltet ihn mitten in jeder Karte einmal um
 
@@ -99,7 +99,7 @@ func _ready() -> void:
 	if OS.has_environment("KURZ"):
 		main.beende()
 		return
-	# Serie bis zur Siegerehrung, jedes Duell auf einer anderen Karte
+	# Serie bis zum Ende, jedes Duell auf einer anderen Karte
 	e.karte = karten[0]
 	e.regeln.modus = Regeln.KLASSISCH
 	e.regeln.ziel = 1
@@ -117,18 +117,35 @@ func _ready() -> void:
 			main.duell.zaehle_tod(1)
 		if main.duell.serie_vorbei():
 			break
-		await get_tree().create_timer(4.6).timeout
+		await _takt("Ende von Duell %d" % (n + 1), 6.2)
 		_knipse("serie_%d" % n)
 		main.menue.nochmal.emit()
-	await get_tree().create_timer(5.5).timeout
-	_knipse("serie_ehrung")
-	await get_tree().create_timer(3.4).timeout
+	await _takt("Serienende", 5.0)
+	_knipse("serie_flug")
+	await _takt("Kameraflug", 3.4)
 	_knipse("serie_ende")
-	print("Serie auf ", orte, ", Ehrung ", main._ehrt >= 0.0, ", Menü ", main.menue.visible)
+	print("Serie auf ", orte, ", Flug ", main._flug >= 0.0, ", Menü ", main.menue.visible)
 	main.menue.nochmal.emit()
 	await get_tree().create_timer(4.0).timeout
 	print("Revanche läuft: Phase ", main.duell.phase, " auf ", main.karte.id, ", Bild ", main._bild.karte.id, " sichtbar ", main._bild.is_inside_tree())
 	main.beende()
+
+
+## Killcam, Blende und Kameraflug dürfen nicht stocken
+func _takt(was: String, dauer: float) -> void:
+	var vorher := _programme()
+	var zeiten := []
+	var alt := Time.get_ticks_usec()
+	while dauer > 0.0:
+		await get_tree().process_frame
+		var jetzt := Time.get_ticks_usec()
+		zeiten.append((jetzt - alt) / 1000.0)
+		dauer -= zeiten[-1] / 1000.0
+		if zeiten[-1] > 40.0:
+			print("   %.0f ms, noch %.2f s, Killcam %s, Flug %.2f s, Skripte %.1f ms, Grafik %.1f ms" % [zeiten[-1], dauer, main._kc, main._flug, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())])
+		alt = jetzt
+	zeiten.sort()
+	print("%s auf %s: Mitte %.1f ms, 99 %%: %.1f ms, längstes %.1f ms, neu übersetzte Zeichenprogramme: %d" % [was, main.karte.id, zeiten[zeiten.size() / 2], zeiten[int(zeiten.size() * 0.99)], zeiten[-1], _programme() - vorher])
 
 
 ## So viele Zeichenprogramme hat Godot bisher übersetzt. Im Kampf darf keines dazukommen.
