@@ -74,6 +74,7 @@ func _init(farbe: Color, mit_waffe := true, wer := "hoplit", nur_waffe := "") ->
 
 	for rechts: bool in [true, false]:
 		_arme[rechts] = [_teil("oberarm", _halt), _teil("unterarm", _halt), _teil("unterarm", _halt)]
+		(_arme[rechts][2] as Node3D).visible = Haende.art in ["faust", "finger"]
 	for n in Haende.alle():  # im Kampf wird nichts mehr gebaut
 		Haende.haltung(n)
 	if not mit_waffe:

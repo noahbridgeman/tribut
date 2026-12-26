@@ -7,6 +7,7 @@ const TEILE := ["rumpf", "kopf", "huefte", "schenkel", "wade", "oberarm", "unter
 const H := PI / 2.0
 
 static var _lager := {}
+static var meissel := 0.45
 
 var _w := Weich.new()
 var id: String
@@ -26,6 +27,8 @@ static func netze(gestalt: String) -> Dictionary:
 			s.frau = s.breit < 1.0
 			s.kleid = 2 if s.frau else (1 if gestalt == "caesar" else 0)
 			s.call("_" + t)
+			if s._w._p.size() > 0 and not t in ["lorbeer", "schild", "helm"]:
+				s._w.meissel(meissel, 3 if t in ["rumpf", "huefte", "kopf"] else 2)
 			r[t] = s._netz()
 		_lager[gestalt] = r
 	return _lager[gestalt]
@@ -36,7 +39,7 @@ static func breite(gestalt: String) -> float:
 
 
 func _netz() -> ArrayMesh:
-	return _w.netz()
+	return _w.netz() if _w._p.size() > 0 else ArrayMesh.new()
 
 
 # Grundformen. Ecken gegen den Uhrzeiger von außen gesehen, Godot will es andersherum
@@ -456,13 +459,22 @@ func _dick() -> float:
 
 func _oberarm() -> void:
 	var k := _dick()
+	if Haende.art == "ohne":  # wie bei der Venus von Milo
+		_w.strang("a", Vector3.ZERO, Vector3(0, 0.12, 0), [[0.0, 0.056 * k, 0.06 * k], [0.5, 0.057 * k, 0.062 * k], [1.0, 0.053 * k, 0.059 * k]], Vector3.FORWARD, 12, 2.4, 0.04, -1.0)
+		_w.bruch(0.12, 0.053 * k, 0.059 * k, 0.035)
+		return
 	_w.strang("a", Vector3.ZERO, Vector3(0, 0.265, 0), [[0.0, 0.056 * k, 0.06 * k], [0.25, 0.057 * k, 0.062 * k], [0.55, 0.05 * k, 0.057 * k], [0.85, 0.043 * k, 0.047 * k], [1.0, 0.043 * k, 0.045 * k]], Vector3.FORWARD, 12, 2.4, 0.04, 0.03)
 
 
 ## Unterarm mit Armschiene in der Spielerfarbe
 func _unterarm() -> void:
 	var k := _dick()
-	_w.strang("a", Vector3.ZERO, Vector3(0, 0.27, 0), [[0.0, 0.043 * k, 0.045 * k], [0.2, 0.046 * k, 0.05 * k], [0.45, 0.042 * k, 0.046 * k], [0.8, 0.028 * k, 0.034 * k], [0.94, 0.0225, 0.029], [1.0, 0.021, 0.0275]], Vector3.FORWARD, 14, 2.3, 0.03, 0.014)
+	if Haende.art == "ohne":
+		return
+	var ab := Haende.art == "bruch"
+	_w.strang("a", Vector3.ZERO, Vector3(0, 0.27, 0), [[0.0, 0.043 * k, 0.045 * k], [0.2, 0.046 * k, 0.05 * k], [0.45, 0.042 * k, 0.046 * k], [0.8, 0.028 * k, 0.034 * k], [0.94, 0.0245 if ab else 0.0225, 0.031 if ab else 0.029], [1.0, 0.0245 if ab else 0.021, 0.031 if ab else 0.0275]], Vector3.FORWARD, 14, 2.3, 0.03, -1.0 if ab else 0.014)
+	if ab:
+		_w.bruch(0.27, 0.0245, 0.031, 0.022)
 	var schiene := [[0.0, 0.0455 * k, 0.0505 * k], [0.45, 0.0415 * k, 0.0465 * k], [1.0, 0.0315 * k, 0.037 * k]]
 	_w.strang("x", Vector3(0, 0.1, 0), Vector3(0, 0.222, 0), schiene, Vector3.FORWARD, 14, 2.6)
 	for q: Array in [[0.094, 0.109, 0.0485], [0.214, 0.228, 0.0345]]:  # heller Rand oben und unten

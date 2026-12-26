@@ -7,6 +7,7 @@ extends RefCounted
 const DICK := [0.0100, 0.0104, 0.0099, 0.0089]  # Zeigefinger bis kleiner Finger
 
 static var _lager := {}
+static var art := "faust"  # faust: gemeißelte Faust, bruch: Arm endet abgebrochen, ohne: Waffe schwebt, finger: einzelne Finger
 
 
 ## Haltung der rechten und linken Hand je Waffe
@@ -65,6 +66,8 @@ static func _baue(name: String) -> Dictionary:
 ## finger: je vier Punkte (Knöchel, zwei Gelenke, Spitze) vom Zeigefinger an, dick: dazu passende Halbmesser.
 ## bauch: wie weit der Handrücken zwischen Gelenk und Knöcheln nach außen ausweicht
 static func _hand(gelenk: Vector3, achse: Vector3, finger: Array, daumen: Array, seite: Vector3, bauch: Vector3, spiegeln := false) -> Dictionary:
+	if art != "finger":
+		return _stein(gelenk, achse, finger, daumen, spiegeln)
 	var w := Weich.new()
 	if spiegeln:
 		w.lage = Transform3D(Basis.from_scale(Vector3(-1, 1, 1)), Vector3.ZERO)
@@ -93,6 +96,80 @@ static func _hand(gelenk: Vector3, achse: Vector3, finger: Array, daumen: Array,
 		var hin: Vector3 = (f[0] - f[1]).normalized()
 		w.glied("a", [f[0] + hin * 0.010, f[0], f[1], f[2], f[3]] if f[0].distance_to(f[1]) > 0.012 else f, [r * 0.95, r * 1.12, r * 1.03, r * 0.96, r * 0.82], seite if not f.size() > 4 else f[4])
 	w.glied("a", daumen, [0.0165, 0.0142, 0.0118, 0.0092].slice(4 - daumen.size()), _beugt(daumen), 10, 0.92)
+	var s := Vector3(-1, 1, 1) if spiegeln else Vector3.ONE
+	return {"netz": w.netz(), "gelenk": gelenk * s, "achse": achse * s}
+
+
+## Dieselbe Hand als eine gehauene Steinform: vier Finger in einem Block, nur durch Rillen getrennt, dazu ein kantiger Daumen
+static func _stein(gelenk: Vector3, achse: Vector3, finger: Array, daumen: Array, spiegeln: bool) -> Dictionary:
+	var w := Weich.new()
+	if spiegeln:
+		w.lage = Transform3D(Basis.from_scale(Vector3(-1, 1, 1)), Vector3.ZERO)
+	var glied: Array = finger.duplicate(true)
+	for k in 4:  # der Zeigefinger liegt mit im Block
+		glied[0][k] = finger[1][k] + (finger[1][k] - finger[2][k]) * 0.9
+	var laengs: Vector3 = (glied[0][1] - glied[3][1]).normalized()
+	var ringe := []
+	for i in 4:
+		var c: Vector3 = (glied[i][0] + glied[i][1] + glied[i][2] + glied[i][3]) * 0.25
+		var ecken := []
+		for k in 4:
+			var weg: Vector3 = glied[i][k] - c
+			ecken.append(glied[i][k] + (weg - laengs * weg.dot(laengs)).normalized() * 0.0105)
+		var hin: Vector3 = c - (glied[i][1] + glied[i][2]) * 0.5
+		hin = (hin - laengs * hin.dot(laengs)).normalized()
+		ecken.append(ecken[3] + hin * 0.016)
+		ecken.append(ecken[0] + hin * 0.02)
+		var rund := []
+		for k in 6:  # gebrochene Kanten
+			var v: Vector3 = ecken[k]
+			for l in [ecken[(k + 5) % 6], ecken[(k + 1) % 6]]:
+				rund.append(v.lerp(l, minf(0.32, 0.009 / maxf(v.distance_to(l), 0.001))))
+		var halb := 0.0098
+		var mitte := c + hin * 0.006
+		var ring := func(lang: float, eng: float) -> Array:
+			var r := []
+			for k in 12:
+				var e := eng if k < 8 else 1.0 - (1.0 - eng) * (1.0 if absf(lang) > halb * 1.1 else 0.0)
+				r.append(mitte + (rund[k] - mitte) * e + laengs * lang)
+			return r
+		if i == 0:
+			ringe.append(ring.call(halb + 0.0045, 0.84))
+		ringe.append(ring.call(halb - 0.0014, 1.0))
+		ringe.append(ring.call(-halb + 0.0014, 1.0))
+		if i < 3:
+			ringe.append(ring.call(-halb - 0.0002, 0.915))
+		else:
+			ringe.append(ring.call(-halb - 0.004, 0.84))
+	w.block("a", ringe)
+	# Handrücken bis zum Gelenk
+	var a: Vector3 = (glied[0][0] + glied[3][0]) * 0.5
+	var innen: Vector3 = (a + glied[1][3].lerp(glied[2][3], 0.5)) * 0.5
+	var vorn := a.lerp(innen, 0.3)
+	var quer := []
+	for q: Array in [[vorn, laengs, 0.037, 0.018], [vorn.lerp(gelenk, 0.5), laengs.slerp(achse, 0.6), 0.034, 0.021], [gelenk, achse, 0.0275, 0.0205]]:
+		var t := (gelenk - vorn).normalized()
+		var u: Vector3 = (q[1] - t * q[1].dot(t)).normalized()
+		var v := t.cross(u)
+		var r := []
+		for e: Array in [[1, 0.5], [0.6, 1], [-0.6, 1], [-1, 0.5], [-1, -0.5], [-0.6, -1], [0.6, -1], [1, -0.5]]:
+			r.append(q[0] + u * q[2] * e[0] + v * q[3] * e[1])
+		quer.append(r)
+	w.block("a", quer)
+	# Daumen: zwei Glieder, vier Seiten mit gebrochenen Kanten
+	var wurzel: Vector3 = daumen[0].lerp(gelenk, 0.25)
+	var weg := [wurzel, daumen[1], (daumen[-2] + daumen[-1]) * 0.5 if daumen.size() > 3 else daumen[-1], daumen[-1]]
+	var knick := _beugt(weg)
+	var dring := []
+	for i in 4:
+		var t: Vector3 = (weg[mini(i + 1, 3)] - weg[maxi(i - 1, 0)]).normalized()
+		var u := (knick - t * knick.dot(t)).normalized()
+		var v := t.cross(u)
+		var r := []
+		for e: Array in [[1, 0.45], [0.45, 1], [-0.45, 1], [-1, 0.45], [-1, -0.45], [-0.45, -1], [0.45, -1], [1, -0.45]]:
+			r.append(weg[i] + u * [0.0165, 0.0155, 0.0135, 0.0105][i] * e[0] + v * [0.015, 0.0135, 0.0115, 0.008][i] * e[1])
+		dring.append(r)
+	w.block("a", dring)
 	var s := Vector3(-1, 1, 1) if spiegeln else Vector3.ONE
 	return {"netz": w.netz(), "gelenk": gelenk * s, "achse": achse * s}
 

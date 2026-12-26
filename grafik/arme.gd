@@ -36,8 +36,8 @@ func setze(gestalt: String, farbe: Color) -> void:
 
 
 func _zeige(rechts: bool, an: bool) -> void:
-	_arm[rechts].visible = an
-	_hand[rechts].visible = an
+	_arm[rechts].visible = an and Haende.art != "ohne"
+	_hand[rechts].visible = an and Haende.art in ["faust", "finger"]
 
 
 ## Unterarm vom Ellbogen zum Handgelenk, oben zeigt zum Daumen

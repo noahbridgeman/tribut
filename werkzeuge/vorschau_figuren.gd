@@ -7,6 +7,7 @@ const EGO := [["wolf", ""], ["wolf", "laden"], ["luchs", ""], ["wiesel", ""], ["
 	["adler", ""], ["uhu", ""], ["marder", ""], ["karpfen", ""], ["karpfen", "schild"], ["igel", ""], ["wolf", "schlag"], ["karpfen", "faeuste"], ["wolf", "granate"], ["wolf", "zielen"], ["adler", "laden"]]
 
 var ordner := ""
+var nur := PackedStringArray()
 
 
 func _vek(n: String, sonst: Vector3) -> Vector3:
@@ -20,6 +21,10 @@ func _vek(n: String, sonst: Vector3) -> Vector3:
 func _init() -> void:
 	var arg := OS.get_cmdline_user_args()
 	ordner = arg[0]
+	if OS.get_environment("ART"):
+		Haende.art = OS.get_environment("ART")
+	if OS.get_environment("NUR"):
+		nur = OS.get_environment("NUR").split(",")
 	var was := arg[1] if arg.size() > 1 else "ego"
 	if was == "ego":
 		_ego()
@@ -34,6 +39,8 @@ func _ego() -> void:
 	var g := tan(deg_to_rad(float(OS.get_environment("BILD_FOV")) if OS.get_environment("BILD_FOV") else 72.5) / 2.0) / tan(deg_to_rad(29.0))
 	blick.basis = blick.basis * Basis.from_scale(Vector3(g, g, 1))
 	for q: Array in EGO:
+		if nur and not (q[0] + ("_" + q[1] if q[1] else "")) in nur:
+			continue
 		var k := Sicht.new()
 		k.setze("hoplit", Figur.FARBEN["blau"])
 		var s := Spieler.new(0)

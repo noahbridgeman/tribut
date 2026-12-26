@@ -296,6 +296,9 @@ func _kamera(s: Spieler, dt: float, e: float) -> void:
 	var faust := Figur.schlagkurve(_schlag) if s.lebt else 0.0
 	modell.position += Vector3(0.05, -0.035, 0.05) * faust  # die Waffe macht der Faust Platz
 	modell.rotation.z -= 0.18 * faust
+	if Haende.art == "ohne":  # ohne Arm stößt die Waffe selbst zu
+		modell.position += Vector3(-0.16, 0.05, -0.2) * faust
+		modell.rotation.y += 0.5 * faust
 	arme.folge(modell, 1.0 - s.laden / s.laden_dauer if s.laden > 0.0 else 0.0, ding, faust, s.lebt and s.nur_faeuste(), _faust_rechts)
 	_blitz_t -= dt
 	_blitz.visible = _blitz_t > 0.0

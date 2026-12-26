@@ -14,6 +14,88 @@ var _c := PackedColorArray()
 var _i := PackedInt32Array()
 
 
+## Körper mit harten Kanten aus gleich großen Vielecken, wie gemeißelt. zu0, zu1: Deckel am Anfang und Ende
+func block(ton: String, ringe: Array, zu0 := true, zu1 := true) -> void:
+	var z: int = ringe[0].size()
+	var m := Vector3.ZERO
+	for r: Array in ringe:
+		for v: Vector3 in r:
+			m += v / float(z * ringe.size())
+	var drei := []
+	for i in ringe.size() - 1:
+		for k in z:
+			var l := (k + 1) % z
+			drei.append([ringe[i][k], ringe[i][l], ringe[i + 1][l]])
+			drei.append([ringe[i][k], ringe[i + 1][l], ringe[i + 1][k]])
+	for d: Array in [[zu0, 0, 1], [zu1, -1, -1]]:
+		if d[0]:
+			var r: Array = ringe[d[1]]
+			for k in range(1, z - 1):
+				drei.append([r[0], r[k + 1], r[k]] if d[2] == 1 else [r[0], r[k], r[k + 1]])
+	var volumen := 0.0
+	for t: Array in drei:
+		volumen += (t[0] - m).dot((t[1] - m).cross(t[2] - m))
+	for t: Array in drei:
+		var n: Vector3 = lage.basis * (t[1] - t[0]).cross(t[2] - t[0]) * signf(volumen) * signf(lage.basis.determinant())
+		if n.length_squared() > 1e-16:
+			flaeche(ton, PackedVector3Array([lage * t[0], lage * t[1], lage * t[2]]), n.normalized())
+
+
+## Bruchstelle am Ende eines runden Glieds, das nach +y läuft: ausgefranster Rand, rauer Kern
+func bruch(y: float, rx: float, rz: float, tief: float) -> void:
+	var z := 11
+	var zufall := RandomNumberGenerator.new()
+	zufall.seed = 5
+	var ringe := [[], [], [], []]
+	for k in z:
+		var w := TAU * k / z
+		var r := Vector3(cos(w) * rx, 0, sin(w) * rz)
+		var h := tief * (0.45 + 0.4 * sin(w + 0.8) + zufall.randf_range(-0.2, 0.25))
+		ringe[0].append(r + Vector3(0, y - 0.004, 0))
+		ringe[1].append(r * 0.97 + Vector3(0, y + h, 0))
+		ringe[2].append(r * zufall.randf_range(0.68, 0.84) + Vector3(0, y + h + tief * zufall.randf_range(-0.1, 0.25), 0))
+		ringe[3].append(r * zufall.randf_range(0.25, 0.4) + Vector3(0, y + tief * zufall.randf_range(0.25, 0.75), 0))
+	block("a", [ringe[0], ringe[1]], true, false)
+	block("s", [ringe[1], ringe[2], ringe[3]], false, true)
+
+
+## Macht aus der glatten Haut gehauenen Stein: jede Fläche fängt das Licht etwas für sich, an ein paar Stellen ist ein Stück abgeplatzt
+func meissel(kante: float, platzer: int, tief := 0.006) -> void:
+	var zufall := RandomNumberGenerator.new()
+	zufall.seed = _p.size()
+	var hell := []
+	for i in _p.size():
+		if _c[i].a > 0.5 and _c[i].r > 0.9:
+			hell.append(i)
+	var stelle := {}
+	for q in (platzer if hell else 0):
+		var e: int = hell[zufall.randi_range(0, hell.size() - 1)]
+		var o := _p[e]
+		var n := (_n[e] + Vector3(zufall.randf_range(-0.5, 0.5), zufall.randf_range(-0.5, 0.5), zufall.randf_range(-0.5, 0.5))).normalized()
+		var d := o.dot(n) - tief
+		for i in _p.size():
+			if _c[i].a > 0.5 and _p[i].distance_to(o) < tief * 7.0 and _p[i].dot(n) > d and _n[i].dot(n) > 0.2:
+				_p[i] -= n * (_p[i].dot(n) - d)
+				stelle[i] = true
+	var p := PackedVector3Array()
+	var no := PackedVector3Array()
+	var c := PackedColorArray()
+	var ix := PackedInt32Array()
+	for i in range(0, _i.size(), 3):
+		var g := (_p[_i[i + 2]] - _p[_i[i]]).cross(_p[_i[i + 1]] - _p[_i[i]]).normalized()
+		var ab: bool = stelle.has(_i[i]) and stelle.has(_i[i + 1]) and stelle.has(_i[i + 2])
+		for k in 3:
+			var j := _i[i + k]
+			ix.append(p.size())
+			p.append(_p[j])
+			no.append(_n[j].lerp(g, 1.0 if ab else kante).normalized() if g != Vector3.ZERO else _n[j])
+			c.append(TON["m"] if ab else _c[j])
+	_p = p
+	_n = no
+	_c = c
+	_i = ix
+
+
 func netz() -> ArrayMesh:
 	var f := []
 	f.resize(Mesh.ARRAY_MAX)
