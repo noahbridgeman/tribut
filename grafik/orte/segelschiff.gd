@@ -32,6 +32,17 @@ const RAH := 44.0
 const SEGEL := 27.0
 const SEGEL_BREIT := 20.5  # halbe Breite
 
+const SCHWARZ := Color("150d0b")  # ganz unten in den Fugen
+const SCHMIEDE := Color("454850")
+const ROST := Color("8a5233")
+const DICK := 0.115  # Dicke der Deckbohlen
+
+var _luken := [
+	[0.0, Vector2(-16.6, 0), Vector2(0.95, 1.5)], [0.0, Vector2(16.6, 0), Vector2(0.95, 1.5)],
+	[MITTE, Vector2(-6.4, 2.6), Vector2(1.25, 1.0)], [MITTE, Vector2(6.4, -2.6), Vector2(1.25, 1.0)],
+	[0.0, Vector2(-5.2, -10.6), Vector2(1.25, 0.9)], [0.0, Vector2(5.2, 10.6), Vector2(1.25, 0.9)],
+	[0.0, Vector2(-5.2, 10.6), Vector2(1.25, 0.9)], [0.0, Vector2(5.2, -10.6), Vector2(1.25, 0.9)],
+	[VORN, Vector2(28.6, 0), Vector2(0.8, 1.6)]]  # Öffnungen unter den Gittern: [Höhe, Mitte (x, z), halbe Größe]
 var _qualm := 0  # so viele Schornsteine rauchen schon
 
 
@@ -83,8 +94,8 @@ func _kasten(art: String, a: Vector3, b: Vector3, _i: int) -> void:
 			else:
 				_stufe(Vector3(a.x, b.y, a.z), Vector3(b.x, b.y, b.z), minf(0.15, b.y + 0.04))
 		"tritt":
-			_stufe(Vector3(a.x, b.y, a.z + 0.1), Vector3(b.x, b.y, b.z - 0.1), 0.075)
-			_glatt("matt", Vector3(a.x + (0.03 if m.x < 0.0 else 0.0), maxf(b.y - 0.21, -0.02), a.z + 0.14), Vector3(b.x - (0.0 if m.x < 0.0 else 0.03), b.y - 0.06, b.z - 0.14), RUMPF_TIEF, RUMPF_TIEF)
+			_stufe(Vector3(a.x, b.y, a.z + 0.1), Vector3(b.x, b.y, b.z - 0.1), 0.095)
+			_glatt("matt", Vector3(a.x + (0.03 if m.x < 0.0 else 0.0), maxf(b.y - 0.21, -0.02), a.z + 0.14), Vector3(b.x - (0.0 if m.x < 0.0 else 0.03), b.y - 0.09, b.z - 0.14), RUMPF_TIEF, RUMPF_TIEF)
 		"wand":
 			_hauswand(a, b)
 		"pfeiler":
@@ -118,8 +129,8 @@ func _stufe(a: Vector3, b: Vector3, tief: float) -> void:
 	var ton := DIELE.lerp(DIELE_TIEF, f.z(0.0, 0.7)).lerp(VERWITTERT, f.z(0.0, 0.5))
 	if f.wuerfel.randf() < 0.15:
 		ton = DIELE_TIEF.lerp(RUMPF, 0.3)
-	_glatt("matt", Vector3(a.x + 0.03, b.y - tief - 0.01, a.z + 0.04), Vector3(b.x - 0.03, b.y - 0.022, b.z - 0.04), RUMPF_TIEF, RUMPF_TIEF)
-	_brett(Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.RIGHT), Vector3(0, b.y - 0.008 - f.z(0.0, 0.006), 0)), a.z - 0.01, b.z + 0.01, [a.x - 0.012, a.x - 0.012 + f.z(-0.008, 0.012), b.x + 0.012, b.x + 0.012 + f.z(-0.012, 0.008)], ton, tief, 1.0)
+	_glatt("matt", Vector3(a.x + 0.03, b.y - tief - 0.03, a.z + 0.04), Vector3(b.x - 0.03, b.y - tief, b.z - 0.04), RUMPF_TIEF, RUMPF_TIEF)
+	_brett(Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.RIGHT), Vector3(0, b.y - 0.008 - f.z(0.0, 0.006), 0)), a.z - 0.01, b.z + 0.01, [a.x - 0.012, a.x - 0.012 + f.z(-0.008, 0.012), b.x + 0.012, b.x + 0.012 + f.z(-0.012, 0.008)], ton, tief, 0.75)
 
 
 ## Ein altes Brett: ausgefranste Kanten, abgebrochene Ecken, Risse von den Enden her, Astlöcher und Nägel. Es liegt in der Ebene
@@ -127,9 +138,10 @@ func _stufe(a: Vector3, b: Vector3, tief: float) -> void:
 func _brett(t: Transform3D, p0: float, p1: float, ecken: Array, ton: Color, tief: float, rau := 1.0, kappe := Callable()) -> void:
 	var l := p1 - p0
 	var breit: float = minf(ecken[2] - ecken[0], ecken[3] - ecken[1])
+	var m := Vector3((p0 + p1) * 0.5, 0, (ecken[0] + ecken[1] + ecken[2] + ecken[3]) * 0.25)
+	t = t * Transform3D(Basis(Vector3.RIGHT, f.z(-0.02, 0.02)) * Basis(Vector3.BACK, f.z(-0.006, 0.006) / maxf(l, 1.0)), m) * Transform3D(Basis.IDENTITY, -m)  # liegt nie ganz eben
 	var rand := PackedVector2Array()
 	var offen := {}
-	var dreiecke := PackedInt32Array()
 	for versuch in 6:  # überschneidet sich der Umriss, wird neu gewürfelt, zuletzt ohne Schäden
 		var u := _brett_umriss(p0, p1, ecken, rau if versuch < 5 else 0.0)
 		rand = u[0]
@@ -143,52 +155,139 @@ func _brett(t: Transform3D, p0: float, p1: float, ecken: Array, ton: Color, tief
 			if ganz.size() != rand.size():
 				offen = {}
 			rand = ganz
-		dreiecke = Geometry2D.triangulate_polygon(rand)
-		if not dreiecke.is_empty():
+		if not Geometry2D.triangulate_polygon(rand).is_empty():
 			break
+	var stuecke: Array[PackedVector2Array] = [rand]
+	for q: Array in _luken:
+		if absf((t * m).y - q[0]) > 0.06 or t.basis.y.y < 0.9:
+			continue
+		var loch := _luke_in(t, q)
+		var neu: Array[PackedVector2Array] = []
+		for w in stuecke:
+			if Geometry2D.intersect_polygons(w, loch).is_empty():
+				neu.append(w)
+			else:
+				offen = {}
+				neu.append_array(Geometry2D.clip_polygons(w, loch))
+		stuecke = neu
+	for w in stuecke:
+		_brett_stueck(t, w, offen, ton, tief)
+	var oben := t.basis * Vector3.UP
+	var fleck := func(o: Vector2, g: Vector2, hoch: float, c: Color, seiten: int) -> void:
+		if not stuecke.any(func(w: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(o - Vector2(0.03, 0), w) and Geometry2D.is_point_in_polygon(o + Vector2(0.03, 0), w)):
+			return
+		var q := PackedVector3Array()
+		for k in seiten:
+			var w := TAU * k / seiten + 0.4
+			q.append(t * Vector3(o.x + cos(w) * g.x, hoch, o.y + sin(w) * g.y))
+		f.platt("matt", q, oben, c)
+	if breit < 0.2:
+		return
+	if l > 1.0 and f.wuerfel.randf() < 0.4 * rau:
+		var v := f.z(0.25, 0.75)
+		var o := Vector2(lerpf(p0, p1, v), lerpf(lerpf(ecken[0], ecken[1], v), lerpf(ecken[2], ecken[3], v), f.z(0.32, 0.68)))
+		var g := f.z(0.03, 0.05)
+		fleck.call(o, Vector2(g * 1.7, g), 0.0035, ton.darkened(0.2), 7)
+		fleck.call(o, Vector2(g * 0.9, g * 0.5), 0.007, ton.darkened(0.5), 6)
+	if l > 0.5:
+		for v: float in [0.0, 1.0]:
+			for u: float in [0.22, 0.78]:
+				var o := Vector2(lerpf(p0 + 0.11, p1 - 0.11, v) + f.z(-0.015, 0.015), lerpf(lerpf(ecken[0], ecken[1], v), lerpf(ecken[2], ecken[3], v), u + f.z(-0.04, 0.04)))
+				fleck.call(o, Vector2(0.017, 0.017), 0.005, Color("3b2a26"), 5)
+
+
+## Öffnung unter einem Gitter in den Koordinaten eines Bretts
+func _luke_in(t: Transform3D, q: Array) -> PackedVector2Array:
+	var um := t.affine_inverse()
+	var loch := PackedVector2Array()
+	for e: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var v := um * Vector3(q[1].x + e.x * q[2].x, q[0], q[1].y + e.y * q[2].y)
+		loch.append(Vector2(v.x, v.z))
+	return loch
+
+
+## Ein Stück Brett mit gebrochenen Kanten und dicken Seiten, die nach unten dunkel werden
+func _brett_stueck(t: Transform3D, rand: PackedVector2Array, offen: Dictionary, ton: Color, tief: float) -> void:
+	var dreiecke := Geometry2D.triangulate_polygon(rand)
 	if dreiecke.is_empty():
 		return
+	var n := rand.size()
 	var oben := t.basis * Vector3.UP
+	var dreh := -1.0 if Geometry2D.is_polygon_clockwise(rand) else 1.0
+	var aussen := []  # je Kante nach außen
+	for k in n:
+		var d := rand[(k + 1) % n] - rand[k]
+		aussen.append(Vector2(d.y, -d.x).normalized() * dreh)
 	var farben := []
-	for q in rand:  # die Farbe wechselt weich über das Brett, dazu abgetretene Stellen
-		var o := t * Vector3(q.x, 0, q.y)
+	var normalen := []
+	for k in n:  # die Farbe wechselt weich über das Brett, zum Rand hin wirkt es gewölbt
+		var o := t * Vector3(rand[k].x, 0, rand[k].y)
 		var hell := 0.06 * sin(o.x * 0.8 + o.y * 1.7) * sin(o.z * 1.1 + 0.6) + f.z(-0.05, 0.05)
 		farben.append(ton.lightened(hell) if hell > 0.0 else ton.darkened(-hell))
+		var a: Vector2 = aussen[k] + aussen[(k + n - 1) % n]
+		normalen.append((oben + t.basis * Vector3(a.x, 0, a.y) * 0.13).normalized())
+	var ort := func(q: Vector2, y: float) -> Vector3: return t * Vector3(q.x, y, q.y)
 	for k in range(0, dreiecke.size(), 3):
 		var a := dreiecke[k]
 		var b := dreiecke[k + 1]
 		var c := dreiecke[k + 2]
-		f.tri("matt", t * Vector3(rand[a].x, 0, rand[a].y), t * Vector3(rand[b].x, 0, rand[b].y), t * Vector3(rand[c].x, 0, rand[c].y), oben, oben, oben, farben[a], farben[b], farben[c])
-	for k in rand.size():
-		if offen.has(k):
-			continue
+		f.tri("matt", ort.call(rand[a], 0.0), ort.call(rand[b], 0.0), ort.call(rand[c], 0.0), normalen[a], normalen[b], normalen[c], farben[a], farben[b], farben[c])
+	for k in n:
 		var a := rand[k]
-		var b := rand[(k + 1) % rand.size()]
-		var d := (b - a)
-		if d.length() < 0.003:
+		var b := rand[(k + 1) % n]
+		if a.distance_to(b) < 0.003:
 			continue
-		var aus := Vector2(d.y, -d.x).normalized() * 0.012
-		var n := (t.basis * Vector3(aus.x, 0.0, aus.y)).normalized() + oben
-		f.platt("matt", PackedVector3Array([t * Vector3(a.x, 0, a.y), t * Vector3(b.x, 0, b.y), t * Vector3(b.x + aus.x, -tief, b.y + aus.y), t * Vector3(a.x + aus.x, -tief, a.y + aus.y)]), n.normalized(), ton.lightened(0.07))
-	var fleck := func(m: Vector2, g: Vector2, hoch: float, c: Color, seiten: int) -> void:
-		var q := PackedVector3Array()
-		for k in seiten:
-			var w := TAU * k / seiten + 0.4
-			q.append(t * Vector3(m.x + cos(w) * g.x, hoch, m.y + sin(w) * g.y))
-		f.platt("matt", q, oben, c)
-	if kappe.is_valid() and (kappe.call(p0, ecken[0]) != p0 or kappe.call(p0, ecken[2]) != p0 or kappe.call(p1, ecken[1]) != p1 or kappe.call(p1, ecken[3]) != p1) or breit < 0.2:
-		return
-	if l > 1.0 and f.wuerfel.randf() < 0.4 * rau:
-		var v := f.z(0.25, 0.75)
-		var m := Vector2(lerpf(p0, p1, v), lerpf(lerpf(ecken[0], ecken[1], v), lerpf(ecken[2], ecken[3], v), f.z(0.32, 0.68)))
-		var g := f.z(0.03, 0.055)
-		fleck.call(m, Vector2(g * 1.7, g), 0.0035, ton.darkened(0.2), 7)
-		fleck.call(m, Vector2(g * 0.9, g * 0.5), 0.007, ton.darkened(0.5), 6)
-	if l > 0.5:
-		for v: float in [0.0, 1.0]:
-			for u: float in [0.22, 0.78]:
-				var m := Vector2(lerpf(p0 + 0.11, p1 - 0.11, v) + f.z(-0.015, 0.015), lerpf(lerpf(ecken[0], ecken[1], v), lerpf(ecken[2], ecken[3], v), u + f.z(-0.04, 0.04)))
-				fleck.call(m, Vector2(0.017, 0.017), 0.005, Color("3b2a26"), 5)
+		var aus: Vector2 = aussen[k]
+		var seite := (t.basis * Vector3(aus.x, 0, aus.y)).normalized()
+		var fase := 0.0
+		if not offen.has(k):  # gebrochene Kante, hell abgegriffen
+			fase = 0.013
+			var c := ton.lightened(0.1)
+			var nn := (seite + oben).normalized()
+			f.platt("matt", PackedVector3Array([ort.call(a, 0.0), ort.call(b, 0.0), ort.call(b + aus * fase, -fase), ort.call(a + aus * fase, -fase)]), nn, c)
+		var o0: Vector3 = ort.call(a + aus * fase, -fase)
+		var o1: Vector3 = ort.call(b + aus * fase, -fase)
+		var u0: Vector3 = ort.call(a + aus * fase, -tief)
+		var u1: Vector3 = ort.call(b + aus * fase, -tief)
+		var hell := ton.darkened(0.22)
+		var dunkel := SCHWARZ.lerp(ton, 0.12)
+		f.tri("matt", o0, o1, u1, seite, seite, seite, hell, hell, dunkel)
+		f.tri("matt", o0, u1, u0, seite, seite, seite, hell, dunkel, dunkel)
+
+
+## Dunkler Grund tief unter den Bohlen, mit Öffnungen für die Gitter
+func _tiefgrund(ecken: PackedVector2Array, hoehe: float) -> void:
+	var stuecke: Array[PackedVector2Array] = [ecken]
+	for q: Array in _luken:
+		if absf(q[0] - hoehe) > 0.3:
+			continue
+		var loch := _luke_in(Transform3D(Basis.IDENTITY, Vector3(0, hoehe, 0)), q)
+		var neu: Array[PackedVector2Array] = []
+		for w in stuecke:
+			if Geometry2D.intersect_polygons(w, loch).is_empty():
+				neu.append(w)
+			else:
+				neu.append_array(Geometry2D.clip_polygons(w, loch))
+		stuecke = neu
+	for w in stuecke:
+		if w.size() < 3:
+			continue
+		var dreiecke := Geometry2D.triangulate_polygon(w)
+		for k in range(0, dreiecke.size(), 3):
+			f.platt("matt", PackedVector3Array(range(3).map(func(i: int) -> Vector3: return Vector3(w[dreiecke[k + i]].x, hoehe, w[dreiecke[k + i]].y))), Vector3.UP, SCHWARZ)
+
+
+## Streifen Grund von x0 bis x1, dazu alle anderthalb Meter ein Decksbalken unter den Bohlen
+func _grundstreifen(x0: float, x1: float, b0: float, b1: float, hoehe: float, balken := true) -> void:
+	for k in 2:
+		var u := lerpf(x0, x1, k * 0.5)
+		var v := lerpf(x0, x1, k * 0.5 + 0.5)
+		var bu := lerpf(b0, b1, k * 0.5)
+		var bv := lerpf(b0, b1, k * 0.5 + 0.5)
+		_tiefgrund(PackedVector2Array([Vector2(u, -bu), Vector2(v, -bv), Vector2(v, bv), Vector2(u, bu)]), hoehe)
+		if balken and not _luken.any(func(q: Array) -> bool: return absf(q[0] - hoehe) < 0.3 and absf(q[1].x - u) < q[2].x + 0.2):
+			var b := minf(bu, bv)
+			f.platt("matt", PackedVector3Array([Vector3(u + 0.02, hoehe + 0.03, -b), Vector3(u + 0.2, hoehe + 0.03, -b), Vector3(u + 0.2, hoehe + 0.03, b), Vector3(u + 0.02, hoehe + 0.03, b)]), Vector3.UP, RUMPF_TIEF)
 
 
 func _brett_umriss(p0: float, p1: float, ecken: Array, rau: float) -> Array:
@@ -196,7 +295,7 @@ func _brett_umriss(p0: float, p1: float, ecken: Array, rau: float) -> Array:
 	var breit: float = minf(ecken[2] - ecken[0], ecken[3] - ecken[1])
 	var rand := PackedVector2Array()
 	var offen := {}  # Kanten in einem Riss bleiben ohne Fase
-	var luft := 0.016
+	var luft := 0.0175 + (f.z(0.006, 0.014) if f.wuerfel.randf() < 0.14 else 0.0)  # die meisten liegen dicht
 	for seite in 2:  # erst die untere Kante hin mit dem Ende p1, dann die obere zurück mit dem Ende p0
 		var s := 1.0 if seite == 0 else -1.0
 		var quer := func(v: float) -> float: return lerpf(ecken[0], ecken[1], v) if seite == 0 else lerpf(ecken[3], ecken[2], v)
@@ -215,7 +314,7 @@ func _brett_umriss(p0: float, p1: float, ecken: Array, rau: float) -> Array:
 				rand.append(Vector2(x + s * w * 0.4, u + s * f.z(0.012, 0.03) * rau))
 				rand.append(Vector2(x + s * w * 0.7, u))
 			else:
-				rand.append(Vector2(x, u + s * f.z(0.0, 0.014) * rau))
+				rand.append(Vector2(x, u + s * f.z(0.0, 0.007) * rau))
 		var e0: float = quer.call(1.0) + s * luft  # das Ende
 		var e1: float = (ecken[3] if seite == 0 else ecken[0]) - s * luft
 		var xe: float = laengs.call(1.0)
@@ -243,11 +342,20 @@ func _brett_umriss(p0: float, p1: float, ecken: Array, rau: float) -> Array:
 
 ## Brett an einer Wand: x0 bis x1 und y0 bis y1 in der Ebene z = vorn, senkrecht oder liegend
 func _wandbrett(x0: float, x1: float, y0: float, y1: float, vorn: float, tief: float, ton: Color, senkrecht: bool) -> void:
-	var v := func() -> float: return f.z(-0.012, 0.012)
+	var v := func() -> float: return f.z(-0.006, 0.006)
 	if senkrecht:
-		_brett(Transform3D(Basis(Vector3.UP, Vector3.BACK, Vector3.RIGHT), Vector3(0, 0, vorn)), y0 - 0.012, y1 + 0.012, [x0 - 0.008 + v.call(), x0 - 0.008 + v.call(), x1 + 0.008 + v.call(), x1 + 0.008 + v.call()], ton, tief, 0.8)
+		_brett(Transform3D(Basis(Vector3.UP, Vector3.BACK, Vector3.RIGHT), Vector3(0, 0, vorn)), y0 - 0.012, y1 + 0.012, [x0 - 0.006 + v.call(), x0 - 0.006 + v.call(), x1 + 0.006 + v.call(), x1 + 0.006 + v.call()], ton, tief, 0.8)
 	else:
-		_brett(Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.UP), Vector3(0, 0, vorn)), x0 - 0.012, x1 + 0.012, [y0 - 0.008 + v.call(), y0 - 0.008 + v.call(), y1 + 0.008 + v.call(), y1 + 0.008 + v.call()], ton, tief, 0.8)
+		_brett(Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.UP), Vector3(0, 0, vorn)), x0 - 0.012, x1 + 0.012, [y0 - 0.006 + v.call(), y0 - 0.006 + v.call(), y1 + 0.006 + v.call(), y1 + 0.006 + v.call()], ton, tief, 0.8)
+
+
+## Fensterladen, der ein wenig schief hängt
+func _laden(q: Array, vorn := 0.2) -> void:
+	var hin := f.lage
+	var m := Vector3(q[0], (q[2] + q[3]) * 0.5, 0)
+	f.lage = hin * Transform3D(Basis(Vector3.BACK, f.z(0.012, 0.045) * (1.0 if wuerfel(2) else -1.0)), m) * Transform3D(Basis.IDENTITY, -m)
+	_fenster(q, vorn, LADEN.darkened(f.z(0.0, 0.12)), 0, true)
+	f.lage = hin
 
 
 ## Behauener Balken: ein Kasten, dem Ecken und Kanten abgeschlagen sind
@@ -266,8 +374,9 @@ func _grob(a: Vector3, b: Vector3, c: Color, oben: Color, fase := 0.02, schlag :
 ## Knorriger runder Pfosten, unten mit einem Keilkranz im Deck, oben abgerundet
 func _knorren(fuss: Vector3, hoch: float, dick: float) -> void:
 	var c := RUMPF.lerp(DIELE_TIEF, f.z(0.05, 0.35))
-	var x := f.z(-0.018, 0.018)
-	var z := f.z(-0.012, 0.012)
+	var x := f.z(-0.034, 0.034)
+	var z := f.z(-0.02, 0.02)
+	hoch += f.z(-0.03, 0.05)
 	f.rohr("matt", [fuss, fuss + Vector3(x, hoch * 0.3, z), fuss + Vector3(-x, hoch * 0.65, -z), fuss + Vector3(0, hoch - 0.05, 0), fuss + Vector3(0, hoch, 0), fuss + Vector3(0, hoch + 0.012, 0)], [dick * 1.12, dick * 0.94, dick * 1.04, dick, dick * 0.72, 0.005], 8, c.darkened(0.12), c.lightened(0.1))
 
 
@@ -311,7 +420,7 @@ func _dielen_auf(x0: float, x1: float, z0: float, z1: float, y: float, lang: int
 				m = Vector2(m.y, m.x)
 			if p1 - p0 < 0.05 or (frei.is_valid() and not frei.call(m, (p1 - p0) * 0.5)):
 				continue
-			var h := y - 0.009 - f.z(0.0, 0.008)
+			var h := y - 0.007 - f.z(0.0, 0.02)
 			var ton := DIELE.lerp(DIELE_TIEF, f.z(0.0, 0.7))
 			if f.wuerfel.randf() < 0.2:  # ausgebessert oder ausgeblichen
 				ton = [DIELE.lerp(LEINEN, 0.25), DIELE_TIEF.lerp(RUMPF, 0.35), VERWITTERT, VERWITTERT.lerp(DIELE_TIEF, 0.5)][wuerfel(4)]
@@ -319,7 +428,7 @@ func _dielen_auf(x0: float, x1: float, z0: float, z1: float, y: float, lang: int
 			var kappe := func(x: float, u: float) -> float:  # an der Schräge schräg abgeschnitten
 				var ende: float = weit.call(absf(u))
 				return clampf(x, -ende, ende)
-			_brett(Transform3D(Basis.IDENTITY if lang == 0 else Basis(Vector3.BACK, Vector3.UP, Vector3.RIGHT), Vector3(0, h, 0)), p0, p1, ecken, ton, 0.024, 1.0, kappe if weit.is_valid() else Callable())
+			_brett(Transform3D(Basis.IDENTITY if lang == 0 else Basis(Vector3.BACK, Vector3.UP, Vector3.RIGHT), Vector3(0, h, 0)), p0, p1, ecken, ton, DICK, 1.0, kappe if weit.is_valid() else Callable())
 
 
 ## Senkrechte Bretter vor einer Wand, auf der Seite s des Kastens. Nichts ragt hinaus.
@@ -339,7 +448,17 @@ func _brettwand(a: Vector3, b: Vector3, s: int, farbe: Color, breit := 0.32, tie
 func _podest(a: Vector3, b: Vector3, seiten: Array, lang: int) -> void:
 	var farbe := RUMPF.lightened(0.06)
 	var rein := func(s: int, weg: float) -> float: return weg if s in seiten else -0.05  # ohne Balken bis unter die Bordwand
-	_glatt("matt", a + Vector3(rein.call(3, 0.09), 0.0, rein.call(2, 0.09)), b - Vector3(rein.call(1, 0.09), 0.03, rein.call(0, 0.09)), RUMPF_TIEF, RUMPF_TIEF)
+	var ia := a + Vector3(rein.call(3, 0.09), 0.0, rein.call(2, 0.09))
+	var ib := b - Vector3(rein.call(1, 0.09), 0.17, rein.call(0, 0.09))
+	for q: Array in [[Vector3(ia.x, ia.y, ia.z), Vector3(ib.x, ib.y, ia.z), Vector3.FORWARD], [Vector3(ia.x, ia.y, ib.z), Vector3(ib.x, ib.y, ib.z), Vector3.BACK], [Vector3(ia.x, ia.y, ia.z), Vector3(ia.x, ib.y, ib.z), Vector3.LEFT], [Vector3(ib.x, ia.y, ia.z), Vector3(ib.x, ib.y, ib.z), Vector3.RIGHT]]:
+		var p: Vector3 = q[0]
+		var w: Vector3 = q[1]
+		f.platt("matt", PackedVector3Array([p, Vector3(w.x, p.y, w.z), w, Vector3(p.x, w.y, p.z)]), q[2], SCHWARZ)
+	var teile := maxi(1, ceili((ib.x - ia.x) / 1.1))
+	for k in teile:
+		var u := lerpf(ia.x, ib.x, float(k) / teile)
+		var v := lerpf(ia.x, ib.x, (k + 1.0) / teile)
+		_tiefgrund(PackedVector2Array([Vector2(u, ia.z), Vector2(v, ia.z), Vector2(v, ib.z), Vector2(u, ib.z)]), ib.y)
 	_dielen_auf(a.x + rein.call(3, 0.13), b.x - rein.call(1, 0.13), a.z + rein.call(2, 0.13), b.z - rein.call(0, 0.13), b.y, lang)
 	var hin := f.lage
 	for s: int in seiten:
@@ -372,7 +491,7 @@ func _pfeiler(a: Vector3, b: Vector3) -> void:
 		var dick := 0.215 + f.z(-0.008, 0.0)
 		var p := Vector3(m.x + (i % 3 - 1) * (h.x - 0.215), 0, m.z + (i / 3 - 1) * (h.z - 0.215))
 		var ton := DIELE_TIEF.lerp(RUMPF, f.z(0.25, 0.75))
-		f.rohr("matt", [p, p + Vector3(0, b.y - 0.3, 0)], [dick, dick], 10, ton.darkened(0.15), ton.lightened(0.06))
+		f.rohr("matt", [p + Vector3(f.z(-0.012, 0.012), 0, f.z(-0.012, 0.012)), p + Vector3(f.z(-0.012, 0.012), b.y * 0.45, f.z(-0.012, 0.012)), p + Vector3(0, b.y - 0.3, 0)], [dick * f.z(0.97, 1.05), dick * f.z(0.92, 1.0), dick * f.z(0.95, 1.03)], 10, ton.darkened(0.15), ton.lightened(0.06))
 	for s in 4:
 		var q := _seite(a, b, s)
 		var l: float = q[1]
@@ -486,7 +605,7 @@ func _ballen(a: Vector3, b: Vector3) -> void:
 func _deckshaus(a: Vector3, b: Vector3) -> void:
 	var hin := f.lage
 	var innen := 1 if a.x < 0.0 else 3  # diese Seite schaut zum erhöhten Deck
-	_glatt("matt", a + Vector3(0.1, 0, 0.1), b - Vector3(0.1, 0.03, 0.1), RUMPF_TIEF, RUMPF_TIEF)
+	_glatt("matt", a + Vector3(0.18, 0, 0.18), b - Vector3(0.18, 0.03, 0.18), SCHWARZ, SCHWARZ)
 	for s in 4:
 		var q := _seite(a, b, s)
 		var l: float = q[1]
@@ -497,12 +616,12 @@ func _deckshaus(a: Vector3, b: Vector3) -> void:
 		elif s % 2:
 			_rundtor(0.0, 1.3, 0.0, 2.05)
 			for x: float in [-1.35, 1.35]:
-				_fenster([x, 0.72, 2.75, 3.65, 0.0, "blind"], 0.2, LADEN, 0, true)
+				_laden([x, 0.72, 2.75, 3.65, 0.0, "blind"])
 		else:  # innen liegt die Treppe vor der Wand, die Tür sitzt weiter außen
 			var aussen := signf(a.x) * (1.0 if s == 0 else -1.0)
 			_rundtor(aussen * 1.75, 1.25, 0.0, 1.95)
 			for x: float in [1.75, -1.75]:
-				_fenster([aussen * x, 0.85, 2.85, 3.8, 0.0, "blind"], 0.2, LADEN, 0, true)
+				_laden([aussen * x, 0.85, 2.85, 3.8, 0.0, "blind"])
 				_blumenkasten(aussen * x, 2.77, s + (0 if a.x > 0.0 else 1))
 			if s == 0:
 				_ranke([Vector3(aussen * 2.95, 0.0, 0.1), Vector3(aussen * 2.95, 1.6, 0.1), Vector3(aussen * 2.85, 3.0, 0.1), Vector3(aussen * 1.9, 4.15, 0.1), Vector3(aussen * 0.2, 4.2, 0.1)], 0.2, _bluehen(a.x, 0), 9.0)
@@ -547,13 +666,13 @@ func _holzwand(l: float, y0: float, y1: float, knapp: int, riegel: Array) -> voi
 		var u := lerpf(y0, y1, float(k) / n)
 		var o := lerpf(y0, y1, (k + 1.0) / n)
 		if k == 0:
-			f.platt("matt", PackedVector3Array([Vector3(-l + 0.05, y0, -0.012), Vector3(l - 0.05, y0, -0.012), Vector3(l - 0.05, y1, -0.012), Vector3(-l + 0.05, y1, -0.012)]), Vector3.BACK, RUMPF_TIEF.darkened(0.3))
+			f.platt("matt", PackedVector3Array([Vector3(-l + 0.05, y0, -0.065), Vector3(l - 0.05, y0, -0.065), Vector3(l - 0.05, y1, -0.065), Vector3(-l + 0.05, y1, -0.065)]), Vector3.BACK, SCHWARZ)
 		var stoss := f.z(-l * 0.6, l * 0.6)
 		for q: Array in [[-l + 0.1, stoss], [stoss, l - 0.1]]:
 			var ton := DIELE_TIEF.lerp(RUMPF, f.z(0.2, 0.55))
 			if y1 - o < 0.75 and o < y1 - 0.02 and y1 - y0 > 2.5:  # unter der Traufe ein heller Streifen, die Farbe ist abgewetzt
 				ton = LEINEN.lerp(DIELE, f.z(0.2, 0.7))
-			_wandbrett(q[0], q[1], u, o, 0.045 + f.z(0.0, 0.012), 0.05, ton, false)
+			_wandbrett(q[0], q[1], u, o, 0.04 + f.z(0.0, 0.022), 0.1, ton, false)
 	for s: float in [-1.0, 1.0]:
 		_block(Vector3(minf(s * l, s * (l - 0.2)), y0, -0.1), Vector3(maxf(s * l, s * (l - 0.2)), y1, 0.098 - 0.004 * knapp), RUMPF, RUMPF.lightened(0.18), 0.025)
 	for y: float in riegel:
@@ -565,6 +684,8 @@ func _rundtor(x: float, breit: float, y0: float, y1: float) -> void:
 	var r := breit * 0.5
 	_bogentuer([x, breit, y0, y1, r * 0.9, "tor"], y0 + 0.01, 0.105, 4, LADEN.darkened(0.08))
 	var fuss := y1 - r * 0.9
+	var hin := f.lage
+	f.lage = hin * Transform3D(Basis(Vector3.BACK, f.z(0.006, 0.014) * (1.0 if wuerfel(2) else -1.0)), Vector3(x, y0, 0)) * Transform3D(Basis.IDENTITY, Vector3(-x, -y0, 0))
 	for s: float in [-1.0, 1.0]:
 		_block(Vector3(x + s * (r + 0.05) - 0.09, y0, 0.0), Vector3(x + s * (r + 0.05) + 0.09, fuss + 0.02, 0.15), RUMPF, RUMPF.lightened(0.18), 0.022)
 	var n := 7
@@ -572,6 +693,7 @@ func _rundtor(x: float, breit: float, y0: float, y1: float) -> void:
 		var w := PI * i / n
 		var v := PI * (i + 1) / n
 		f.balken("matt", Vector3(x + cos(w) * (r + 0.05), fuss + sin(w) * (r * 0.9 + 0.05), 0.072), Vector3(x + cos(v) * (r + 0.05), fuss + sin(v) * (r * 0.9 + 0.05), 0.072), 0.17, 0.17, RUMPF, Vector3.BACK, 0.022)
+	f.lage = hin
 
 
 ## Bretterwand des schrägen Hauses mit Rahmen, von beiden Seiten zu sehen. Außen sitzen Fenster mit Läden.
@@ -581,7 +703,7 @@ func _hauswand(a: Vector3, b: Vector3) -> void:
 	var l := (b.x - a.x) * 0.5
 	var aussen := signf(m.z)
 	f.lage = hin * Transform3D(Basis(Vector3.UP, 0.0 if aussen > 0.0 else PI), Vector3(m.x, 0, m.z))
-	_glatt("matt", Vector3(-l + 0.06, a.y, -0.016), Vector3(l - 0.06, b.y - 0.02, 0.016), RUMPF_TIEF, RUMPF_TIEF)
+	_glatt("matt", Vector3(-l + 0.06, a.y, -0.004), Vector3(l - 0.06, b.y - 0.02, 0.004), SCHWARZ, SCHWARZ)
 	for seite: float in [0.0, PI]:
 		f.lage = hin * Transform3D(Basis(Vector3.UP, (0.0 if aussen > 0.0 else PI) + seite), Vector3(m.x, 0, m.z))
 		var x0 := -l + 0.05
@@ -589,7 +711,7 @@ func _hauswand(a: Vector3, b: Vector3) -> void:
 			var x1 := x0 + f.z(0.22, 0.42)
 			if x1 > l - 0.25:
 				x1 = l - 0.05
-			_wandbrett(x0, x1, a.y, b.y, 0.036 + f.z(0.0, 0.006), 0.03, DIELE_TIEF.lerp(DIELE, f.z(0.0, 0.7)).lerp(VERWITTERT, f.z(0.0, 0.6)), true)
+			_wandbrett(x0, x1, a.y, b.y, 0.036 + f.z(0.0, 0.01), 0.034, DIELE_TIEF.lerp(DIELE, f.z(0.0, 0.7)).lerp(VERWITTERT, f.z(0.0, 0.6)), true)
 			x0 = x1
 	f.lage = hin * Transform3D(Basis(Vector3.UP, 0.0 if aussen > 0.0 else PI), Vector3(m.x, 0, m.z))
 	for x: float in [-l + 0.09, 0.0, l - 0.09]:
@@ -598,7 +720,7 @@ func _hauswand(a: Vector3, b: Vector3) -> void:
 		_block(Vector3(-l + 0.1, y - 0.1, -0.062), Vector3(l - 0.1, y + 0.1, 0.066), RUMPF.lightened(0.05), RUMPF.lightened(0.18), 0.02)
 	if aussen > 0.0:
 		for x: float in [-1.5, 1.5]:
-			_fenster([x, 0.9, a.y + 0.95, a.y + 1.85, 0.0, "blind"], 0.08, LADEN, 0, true)
+			_laden([x, 0.9, a.y + 0.95, a.y + 1.85, 0.0, "blind"], 0.08)
 		_ranke([Vector3(0.1, a.y, 0.09), Vector3(0.0, a.y + 1.2, 0.09), Vector3(0.2, a.y + 2.2, 0.09), Vector3(1.6, a.y + 2.4, 0.09)], 0.18, EFEU, 9.0)
 	f.lage = hin
 
@@ -803,11 +925,11 @@ func _hauptdeck() -> void:
 		var x1: float = xs[i + 1]
 		var b0 := breite(x0) + 0.12
 		var b1 := breite(x1) + 0.12
-		f.platt("matt", PackedVector3Array([Vector3(x0, -0.03, -b0), Vector3(x1, -0.03, -b1), Vector3(x1, -0.03, b1), Vector3(x0, -0.03, b0)]), Vector3.UP, RUMPF_TIEF)
+		_grundstreifen(x0, x1, b0, b1, -0.17)
 		if absf(x0 + x1) > 38.0:
-			f.platt("matt", PackedVector3Array([Vector3(x0, HECK - 0.03, -b0), Vector3(x1, HECK - 0.03, -b1), Vector3(x1, HECK - 0.03, b1), Vector3(x0, HECK - 0.03, b0)]), Vector3.UP, RUMPF_TIEF)
+			_grundstreifen(x0, x1, b0, b1, HECK - 0.17, false)
 	_dielen_auf(-19.0, 19.0, -14.25, 14.25, 0.0, 0, func(m: Vector2, l: float) -> bool:
-		return not ((absf(m.x) + l < 8.7 and absf(m.y) < 5.4) or (absf(m.y) < 2.1 and absf(m.x) - l > 8.8 and absf(m.x) + l < 15.2)),
+		return not ((absf(m.x) + l < 8.7 and absf(m.y) < 5.15) or (absf(m.y) < 1.85 and absf(m.x) - l > 8.8 and absf(m.x) + l < 15.2)),
 		func(z: float) -> float: return minf(19.0, 33.0 * pow(maxf(0.0, 1.0 - (z - 0.06) / 14.2), 0.25)))
 	for s: float in [-1.0, 1.0]:  # Heck und Bug: vorn die Stufe, dahinter Dielen bis in die Rundung
 		var h := breite(19.1) + 0.02
@@ -862,7 +984,7 @@ func _bordwand() -> void:
 	_holzwand(10.0, HECK, VORN - 0.02, 0, [HECK + 0.11])
 	_block(Vector3(-10.0, VORN - 0.16, -0.15), Vector3(10.0, VORN, 0.11), RUMPF, RUMPF.lightened(0.18), 0.03)
 	for x: float in [-6.0, 6.0]:
-		_fenster([x, 0.8, HECK + 0.42, HECK + 0.98, 0.0, "blind"], 0.2, LADEN, 0, true)
+		_laden([x, 0.8, HECK + 0.42, HECK + 0.98, 0.0, "blind"])
 	f.lage = Transform3D.IDENTITY
 
 
@@ -883,7 +1005,7 @@ func _wandstueck(a: Vector3, b: Vector3, innen: Vector3) -> void:
 		var h: float = minf(oben.call(x0), oben.call(x1))
 		var ton := DIELE_TIEF.lerp(RUMPF, 0.35).darkened(f.z(0.0, 0.08))
 		_wandbrett(minf(vor * x0, vor * x1), maxf(vor * x0, vor * x1), fuss, h + 0.06, -f.z(0.004, 0.02), 0.085, ton.lerp(VERWITTERT, f.z(0.0, 0.22)), true)
-		f.platt("matt", PackedVector3Array([Vector3(vor * x0, fuss, -0.1), Vector3(vor * x1, fuss, -0.1), Vector3(vor * x1, h, -0.1), Vector3(vor * x0, h, -0.1)]), Vector3.BACK, RUMPF_TIEF.darkened(0.3))
+		f.platt("matt", PackedVector3Array([Vector3(vor * x0, fuss, -0.1), Vector3(vor * x1, fuss, -0.1), Vector3(vor * x1, h, -0.1), Vector3(vor * x0, h, -0.1)]), Vector3.BACK, SCHWARZ)
 		if i == 0:  # Spant
 			_block(Vector3(vor * x0 - 0.09, fuss, -0.1), Vector3(vor * x0 + 0.09, h + 0.02, 0.035), RUMPF, RUMPF.lightened(0.15), 0.02)
 	var u := Vector3(0, oben.call(0.0) + 0.06, -0.15)
@@ -901,7 +1023,7 @@ func _heckwand() -> void:
 		_rundtor(x, 1.35, HECK, HECK + 2.1)
 	for x: float in [-3.4, 3.4]:
 		for v: float in [-0.75, 0.75]:
-			_fenster([x + v, 0.9, HECK + 1.15, HECK + 2.1, 0.0, "blind"], 0.2, LADEN, 0, true)
+			_laden([x + v, 0.9, HECK + 1.15, HECK + 2.1, 0.0, "blind"])
 			_blumenkasten(x + v, HECK + 1.06, 1)
 	f.lage = Transform3D.IDENTITY
 	for q: Array in [[9.4, 0.8], [8.5, 0.7], [-9.3, 0.85], [-1.7, 0.7]]:  # Krüge dicht an der Wand
@@ -988,32 +1110,58 @@ func _enddeck(x0: float, x1: float, y: float) -> void:
 		var ha: float = halb.call(a)
 		var hb: float = halb.call(b)
 		var c := DIELE.lerp(DIELE_TIEF, f.z(0.0, 0.4))
-		f.platt("matt", PackedVector3Array([Vector3(a, y - 0.03, -ha), Vector3(b, y - 0.03, -hb), Vector3(b, y - 0.03, hb), Vector3(a, y - 0.03, ha)]), Vector3.UP, RUMPF_TIEF)
+		_tiefgrund(PackedVector2Array([Vector2(a, -ha), Vector2(b, -hb), Vector2(b, hb), Vector2(a, ha)]) if minf(ha, hb) > 0.05 else PackedVector2Array(), y - 0.17)
 		var kappe := func(z: float, x: float) -> float:
 			var h: float = halb.call(x)
 			return clampf(z, -h, h)
 		var weit := maxf(ha, hb)
 		var stoss := f.z(-0.5, 0.5) * weit
 		for q: Array in [[-weit, stoss], [stoss, weit]]:
-			_brett(Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.RIGHT), Vector3(0, y - f.z(0.008, 0.014), 0)), q[0], q[1], [a, a, b, b], c.lerp(VERWITTERT, f.z(0.0, 0.5)), 0.02, 1.0, kappe)
+			_brett(Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.RIGHT), Vector3(0, y - f.z(0.008, 0.014), 0)), q[0], q[1], [a, a, b, b], c.lerp(VERWITTERT, f.z(0.0, 0.5)), DICK, 1.0, kappe)
 
 
 ## Hinter dem Heck: hoch geschwungener Achtersteven und zwei Steuerruder
-## Gitter über einer Luke, fast bündig im Deck. m: Mitte auf Deckshöhe, g: halbe Größe
-func _graeting(m: Vector3, g: Vector2) -> void:
-	f.lage = Transform3D(Basis.IDENTITY, m)
-	f.platt("matt", PackedVector3Array([Vector3(-g.x, 0.007, -g.y), Vector3(g.x, 0.007, -g.y), Vector3(g.x, 0.007, g.y), Vector3(-g.x, 0.007, g.y)]), Vector3.UP, Color("1d1412"))
-	var n := roundi(g.x * 2.0 / 0.25)
-	for k in range(1, n):
-		var x := lerpf(-g.x, g.x, float(k) / n)
-		_block(Vector3(x - 0.045, -0.02, -g.y), Vector3(x + 0.045, 0.026, g.y), DIELE_TIEF, DIELE_TIEF.lerp(DIELE, f.z(0.0, 0.5)), 0.008)
-	n = roundi(g.y * 2.0 / 0.25)
-	for k in range(1, n):
-		var z := lerpf(-g.y, g.y, float(k) / n)
-		_block(Vector3(-g.x, -0.02, z - 0.045), Vector3(g.x, 0.02, z + 0.045), DIELE_TIEF, DIELE_TIEF.lerp(DIELE, f.z(0.0, 0.5)), 0.008)
+## Geschmiedetes Eisengitter über einem Schacht, bündig im Deck
+func _gitter(hoehe: float, m: Vector2, g: Vector2) -> void:
+	var tief := 0.95
+	f.lage = Transform3D(Basis.IDENTITY, Vector3(m.x, hoehe, m.y))
+	for s: float in [-1.0, 1.0]:  # Schacht aus Holz, unten im Dunkeln
+		for q: Array in [[Vector3(-g.x, 0, s * g.y), Vector3(g.x, 0, s * g.y), Vector3(0, 0, -s)], [Vector3(s * g.x, 0, -g.y), Vector3(s * g.x, 0, g.y), Vector3(-s, 0, 0)]]:
+			for k in 3:
+				var o0 := RUMPF.lerp(SCHWARZ, 0.3 + 0.22 * k)
+				var o1 := RUMPF.lerp(SCHWARZ, 0.45 + 0.22 * k)
+				var y0 := -0.03 - tief / 3.0 * k
+				var y1 := -0.03 - tief / 3.0 * (k + 1)
+				var p: Array = [q[0] + Vector3(0, y0, 0), q[1] + Vector3(0, y0, 0), q[1] + Vector3(0, y1, 0), q[0] + Vector3(0, y1, 0)]
+				f.tri("matt", p[0], p[1], p[2], q[2], q[2], q[2], o0, o0, o1)
+				f.tri("matt", p[0], p[2], p[3], q[2], q[2], q[2], o0, o1, o1)
+	f.platt("matt", PackedVector3Array([Vector3(-g.x, -tief, -g.y), Vector3(g.x, -tief, -g.y), Vector3(g.x, -tief, g.y), Vector3(-g.x, -tief, g.y)]), Vector3.UP, SCHWARZ.lerp(RUMPF, 0.18))
+	var eisen := func() -> Color: return SCHMIEDE.lerp(ROST, f.z(0.0, 0.3) if f.wuerfel.randf() < 0.7 else f.z(0.4, 0.75))
+	for lang in 2:  # flache Stäbe, die oberen liegen auf den unteren
+		var weit := g.x if lang == 0 else g.y
+		var halb := g.y if lang == 0 else g.x
+		var n := roundi(weit * 2.0 / 0.19)
+		for k in range(1, n):
+			var x := lerpf(-weit, weit, float(k) / n) + f.z(-0.012, 0.012)
+			var c: Color = eisen.call()
+			var u := Vector3(x + f.z(-0.012, 0.012), -0.012 - 0.026 * lang, -halb - 0.03)
+			var o := Vector3(x + f.z(-0.012, 0.012), -0.012 - 0.026 * lang, halb + 0.03)
+			if lang == 1:
+				u = Vector3(u.z, u.y, u.x)
+				o = Vector3(o.z, o.y, o.x)
+			f.balken("matt", u, o, 0.046, 0.034, c, Vector3.UP, 0.007)
+	for s: float in [-1.0, 1.0]:  # Rahmen mit Nieten
+		f.balken("matt", Vector3(-g.x - 0.13, -0.006, s * (g.y + 0.055)), Vector3(g.x + 0.13, -0.006, s * (g.y + 0.055)), 0.15, 0.05, eisen.call(), Vector3.UP, 0.012)
+		f.balken("matt", Vector3(s * (g.x + 0.055), -0.009, -g.y - 0.02), Vector3(s * (g.x + 0.055), -0.009, g.y + 0.02), 0.15, 0.05, eisen.call(), Vector3.UP, 0.012)
+	var hin := f.lage
 	for s: float in [-1.0, 1.0]:
-		_block(Vector3(-g.x - 0.14, -0.02, s * (g.y + 0.07) - 0.07), Vector3(g.x + 0.14, 0.032, s * (g.y + 0.07) + 0.07), RUMPF, RUMPF.lightened(0.14), 0.012)
-		_block(Vector3(s * (g.x + 0.07) - 0.07, -0.02, -g.y), Vector3(s * (g.x + 0.07) + 0.07, 0.029, g.y), RUMPF, RUMPF.lightened(0.14), 0.012)
+		for lang in 2:
+			var weit := g.x if lang == 0 else g.y
+			var n := maxi(2, roundi(weit * 2.0 / 0.38))
+			for k in n + 1:
+				var x := lerpf(-weit, weit, float(k) / n)
+				f.lage = hin * Transform3D(Basis.IDENTITY, Vector3(x, 0.017, s * (g.y + 0.06)) if lang == 0 else Vector3(s * (g.x + 0.06), 0.014, x))
+				f.dreh("matt", [Vector2(0.026, 0.0), Vector2(0.02, 0.011), Vector2(0.0, 0.015)], 6, [SCHMIEDE.lightened(0.12).lerp(ROST, f.z(0.0, 0.5))])
 	f.lage = Transform3D.IDENTITY
 
 
@@ -1049,7 +1197,7 @@ func _achterdeck() -> void:
 	f.lage = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(xs[0], 0, 0)) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.1))
 	_holzwand(h0, 4.2, ACHTER - 0.1, 0, [4.5, ACHTER - 0.24])
 	for x: float in [-7.2, -4.8, -2.4, 0.0, 2.4, 4.8, 7.2]:
-		_fenster([x, 0.95, 5.55, 6.75, 0.0, "blind"], 0.2, LADEN, 0, true)
+		_laden([x, 0.95, 5.55, 6.75, 0.0, "blind"])
 	f.lage = Transform3D.IDENTITY
 	for i in xs.size() - 1:  # Boden
 		var u: float = halb.call(xs[i])
@@ -1110,19 +1258,15 @@ func _achterwand(a: Vector3, b: Vector3, ua: float, ub: float, laden: bool) -> v
 	f.balken("matt", a + Vector3(0, ua, 0), a + Vector3(0, achter(a.x), 0), 0.2, 0.16, RUMPF, aussen, 0.02)
 	if laden:
 		f.lage = Transform3D(Basis(Vector3.UP.cross(aussen), Vector3.UP, aussen), (a + b) * 0.5 - aussen * 0.02)
-		_fenster([0.0, 0.8, 5.3, 6.4, 0.0, "blind"], 0.2, LADEN, 0, true)
+		_laden([0.0, 0.8, 5.3, 6.4, 0.0, "blind"])
 		f.lage = Transform3D.IDENTITY
 
 
 func _heckzier() -> void:
 	_achterdeck()
 	_belegnaegel()
-	for s: float in [-1.0, 1.0]:
-		_graeting(Vector3(s * 16.6, 0, 0), Vector2(0.95, 1.5))
-		_graeting(Vector3(s * 6.4, MITTE, -s * 2.6), Vector2(1.25, 1.0))
-		_graeting(Vector3(s * 5.2, 0, s * 10.6), Vector2(1.25, 0.9))
-		_graeting(Vector3(s * 5.2, 0, -s * 10.6), Vector2(1.25, 0.9))
-	_graeting(Vector3(28.6, VORN, 0), Vector2(0.8, 1.6))
+	for q: Array in _luken:
+		_gitter(q[0], q[1], q[2])
 	_enddeck(-32.4, -24.5, VORN)
 	f.platt("matt", PackedVector3Array([Vector3(-24.62, VORN - 0.1, -9.9), Vector3(-24.62, VORN - 0.1, 9.9), Vector3(-24.62, 4.45, 9.9), Vector3(-24.62, 4.45, -9.9)]), Vector3.LEFT, RUMPF)
 	for k in 5:  # fünf Bohlen laufen vom Steven hoch und fächern sich über dem Heck auf
