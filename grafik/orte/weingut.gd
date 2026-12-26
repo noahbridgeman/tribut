@@ -3,6 +3,9 @@ extends Neubild
 ## Gutshaus mit rundem Säulengang und Kellertor. Alle Maße stehen in logik/weingut_plan.gd.
 
 const Plan := preload("res://logik/weingut_plan.gd")
+const FUGE := Color("7d6350")
+const BANK := [Color("9c7a5b"), Color("b5946e"), Color("86674e")]  # Erdkante: mittel, hell, dunkel
+const MOOS := Color("6f8a3c")
 const Pflaster := preload("res://grafik/bruchpflaster.gd")
 const ERDE := Color("b98553")
 const ERDE_TIEF := Color("8a5a3c")
@@ -579,7 +582,7 @@ func _boeschung(p: PackedVector2Array, ring: bool, nr: int) -> void:
 			return 1
 		if nr < 3 and _rausch.get_noise_2d(q.x * 2.0 + 90.0, q.y * 2.0) > 0.27:
 			return 2
-		return 1 if _rausch.get_noise_2d(q.x * 1.3, q.y * 1.3 + 40.0) > 0.03 else 0
+		return 1 if _rausch.get_noise_2d(q.x * 1.3, q.y * 1.3 + 40.0) > -0.13 else 0
 	var arten := []  # kurze Stücke gehen im Nachbarn auf
 	var seit := 0
 	for k in l.size():
@@ -591,61 +594,38 @@ func _boeschung(p: PackedVector2Array, ring: bool, nr: int) -> void:
 		arten.append(art)
 	var stil := func(k: int) -> int: return arten[k]
 	var hoch := func(k: int) -> float: return Plan.HOCH if ring else Plan.krone(l[k][3])
-	var reihen := 9
-	var netz := []
-	var farben := []
+	# Dunkler Grund, davor stehen Steine, Bretter und Schollen
+	var kante := []
 	for k in l.size():
-		var q: Vector2 = l[k][0]
-		var v: Vector2 = l[k][1]
-		var art: int = stil.call(k)
 		var h: float = hoch.call(k)
 		if k > 0 and not ring:
 			h = (h + hoch.call(k - 1)) * 0.5
-		var spalte := []
-		var toene := []
-		for r in reihen + 1:
-			var y := h * r / reihen
-			var u := float(r) / reihen + 0.05 * sin(q.x * 1.3 + q.y * 1.1) + 0.03 * _rausch.get_noise_2d(q.x * 20.0, q.y * 20.0 + r * 7.0)
-			var schicht := 0.0 if u < 0.24 else (1.0 if u < 0.5 else (2.0 if u < 0.76 else 3.0))
-			# Jede Schicht steht unten etwas vor, dazu Buckel
-			var aus := -0.075 + 0.075 * (1.0 - fposmod(u * 3.9, 1.0)) + 0.07 * _rausch.get_noise_3d(q.x * 7.0, y * 9.0, q.y * 7.0)
-			if art or stil.call(maxi(k - 1, 0)):
-				aus = -0.1 + minf(aus, 0.0) * 0.4
-			elif r == reihen:
-				aus = 0.03
-				y -= 0.05
-			spalte.append(_r3(q + v * aus, y if r else -0.06))
-			var ton: Color = [ERDE_TIEF.lerp(ERDE, 0.25), ERDE, ERDE_HELL, ERDE.lerp(ERDE_TIEF, 0.45)][int(schicht)]
-			ton = ton.lerp(ERDE_HELL if (k + r) % 2 else ERDE_TIEF, f.z(0.0, 0.14))
-			toene.append(ton.darkened(0.28) if art else ton)
-		netz.append(spalte)
-		farben.append(toene)
-	var senk := func(k: int, r: int) -> Vector3:
-		var a: Vector3 = netz[mini(k + 1, l.size() - 1)][r] - netz[maxi(k - 1, 0)][r]
-		var b: Vector3 = netz[k][mini(r + 1, reihen)] - netz[k][maxi(r - 1, 0)]
-		var nn := a.cross(b).normalized()
-		return nn if nn.dot(_r3(l[k][1], 0.0)) > 0.0 else -nn
+		var q: Vector2 = l[k][0]
+		var v: Vector2 = l[k][1]
+		kante.append([_r3(q - v * 0.09, -0.06), _r3(q - v * 0.09, h - 0.01), _r3(q - v * 0.09, h)])
 	for k in l.size() - 1:
-		var weiter := 3 if stil.call(k) and stil.call(k + 1) else 1  # hinter Steinen und Brettern reicht es grob
-		for r in range(0, reihen, weiter):
-			var e := [[k, r], [k + 1, r], [k + 1, r + weiter], [k, r + weiter]]
-			var o := e.map(func(q: Array) -> Vector3: return netz[q[0]][q[1]])
-			var nn := e.map(func(q: Array) -> Vector3: return senk.call(q[0], q[1]))
-			var c := e.map(func(q: Array) -> Color: return farben[q[0]][q[1]])
-			for t: Array in ([[0, 1, 2], [0, 2, 3]] if (k + r) % 2 else [[0, 1, 3], [1, 2, 3]]):
-				var fl: Vector3 = ((o[t[1]] as Vector3) - o[t[0]]).cross(o[t[2]] - o[t[0]]).normalized()
-				if fl.dot(nn[t[0]]) < 0.0:
-					fl = -fl
-				f.tri("matt", o[t[0]], o[t[1]], o[t[2]], nn[t[0]].lerp(fl, 0.65), nn[t[1]].lerp(fl, 0.65), nn[t[2]].lerp(fl, 0.65), c[t[0]], c[t[1]], c[t[2]])
+		var nn := _r3(((l[k][1] as Vector2) + l[k + 1][1]).normalized(), 0.0)
+		f.platt("matt", PackedVector3Array([kante[k][0], kante[k + 1][0], kante[k + 1][1], kante[k][1]]), nn, FUGE)
 	# Kante aus Grasnarbe, bei der Grenze dahinter hinab ins Land
 	for k in l.size() - 1:
 		var v0 := _r3(l[k][1], 0.0)
 		var v1 := _r3(l[k + 1][1], 0.0)
-		var o0: Vector3 = netz[k][reihen]
-		var o1: Vector3 = netz[k + 1][reihen]
-		var profil := [[0.03, -0.03], [0.0, 0.07], [-0.32, 0.03]] if ring else [[0.05, 0.0], [-0.1, 0.12], [-0.45, 0.06], [-1.1, -0.5]]
-		if stil.call(k) == 1:
-			profil = [[0.0, -0.02], [-0.18, 0.04], [-0.34, 0.03]] if ring and nr < 5 else [[0.0, -0.02], [-0.1, 0.035], [-0.16, -0.04]] if ring else [[0.0, -0.02], [-0.3, 0.0], [-0.42, 0.0], [-1.1, -0.5]]
+		var o0: Vector3 = kante[k][2]
+		var o1: Vector3 = kante[k + 1][2]
+		var art: int = stil.call(k)
+		# Bei nackter Erde hängt die Narbe unregelmäßig über
+		var u0 := 0.17 + 0.05 * _rausch.get_noise_2d(o0.x * 9.0, o0.z * 9.0)
+		var u1 := 0.17 + 0.05 * _rausch.get_noise_2d(o1.x * 9.0, o1.z * 9.0)
+		if art == 0:
+			var e := [o0 - Vector3(0, 0.05, 0), o1 - Vector3(0, 0.05, 0), o1 + v1 * u1 - Vector3(0, 0.07, 0), o0 + v0 * u0 - Vector3(0, 0.07, 0)]
+			f.platt("matt", PackedVector3Array(e), Vector3.DOWN, ERDE)
+			o0 = e[3]
+			o1 = e[2]
+		var profil := [[0.02, 0.05], [-0.06, 0.09], [-0.42, 0.05]] if ring else [[0.02, 0.05], [-0.1, 0.17], [-0.5, 0.12], [-1.2, -0.45]]
+		if art == 2:
+			profil = [[0.13, -0.03], [0.1, 0.03], [-0.22, -0.01]] if ring else [[0.13, -0.03], [0.02, 0.12], [-0.35, 0.06], [-1.0, -0.5]]
+		elif art == 1:
+			profil = [[0.1, -0.02], [-0.08, 0.04], [-0.24, 0.0]] if ring and nr < 5 else [[0.1, -0.02], [0.0, 0.035], [-0.06, -0.04]] if ring else [[0.1, -0.02], [-0.2, 0.0], [-0.32, 0.0], [-1.0, -0.5]]
 		var letzt := [o0, o1]
 		for q: Array in profil:
 			var y0: float = q[1]
@@ -658,7 +638,7 @@ func _boeschung(p: PackedVector2Array, ring: bool, nr: int) -> void:
 				if ring:
 					return _farbe_oben(nr, Vector2(w.x, w.z))
 				var x := ERDE
-				x.a = clampf(0.62 + _rausch.get_noise_2d(w.x * 4.0, w.z * 4.0) * 1.3, 0.0, 1.0)
+				x.a = clampf(0.86 + _rausch.get_noise_2d(w.x * 4.0, w.z * 4.0) * 0.4, 0.0, 1.0)
 				return x)
 			f.tri("boden", letzt[0], letzt[1], neu[1], nn, nn, nn, c[0], c[1], c[2])
 			f.tri("boden", letzt[0], neu[1], neu[0], nn, nn, nn, c[0], c[2], c[3])
@@ -672,8 +652,13 @@ func _boeschung(p: PackedVector2Array, ring: bool, nr: int) -> void:
 				q.append(l[i][0])
 			var h: float = hoch.call(ab)
 			match stil.call(ab):
-				0: _erdbank(q, h)
-				1: _trockenmauer(q, h, nr in [2, 5, 6], ring, ab > 0 and not l[ab][2] and stil.call(ab - 1) != 1, k < l.size() - 1 and not l[k][2] and stil.call(k) != 1)
+				0:  # läuft unter das ausgebröckelte Ende der Nachbarmauer
+					if ab > 0 and not l[ab][2] and stil.call(ab - 1) == 1:
+						q.insert(0, l[ab - 1][0])
+					if k < l.size() - 1 and not l[k][2] and stil.call(k) == 1:
+						q.append(l[k + 1][0])
+					_erdbank(q, h)
+				1: _trockenmauer(q, h, nr in [2, 5, 6], ring, ab > 0 and not l[ab][2] and stil.call(ab - 1) == 0, k < l.size() - 1 and not l[k][2] and stil.call(k) == 0)
 				2: _bretterwand(q, h)
 			ab = k
 
@@ -685,23 +670,65 @@ static func _laenge(q: PackedVector2Array) -> float:
 	return r
 
 
+## Verfallene Mauer: unten stehen die Steine noch, darüber kommt die Erde durch, einzelne Steine stecken darin fest.
+## Die Erde ist in flachen Absätzen abgerutscht, jede Fläche hat eine feste Farbe, dazu kommen die Flecken vom Putz.
 func _erdbank(q: PackedVector2Array, h: float) -> void:
 	var lang := _laenge(q)
-	for k in int(lang * 4.2):  # eingewachsene Steine in Nestern, unten größere
-		var s := clampf((k / 4 + 0.5) * 1.2 + f.z(-0.55, 0.55), 0.12, maxf(lang - 0.12, 0.13))
-		var a := Plan.auf(q, maxf(s - 0.1, 0.0))
-		var b := Plan.auf(q, minf(s + 0.1, lang))
-		if a.distance_to(b) < 0.05:
-			continue
-		var y := h * pow(f.z(0.0, 0.93), 1.7)
-		var g := f.z(0.08, 0.19) * (1.3 - 0.75 * y / h)
-		f.lage = _an(a, b, y) * Transform3D(Basis(Vector3.BACK, f.z(-0.5, 0.5)), Vector3.ZERO)
-		if k % 3:
-			f.lage = f.lage * Transform3D(Basis.IDENTITY, Vector3(0, -g * 0.75, 0))
-			_wandstein(g * f.z(0.95, 1.6), g * 1.5, -0.2, f.z(0.0, 0.05), STEIN.lerp(SAND, f.z(0.2, 0.7)), g * 0.45)
-			continue
-		f.stein("matt", Vector3(-g * f.z(0.9, 1.7), -g * 0.75, -0.22), Vector3(g * f.z(0.9, 1.6), g * 0.75, f.z(-0.01, 0.045)), STEIN.lerp(SAND, f.z(0.2, 0.7)), STEIN_OBEN, 0.12, 2, 0.03)
-	for k in int(lang * 1.5):  # Wurzeln und Halme, die aus der Kante hängen
+	var teile := maxi(1, roundi(lang / 0.2))
+	var netz := []
+	for k in teile + 1:
+		var s := clampf(lang * k / teile + (f.z(-0.08, 0.08) if k > 0 and k < teile else 0.0), 0.0, lang)
+		var o := Plan.auf(q, s)
+		var d := (Plan.auf(q, minf(s + 0.15, lang)) - Plan.auf(q, maxf(s - 0.15, 0.0))).normalized()
+		var g := _rausch.get_noise_2d(o.x * 7.0, o.y * 7.0)
+		var g2 := _rausch.get_noise_2d(o.x * 7.0 + 60.0, o.y * 7.0)
+		var a := h * clampf(0.33 + 0.32 * g, 0.2, 0.46)
+		var b := h * clampf(0.68 + 0.3 * g2, 0.56, 0.82)
+		var t1 := clampf(0.085 + 0.1 * g2, 0.04, 0.13)  # Tiefe der Absätze
+		var t2 := clampf(0.075 + 0.1 * g, 0.03, 0.11)
+		var spalte := []
+		for v: Array in [[-0.06, 0.03], [a * 0.5, 0.02], [a, t1 - 0.03], [a + 0.05, -0.02], [(a + b) * 0.5, 0.0], [b, t2 - 0.03], [b + 0.05, -0.03], [(b + h) * 0.5 + 0.02, 0.0], [h - 0.02, 0.0]]:
+			var vor: float = v[1] + f.z(-0.02, 0.02)
+			if k == 0 or k == teile:
+				vor = minf(vor, 0.0)
+			spalte.append(_r3(o + Vector2(-d.y, d.x) * maxf(vor, -0.05), v[0] + (f.z(-0.06, 0.06) if v[0] > 0.0 and v[0] < h - 0.1 else 0.0)))
+		netz.append(spalte)
+	f.lage = Transform3D.IDENTITY
+	for k in teile:
+		var d := Plan.auf(q, lang * (k + 1) / teile) - Plan.auf(q, lang * k / teile)
+		var aus := Vector3(-d.y, 0, d.x).normalized()
+		for r in 8:
+			var e := [netz[k][r], netz[k + 1][r], netz[k + 1][r + 1], netz[k][r + 1]]
+			# Beide Hälften gleich hell, so liest man Flächen und keine Dreiecke
+			var n: Vector3 = ((e[2] as Vector3) - e[0]).cross(e[3] - e[1]).normalized()
+			if n.dot(aus + Vector3(0, 0.2, 0)) < 0.0:
+				n = -n
+			var m: Vector3 = (e[0] + e[2]) * 0.5
+			var z := _rausch.get_noise_3d(m.x * 5.0, m.y * 9.0, m.z * 5.0)
+			var c: Color = BANK[1] if r in [2, 5] else BANK[2] if z < -0.12 else (BANK[0] as Color).lerp(BANK[1], 0.4 * smoothstep(0.0, 0.2, z))
+			c = c.darkened(f.z(0.0, 0.07))
+			f.tri("putz", e[0], e[1], e[2], n, n, n, c, c, c)
+			f.tri("putz", e[0], e[2], e[3], n, n, n, c, c, c)
+	_trockenmauer(q, h, false, true, false, false, true)
+	for k in int(lang * 1.3):  # Wurzeln
+		var x := f.z(0.15, maxf(lang - 0.15, 0.16))
+		f.lage = _an(Plan.auf(q, maxf(x - 0.1, 0.0)), Plan.auf(q, minf(x + 0.1, lang)), h - 0.06)
+		var l := f.z(0.25, 0.75)
+		var w := f.z(-0.25, 0.25)
+		f.rohr("matt", [Vector3(0, 0, -0.06), Vector3(w * 0.3, -l * 0.35, 0.09), Vector3(w, -l * 0.7, 0.07), Vector3(w * 0.7, -l, 0.0)], [0.017, 0.014, 0.009, 0.003], 4, Color("a07c5a"), Color("c9a57c"))
+	for k in int(lang * 1.4):  # Büschel wurzeln in den Absätzen
+		var x := f.z(0.1, maxf(lang - 0.1, 0.11))
+		f.lage = _an(Plan.auf(q, maxf(x - 0.1, 0.0)), Plan.auf(q, minf(x + 0.1, lang)), h * ([0.36, 0.7][wuerfel(2)] + f.z(-0.12, 0.12)))
+		for i in 7:
+			f.blatt_klein("blatt", Vector3(f.z(-0.07, 0.07), 0, 0.05), Vector3(f.z(-0.8, 0.8), f.z(-0.5, 0.9), f.z(0.3, 0.8)).normalized(), Vector3(0, 0.6, 1).normalized(), f.z(0.1, 0.24), 0.03, MOOS, Color("b4c052"))
+	_ueberhang(q, h, 2.3)
+	f.lage = Transform3D.IDENTITY
+
+
+## Halme, die aus der Grasnarbe über die Kante hängen
+func _ueberhang(q: PackedVector2Array, h: float, dicht: float) -> void:
+	var lang := _laenge(q)
+	for k in int(lang * dicht):
 		var s := f.z(0.05, lang)
 		var a := Plan.auf(q, maxf(s - 0.1, 0.0))
 		var b := Plan.auf(q, minf(s + 0.1, lang))
@@ -710,71 +737,109 @@ func _erdbank(q: PackedVector2Array, h: float) -> void:
 		f.lage = _an(a, b, h)
 		for i in 9:
 			var n := Vector3(f.z(-0.3, 0.3), 0.5, 1).normalized()
-			f.blatt_klein("blatt", Vector3(f.z(-0.25, 0.25), f.z(-0.05, 0.03), f.z(-0.04, 0.03)), Vector3(f.z(-0.5, 0.5), f.z(-1.0, 0.1), f.z(0.25, 0.6)).normalized(), n, f.z(0.2, 0.42), 0.06, Color("6f8a34"), Color("c9c256").lerp(Color("98b43e"), f.z(0, 1)))
-	f.lage = Transform3D.IDENTITY
+			f.blatt_klein("blatt", Vector3(f.z(-0.25, 0.25), f.z(-0.03, 0.03), f.z(-0.02, 0.06)), Vector3(f.z(-0.5, 0.5), f.z(-1.0, 0.1), f.z(0.25, 0.6)).normalized(), n, f.z(0.16, 0.36), 0.032, Color("6f8a34"), Color("c9c256").lerp(Color("98b43e"), f.z(0, 1)))
 
 
-## Stein in einer Wand: nur, was man sieht. Vorn leicht schief mit gebrochenen Kanten, hinten offen
-func _wandstein(g: float, h: float, tief: float, vor: float, c: Color, schief: float) -> void:
-	var e := [Vector2(-g, 0), Vector2(g, 0), Vector2(g, h), Vector2(-g, h)]
+## Warm und kühl gemischt, unten und in feuchten Ecken bemoost
+func _steinton(y: float) -> Color:
+	var c: Color = [STEIN.lerp(SAND, 0.45), STEIN.lerp(SAND, 0.75), Color("cdb489"), STEIN.lerp(SAND, 0.6).darkened(0.12), Color("c3a98e")][wuerfel(5)]
+	if f.wuerfel.randf() < (0.35 if y < 0.35 else 0.07):
+		c = c.lerp(MOOS, f.z(0.15, 0.35))
+	return c.darkened(f.z(0.0, 0.1))
+
+
+## Bruchstein wie im Kerker: Ecken abgeschlagen, vorn in Facetten gebrochen, jeder steht anders vor.
+## e: vier Ecken in der Wand, unten links beginnend gegen den Uhrzeigersinn
+func _bruchstein(e: Array, vor: float, ton: Color, schlag := 0.12) -> void:
+	var m: Vector2 = (e[0] + e[1] + e[2] + e[3]) * 0.25
+	var um := []
 	for k in 4:
-		e[k] += Vector2(-signf(e[k].x) * f.z(0, schief), (1.0 if k < 2 else -1.0) * f.z(0, schief))
-	var m := Vector2(0, h * 0.5)
-	var z := vor - f.z(0.0, 0.02)
-	var u := []
-	var o := []
-	for k in 4:
-		var v: Vector2 = e[k]
-		u.append(Vector3(v.x, v.y, z - 0.028))
-		o.append(Vector3(v.x - signf(v.x) * 0.03, v.y + (0.03 if v.y < m.y else -0.03), z + f.z(-0.012, 0.012)))
-	c = c.lightened(f.z(0, 0.05)) if f.wuerfel.randf() > 0.5 else c.darkened(f.z(0, 0.05))
-	f.platt("matt", PackedVector3Array(o), Vector3.BACK, c)
-	var hell := c.lerp(STEIN_OBEN.lightened(0.25), 0.5)
-	for k in 4:
-		var l := (k + 1) % 4
-		var n: Vector3 = [Vector3.DOWN, Vector3.RIGHT, Vector3.UP, Vector3.LEFT][k]
-		var s := (n + Vector3.BACK).normalized()
-		f.tri("matt", u[k], u[l], o[l], s, s, s, hell, hell, hell)
-		f.tri("matt", u[k], o[l], o[k], s, s, s, hell, hell, hell)
-		var t := Vector3(0, 0, tief - z)
-		f.platt("matt", PackedVector3Array([u[k] + t, u[l] + t, u[l], u[k]]), n, c.lerp(STEIN_OBEN, 0.9) if k == 2 else c)
+		var p: Vector2 = e[k]
+		for n: int in [(k + 3) % 4, (k + 1) % 4]:
+			var x := p.lerp(e[n], f.z(0.03, schlag))
+			um.append(x + (m - x).normalized() * f.z(0.002, 0.007))
+	var kipp := Vector2(f.z(-0.12, 0.12), f.z(-0.12, 0.12))
+	var innen := []
+	for x: Vector2 in um:
+		var v := x + (m - x).normalized() * minf(f.z(0.012, 0.036), (m - x).length() * 0.4)
+		innen.append(Vector3(v.x, v.y, clampf(vor + kipp.dot(v - m), -0.03, 0.115)))
+	var gipfel := Vector3(m.x + (e[1].x - e[0].x) * f.z(-0.2, 0.2), m.y + (e[3].y - e[0].y) * f.z(-0.2, 0.2), minf(vor + f.z(0.008, 0.03), 0.125))  # weiter vorn hielte der Stein keine Kugel auf
+	for k in 8:
+		var j := (k + 1) % 8
+		var s: Vector3 = (innen[j] - innen[k]).cross(gipfel - innen[k]).normalized()
+		if s.z < 0.0:
+			s = -s
+		var c := ton.darkened(f.z(0.0, 0.08))
+		f.tri("matt", innen[k], innen[j], gipfel, s, s, s, c, c, c)
+		var u0 := Vector3(um[k].x, um[k].y, -0.1)
+		var u1 := Vector3(um[j].x, um[j].y, -0.1)
+		var n := (u1 - u0).cross(innen[k] - u0).normalized()
+		if n.dot((u0 + u1) * 0.5 - Vector3(m.x, m.y, -0.1)) < 0.0:
+			n = -n
+		f.platt("matt", PackedVector3Array([u0, u1, innen[j], innen[k]]), n, ton.darkened(0.1))
 
 
-## Trockenmauer aus unregelmäßigen Lagen. fein: gleichmäßiger, mit Deckplatten. links, rechts: bröckelt dort aus
-func _trockenmauer(q: PackedVector2Array, h: float, fein: bool, ring: bool, links: bool, rechts: bool) -> void:
+## Trockenmauer: dicht gefügte Bruchsteine in krummen Lagen. Nachbarn teilen sich die Ecken, darum bleiben die Fugen schmal.
+## fein: gleichmäßiger, mit Deckplatten. verfallen: nur unten geschlossen, darüber stecken einzelne Steine in der Erde.
+## links, rechts: bröckelt dort aus
+func _trockenmauer(q: PackedVector2Array, h: float, fein: bool, ring: bool, links: bool, rechts: bool, verfallen := false) -> void:
 	var lang := _laenge(q)
 	_mauern += 1
 	var tiefer := (_mauern % 3) * 0.0017  # Mauern, die sich an Ecken treffen
-	var y := -0.05 - tiefer
 	var deckel := 0.15 if fein or not ring else 0.0
-	var oben := h - deckel - tiefer - f.z(0.0, 0.025) * float(deckel == 0.0)
-	while y < oben - 0.02:
-		var lage := f.z(0.26, 0.36) if fein else f.z(0.17, 0.33)
-		if oben - y - lage < 0.14:
-			lage = oben - y
-		var s := -f.z(0, 0.2) if not links else f.z(0.0, 0.25) + y * f.z(0.2, 0.5)
-		var ende := lang if not rechts else lang - f.z(0.0, 0.25) - y * f.z(0.2, 0.5)
-		while s < ende - 0.04:
-			var weit := f.z(0.4, 0.85) if fein else f.z(0.2, 0.68)
-			if ende - s - weit < 0.18:
+	var oben := h - deckel - tiefer - 0.015 * float(deckel == 0.0)
+	var lagen := [-0.05]
+	while lagen[-1] < oben - 0.01:
+		var hoch := f.z(0.26, 0.38) if fein else f.z(0.2, 0.36)
+		if oben - lagen[-1] - hoch < 0.17:
+			hoch = oben - lagen[-1]
+		lagen.append(lagen[-1] + hoch)
+	var welle := f.z(0, 90)
+	var alt := _verfall(Plan.auf(q, lang * 0.5).x)
+	var bett := func(r: int, s: float) -> float:
+		return lagen[r] + (0.0 if r == 0 or r == lagen.size() - 1 else (0.03 if fein else 0.055) * _rausch.get_noise_2d(s * 6.0 + welle, r * 31.0) * 2.0)
+	for r in lagen.size() - 1:
+		var y: float = lagen[r]
+		var vorn := (_mauern % 4) * 0.0023
+		var s := -0.05 if not links else f.z(0.0, 0.1) + y * f.z(0.05, 0.16)
+		var ende := lang + 0.05 if not rechts else lang - f.z(0.0, 0.1) - y * f.z(0.05, 0.16)
+		var fuge := Vector2(s, s)  # unten, oben
+		while s < ende - 0.05:
+			var weit := f.z(0.36, 0.8) if fein else f.z(0.24, 0.72)
+			if ende - s - weit < 0.2:
 				weit = ende - s
-			var a := Plan.auf(q, maxf(s, 0.0))
-			var b := Plan.auf(q, minf(s + weit, lang))
 			s += weit
-			var g := a.distance_to(b) * 0.5 - 0.007
-			_lagen += 1
-			if g < 0.05:
+			var neu := Vector2(s, s)
+			if s < ende - 0.01:
+				neu += Vector2(f.z(-0.06, 0.06), f.z(-0.06, 0.06))
+			var e := [Vector2(fuge.x, bett.call(r, fuge.x)), Vector2(neu.x, bett.call(r, neu.x)), Vector2(neu.y, bett.call(r + 1, neu.y)), Vector2(fuge.y, bett.call(r + 1, fuge.y))]
+			fuge = neu
+			var von := clampf(e[0].x, 0.0, lang)
+			var bis := clampf(e[1].x, 0.0, lang)
+			if bis - von < 0.03:
 				continue
-			f.lage = _an(a, b, y)
-			var ton := STEIN.lerp(SAND, f.z(0.3, 0.75)).darkened(f.z(0, 0.08))
-			if wuerfel(9) == 0:
-				ton = ton.lerp(TON, 0.22)
-			if wuerfel(9):
-				f.lage = f.lage * Transform3D(Basis.IDENTITY, Vector3(0, 0.004, 0))
-				_wandstein(g, lage - 0.008 - 0.005 * (_lagen % 4), -0.2, 0.022, ton, 0.02 if fein else 0.045)
+			if verfallen:
+				var o := Plan.auf(q, (von + bis) * 0.5)
+				var rest := h * (0.42 + 0.9 * _rausch.get_noise_2d(o.x * 5.0, o.y * 5.0))
+				if (y + lagen[r + 1]) * 0.5 > rest and f.wuerfel.randf() > 0.16:
+					continue
+			f.lage = _an(Plan.auf(q, von), Plan.auf(q, bis))
+			for k in 4:
+				e[k].x -= (von + bis) * 0.5
+			var ton := _steinton(y)
+			var art := f.wuerfel.randf()
+			if art < 0.17 and lagen[r + 1] - y > 0.27 and not fein:  # zwei flache übereinander
+				var t := f.z(0.38, 0.62)
+				var l: Vector2 = e[0].lerp(e[3], t)
+				var m: Vector2 = e[1].lerp(e[2], t + f.z(-0.08, 0.08))
+				_bruchstein([e[0], e[1], m, l], f.z(0.0, 0.07) + vorn, ton)
+				_bruchstein([l, m, e[2], e[3]], f.z(0.0, 0.07) + vorn, _steinton(y))
+			elif not verfallen and art > lerpf(0.985, 0.925, alt) and r > 0:  # ausgebrochen: tief sitzender Rest, darin wächst etwas
+				_bruchstein([e[0], e[1], e[1].lerp(e[2], 0.45), e[0].lerp(e[3], 0.55)], -0.05, ton.darkened(0.25), 0.3)
+				for i in 8:
+					f.blatt_klein("blatt", Vector3(f.z(-0.1, 0.1), y + 0.1, -0.03), Vector3(f.z(-0.8, 0.8), f.z(-0.7, 0.7), 0.6).normalized(), Vector3(0, 0.5, 1).normalized(), f.z(0.12, 0.24), 0.07, Color("4f8436"), Color("a4c64a"))
 			else:
-				f.stein("matt", Vector3(-g, 0.004, -0.27), Vector3(g, lage - 0.004 - 0.005 * (_lagen % 4), f.z(-0.035, 0.025)), ton, _ton[2], 0.07, 3, 0.03)
-		y += lage
+				_bruchstein(e, vorn + (0.012 if verfallen else 0.0) + (f.z(0.005, 0.04) if fein else f.z(0.0, 0.055 if verfallen else lerpf(0.05, 0.1, alt))), ton, lerpf(0.09, 0.17, alt))
 	if deckel > 0.0:
 		var s := 0.0
 		while s < lang - 0.05:
@@ -784,18 +849,13 @@ func _trockenmauer(q: PackedVector2Array, h: float, fein: bool, ring: bool, link
 			f.lage = _an(Plan.auf(q, s), Plan.auf(q, s + weit), oben)
 			var g := Plan.auf(q, s).distance_to(Plan.auf(q, s + weit)) * 0.5 - 0.004 - 0.0027 * (_lagen % 5)
 			_lagen += 1
-			f.stein("matt", Vector3(-g, 0, -0.42), Vector3(g, deckel + 0.01 + 0.006 * (_lagen % 5), f.z(0.03, 0.055)), STEIN.lerp(SAND, f.z(0.3, 0.55)), STEIN_OBEN, 0.02, 1, 0.03)
+			f.stein("matt", Vector3(-g, 0, -0.42), Vector3(g, deckel + 0.01 + 0.006 * (_lagen % 5), f.z(0.07, 0.11)), STEIN.lerp(SAND, f.z(0.3, 0.55)), STEIN_OBEN, 0.03, 2, 0.03)
 			s += weit
-	if not fein and lang > 1.2:  # Grün in den Fugen
-		for k in int(lang * 0.8):
-			var s := f.z(0.2, lang - 0.2)
-			f.lage = _an(Plan.auf(q, s - 0.1), Plan.auf(q, s + 0.1), f.z(0.3, h * 0.95))
-			for i in 7:
-				f.blatt_klein("blatt", Vector3(f.z(-0.08, 0.08), 0, 0.0), Vector3(f.z(-0.8, 0.8), f.z(-0.9, 0.5), 0.7).normalized(), Vector3(0, 0.5, 1).normalized(), f.z(0.14, 0.26), 0.08, Color("4f8436"), Color("a4c64a"))
+	elif ring and not verfallen:
+		_ueberhang(q, h, 0.8)
 	f.lage = Transform3D.IDENTITY
 
 
-## Alte Bretter halten die Erde, davor Pfosten
 func _bretterwand(q: PackedVector2Array, h: float) -> void:
 	var lang := _laenge(q)
 	_mauern += 1
@@ -1394,15 +1454,117 @@ func _farbe_oben(nr: int, q: Vector2) -> Color:
 	return c.lerp(weg, smoothstep(0.95, 0.45, w + g * 0.35))
 
 
-func _farbe_unten(q: Vector2) -> Color:
-	var g := _rausch.get_noise_2d(q.x + 50.0, q.y) + 0.4 * _rausch.get_noise_2d(q.x * 3.1, q.y * 3.1)
+## Abstand zur nächsten Grabenwand
+func _wandweit(q: Vector2) -> float:
 	var w := Plan._abstand(_grenze, q)
 	for p in _hohe:
 		w = minf(w, Plan._abstand(p, q))
-	var c := WEG.lerp(ERDE, smoothstep(1.1, 0.2, w) * 0.75).lerp(ERDE_HELL, clampf(g, 0.0, 1.0))
-	c = c.lerp(ERDE_TIEF, 0.3 * smoothstep(0.16, 0.0, absf(w - 0.85)))  # Wagenspuren
-	c.a = clampf(0.16 + 0.3 * smoothstep(0.7, 0.1, w) + g * 0.75, 0.0, 1.0)
-	return c
+	return w
+
+
+## 0 am Gutshaus, 1 auf der anderen Seite: So weit sind Pflaster und Mauern verfallen
+static func _verfall(x: float) -> float:
+	return smoothstep(17.0, -17.0, x)
+
+
+## Boden der Feldwege: festgetretene Erde, darauf alte Platten und Gras. Am Haus liegt das Pflaster fast geschlossen, mit dem
+## Abstand kommen Risse, Lücken und Gras dazu, gegenüber sind nur noch brüchige Reste übrig.
+## Alles bleibt unter 3,5 cm, gelaufen wird auf der glatten Ebene y = 0.
+func _wegboden() -> void:
+	var hof := _vorhof()
+	var ohne := _groesstes(Geometry2D.offset_polygon(hof, 0.1))
+	var grund := ERDE.lerp(WEG, 0.55)
+	var e := Rect2(_grenze[0], Vector2.ZERO)
+	for v in _grenze:
+		e = e.expand(v)
+	_raster(f, _groesstes(Geometry2D.offset_polygon(_grenze, 0.15)), 1.0, func(_v: Vector2) -> float: return -0.043, func(_v: Vector2) -> Color: return grund, ohne, "putz")
+	# Wo Gras wächst: negativ, je kleiner, desto weiter drin
+	var gras := func(q: Vector2) -> float:
+		var v := _verfall(q.x)
+		var g := _rausch.get_noise_2d(q.x * 2.0, q.y * 2.0)
+		var fein := _rausch.get_noise_2d(q.x * 9.0 + 30.0, q.y * 9.0)
+		var d := _wandweit(q) - (lerpf(0.1, 0.92, v) + lerpf(0.25, 0.5, v) * g + 0.3 * fein)
+		d = minf(d, (lerpf(0.75, 0.2, v) - _rausch.get_noise_2d(q.x * 3.0 + 70.0, q.y * 3.0) - 0.35 * fein) * 0.9)
+		return maxf(d, 0.2 - Plan._abstand(hof, q) * (-1.0 if _in(hof, q) else 1.0))
+	var fugen := []
+	var fehlt := []  # Orte, an denen eine Platte fehlt: dort ist Gras nachgewachsen
+	var p := Pflaster.new(f)
+	p.grund = false
+	p.zelle = 0.46
+	p.farbe = func(m: Vector2) -> Color:
+		var v := _verfall(m.x)
+		var c := STEIN.lerp(SAND, 0.42 + 0.35 * _rausch.get_noise_2d(m.x * 5.0, m.y * 5.0)).lightened(f.z(0.02, 0.1) * (1.4 - v))
+		return c.lerp(MOOS, f.z(0.15, 0.35)) if f.wuerfel.randf() < 0.3 * v else c.darkened(f.z(0.0, 0.03 + 0.09 * v))
+	p.waechst = func(o: Vector3) -> bool: return f.wuerfel.randf() < 0.2 + 0.8 * _verfall(o.x)
+	p.passt = func(l: Array) -> bool:
+		var m: Vector2 = (l[0] + l[2]) * 0.5
+		if not _in(_grenze, m) or l.any(func(v: Vector2) -> bool: return _in(hof, v)) or _hohe.any(func(h: PackedVector2Array) -> bool: return _in(h, m)):
+			return false
+		var v := _verfall(m.x)
+		if gras.call(m) < -0.12:
+			return false
+		if f.wuerfel.randf() < 0.3 * v * v:
+			fehlt.append(m)
+			return false
+		p.risse = lerpf(0.25, 1.0, v)
+		p.luecken = lerpf(0.1, 0.8, v)
+		fugen.append(l[0])
+		return true
+	f.lage = Transform3D(Basis.IDENTITY, Vector3(0, -0.01, 0))  # immer unter der Grasnarbe
+	p.lege(e.position, e.end)
+	f.lage = Transform3D.IDENTITY
+	p.passt = Callable()
+	# Grasnarbe: Dreiecke, an der Grenze genau beschnitten. Zum Rand hin läuft sie flach unter die Platten aus.
+	const ZELLE := 0.27
+	var x0 := floori(e.position.x / ZELLE)
+	var z0 := floori(e.position.y / ZELLE)
+	var ecke := {}
+	for x in ceili(e.size.x / ZELLE) + 2:
+		for z in ceili(e.size.y / ZELLE) + 2:
+			var q := (Vector2(x0 + x, z0 + z) + Vector2(f.z(-0.3, 0.3), f.z(-0.3, 0.3))) * ZELLE
+			if not _in(_grenze, q) and Plan._abstand(_grenze, q) > 0.3 or _hohe.any(func(h: PackedVector2Array) -> bool: return _in(h, q, 0.3)):
+				continue
+			var d: float = gras.call(q)
+			for m: Vector2 in fehlt:
+				d = minf(d, m.distance_to(q) - 0.55 - 0.5 * _rausch.get_noise_2d(q.x * 9.0, q.y * 9.0))
+			ecke[Vector2i(x, z)] = [_r3(q, lerpf(-0.03, 0.022 + 0.011 * f.wuerfel.randf(), smoothstep(0.0, -0.17, d))), d]
+	var gruen: Array[Color] = [Color("7d9440"), Color("8fa246"), Color("6f8a3c")]
+	for i: Vector2i in ecke:
+		var o := [ecke[i], ecke.get(i + Vector2i(1, 0)), ecke.get(i + Vector2i(1, 1)), ecke.get(i + Vector2i(0, 1))]
+		if o.has(null):
+			continue
+		for t: Array in ([[0, 1, 2], [0, 2, 3]] if (i.x + i.y) % 2 else [[0, 1, 3], [1, 2, 3]]):
+			var teil := []
+			var rand := []
+			for k in 3:
+				var a: Array = o[t[k]]
+				var b: Array = o[t[(k + 1) % 3]]
+				if a[1] < 0.0:
+					teil.append(a[0])
+				if (a[1] < 0.0) != (b[1] < 0.0):
+					var s: Vector3 = (a[0] as Vector3).lerp(b[0], a[1] / (a[1] - b[1]))
+					s.y = -0.03
+					teil.append(s)
+					rand.append(s)
+			if teil.size() < 3:
+				continue
+			var m: Vector3 = (teil[0] + teil[1] + teil[2]) / 3.0
+			var c := gruen[0].lerp(gruen[1], smoothstep(-0.1, 0.15, _rausch.get_noise_2d(m.x * 1.7 + 20.0, m.z * 1.7))).lerp(gruen[2], f.z(0.0, 0.3))
+			for k in teil.size() - 2:
+				f.tri("matt", teil[0], teil[k + 1], teil[k + 2], Vector3.UP, Vector3.UP, Vector3.UP, c, c, c)
+			if rand.size() == 2:  # Halme verdecken den Rand
+				var quer: Vector3 = (rand[1] - rand[0]).cross(Vector3.UP).normalized()
+				if quer.dot(m - rand[0]) > 0.0:
+					quer = -quer
+				for j in ceili(rand[0].distance_to(rand[1]) * 9.0):
+					var w: Vector3 = (rand[0] as Vector3).lerp(rand[1], f.z(0, 1)) - quer * f.z(0.02, 0.12)
+					w.y = 0.0
+					f.blatt_klein("blatt", w, (quer * f.z(0.1, 1.0) + Vector3(f.z(-0.7, 0.7), f.z(0.35, 1.2), f.z(-0.7, 0.7))).normalized(), Vector3.UP, f.z(0.08, 0.2), 0.03, gruen[2], gruen[1].lightened(f.z(0.05, 0.25)))
+			elif f.wuerfel.randf() < 0.13:
+				f.grasbueschel("blatt", m, 7, f.z(0.08, 0.17), 0.15, gruen[2], Color("b9c456"))
+	for q: Vector2 in fugen:  # einzelne Büschel in den Fugen
+		if f.wuerfel.randf() < 0.1 + 0.5 * _verfall(q.x) and gras.call(q) > 0.0 and _wandweit(q) > 0.1:
+			f.grasbueschel("blatt", _r3(q, 0.0), 6, f.z(0.06, 0.13), 0.07, gruen[2], Color("b9c456"))
 
 
 func _farbe_land(q: Vector2) -> Color:
@@ -1416,7 +1578,7 @@ func _farbe_land(q: Vector2) -> Color:
 
 
 ## Raster über einem Umriss, an den Rändern genau beschnitten
-func _raster(w: Form, p: PackedVector2Array, s: float, hoch: Callable, farbe: Callable, ohne := PackedVector2Array()) -> void:
+func _raster(w: Form, p: PackedVector2Array, s: float, hoch: Callable, farbe: Callable, ohne := PackedVector2Array(), stoff := "boden") -> void:
 	var e := Rect2(p[0], Vector2.ZERO)
 	for v in p:
 		e = e.expand(v)
@@ -1438,18 +1600,18 @@ func _raster(w: Form, p: PackedVector2Array, s: float, hoch: Callable, farbe: Ca
 					var d := [q[ecken[t]], q[ecken[t + 1]], q[ecken[t + 2]]]
 					var y := d.map(func(v: Vector2) -> Vector3: return Vector3(v.x, hoch.call(v), v.y))
 					var n := d.map(func(v: Vector2) -> Vector3: return Vector3(hoch.call(v - Vector2(0.4, 0)) - hoch.call(v + Vector2(0.4, 0)), 0.8, hoch.call(v - Vector2(0, 0.4)) - hoch.call(v + Vector2(0, 0.4))).normalized())
-					w.tri("boden", y[0], y[1], y[2], n[0], n[1], n[2], farbe.call(d[0]), farbe.call(d[1]), farbe.call(d[2]))
+					w.tri(stoff, y[0], y[1], y[2], n[0], n[1], n[2], farbe.call(d[0]), farbe.call(d[1]), farbe.call(d[2]))
 
 
 func _gelaende() -> void:
 	f.lage = Transform3D.IDENTITY
 	for nr in _hohe.size():
 		var p := _hohe[nr]
-		_raster(f, p, 0.5, func(_v: Vector2) -> float: return Plan.HOCH - (0.006 if nr > 4 else 0.0), func(v: Vector2) -> Color: return _farbe_oben(nr, v), _platz if nr == 2 else PackedVector2Array())
+		_raster(f, p, 0.5, func(v: Vector2) -> float: return Plan.HOCH - (0.006 if nr > 4 else 0.0) - (0.03 * smoothstep(0.9, 0.6, Plan._abstand(_platz, v)) if nr == 2 else 0.0), func(v: Vector2) -> Color: return _farbe_oben(nr, v), _platz if nr == 2 else PackedVector2Array())
 		var ecken := Geometry2D.triangulate_polygon(p)  # darunter eine Platte, sie wirft den Schatten in die Wege
 		for t in range(0, ecken.size(), 3):
 			f.platt("matt", PackedVector3Array([_r3(p[ecken[t]], Plan.HOCH - 0.06), _r3(p[ecken[t + 1]], Plan.HOCH - 0.06), _r3(p[ecken[t + 2]], Plan.HOCH - 0.06)]), Vector3.UP, ERDE)
-	_raster(f, _groesstes(Geometry2D.offset_polygon(_grenze, 0.15)), 0.5, func(_v: Vector2) -> float: return -0.014, _farbe_unten, _groesstes(Geometry2D.offset_polygon(_vorhof(), 0.1)))
+	_wegboden()
 	var nah := PackedVector2Array([Vector2(-48, -36), Vector2(48, -36), Vector2(48, 36), Vector2(-48, 36)])
 	var land := func(v: Vector2) -> float: return hoehe(v.x, v.y)
 	var genau := func(v: Vector2) -> float:  # am Übergang zum groben Raster liegen alle Punkte auf dessen Kanten

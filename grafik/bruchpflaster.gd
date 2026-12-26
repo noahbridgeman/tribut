@@ -12,6 +12,7 @@ var gras: Array[Color] = [Color("6f8a44"), Color("c4cc74")]
 var risse := 0.6  # Anteil der größeren Platten, die gesprungen sind
 var luecken := 0.55  # Anteil der abgebrochenen Ecken, die ganz fehlen
 var umriss := PackedVector2Array()  # wenn gesetzt, reicht der Grund nur bis hier
+var grund := true  # Erde darunter mitzeichnen
 var passt: Callable  # (Ecken: Array) -> bool, wenn gesetzt: liegt hier eine Platte?
 
 
@@ -21,7 +22,9 @@ func _init(form: Form) -> void:
 
 ## Pflastert das Rechteck von a bis b (x, z)
 func lege(a: Vector2, b: Vector2) -> void:
-	if umriss:
+	if not grund:
+		pass
+	elif umriss:
 		var dreiecke := Geometry2D.triangulate_polygon(umriss)
 		for i in dreiecke.size() / 3:
 			var d := dreiecke.slice(i * 3, i * 3 + 3)
