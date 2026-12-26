@@ -22,6 +22,10 @@ func _los() -> void:
 			soll(Guete.FELDER[f][1].has(w.get(f)), "Vorlage %s, %s ist ein wählbarer Wert" % [v, f])
 		soll(Guete.vorlage(w.duplicate()) == v, "Vorlage %s wird erkannt" % v)
 	soll(Guete.VORLAGEN.has(Guete.vorschlag()), "Vorschlag ist eine Vorlage")
+	for q: Array in [["", false, "hoch"], ["Apple M2 Pro", false, "hoch"], ["Apple M4", false, "mittel"], ["Intel(R) UHD Graphics", false, "sparsam"],
+			["NVIDIA GeForce RTX 3060", true, "hoch"], ["AMD Radeon RX 6700 XT", true, "hoch"], ["NVIDIA GeForce GTX 1060", true, "mittel"]]:
+		soll(Guete.vorschlag_fuer(q[0], q[1]) == q[2], "Vorschlag für %s" % q[0])
+	soll(Guete.FELDER["hochrechnen"][1].has(2) == (OS.get_name() == "macOS"), "MetalFX nur auf dem Mac")
 	var g := Guete.pruefe({"schatten": 99, "kanten": "4", "skala": 50, "quatsch": 1, "luft": null}, "mittel")
 	var m: Dictionary = Guete.VORLAGEN["mittel"][1]
 	soll(g["schatten"] == m["schatten"] and g["kanten"] == m["kanten"] and g["luft"] == m["luft"], "falsche Werte fallen auf die Vorlage zurück")

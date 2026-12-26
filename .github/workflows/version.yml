@@ -1,25 +1,29 @@
-# Jede Marke wie v0.11.1 baut die App auf einem Mac bei GitHub und legt sie zum Herunterladen ab.
-# Fester Link zur neuesten Version: https://github.com/noahbridgeman/tribut/releases/latest/download/tribut-mac.zip
+# Jede Marke wie v0.11.1 baut tribut für Mac und Windows bei GitHub, prüft den Windows-Bau auf einem Windows-Rechner
+# und legt beides zum Herunterladen ab.
+# Feste Links zur neuesten Version: https://github.com/noahbridgeman/tribut/releases/latest/download/tribut-mac.zip
+# und ebenso …/tribut-windows.zip
 # Auslösen: sh werkzeuge/veroeffentlichen.sh
 name: Version veröffentlichen
 on:
   push:
     tags: ["v*"]
+    branches: ["claude/project-thread-63cumr"]  # nur zum Ausprobieren
 permissions:
-  contents: write
+  contents: read
+env:
+  QUELLE: https://github.com/godotengine/godot/releases/download/4.8-stable
 jobs:
   bau:
     runs-on: macos-15
     timeout-minutes: 40
     env:
-      GH_TOKEN: ${{ github.token }}
       MARKE: ${{ github.ref_name }}
-      QUELLE: https://github.com/godotengine/godot/releases/download/4.8-stable
       GODOT_SUMME: 3df1db4f3b3ecfaf9d759166e3129881a3cf88e3c2ad9190cbd6d7831c42826aa13aa468e71d83c27368c6fabd0f5689b6902ce3ce350e60a04ac081ae8991b5
       VORLAGEN_SUMME: 1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307
     steps:
       - uses: actions/checkout@v5
-      - name: Nummer und Neuigkeiten prüfen
+      - if: github.ref_type == 'tag'
+        name: Nummer und Neuigkeiten prüfen
         run: |
           grep -qx "config/version=\"${MARKE#v}\"" project.godot || { echo "Marke $MARKE passt nicht zu project.godot"; exit 1; }
           sh werkzeuge/release_text.sh "${MARKE#v}" > "$RUNNER_TEMP/text.md"
@@ -32,10 +36,76 @@ jobs:
           echo "$VORLAGEN_SUMME  $RUNNER_TEMP/vorlagen.tpz" | shasum -a 512 -c -
           ditto -xk "$RUNNER_TEMP/godot.zip" .tools/godot
           unzip -p "$RUNNER_TEMP/vorlagen.tpz" templates/macos.zip > .tools/vorlagen/macos.zip
+          unzip -p "$RUNNER_TEMP/vorlagen.tpz" templates/windows_release_x86_64.exe > .tools/vorlagen/windows_release_x86_64.exe
           rm "$RUNNER_TEMP/vorlagen.tpz"
-      - name: Bauen und prüfen
+      - name: Für den Mac bauen und prüfen
         run: |
           sh werkzeuge/app_bauen.sh build
-          [ "$(plutil -extract CFBundleShortVersionString raw build/tribut.app/Contents/Info.plist)" = "${MARKE#v}" ]
+          [ "$(plutil -extract CFBundleShortVersionString raw build/tribut.app/Contents/Info.plist)" = "$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)" ]
+      - name: Für Windows bauen
+        run: |
+          sh werkzeuge/windows_bauen.sh
+          sh werkzeuge/windows_bauen.sh probe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bau
+          path: |
+            build/tribut-mac.zip
+            build/tribut-windows.zip
+            build/probe/probe.exe
+          compression-level: 0
+          retention-days: 1
+  windows:
+    needs: bau
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      GODOT_SUMME: 77434f7784af1cdec189904028a8ba1fe491c101d95eed480f9fe09d960eb33c06bd1115b03f5ad70a644315973b869296eb1cc9b8be45940b0acce4a0dd9b7a
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: bau
+          path: build
+      - name: Online-Partie auf diesem Rechner
+        if: always()
+        run: bash tests/windows.sh partie
+      - name: Partie gegen den Mac
+        if: github.ref_type == 'branch'
+        continue-on-error: true
+        run: |
+          WIRT=Probe63 WARTE=60 timeout 260 build/probe/probe.exe --headless --audio-driver Dummy --max-fps 120 -- gast build/leer offen > build/mac.txt 2>&1; c=$?
+          { echo "Ende $c"; grep -vE '^(Godot|$)|DBG|INF' build/mac.txt; } | tr -d '\r' | awk '{printf "%s%%0A", $0}' | sed 's/^/::notice title=Gegen den Mac::/'
+          exit $c
+      - name: Fertiges Spiel starten
+        if: always()
+        run: bash tests/windows.sh start
+      - name: Tests ohne Bild
+        if: always()
+        run: |
+          curl -fsSL --retry 3 -o godot.zip "$QUELLE/Godot_v4.8-stable_win64.exe.zip"
+          echo "$GODOT_SUMME  godot.zip" | sha512sum -c -
+          mkdir -p .tools/godot && unzip -q godot.zip -d .tools/godot
+          bash tests/windows.sh logik .tools/godot/Godot_v4.8-stable_win64_console.exe
+  ablegen:
+    if: github.ref_type == 'tag'
+    needs: [bau, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MARKE: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: bau
+          path: build
       - name: Zum Herunterladen ablegen
-        run: gh release create "$MARKE" build/tribut-mac.zip --verify-tag --latest --title "tribut ${MARKE#v}" --notes-file "$RUNNER_TEMP/text.md"
+        run: |
+          sh werkzeuge/release_text.sh "${MARKE#v}" > "$RUNNER_TEMP/text.md"
+          gh release create "$MARKE" build/tribut-mac.zip build/tribut-windows.zip --verify-tag --latest --title "tribut ${MARKE#v}" --notes-file "$RUNNER_TEMP/text.md"

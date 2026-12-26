@@ -44,7 +44,7 @@ func _ready() -> void:
 		ordner = "" if geht or waffen or modi or offen or gungame or random else a[2]
 	if a.size() > 3:
 		ordner = a[3]
-	get_tree().create_timer(400.0 if gungame else 180.0 if OS.get_environment("LAUFEN") else 105.0 if waffen or modi else 70.0).timeout.connect(func() -> void:
+	get_tree().create_timer(float(OS.get_environment("WARTE")) + (400.0 if gungame else 180.0 if OS.get_environment("LAUFEN") else 105.0 if waffen or modi else 70.0)).timeout.connect(func() -> void:
 		var x: Spieler = main.duell.spieler[main.ich]
 		var y: Spieler = main.duell.spieler[1 - main.ich]
 		_schluss(1, "Zeit abgelaufen: Partie %d Runde %d Phase %d Uhr %.1f, ich %s Leben %.0f Munition %d Schüsse %d, Gegner %s, freie Sicht %s" % [partien, main.duell.runde, main.duell.phase, main.duell.uhr, x.ort, x.leben, x.munition, x.schuesse, y.ort, main.karte.frei(x.auge(), y.ort + Vector3.UP)]))
@@ -54,6 +54,8 @@ func _ready() -> void:
 	await main.bereit
 	main.einst.vermittler = "" if offen else "127.0.0.1"
 	main.einst.name = {"host": "Ajax", "gast": "Hektor", "dritter": "Paris"}[rolle]
+	if rolle == "host" and OS.has_environment("WIRT"):
+		main.einst.name = OS.get_environment("WIRT")
 	main.einst.karte = OS.get_environment("KARTE") if OS.has_environment("KARTE") else ("hafen" if modi else "rom")
 	main.einst.regeln.nimm(PackedInt32Array([Regeln.ARENA, 0, 2, 1, 3, Regeln.RUNDE, 1, 1, 1] if modi and rolle == "host" else [0, 0, 3 if waffen else 2, 1, 1, 0, 1, 1, 1]))
 	if random and rolle == "host":
@@ -92,10 +94,11 @@ func _ready() -> void:
 		main.menue.eroeffnen.emit(offen)
 	elif offen:  # wie von Hand: Online-Seite öffnen, warten, in der Liste anklicken
 		var k := FileAccess.get_file_as_string(datei)
+		var wirt := OS.get_environment("WIRT")  # auf zwei Rechnern gibt es keine gemeinsame Datei, dann zählt der Name
 		var fertig_ := [false]
 		Netz.offene_da.connect(func(l: Array, _da: bool) -> void:
 			for e: Dictionary in l:
-				if e["kennung"] == k and not fertig_[0]:
+				if (e["name"] == wirt if wirt else e["kennung"] == k) and not fertig_[0]:
 					fertig_[0] = true
 					main.menue.beitreten_offen.emit(k))
 		main.menue.online()

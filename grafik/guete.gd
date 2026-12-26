@@ -1,9 +1,9 @@
 class_name Guete
 ## Grafikstufen. Jede Einstellung lässt sich einzeln wählen, vier Vorlagen setzen alle auf einmal.
-## Von selbst ändert sich im Spiel nichts, nur beim allerersten Start wird eine zum Mac passende Vorlage vorgeschlagen.
+## Von selbst ändert sich im Spiel nichts, nur beim allerersten Start wird eine zum Rechner passende Vorlage vorgeschlagen.
 
 ## Einstellung: [Beschriftung, {Wert: Name}]
-const FELDER := {
+static var FELDER := {
 	"schatten": ["Schatten", {0: "Niedrig", 1: "Mittel", 2: "Hoch", 3: "Ultra"}],
 	"flaechen": ["Oberflächen", {0: "Einfach", 1: "Mittel", 2: "Fein"}],
 	"kanten": ["Kantenglättung", {0: "Aus", 1: "FXAA", 2: "SMAA", 3: "2×", 4: "4×", 5: "8×"}],
@@ -15,7 +15,7 @@ const FELDER := {
 	"skala": ["3D-Schärfe", {50: "50 %", 67: "67 %", 77: "77 %", 100: "100 %"}],
 	"hochrechnen": ["Hochrechnen", {0: "Einfach", 1: "FSR", 2: "MetalFX"}],
 }
-const VORLAGEN := {
+static var VORLAGEN := {
 	"sparsam": ["Sparsam", {"schatten": 0, "flaechen": 0, "kanten": 1, "ecken": 0, "streulicht": 0, "spiegel": 0, "luft": 0, "schein": 0, "skala": 77, "hochrechnen": 2}],
 	"mittel": ["Mittel", {"schatten": 1, "flaechen": 1, "kanten": 3, "ecken": 0, "streulicht": 0, "spiegel": 0, "luft": 0, "schein": 1, "skala": 100, "hochrechnen": 2}],
 	"hoch": ["Hoch", {"schatten": 2, "flaechen": 2, "kanten": 4, "ecken": 1, "streulicht": 0, "spiegel": 0, "luft": 0, "schein": 1, "skala": 100, "hochrechnen": 2}],
@@ -34,9 +34,23 @@ static var _sonne: WeakRef
 static var _umwelt: WeakRef
 
 
-## Passende Vorlage für diesen Mac, nur für den ersten Start
+## MetalFX gibt es nur auf dem Mac, anderswo tritt FSR an seine Stelle
+static func _static_init() -> void:
+	if OS.get_name() != "macOS":
+		FELDER["hochrechnen"][1].erase(2)
+		for v: String in VORLAGEN:
+			VORLAGEN[v][1]["hochrechnen"] = 1
+		_werte = VORLAGEN["hoch"][1].duplicate()
+
+
+## Passende Vorlage für diesen Rechner, nur für den ersten Start
 static func vorschlag() -> String:
-	var n := RenderingServer.get_video_adapter_name()
+	return vorschlag_fuer(RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_DISCRETE_GPU)
+
+
+static func vorschlag_fuer(n: String, eigene_karte: bool) -> String:
+	if eigene_karte:  # PC mit richtiger Grafikkarte, ältere fangen eine Stufe tiefer an
+		return "hoch" if n.contains("RTX") or n.contains("RX 6") or n.contains("RX 7") or n.contains("RX 9") else "mittel"
 	if not n.contains("Apple M"):
 		return "sparsam" if n else "hoch"
 	if n.contains("Pro") or n.contains("Max") or n.contains("Ultra"):

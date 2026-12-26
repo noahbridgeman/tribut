@@ -1,0 +1,31 @@
+tribut
+Duell-Shooter für zwei. Für Windows 10 und 11 (64 Bit).
+
+ERSTER START (nur einmal nötig)
+1. Zip mit der rechten Maustaste anklicken, "Alle extrahieren".
+2. Doppelklick auf tribut.exe. Installieren musst du nichts.
+3. Windows meldet "Der Computer wurde durch Windows geschützt". Auf "Weitere Informationen"
+   klicken, dann auf "Trotzdem ausführen". Ab jetzt reicht ein Doppelklick.
+
+Die Meldung kommt, weil tribut kein bezahltes Zertifikat hat.
+Mach das nur, wenn die Datei von der Seite unten kommt oder direkt von jemandem, dem du vertraust.
+Fehlt der Knopf "Trotzdem ausführen", ist auf manchen PCs mit Windows 11 die "Intelligente
+App-Steuerung" an. Dann lässt sich tribut dort nicht starten.
+
+NEUESTE VERSION
+https://noahbridgeman.github.io/tribut/
+Deine Nummer steht im Hauptmenü oben rechts.
+
+ZU ZWEIT SPIELEN (über das Internet oder im selben WLAN, auch mit einem Mac)
+1. Fragt die Windows-Firewall nach dem Netzwerk: "Zulassen".
+2. Einer klickt "Online", wählt "Nur mit Code" oder "Öffentlich" und dann "Duell eröffnen".
+3. Mit Code: Der andere klickt "Online", gibt den Code ein und klickt "Beitreten".
+   Öffentlich: Das Duell steht bei allen unter "Offene Duelle", ohne Code.
+Beide brauchen dieselbe Version. Manche Anschlüsse, oft Handynetze, lassen keine direkte
+Verbindung zu. Ihr seid direkt verbunden, darum kann der Gegner technisch deine IP-Adresse
+sehen. Bei öffentlichen Duellen kann das jeder sein, der beitritt.
+
+STEUERUNG
+W A S D laufen, Maus umsehen, Umschalt sprinten, Leertaste springen, C ducken und rutschen,
+links schießen, rechts zielen, R nachladen, E Haken, G Granate, F Rauch, Esc Pause.
+Alles lässt sich unter Einstellungen > Steuerung ändern.
