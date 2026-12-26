@@ -875,7 +875,7 @@ func _menue_bild(dt: float) -> void:
 		return  # der Hintergrundkampf ruht solange
 	if karte.id == "rom":
 		var w := _rundflug + 0.6
-		sicht.position = Vector3(sin(w) * 14.5, 7.5 + sin(w * 2.0) * 0.5, cos(w) * 9.0)  # über den Dächern, tiefer führe sie mitten hindurch
+		sicht.position = Vector3(sin(w) * 14.5, 7.5 + sin(w * 2.0) * 0.5, cos(w) * 8.0 - 2.0)  # über den Mauern und vor Gerüst und Kran vorbei
 		sicht.look_at(Vector3(0, 1.7, -3.0))
 		sicht.fov = 52.0
 	else:
