@@ -113,8 +113,9 @@ func _phase(p: int) -> void:
 		if p == Duell.ENDE:
 			partien += 1
 			print("Gungame: ", main.duell.punkte, " Sieger ", main.duell.sieger, " Kills ", main.duell.kills, " wiedergekommen ", _wieder, ", Uhr %d s" % main.duell.uhr)
+			var d: Duell = main.duell  # festhalten: Ist der andere zuerst weg, läuft hier schon das Duell im Menü
 			await get_tree().create_timer(3.0).timeout
-			_schluss(0 if _wieder == main.duell.runde - 1 and main.duell.punkte.max() == 14 and s.schuesse > 0 else 1, "Runden %d" % main.duell.runde)
+			_schluss(0 if _wieder == d.runde - 1 and d.punkte.max() == 14 and s.schuesse > 0 else 1, "Runden %d" % d.runde)
 		return
 	if p in [Duell.COUNTDOWN, Duell.KAMPF, Duell.WAHL, Duell.WAFFENWAHL]:
 		if main.anzeige.spieler != s or main.anzeige.duell != main.duell or not main.anzeige.is_visible_in_tree():
