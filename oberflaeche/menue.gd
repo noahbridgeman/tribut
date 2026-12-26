@@ -522,9 +522,11 @@ func grafik(zurueck: Callable) -> void:
 			_halb(_grafikfeld(h, f, zurueck))
 	var h := _reihe(v, 18)
 	_halb(_grafikfeld(h, "schein", zurueck))
-	var voll := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	# Unter Windows bleibt beim einfachen Vollbild ein Rand von einem Bildpunkt
+	var ganz := DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN if OS.get_name() == "Windows" else DisplayServer.WINDOW_MODE_FULLSCREEN
+	var voll := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 	_halb(_auswahl(h, "Vollbild", {0: "Aus", 1: "An"}, int(voll), func(x: int) -> void:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if x else DisplayServer.WINDOW_MODE_WINDOWED)))
+		DisplayServer.window_set_mode(ganz if x else DisplayServer.WINDOW_MODE_WINDOWED)))
 	h = _reihe(v, 18)
 	_halb(_auswahl(h, "Bildrate", {0: "Maximal", 1: "Fest 60"}, int(einst.fest60), func(x: int) -> void: einst.fest60 = x == 1))
 	_halb(_auswahl(h, "Bildrate zeigen", {0: "Aus", 1: "An"}, int(einst.zeig_bilder), func(x: int) -> void: einst.zeig_bilder = x == 1))
