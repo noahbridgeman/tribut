@@ -1,5 +1,5 @@
 extends SceneTree
-## Jede Menüseite muss in 1280 × 720 passen. Godot --headless --path . -s tests/test_menue.gd
+## Jede Menüseite muss in 1280 × 720 passen, jede Karte braucht ihr Bild für die Auswahl. Godot --headless --path . -s tests/test_menue.gd
 
 func _init() -> void:
 	_los.call_deferred()
@@ -30,5 +30,9 @@ func _los() -> void:
 		if g.y > 720.0 or g.x > 1240.0:
 			fehler += 1
 			print("FEHLER: zu groß")
+	for id: String in Karte.alle():
+		if not ResourceLoader.exists(Kartenfeld.pfad(id)):
+			fehler += 1
+			print("FEHLER: kein Bild von ", id, ", siehe werkzeuge/kartenbilder.sh")
 	print("FEHLER" if fehler else "OK")
 	quit(mini(fehler, 1))

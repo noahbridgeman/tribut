@@ -17,7 +17,7 @@ var gungame := false  # ein ganzes Gungame, Bots spielen
 var _wieder := 0
 var offen := false  # über die öffentliche Liste, braucht Internet
 var karten := {}
-var geehrt := 0
+var fliegt := 0
 var fertig := false
 var gesehen := {}
 var partien := 0
@@ -185,13 +185,13 @@ func _phase(p: int) -> void:
 			if not main.duell.serie_vorbei():
 				main.menue.nochmal.emit()
 				return
-			await get_tree().create_timer(2.5).timeout
-			geehrt = int(main._ehrt > 0.0 and main._siegerplatz.is_inside_tree())
+			await get_tree().create_timer(3.8).timeout  # Killcam, Blende, dann erst die Tafel
+			fliegt = int(main._flug > 0.0 and main.menue.visible and not main.anzeige.visible)
 			var g: Spieler = main.duell.spieler[1 - main.ich]
 			print("Serie ", main.duell.duelle, " Karten ", karten.keys(), " Werte des Gegners ", [g.schuesse, g.treffer, roundi(g.schaden)])
 			fertig = true
 			await get_tree().create_timer(1.0).timeout
-			_schluss(0 if geehrt and karten.size() == runden and g.schuesse > 0 and brueche == runden else 1, "geehrt %d, zersprungen %d von %d" % [geehrt, brueche, runden])
+			_schluss(0 if fliegt and karten.size() == runden and g.schuesse > 0 and brueche == runden else 1, "fliegt %d, zersprungen %d von %d" % [fliegt, brueche, runden])
 		elif waffen:
 			gesehen.sort()
 			print("vom Gegner gesehen: ", gesehen)

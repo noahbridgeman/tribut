@@ -46,13 +46,11 @@ func _ready() -> void:
 	_spiel._decke.hide()
 	_spiel.modus = _spiel.UEBUNG
 	m.hide()
-	_spiel._ehrung.stelle("minotaur", Figur.FARBEN["rot"], "athene", Figur.FARBEN["blau"])
-	_spiel._ehrung_an(_spiel.duell.spieler[0], false)
-	await _bild("ehrung", 60)
-	m.ende("Gewonnen", "7 : 4", _spiel._werte(_spiel.duell.spieler[0], true), "Revanche")
-	await _bild("ende", 5)
+	_spiel._flug_an()
+	m.ende("Gewonnen", "7 : 4", _spiel._werte(_spiel.duell.spieler[0]), "Revanche")
+	await _bild("ende", 30)
 	m.hide()
-	_spiel._ehrung_aus()
+	_spiel._flug_aus()
 	_spiel.duell.regeln.modus = Regeln.ARENA
 	_spiel.duell.verbraucht = [38, 0]
 	_spiel.waffenwahl.zeige(_spiel.duell, 0, "Bot")

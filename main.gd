@@ -59,9 +59,9 @@ var _kc_warte := 0.0
 var _kc_nach := 0.0
 var _kc_tot := false
 var _kc_sieger := 0
-var _siegerplatz: Kartenbild  # bleibt immer bereit, dort steht die Siegerehrung
-var _ehrung: Siegerehrung
-var _ehrt := -1.0  # Sekunden seit Beginn der Siegerehrung, -1 = keine
+var _flug := -1.0  # Sekunden seit Beginn des Kameraflugs am Ende, -1 = keiner
+var _blende := ColorRect.new()  # weicher Schnitt zum Kameraflug
+var _blendet: Tween
 var _laedt := false  # eine Karte wird geladen, das Spiel steht hinter der Decke
 var _lauf := 0  # wächst mit jedem Laden, damit überholte Abläufe sich beenden
 var _schild := Label.new()
@@ -71,12 +71,8 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	einst.lade()
 	karte = Karte.lade("rom")
-	_siegerplatz = Kartenbild.fuer(Karte.lade("siegerplatz"))
 	_bild = Kartenbild.fuer(karte)
 	add_child(_bild)
-	_ehrung = Siegerehrung.new()
-	_ehrung.stelle("hoplit", Figur.FARBEN["blau"], "athene", Figur.FARBEN["rot"])
-	add_child(_ehrung)
 	add_child(effekte)
 	add_child(sicht)
 	if DisplayServer.get_name() != "headless":
@@ -97,6 +93,11 @@ func _ready() -> void:
 	flaeche.add_child(anzeige)
 	flaeche.add_child(wahl)
 	flaeche.add_child(waffenwahl)
+	_blende.color = Color(Stil.TINTE, 1.0)
+	_blende.modulate.a = 0.0
+	_blende.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_blende.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flaeche.add_child(_blende)
 	menue = Menue.new(einst)
 	flaeche.add_child(menue)
 	_decke.color = Stil.WAND
@@ -112,7 +113,6 @@ func _ready() -> void:
 	_laedt = true
 	await _waerme_auf(true)
 	_laedt = false
-	_ehrung.visible = false
 	_decke.hide()
 	_menue_zeigen()
 	bereit.emit()
@@ -239,8 +239,10 @@ func _waerme_auf(erstes: bool) -> void:
 			t.neu(p - Vector3(0, 1.4, 0), 0.0)
 			effekte.zerspringe(t)
 		if erstes and i % 5 == 4:
-			_ehrungsbild(1.0)
 			waffenwahl.zeige(probewahl, 0, _gegner)
+		await get_tree().process_frame
+	for i in 4:  # vom Flug am Ende aus sieht man alles, was im Kampf verdeckt blieb
+		Flug.stelle(sicht, karte.id, Flug.RUNDE * i / 4.0, 0.24)
 		await get_tree().process_frame
 	for alle_k: Dictionary in _alle_figuren:
 		for f: Figur in alle_k.values():
@@ -273,7 +275,7 @@ func _lade_karte(id: String) -> bool:
 	_lauf += 1
 	var l := _lauf
 	_laedt = true
-	_ehrung_aus()
+	_flug_aus()
 	_schild.text = Stil.gross(Karte.name_von(id))
 	_decke.show()
 	for i in 2:
@@ -310,7 +312,7 @@ func _lade_fuers_duell() -> void:
 		if not await _lade_karte(id):
 			return
 	else:
-		_ehrung_aus()
+		_flug_aus()
 	if d != duell or modus == MENUE:
 		return
 	duell.geladen(ich, karte)
@@ -473,7 +475,7 @@ func _menue_zeigen() -> void:
 func _menueduell() -> void:
 	bots.clear()
 	duell = Duell.new(karte)
-	_ehrung_aus()
+	_flug_aus()
 	waffenwahl.hide()
 	if karte.id != _menuekarte():
 		if not await _lade_karte(_menuekarte()) or modus != MENUE:
@@ -631,7 +633,7 @@ func _notification(was: int) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if modus == MENUE or _laedt or _ehrt >= 0.0:
+	if modus == MENUE or _laedt or _flug >= 0.0:
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var r: Vector2 = e.screen_relative
@@ -712,9 +714,8 @@ func _process(dt: float) -> void:
 	if _laedt:
 		return
 	Netz.geduld(modus == ONLINE and duell.phase == Duell.LADEN)
-	if _ehrt >= 0.0:
-		_ehrt += dt
-		_ehrungsbild(_ehrt)
+	if _flug >= 0.0:
+		_fliege(dt)
 		return
 	if modus == MENUE:
 		_menue_bild(dt)
@@ -1082,7 +1083,7 @@ func _raeume_runde() -> void:
 	_zersprungen = -1
 	_seil_gegner = false
 	_kc_aus()
-	_ehrung_aus()
+	_flug_aus()
 	_aufnahme.leere()
 	_bild.heil()
 	wahl.hide()
@@ -1151,8 +1152,6 @@ func _phase(p: int) -> void:
 			if p == Duell.WAHL:
 				_zeige_wahl()
 			if p == Duell.ENDE:
-				_ehrung.stelle(einst.gestalt if gewonnen else figuren[1 - ich].gestalt, Figur.FARBEN[einst.farbe] if gewonnen else figuren[1 - ich].akzent,
-					figuren[1 - ich].gestalt if gewonnen else einst.gestalt, figuren[1 - ich].akzent if gewonnen else Figur.FARBEN[einst.farbe])
 				if modus == ONLINE:
 					Netz.sende_werte(duell.spieler[ich])
 				_zeige_ende(gewonnen, duell, 1.7 if nass else 3.9)
@@ -1211,38 +1210,41 @@ func _ergebnis() -> String:
 
 
 func _zeige_ende(gewonnen: bool, d: Duell, warte: float) -> void:
+	var gilt := func() -> bool: return d == duell and duell.phase == Duell.ENDE and modus != MENUE
 	await get_tree().create_timer(warte).timeout
-	if d != duell or duell.phase != Duell.ENDE or modus == MENUE:
+	if not gilt.call():
+		return
+	_blende_auf(1.0, 0.3)
+	await get_tree().create_timer(0.35).timeout
+	if not gilt.call():
 		return
 	pausiert = false
 	menue.hide()
 	_kc_aus()
-	var lang := duell.regeln.serie > 1
-	var s := duell.spieler[duell.sieger]
-	if duell.serie_vorbei():
-		_ehrung_an(s, lang)
-		await get_tree().create_timer(4.0).timeout
-		if d != duell or duell.phase != Duell.ENDE or modus == MENUE:
-			return
-		anzeige.ehrung = []
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_flug_an()
+	_blende_auf(0.0, 0.9)
 	Ton.spiele("sieg" if gewonnen else "niederlage", 0.8)
+	await get_tree().create_timer(1.3).timeout  # erst gehört das Bild einen Moment der Karte allein
+	if not gilt.call():
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var lang := duell.regeln.serie > 1
 	var titel := "Gewonnen" if gewonnen else "Verloren"
 	if lang:
 		titel = ("Serie " if duell.serie_vorbei() else "Duell ") + titel.to_lower()
 	var stand := duell.duelle if lang and duell.serie_vorbei() else duell.punkte
-	menue.ende(titel, "%d : %d" % [stand[ich], stand[1 - ich]], _werte(duell.spieler[ich], lang), "Revanche" if duell.serie_vorbei() else "Nächstes Duell")
+	menue.ende(titel, "%d : %d" % [stand[ich], stand[1 - ich]], _werte(duell.spieler[ich]), "Revanche" if duell.serie_vorbei() else "Nächstes Duell")
 	if _revanche[1 - ich]:
 		menue.melde(_bereit_text())
 
 
-func _werte(s: Spieler, serie: bool) -> Array:
+## Was auf der Tafel unter dem Ergebnis steht
+func _werte(s: Spieler) -> Array:
 	var l := [["Trefferquote", "%d %%" % roundi(100.0 * s.treffer / s.schuesse if s.schuesse else 0.0)], ["Kopftreffer", str(s.koepfe)], ["Schaden", str(roundi(s.schaden))]]
-	if serie:
+	if duell.regeln.serie > 1:
 		l.push_front(["Kills", str(duell.kills[s.nr])])
-		l.push_front(["Serie", "%d : %d" % [duell.duelle[s.nr], duell.duelle[1 - s.nr]]])
-	else:
-		l.push_front(["Duell", "%d : %d" % [duell.punkte[s.nr], duell.punkte[1 - s.nr]]])
+		if not duell.serie_vorbei():
+			l.push_front(["Serie", "%d : %d" % [duell.duelle[s.nr], duell.duelle[1 - s.nr]]])
 	return l
 
 
@@ -1250,48 +1252,45 @@ func _bereit_text() -> String:
 	return "%s will eine Revanche." % _gegner if duell.serie_vorbei() else "%s ist bereit." % _gegner
 
 
-# Siegerehrung
+# Kameraflug am Ende eines Duells
 
-func _ehrung_an(s: Spieler, serie: bool) -> void:
-	remove_child(_bild)  # Karte beiseite, der Siegerplatz her
-	add_child(_siegerplatz)
+func _flug_an() -> void:
 	effekte.raeume_auf()
 	wahl.hide()
 	for f in figuren:
 		f.visible = false
 	sicht.zeige_waffe(false)
-	_ehrung.visible = true
-	_siegerplatz.raeume_weg(true)
-	_ehrt = 0.0
 	anzeige.leere()
-	anzeige.ehrung = [einst.name if s.nr == ich else _gegner, _werte(s, serie)]
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if not fernsteuerung.is_valid() else Input.mouse_mode
-	_ehrungsbild(0.0)
+	anzeige.hide()
+	_flug = 0.0
+	_fliege(0.0)
 
 
-func _ehrungsbild(t: float) -> void:
-	var u := smoothstep(0.0, 1.0, minf(1.0, t / 6.0))
-	sicht.position = Vector3(lerpf(-7.5, -7.35, u), lerpf(1.75, 1.6, u), lerpf(1.4, 0.35, u))  # die Mauern davor sind solange ausgeblendet
-	sicht.look_at(Vector3(-7.45, 1.95, -6.2))
-	sicht.fov = 38.0
+func _fliege(dt: float) -> void:
+	_flug += dt
+	_bild.film = karte.zeit + _flug  # Flöße treiben weiter
+	Flug.stelle(sicht, karte.id, _flug, 0.24)
 
 
-func _ehrung_aus() -> void:
-	anzeige.ehrung = []
-	if _ehrt < 0.0:
+func _flug_aus() -> void:
+	_blende_auf(0.0, 0.0)
+	if _flug < 0.0:
 		return
-	_ehrt = -1.0
-	_ehrung.visible = false
-	_siegerplatz.raeume_weg(false)
+	_flug = -1.0
+	_bild.film = -1.0
+	anzeige.show()
 	sicht.zeige_waffe(modus != MENUE)
-	remove_child(_siegerplatz)
-	add_child(_bild)
 
 
-func _exit_tree() -> void:
-	for n: Node in [_siegerplatz, _bild]:
-		if is_instance_valid(n) and not n.is_inside_tree():
-			n.queue_free()
+## Dunkelt das Bild unter den Menüs ab oder gibt es wieder frei
+func _blende_auf(dunkel: float, dauer: float) -> void:
+	if _blendet:
+		_blendet.kill()
+	if dauer <= 0.0:
+		_blende.modulate.a = dunkel
+		return
+	_blendet = create_tween()
+	_blendet.tween_property(_blende, "modulate:a", dunkel, dauer).set_trans(Tween.TRANS_SINE)
 
 
 ## Durch wessen Augen man gerade schaut: die eigenen oder in der Killcam die des Killers
