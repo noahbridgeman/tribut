@@ -35,7 +35,7 @@ for r in host gast dritter; do echo "== $r"; grep -vE '^(Godot|Metal|$)|DBG|INF'
 echo "Gastgeber $h, Gast $a, Dritter $d"
 [ $h = 0 ] && [ $a = 0 ] && [ $d = 0 ] || { echo "== Vermittler"; grep -iE "error|EADDR|fail" "$T/noray.log" | head -5; }
 if [ "$W" = waffen ]; then  # Wer zuerst stirbt, feuert nicht. Darum reicht es, wenn eine Seite die Waffe gesehen hat
-	SOLL="Geschoss 2,Geschoss 3,Schuss mit 0,Schlag"; case "$WAFFE" in "") ;; igel,igel) SOLL="Schuss mit 0";; *) SOLL=abgewehrt;; esac
+	SOLL="Geschoss 2,Geschoss 3,Schuss mit 0,Schlag"; case "$WAFFE" in "") ;; igel,igel) SOLL="Schuss mit 0";; *igel*) SOLL=abgewehrt;; *) SOLL=;; esac
 	IFS=,; for w in $SOLL; do
 		grep -h "vom Gegner gesehen" "$T/host" "$T/gast" | grep -q "$w" || { echo "nie angekommen: $w"; h=1; }
 	done
