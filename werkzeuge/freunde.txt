@@ -11,7 +11,11 @@ ERSTER START (nur einmal nötig)
 4. Im nächsten Fenster noch einmal "Dennoch öffnen". Ab jetzt reicht ein Doppelklick.
 
 Die Meldung kommt, weil tribut kein bezahltes Apple-Entwicklerzertifikat hat.
-Mach das nur, wenn du die Datei direkt von jemandem hast, dem du vertraust.
+Mach das nur, wenn die Datei von der Seite unten kommt oder direkt von jemandem, dem du vertraust.
+
+NEUESTE VERSION
+https://noahbridgeman.github.io/tribut/
+Deine Nummer steht im Hauptmenü oben rechts.
 
 ZU ZWEIT SPIELEN (über das Internet oder im selben WLAN)
 1. Fragt macOS nach dem lokalen Netzwerk oder nach eingehenden Verbindungen: "Erlauben".

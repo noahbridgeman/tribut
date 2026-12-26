@@ -392,6 +392,11 @@ func _verbinde_signale() -> void:
 		Netz.trennen()
 		_menue_zeigen())
 	menue.beenden.connect(beende)
+	if OS.has_feature("template") and DisplayServer.get_name() != "headless":  # nur in der fertigen App
+		var n := Neueste.new()
+		n.neuere_da.connect(menue.neuere_da)
+		add_child(n)
+		n.frage()
 	menue.figurenwahl.connect(func(an: bool) -> void:
 		_figurenwahl = an
 		_ausstellung.visible = an

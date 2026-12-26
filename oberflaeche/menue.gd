@@ -43,12 +43,15 @@ func _stelle_links() -> void:
 
 var _offene: VBoxContainer  # Liste auf der Online-Seite
 var _oeffentlich := false
+var neuere := ""  # Nummer einer neueren Version, wenn es eine gibt
+var _im_haupt := false
 var waffenbilder := {}  # von der Wahl einmal aufgenommen
 
 
 func _neu(titel: String, breite := 420.0, spalte := 112.0, schlicht := false) -> VBoxContainer:
 	_spalte = spalte
 	_belegt = ""
+	_im_haupt = false
 	if _offene:
 		_offene = null
 		liste_an.emit(false)
@@ -84,7 +87,7 @@ func _titel(v: Control, t: String, g: int) -> Label:
 
 
 ## Fließtext, links wie auf einer Inschrift
-func _text(v: Container, t: String, g := 16) -> Label:
+func _text(v: Control, t: String, g := 16) -> Label:
 	var l := Label.new()
 	l.text = t
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -157,12 +160,31 @@ func _feld(v: Container, wert: String, hinweis: String, laenge: int) -> LineEdit
 	return f
 
 
+func neuere_da(nummer: String) -> void:
+	neuere = nummer
+	if _im_haupt and visible:
+		haupt()
+
+
 func haupt() -> void:
 	var v := _neu("", 610)
+	_im_haupt = true
 	var platz := Control.new()  # der Schriftzug braucht weniger Höhe, als die Schrift dafür frei hält
 	platz.custom_minimum_size.y = 86
 	v.add_child(platz)
 	_titel(platz, "tribut", 108).position = Vector2(-3, -24)
+	var ecke := VBoxContainer.new()  # rechts oben die Nummer, darunter der Hinweis auf eine neuere
+	ecke.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ecke.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	platz.add_child(ecke)
+	var nummer := _text(ecke, Neueste.eigene(), 22)
+	nummer.autowrap_mode = TextServer.AUTOWRAP_OFF
+	nummer.size_flags_horizontal = Control.SIZE_SHRINK_END
+	if neuere:
+		var b := _knopf(ecke, neuere, func() -> void: OS.shell_open(Neueste.SEITE))
+		b.text = "%s ist da" % neuere
+		b.size_flags_horizontal = Control.SIZE_SHRINK_END
+		Stil.knopf(b, true, 5.0, 14.0)
 	var r := einst.regeln
 	var satz := _text(v, r.satz())
 	var frisch := func() -> void: satz.text = r.satz()

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tribut</title>
+<meta name="description" content="Duell-Shooter für zwei, für den Mac.">
+<meta property="og:title" content="tribut">
+<meta property="og:description" content="Duell-Shooter für zwei, für den Mac.">
+<meta property="og:image" content="https://noahbridgeman.github.io/tribut/vorschau.jpg">
+<link rel="icon" href="symbol.png">
+<style>
+@font-face { font-family: Almendra; font-weight: 700; src: url(almendra_700.ttf); }
+@font-face { font-family: Alegreya; font-weight: 700; src: url(alegreya_sans_700.ttf); }
+@font-face { font-family: Alegreya; font-weight: 800; src: url(alegreya_sans_800.ttf); }
+:root { --knochen: #f6efe1; --tinte: #1c1411; --wand: #a63a28; --tief: #74241a; --mulde: rgba(32, 8, 3, .52); }
+* { box-sizing: border-box; margin: 0; }
+body {
+	min-height: 100vh; min-height: 100svh; padding: 24px 16px; display: flex; align-items: center;
+	background: var(--tinte) url(forum.webp) center / cover fixed; color: var(--knochen);
+	font: 700 19px/1.45 Alegreya, system-ui, sans-serif;
+}
+main {
+	width: 100%; max-width: 500px; margin: 0 auto; padding: 26px 30px 30px; border: 6px solid var(--tief);
+	background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .2) 0 4px, rgba(255, 255, 255, .07) 4px 13px, transparent 13px 17px, rgba(0, 0, 0, .13) 17px 28px) var(--wand);
+	box-shadow: 0 8px 34px rgba(15, 8, 5, .5);
+}
+header { display: flex; justify-content: space-between; align-items: baseline; }
+h1 { font: 700 clamp(72px, 22vw, 104px)/.9 Almendra, serif; text-shadow: 0 3px rgba(0, 0, 0, .25); margin-left: -3px; }
+#nummer { font-variant-numeric: lining-nums; font-size: 21px; }
+.knopf {
+	display: block; margin: 20px 0 0; padding: 15px 12px; text-align: center; text-decoration: none;
+	background: var(--knochen); color: var(--tinte); font: 700 25px/1.2 Almendra, serif;
+}
+.knopf:hover { background: #fff; }
+.knopf:focus-visible { outline: 3px solid var(--tinte); outline-offset: 2px; }
+#handy { margin-top: 12px; }
+h2 { font: 700 25px/1.2 Almendra, serif; margin: 28px 0 10px; }
+ol { list-style: none; padding: 0; counter-reset: n; display: grid; gap: 6px; }
+li { counter-increment: n; background: var(--mulde); padding: 11px 14px 11px 46px; position: relative; }
+li::before { content: counter(n); position: absolute; left: 17px; font-weight: 800; font-variant-numeric: lining-nums; }
+@media (max-width: 420px) { main { padding: 20px 18px 22px; } body { font-size: 18px; } }
+</style>
+</head>
+<body>
+<main>
+	<header><h1>tribut</h1><span id="nummer"></span></header>
+	<p>Duell-Shooter für zwei</p>
+	<!-- Ein weiterer Knopf, etwa für Windows, kommt einfach darunter -->
+	<a class="knopf" href="https://github.com/noahbridgeman/tribut/releases/latest/download/tribut-mac.zip">Für Mac herunterladen</a>
+	<p id="handy" hidden>tribut läuft nur auf dem Mac. Öffne diese Seite dort.</p>
+	<h2>So startest du es</h2>
+	<ol>
+		<li>Öffne die geladene Datei und zieh tribut in den Ordner „Programme“.</li>
+		<li>Öffne tribut. Dein Mac warnt dich, klick auf „Fertig“.</li>
+		<li>Öffne Systemeinstellungen &gt; Datenschutz &amp; Sicherheit. Klick ganz unten auf „Dennoch öffnen“.</li>
+	</ol>
+	<p style="margin-top:14px">Bei einer neuen Version fragt dein Mac noch einmal. Zum Zusammenspielen braucht ihr beide dieselbe Version.</p>
+</main>
+<script>
+// Die Nummer kommt von der neuesten abgelegten Version, von Hand ist hier nichts zu pflegen
+fetch("https://api.github.com/repos/noahbridgeman/tribut/releases/latest")
+	.then(r => r.ok ? r.json() : {})
+	.then(j => { if (/^v\d+\.\d+\.\d+$/.test(j.tag_name)) document.getElementById("nummer").textContent = j.tag_name.slice(1); })
+	.catch(() => {});
+document.getElementById("handy").hidden = !/iPhone|Android|Windows/.test(navigator.userAgent);
+</script>
+</body>
+</html>

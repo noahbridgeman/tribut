@@ -14,6 +14,9 @@ func _ready() -> void:
 		_spiel.schaerfe.stelle(int(OS.get_environment("ZEILEN")), false)
 	var m: Menue = _spiel.menue
 	await _bild("haupt", 500)
+	m.neuere_da("0.99.9")
+	await _bild("neuere", 5)
+	m.neuere = ""
 	for f in ["figur", "gegen_bot", "online", "karten", "regeln"]:
 		m.call(f)
 		await _bild(f, 50)
