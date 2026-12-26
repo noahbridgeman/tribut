@@ -404,20 +404,28 @@ func _steht_auf() -> void:
 	wieder_da.emit(wer)
 
 
-## Der Startplatz, der weit weg vom Gegner und nicht in seinem Blick liegt
+## Immer auf der Startseite, die weiter weg vom Gegner ist, dort möglichst außerhalb seines Blicks
 func _wieder_ort(feind_ort: Vector3, f: Spieler) -> Vector3:
 	var plaetze_: Array[Vector3] = []
 	if karte.einheiten:
 		plaetze_ = _flossplaetze()
 	if plaetze_.is_empty():
-		for p: Array in karte.starts[0] + karte.starts[1]:
-			plaetze_.append(Vector3(p[0], p[2] if p.size() > 2 else 0.0, p[1]))
+		var weit := -1.0
+		for seite_: Array in karte.starts:
+			var l: Array[Vector3] = []
+			var nah := INF
+			for p: Array in seite_:
+				l.append(Vector3(p[0], p[2] if p.size() > 2 else 0.0, p[1]))
+				nah = minf(nah, l[-1].distance_to(feind_ort))
+			if nah > weit:
+				weit = nah
+				plaetze_ = l
 	var best := -INF
 	var ort := plaetze_[0]
 	for p in plaetze_:
 		var wert := p.distance_to(feind_ort) + zufall.randf() * 6.0
 		if f.lebt and karte.frei(f.auge(), p + Vector3(0, 1.2, 0)):
-			wert -= 25.0
+			wert -= 8.0
 		if wert > best:
 			best = wert
 			ort = p

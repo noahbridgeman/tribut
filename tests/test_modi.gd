@@ -180,6 +180,24 @@ func _gungame() -> void:
 	d.verletze(d.spieler[1], 500.0)
 	d.tick(DT)
 	pruefe(d.spieler[0].messer == 1 and d.geschosse.all(func(g: Geschoss) -> bool: return g.nr == 1), "alte Pfanne ist weg, das Messer da")
+	d = _neu(Regeln.GUNGAME)
+	_bis(d, Duell.KAMPF)
+	for x: float in [-20.0, -9.0, -3.0, 3.0, 9.0, 20.0]:  # der Überlebende bleibt, wie er ist, der andere kommt auf der ferneren Seite wieder
+		for z: float in [-6.0, 0.0, 6.0]:
+			d.punkte = [3, 3]
+			d._rueste()
+			var a := d.spieler[0]
+			a.ort = Vector3(x, 0, z)
+			a.tempo = Vector3.ZERO
+			a.leben = 40.0
+			a.treffer_t = -9.0
+			a.munition = 5
+			d.spieler[1].faust = true  # die Waffe bleibt, also auch die Munition
+			d.verletze(d.spieler[1], 500.0)
+			var da := a.ort
+			d._belebe()
+			pruefe(a.ort == da and a.leben == 40.0 and a.munition == 5, "Überlebender unverändert")
+			pruefe(d.spieler[1].lebt and signf(d.spieler[1].ort.x) == -signf(x), "fernere Seite: Gegner bei %s, Platz %s" % [da, d.spieler[1].ort])
 	for id: String in Karte.alle():  # überall sichere Plätze
 		d = Duell.new(Karte.lade(id))
 		d.regeln.modus = Regeln.GUNGAME
