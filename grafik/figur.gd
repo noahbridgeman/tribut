@@ -120,27 +120,6 @@ func kraenze(an: bool) -> void:
 	_lorbeer.visible = an
 
 
-## Wie ein Denkmal: Hirschgewehr senkrecht hoch, die andere Hand auf dem Schild, ein Fuß auf einem Helm, Lorbeer im Haar.
-## Nur für Figuren ohne Waffe.
-func siegerpose() -> void:
-	var hand_r := _schulter(true) + Vector3(0.115, 0.53, 0.035)
-	var w := WaffeModell.new("hirsch", false)  # Griff vom Körper weg, sodass man das Gewehr von der Seite sieht
-	w.transform = Transform3D(Basis(Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(0, -1, 0)), hand_r + Vector3(-0.05, 0.03, 0))
-	_halt.add_child(w)
-	_greife(true, "hals_lang", w.transform, Vector3(1, -0.2, 0.1))
-	_frei(false, "locker", Vector3(-0.42, 0.06, -0.12), Vector3(0.6, 0, -0.8))
-	_teil("schild", self, Transform3D(Basis(Vector3.UP, 0.3), Vector3(-0.47, 0, -0.21)))
-	_teil("helm", self, Transform3D(Basis.from_euler(Vector3(0.3, 0.6, 0.2), EULER_ORDER_XYZ), Vector3(-0.1, 0, -0.36)))
-	_huefte.position.x = 0.025
-	_huefte.rotation = Vector3(0, 0.1, -0.035)
-	_brust.rotation = Vector3(-0.05, -0.12, 0.06)
-	_kopf.rotation = Vector3(-0.06, -0.06, 0)
-	_bein[0].rotation = Vector3(0.6, 0, -0.05)
-	_knie[0].rotation.x = -0.42
-	_bein[1].rotation = Vector3(-0.05, 0, 0.06)
-	kraenze(true)
-
-
 ## Schlaffe Haltung für Gefallene
 func gliedere(u: float, v: float) -> void:
 	_bein[0].rotation = Vector3(0.25 + u * 0.4, 0, -0.2)

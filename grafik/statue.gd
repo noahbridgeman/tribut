@@ -3,7 +3,7 @@ extends RefCounted
 ## Die fünf Statuen, in den Maßen des alten Browserspiels: gehauener Stein mit leichten Kanten und kleinen Platzern, ein Farbakzent.
 ## Jedes Teil ist ein Netz mit Eckpunktfarben. Deckkraft 0 heißt: hier gilt die Spielerfarbe.
 
-const TEILE := ["rumpf", "kopf", "huefte", "schenkel", "wade", "oberarm", "unterarm", "lorbeer", "schild", "helm"]
+const TEILE := ["rumpf", "kopf", "huefte", "schenkel", "wade", "oberarm", "unterarm", "lorbeer", "schild"]
 const H := PI / 2.0
 
 static var _lager := {}
@@ -28,7 +28,7 @@ static func netze(gestalt: String) -> Dictionary:
 			s.kleid = 2 if s.frau else (1 if gestalt == "caesar" else 0)
 			s._w.grob = t != "unterarm"  # den sieht man auch in der eigenen Sicht
 			s.call("_" + t)
-			if s._w._p.size() > 0 and not t in ["lorbeer", "schild", "helm"]:
+			if s._w._p.size() > 0 and not t in ["lorbeer", "schild"]:
 				s._w.meissel(KANTE, {"rumpf": 3, "huefte": 2, "schenkel": 1, "oberarm": 1, "unterarm": 2}.get(t, 0))  # Gesicht und Füße bleiben heil
 			r[t] = s._netz()
 		_lager[gestalt] = r
@@ -450,8 +450,7 @@ func _unterarm() -> void:
 		_w.strang("m", Vector3(0, q[0], 0), Vector3(0, q[1], 0), [[0.0, q[2] * k - 0.002, q[2] * k + 0.003], [0.3, q[2] * k, q[2] * k + 0.005], [0.7, q[2] * k, q[2] * k + 0.005], [1.0, q[2] * k - 0.002, q[2] * k + 0.003]], Vector3.FORWARD, 14, 2.6)
 
 
-# Für die Siegerehrung
-
+## Kranz für den Sieger
 func _lorbeer() -> void:
 	var r := 0.138 if id == "hoplit" else 0.126
 	for i in 18:
@@ -469,11 +468,3 @@ func _schild() -> void:
 	_brocken("m", 0.075, 0, 0.48, -0.035, 1, 1, 0.55)
 	for y: float in [0.945, 0.02]:
 		_klotz("m", 0.27, 0.03, 0.055, 0, y, 0)
-
-
-func _helm() -> void:
-	for i in 3:  # Halbkugel aus sieben Seiten
-		var a := H * i / 3.0
-		var b := H * (i + 1) / 3.0
-		_saeule("m", 0.1 * cos(b), 0.1 * cos(a), 0.1 * (sin(b) - sin(a)), 7, 0, 0.05 * (sin(a) + sin(b)), 0)
-	_klotz("d", 0.03, 0.06, 0.17, 0, 0.095, 0)
