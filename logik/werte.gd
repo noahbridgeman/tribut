@@ -101,36 +101,43 @@ const KNALL_WEIT := 6.2
 const KNALL_SCHADEN := 95.0
 const KNALL_SELBST := 24.0  # 60, davon trifft einen selbst nur 40 %
 
-## auto: Halten schießt weiter. salve: Schüsse je Abzug. genau: voll angelegt ohne Streuung.
+## auto: Halten schießt weiter. salve: Schüsse je Abzug. genau: für gezielte Einzelschüsse, Bots legen damit immer an.
+## Streuung als Halbwinkel im Bogenmaß: huefte, visier (angelegt im Stehen). 0,0155 ist auf 20 m eine halbe Körperbreite.
+## Angelegt kommt dazu: laufen (bei Gehtempo), sprung (in der Luft), feuer (bei vollem Dauerfeuer). hitze: Anteil davon je Schuss.
+## Rückstoß je Schuss: stoss nach oben, seite nach Werte.MUSTER.
 ## repetiert: wird nach jedem Schuss durchgeladen. vorrat: Bolzen neben dem eingelegten.
 const GRUND := {
 	"auto": false, "salve": 1, "salven_pause": 0.0, "genau": false, "fernrohr": false, "repetiert": false, "leise": false,
 	"flug": KUGEL, "vorrat": 0, "kugeln": 1, "nahkampf": false, "schild": false, "lauf": 1.0, "magazin": 0, "nachladen": 0.0,
-	"huefte": 0.0, "visier": 0.0, "anlegen": 0.2, "zoom": 1.0, "heben": 0.1, "nah": 90.0, "fern": 99.0, "rest": 1.0,
+	"huefte": 0.0, "visier": 0.0, "laufen": 0.0, "sprung": 0.0, "feuer": 0.0, "hitze": 0.2, "anlegen": 0.2, "zoom": 1.0, "heben": 0.1, "nah": 90.0, "fern": 99.0, "rest": 1.0,
 }
+## Seitlicher Rückstoß der Reihe nach, bei jeder Salve gleich: So lässt sich das Gegenhalten lernen.
+const MUSTER := [0.0, 0.1, -0.2, 0.5, 0.8, 1.0, 0.7, 0.1, -0.5, -0.9, -1.0, -0.6, 0.0, 0.6]
+const HITZE_HAELT := 0.09  # so lange nach einem Schuss bleibt die Streuung, dann beruhigt sie sich
+const MEISTE_KUGELN := 14  # je Schuss. Mehr nimmt der andere Rechner nicht an, dann bliebe der Schuss dort unsichtbar
 const WAFFEN := {
-	"wolf": {"name": "Wolf", "auto": true, "schaden": 18.0, "rpm": 720.0, "magazin": 30, "nachladen": 2.0, "huefte": 0.034, "visier": 0.0022,
-		"stoss": 0.0085, "seite": 0.0045, "zoom": 0.68, "heben": 0.16, "nah": 24.0, "fern": 44.0, "rest": 0.72},
-	"luchs": {"name": "Luchs", "auto": true, "salve": 3, "salven_pause": 0.23, "schaden": 20.0, "rpm": 940.0, "magazin": 30, "nachladen": 2.0, "huefte": 0.032, "visier": 0.0016,
-		"stoss": 0.0088, "seite": 0.0035, "zoom": 0.66, "heben": 0.16, "nah": 28.0, "fern": 50.0, "rest": 0.75},
-	"wiesel": {"name": "Wiesel", "auto": true, "schaden": 16.0, "rpm": 800.0, "magazin": 28, "nachladen": 1.8, "huefte": 0.03, "visier": 0.0055,
-		"stoss": 0.0075, "seite": 0.0055, "anlegen": 0.16, "zoom": 0.78, "heben": 0.12, "nah": 13.0, "fern": 32.0, "rest": 0.6},
-	"falke": {"name": "Falke", "genau": true, "schaden": 36.0, "rpm": 215.0, "magazin": 12, "nachladen": 2.1, "huefte": 0.055, "visier": 0.0004,
-		"stoss": 0.021, "seite": 0.004, "anlegen": 0.24, "zoom": 0.46, "heben": 0.19, "nah": 50.0, "fern": 90.0, "rest": 0.85},
-	"gams": {"name": "Gams", "genau": true, "fernrohr": true, "repetiert": true, "schaden": 88.0, "rpm": 52.0, "magazin": 5, "nachladen": 2.5, "huefte": 0.085, "visier": 0.0004,
-		"stoss": 0.055, "seite": 0.01, "anlegen": 0.21, "zoom": 0.3, "heben": 0.23},
-	"hirsch": {"name": "Hirsch", "genau": true, "repetiert": true, "schaden": 88.0, "rpm": 60.0, "magazin": 5, "nachladen": 2.2, "huefte": 0.065, "visier": 0.0004,
-		"stoss": 0.05, "seite": 0.009, "anlegen": 0.19, "zoom": 0.6, "heben": 0.2},
-	"keiler": {"name": "Keiler", "flug": RAKETE, "schaden": 150.0, "rpm": 60.0, "magazin": 1, "nachladen": 2.3, "huefte": 0.02, "visier": 0.003,
-		"stoss": 0.06, "seite": 0.02, "anlegen": 0.26, "zoom": 0.78, "heben": 0.25},
-	"dachs": {"name": "Dachs", "kugeln": 9, "schaden": 12.5, "rpm": 84.0, "magazin": 6, "nachladen": 2.3, "huefte": 0.05, "visier": 0.034,
-		"stoss": 0.04, "seite": 0.01, "zoom": 0.85, "heben": 0.15, "nah": 9.0, "fern": 24.0, "rest": 0.3},
-	"baer": {"name": "Bär", "kugeln": 11, "schaden": 11.5, "rpm": 250.0, "magazin": 2, "nachladen": 2.2, "huefte": 0.062, "visier": 0.046,
-		"stoss": 0.06, "seite": 0.016, "anlegen": 0.18, "zoom": 0.88, "heben": 0.16, "nah": 7.0, "fern": 20.0, "rest": 0.22},
-	"adler": {"name": "Adler", "schaden": 42.0, "rpm": 165.0, "magazin": 7, "nachladen": 1.9, "huefte": 0.038, "visier": 0.0035,
-		"stoss": 0.06, "seite": 0.015, "zoom": 0.78, "heben": 0.12, "nah": 15.0, "fern": 36.0, "rest": 0.6},
-	"uhu": {"name": "Uhu", "flug": BOLZEN, "leise": true, "vorrat": 5, "schaden": 100.0, "rpm": 60.0, "magazin": 1, "nachladen": 2.6, "huefte": 0.03, "visier": 0.0008,
-		"stoss": 0.018, "seite": 0.004, "anlegen": 0.22, "zoom": 0.6, "heben": 0.19},
+	"wolf": {"name": "Wolf", "auto": true, "schaden": 18.0, "rpm": 720.0, "magazin": 30, "nachladen": 2.0, "huefte": 0.04, "visier": 0.0035, "laufen": 0.016, "sprung": 0.028, "feuer": 0.013, "hitze": 0.125,
+		"stoss": 0.013, "seite": 0.0065, "zoom": 0.68, "heben": 0.16, "nah": 24.0, "fern": 44.0, "rest": 0.72},
+	"luchs": {"name": "Luchs", "auto": true, "salve": 3, "salven_pause": 0.23, "schaden": 20.0, "rpm": 940.0, "magazin": 30, "nachladen": 2.0, "huefte": 0.036, "visier": 0.002, "laufen": 0.014, "sprung": 0.028, "feuer": 0.008, "hitze": 0.175,
+		"stoss": 0.0125, "seite": 0.005, "zoom": 0.66, "heben": 0.16, "nah": 28.0, "fern": 50.0, "rest": 0.75},
+	"wiesel": {"name": "Wiesel", "auto": true, "schaden": 16.0, "rpm": 800.0, "magazin": 28, "nachladen": 1.8, "huefte": 0.036, "visier": 0.011, "laufen": 0.007, "sprung": 0.015, "feuer": 0.014, "hitze": 0.145,
+		"stoss": 0.0105, "seite": 0.0095, "anlegen": 0.16, "zoom": 0.78, "heben": 0.12, "nah": 13.0, "fern": 32.0, "rest": 0.6},
+	"falke": {"name": "Falke", "genau": true, "schaden": 36.0, "rpm": 215.0, "magazin": 12, "nachladen": 2.1, "huefte": 0.055, "visier": 0.0008, "laufen": 0.018, "sprung": 0.035, "feuer": 0.014, "hitze": 0.32,
+		"stoss": 0.034, "seite": 0.008, "anlegen": 0.24, "zoom": 0.46, "heben": 0.19, "nah": 50.0, "fern": 90.0, "rest": 0.85},
+	"gams": {"name": "Gams", "genau": true, "fernrohr": true, "repetiert": true, "schaden": 88.0, "rpm": 52.0, "magazin": 5, "nachladen": 2.5, "huefte": 0.09, "visier": 0.0003, "laufen": 0.03, "sprung": 0.05,
+		"stoss": 0.085, "seite": 0.012, "anlegen": 0.21, "zoom": 0.3, "heben": 0.23},
+	"hirsch": {"name": "Hirsch", "genau": true, "repetiert": true, "schaden": 88.0, "rpm": 60.0, "magazin": 5, "nachladen": 2.2, "huefte": 0.065, "visier": 0.0008, "laufen": 0.014, "sprung": 0.035,
+		"stoss": 0.075, "seite": 0.012, "anlegen": 0.19, "zoom": 0.6, "heben": 0.2},
+	"keiler": {"name": "Keiler", "flug": RAKETE, "schaden": 150.0, "rpm": 60.0, "magazin": 1, "nachladen": 2.3, "huefte": 0.03, "visier": 0.008, "laufen": 0.012, "sprung": 0.02,
+		"stoss": 0.11, "seite": 0.025, "anlegen": 0.26, "zoom": 0.78, "heben": 0.25},
+	"dachs": {"name": "Dachs", "kugeln": 9, "schaden": 9.0, "rpm": 84.0, "magazin": 6, "nachladen": 2.3, "huefte": 0.045, "visier": 0.024, "laufen": 0.016, "sprung": 0.022,
+		"stoss": 0.055, "seite": 0.012, "zoom": 0.85, "heben": 0.15, "nah": 14.0, "fern": 32.0, "rest": 0.45},
+	"baer": {"name": "Bär", "kugeln": 14, "schaden": 14.0, "rpm": 250.0, "magazin": 2, "nachladen": 2.2, "huefte": 0.062, "visier": 0.046, "laufen": 0.037, "sprung": 0.036,
+		"stoss": 0.12, "seite": 0.03, "anlegen": 0.18, "zoom": 0.88, "heben": 0.16, "nah": 9.0, "fern": 18.0, "rest": 0.2},
+	"adler": {"name": "Adler", "schaden": 42.0, "rpm": 165.0, "magazin": 7, "nachladen": 1.9, "huefte": 0.042, "visier": 0.006, "laufen": 0.01, "sprung": 0.022, "feuer": 0.02, "hitze": 0.35,
+		"stoss": 0.075, "seite": 0.02, "zoom": 0.78, "heben": 0.12, "nah": 15.0, "fern": 36.0, "rest": 0.6},
+	"uhu": {"name": "Uhu", "flug": BOLZEN, "leise": true, "vorrat": 5, "schaden": 100.0, "rpm": 60.0, "magazin": 1, "nachladen": 2.6, "huefte": 0.03, "visier": 0.0012, "laufen": 0.008, "sprung": 0.02,
+		"stoss": 0.024, "seite": 0.004, "anlegen": 0.22, "zoom": 0.6, "heben": 0.19},
 	"marder": {"name": "Marder", "nahkampf": true, "lauf": 1.08, "auto": true, "schaden": 60.0, "rpm": 105.0, "stoss": 0.012, "seite": 0.01, "nah": 2.6},
 	"karpfen": {"name": "Karpfen", "nahkampf": true, "lauf": 1.08, "auto": true, "schaden": 80.0, "rpm": 78.0, "stoss": 0.02, "seite": 0.01, "nah": 2.7},
 	"igel": {"name": "Igel", "nahkampf": true, "schild": true, "lauf": 0.72, "auto": true, "schaden": 55.0, "rpm": 60.0, "stoss": 0.02, "seite": 0.01, "anlegen": 0.3, "nah": 2.6},

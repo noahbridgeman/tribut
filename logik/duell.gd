@@ -909,14 +909,22 @@ func _lenkung(s: Spieler, r: Vector3) -> Vector3:
 
 func streuung(s: Spieler) -> float:
 	var w := s.waffe
-	if w["genau"] and s.anlegen > 0.9:
-		return w["visier"]
 	var am_haken := s.haken_zieht()
 	var m := 0.25 if am_haken else clampf(s.flach() / Werte.GEHEN, 0.0, 1.4)
-	var luft := 1.0 if s.boden else (1.15 if am_haken or s.schwung > 0.0 else 1.5)
-	var frei: float = float(w["huefte"]) * (1.0 + 0.55 * m) + s.streu
-	var ziel_: float = float(w["visier"]) * (1.0 + 0.8 * m) + s.streu * 0.25
-	return lerpf(frei, ziel_, s.anlegen) * luft * (1.0 - 0.22 * s.duck)
+	var luft := 0.0 if s.boden else (0.3 if am_haken or s.schwung > 0.0 else 1.0)
+	var frei := float(w["huefte"]) * ((1.0 + 0.55 * m) * (1.0 + 0.5 * luft) + 0.5 * s.streu)
+	var ziel_ := float(w["visier"]) + float(w["laufen"]) * m + float(w["sprung"]) * luft + float(w["feuer"]) * s.streu
+	return lerpf(frei, ziel_, 1.0 if w["genau"] and s.anlegen > 0.9 else s.anlegen) * (1.0 - 0.22 * s.duck)
+
+
+## Die Waffe schlägt hoch und zieht nach festem Muster zur Seite. Nach einer Pause beginnt es von vorn.
+func _stosse(s: Spieler) -> void:
+	var w := s.waffe
+	var seite_: float = Werte.MUSTER[s.folge % Werte.MUSTER.size()]
+	s.folge += 1
+	s.rueck.x += float(w["stoss"]) * zufall.randf_range(0.92, 1.08) * lerpf(1.0, 0.82, s.anlegen)
+	s.rueck.y += float(w["seite"]) * (seite_ + zufall.randf_range(-0.25, 0.25))
+	s.streu = minf(s.streu + float(w["hitze"]), 1.0)
 
 
 func _waffe(s: Spieler, h: float) -> void:
@@ -927,7 +935,8 @@ func _waffe(s: Spieler, h: float) -> void:
 	s.pause -= h
 	s.schuss_t += h
 	s.schlag_t += h
-	s.streu *= exp(-7.0 * h)
+	if s.schuss_t > Werte.HITZE_HAELT:
+		s.streu *= exp(-5.0 * h)
 	s.rueck *= exp(-(8.0 if s.schuss_t > 0.11 else 1.6) * h)
 	s.hebt = clampf(s.hebt + (h / 0.2 if s.sprintet else -h / float(w["heben"])), 0.0, 1.0)
 	var bereit := nahkampf or s.hebt < 0.3
@@ -1055,11 +1064,12 @@ func _feuere(s: Spieler) -> void:
 	s.munition -= 1
 	s.schutz = 0.0
 	s.schuesse += 1
+	if s.schuss_t > 60.0 / float(w["rpm"]) + 0.25:
+		s.folge = 0
 	s.schuss_t = 0.0
 	if int(w["flug"]) != Werte.KUGEL:
 		_schiesse_ab(s, w["flug"], 0.35)
-		s.rueck.x += float(w["stoss"])
-		s.rueck.y += float(w["seite"]) * zufall.randf_range(-1.0, 1.0)
+		_stosse(s)
 		return
 	var feind := spieler[1 - s.nr]
 	var breit := streuung(s)
@@ -1088,9 +1098,7 @@ func _feuere(s: Spieler) -> void:
 	schuss.emit(s.nr, enden)
 	for nr in getroffene:
 		brich(nr, s.nr)
-	s.rueck.x += float(w["stoss"]) * zufall.randf_range(0.8, 1.15) * lerpf(1.0, 0.82, s.anlegen)
-	s.rueck.y += float(w["seite"]) * zufall.randf_range(-1.0, 1.0)
-	s.streu = minf(s.streu + float(w["huefte"]) * 0.16, float(w["huefte"]) * 0.8)
+	_stosse(s)
 	if summe > 0.0:
 		_triff(s, feind, summe, kopf and int(w["kugeln"]) == 1)
 
