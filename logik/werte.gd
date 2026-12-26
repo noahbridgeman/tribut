@@ -35,6 +35,8 @@ const TEMPO_STUFEN := [1.0, 0.93, 0.86, 0.78, 0.7, 0.6]
 const LEBEN_STUFEN := [100.0, 88.0, 75.0, 62.0, 49.0, 36.0]
 ## Je Stufe die Standardwaffe und ihre Alternativen. Bei gemischten Waffen wird je Duell gelost.
 const WAFFEN_STUFEN := [["wolf", "luchs"], ["wiesel", "falke"], ["gams", "hirsch", "keiler"], ["dachs", "baer"], ["adler", "uhu"], ["marder", "karpfen", "igel"]]
+## Random würfelt das Tempo nur bis zu dieser Stufe: Sprinten, Springen und Rutschen gehen immer, nur der Haken bleibt Glückssache.
+const RANDOM_TEMPO := 2
 ## Was beim Schritt auf die nächste Tempo-Stufe wegfällt
 const TEMPO_WEG := ["Haken nur 1×", "Kein Haken", "Kein Rutschen", "Kein Springen", "Kein Sprint"]
 

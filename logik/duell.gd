@@ -142,7 +142,7 @@ func naechste_runde() -> void:
 	seite = 1 - seite
 	plaetze = [zufall.randi() % 3, zufall.randi() % 3]
 	if regeln.modus == Regeln.RANDOM:
-		var wurf: Array[int] = [zufall.randi() % 6, zufall.randi() % 6, zufall.randi() % 6]
+		var wurf: Array[int] = [zufall.randi() % (Werte.RANDOM_TEMPO + 1), zufall.randi() % 6, zufall.randi() % 6]
 		_lose_waffen()
 		for s in spieler:
 			s.stufen = wurf.duplicate()
