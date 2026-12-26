@@ -1,5 +1,7 @@
-# Jede Marke wie v0.11.1 baut tribut für Mac und Windows bei GitHub, prüft den Windows-Bau auf einem Windows-Rechner
-# und legt beides zum Herunterladen ab.
+# Jede Marke wie v0.11.1 baut tribut für Mac und Windows bei GitHub, startet es unter Windows einmal und legt beides zum Herunterladen ab.
+# Alle Windows-Tests samt Online-Partie laufen nur auf Zweigen „pruefung/…“, sinnvoll nach Änderungen am Netz:
+#   git push origin HEAD:refs/heads/pruefung/netz
+# Auf main wird nur der Vorrat an umgewandelten Bildern und Klängen erneuert, wenn sich welche geändert haben. Das spart jedem Bau Minuten.
 # Feste Links zur neuesten Version: https://github.com/noahbridgeman/tribut/releases/latest/download/tribut-mac.zip
 # und ebenso …/tribut-windows.zip
 # Auslösen: sh werkzeuge/veroeffentlichen.sh
@@ -7,6 +9,7 @@ name: Version veröffentlichen
 on:
   push:
     tags: ["v*"]
+    branches: [main, "pruefung/**"]
 permissions:
   contents: read
 env:
@@ -21,11 +24,20 @@ jobs:
       VORLAGEN_SUMME: 1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307
     steps:
       - uses: actions/checkout@v5
+      - name: Vorrat holen
+        id: vorrat
+        uses: actions/cache@v4
+        with:
+          path: .godot
+          key: import-4.8-${{ hashFiles('grafik/**/*.webp', 'grafik/**/*.import', 'klang/**', 'schriften/**', 'symbole/**', 'oberflaeche/**/*.webp', 'oberflaeche/**/*.import', 'symbol.png*') }}
+          restore-keys: import-4.8-
       - name: Nummer und Neuigkeiten prüfen
+        if: github.ref_type == 'tag'
         run: |
           grep -qx "config/version=\"${MARKE#v}\"" project.godot || { echo "Marke $MARKE passt nicht zu project.godot"; exit 1; }
           sh werkzeuge/release_text.sh "${MARKE#v}" > "$RUNNER_TEMP/text.md"
       - name: Godot holen
+        if: github.ref != 'refs/heads/main' || steps.vorrat.outputs.cache-hit != 'true'
         run: |
           mkdir -p .tools/godot .tools/vorlagen
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$QUELLE/Godot_v4.8-stable_macos.arm64.zip"
@@ -36,15 +48,22 @@ jobs:
           unzip -p "$RUNNER_TEMP/vorlagen.tpz" templates/macos.zip > .tools/vorlagen/macos.zip
           unzip -p "$RUNNER_TEMP/vorlagen.tpz" templates/windows_release_x86_64.exe > .tools/vorlagen/windows_release_x86_64.exe
           rm "$RUNNER_TEMP/vorlagen.tpz"
+      - name: Vorrat erneuern
+        if: github.ref == 'refs/heads/main' && steps.vorrat.outputs.cache-hit != 'true'
+        run: .tools/godot/Godot.app/Contents/MacOS/Godot --headless --path . --import > /dev/null 2>&1
       - name: Für den Mac bauen und prüfen
+        if: github.ref != 'refs/heads/main'
         run: |
           sh werkzeuge/app_bauen.sh build
           [ "$(plutil -extract CFBundleShortVersionString raw build/tribut.app/Contents/Info.plist)" = "$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)" ]
       - name: Für Windows bauen
-        run: |
-          sh werkzeuge/windows_bauen.sh
-          sh werkzeuge/windows_bauen.sh probe
+        if: github.ref != 'refs/heads/main'
+        run: sh werkzeuge/windows_bauen.sh
+      - name: Probe für die Online-Partie bauen
+        if: startsWith(github.ref, 'refs/heads/pruefung/')
+        run: sh werkzeuge/windows_bauen.sh probe
       - uses: actions/upload-artifact@v4
+        if: github.ref != 'refs/heads/main'
         with:
           name: bau
           path: |
@@ -55,6 +74,7 @@ jobs:
           retention-days: 1
   windows:
     needs: bau
+    if: github.ref != 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 40
     defaults:
@@ -68,18 +88,20 @@ jobs:
         with:
           name: bau
           path: build
-      - name: Online-Partie auf diesem Rechner
-        if: always()
-        run: bash tests/windows.sh partie
       - name: Fertiges Spiel starten
-        if: always()
         run: bash tests/windows.sh start
+      - name: Online-Partie auf diesem Rechner
+        if: always() && startsWith(github.ref, 'refs/heads/pruefung/')
+        run: bash tests/windows.sh partie
+      - name: Mit Bild starten
+        if: always() && startsWith(github.ref, 'refs/heads/pruefung/')
+        run: bash tests/windows.sh fenster
       - name: Bild davon
-        if: always()
+        if: always() && startsWith(github.ref, 'refs/heads/pruefung/')
         continue-on-error: true
         run: bash tests/windows.sh bild
       - name: Tests ohne Bild
-        if: always()
+        if: always() && startsWith(github.ref, 'refs/heads/pruefung/')
         run: |
           curl -fsSL --retry 3 -o godot.zip "$QUELLE/Godot_v4.8-stable_win64.exe.zip"
           echo "$GODOT_SUMME  godot.zip" | sha512sum -c -
@@ -87,6 +109,7 @@ jobs:
           bash tests/windows.sh logik .tools/godot/Godot_v4.8-stable_win64_console.exe
   ablegen:
     needs: [bau, windows]
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -36,7 +36,7 @@ func _draw() -> void:
 		var m := size / 2.0
 		draw_string(schrift, Vector2(m.x - breit / 2.0, m.y + hoch / 2.0), _name, HORIZONTAL_ALIGNMENT_LEFT, -1, gross, farbe)
 		for s: float in [-1.0, 1.0]:
-			Stil.zweig(self, m + Vector2(s * (breit / 2.0 + 18.0), 4.0), s * 76.0, farbe)
+			Stil.zweig(self, m + Vector2(s * (breit / 2.0 + 18.0), 4.0), s * minf(76.0, m.x - breit / 2.0 - 30.0), farbe)
 	else:
 		draw_texture_rect(_bild, r, false)
 		var band := Rect2(0, size.y - BAND, size.x, BAND)

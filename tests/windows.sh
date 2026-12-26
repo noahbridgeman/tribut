@@ -1,7 +1,7 @@
 #!/bin/bash
 # Prüft den Windows-Bau auf einem Windows-Rechner von GitHub, siehe .github/workflows/version.yml. Läuft in Git Bash.
 # Erwartet build/tribut-windows.zip und build/probe/probe.exe aus werkzeuge/windows_bauen.sh. Braucht Internet.
-# tests/windows.sh start | partie | logik <Godot.exe>
+# tests/windows.sh start | fenster | partie | logik <Godot.exe>
 # Ergebnisse stehen als Hinweise am Lauf, die sieht man auch ohne Anmeldung.
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p build/pruefung; T=$(cygpath -m "$PWD/build/pruefung"); gut=0  # ganzer Pfad, das fertige Spiel wechselt in seinen eigenen Ordner
@@ -13,7 +13,9 @@ start)
 	powershell -NoProfile -Command "Expand-Archive -Force build/tribut-windows.zip $T/zip"; E=$T/zip/tribut/tribut.exe
 	timeout 120 $E --headless --audio-driver Dummy --quit-after 200 > $T/ohne_bild 2>&1; c=$?
 	{ echo "Ende mit $c"; cat $T/ohne_bild; } | sag notice "Start ohne Bild"
-	[ $c = 0 ] && grep -q Godot $T/ohne_bild && ! grep -qE "$S" $T/ohne_bild || gut=1
+	[ $c = 0 ] && grep -q Godot $T/ohne_bild && ! grep -qE "$S" $T/ohne_bild || gut=1;;
+fenster)  # nach start
+	E=$T/zip/tribut/tribut.exe
 	# Mit Bild: Der Rechner hat keine Grafikkarte, Windows rechnet das Bild selbst. Es geht nur darum, dass das Menü erscheint.
 	$E --audio-driver Dummy --windowed --resolution 960x540 > $T/mit_bild 2>&1 & P=$!
 	sleep 100

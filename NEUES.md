@@ -2,6 +2,10 @@
 
 Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
+## 0.12.0
+- tribut gibt es jetzt auch für Windows, Mac und Windows können zusammen spielen
+- Zur Wahl stehen nur noch die sieben fertigen Karten: Forum, Kerker, Hafen, Toskana, Kolosseum, Weingut und Segelschiff. Die anderen sechs kommen vielleicht überarbeitet zurück
+
 ## 0.11.2
 - Die Versionsnummer steht jetzt im Hauptmenü, so seht ihr gleich, ob ihr dieselbe habt
 - Gibt es eine neuere Version, zeigt das Hauptmenü einen Knopf zum Herunterladen
