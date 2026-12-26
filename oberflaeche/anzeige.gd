@@ -78,10 +78,11 @@ func wunde(staerke: float, woher: Vector3) -> void:
 
 
 func text(gross: String, klein := "", dauer := 1.2) -> void:
+	if _text_t <= 0.0 or gross != _gross or klein != _klein:  # derselbe Text bleibt einfach stehen, statt neu einzublenden
+		_text_seit = 0.0
 	_gross = gross
 	_klein = klein
 	_text_t = dauer
-	_text_seit = 0.0
 
 
 func leere() -> void:
