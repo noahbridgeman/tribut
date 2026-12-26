@@ -68,22 +68,23 @@ static func dach(o: Neubild, a: Vector3, b: Vector3) -> void:
 		f.rohr("matt", p, [0.035, 0.035, 0.035, 0.035, 0.035, 0.035], 6, SEIL, SEIL.lightened(0.15))
 
 
-## Schmale Reihe Blöcke neben dem Eingang, drei Lagen hoch
+## Ein paar massive Blöcke neben dem Eingang, unten einer ganz groß, oben kleinere, alle etwas verdreht.
+## Sie stehen je Seite bis 11 cm über den Kasten hinaus: Näher kommt dort niemand heran, und Kugeln trifft der Kasten dahinter.
 static func platte(o: Neubild, a: Vector3, b: Vector3) -> void:
 	var f := o.f
-	o._glatt("matt", a + Vector3(0.04, 0, 0.02), b - Vector3(0.04, 0.04, 0.02), TIEF.darkened(0.2), TIEF)
-	var y := -0.04
-	for lage in 3:
-		var y1: float = [0.92, 1.74, b.y - 0.01][lage]
-		var teile: Array = [[0.0, 0.62, 1.0], [0.0, 0.36, 1.0], [0.0, 1.0]][lage]
-		for k in teile.size() - 1:
-			var x0 := lerpf(a.x, b.x, teile[k]) + 0.008
-			var x1 := lerpf(a.x, b.x, teile[k + 1]) - 0.008
-			var v := f.z(-0.012, 0.012)
-			var dick := f.z(0.02, 0.035)
-			o._block(Vector3(x0, y + 0.006, a.z - dick + v), Vector3(x1, y1 - 0.006, b.z + dick + v), ROH[(k + lage * 2) % 3].darkened(f.z(0.0, 0.08)), HELL, 0.03)
-			if k == 0:
-				var m := (x0 + x1) * 0.5
-				var ym := (y + y1) * 0.5
-				o._glatt("matt", Vector3(m - 0.045, ym - 0.08, a.z - dick + v - 0.004), Vector3(m + 0.045, ym + 0.08, b.z + dick + v + 0.004), TIEF.darkened(0.45), TIEF.darkened(0.45))
-		y = y1
+	var hin := f.lage
+	var m := (a + b) * 0.5
+	var l := (b.x - a.x) * 0.5
+	var gross := f.z(1.2, 1.5)
+	var teilung := f.z(-0.25, 0.25) * l
+	var ganz := b.y - 0.01
+	for q: Array in [[-l, l, -0.05, gross, 0.13], [-l + 0.03, teilung - 0.012, gross - 0.004, ganz - 0.02, 0.1], [teilung + 0.012, l - 0.01, gross - 0.004, ganz, 0.115]]:
+		var x: float = (q[0] + q[1]) * 0.5
+		var hb: float = (q[1] - q[0]) * 0.5
+		var d: float = q[4]
+		f.lage = hin * Transform3D(Basis(Vector3.UP, f.z(0.012, 0.03) * (1.0 if f.wuerfel.randf() < 0.5 else -1.0)), Vector3(m.x + x, 0, m.z))
+		o._block(Vector3(-hb, q[2], -d), Vector3(hb, q[3], d), ROH[o.wuerfel(3)].darkened(f.z(0.0, 0.1)), HELL, 0.05)
+		if hb > l * 0.5:
+			var y := (float(q[2]) + float(q[3])) * 0.5 + 0.1
+			o._glatt("matt", Vector3(-0.05, y - 0.09, -d - 0.004), Vector3(0.05, y + 0.09, d + 0.004), TIEF.darkened(0.45), TIEF.darkened(0.45))
+	f.lage = hin

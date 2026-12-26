@@ -20,6 +20,8 @@ const BRONZE := Color("7a5230")
 const TUCHROT := Color("c4282c")
 const GOLD := Color("f4b93c")
 const OCKER := Color("cf8f45")
+const FAHL := Color("d8bb96")  # verblichener Putz in Friesen und Feldern
+const FAHL_TIEF := Color("b6957a")  # dunkler, damit sich helle Figuren davor abheben
 const TERRA := Color("b4613c")
 const GRUENSTEIN := Color("5f8a72")
 const HALMGRUEN: Array[Color] = [Color("5d7f34"), Color("b9cc58"), Color("5f9c40")]
@@ -142,7 +144,7 @@ func _altar(a: Vector3, b: Vector3) -> void:
 	var alt := f.lage
 	for q: Array in [[0.0, h.z, h.x], [PI, h.z, h.x], [PI * 0.5, h.x, h.z], [-PI * 0.5, h.x, h.z]]:
 		f.lage = alt * Transform3D(Basis(Vector3.UP, q[0]), Vector3(m.x, 0, m.z)) * Transform3D(Basis.IDENTITY, Vector3(0, 0, q[1] - 0.1))
-		_feld(q[2] - 0.24, 0.44, b.y - 0.38, art, [OCKER, GRUENSTEIN, TERRA, OCKER][art])
+		_feld(q[2] - 0.24, 0.44, b.y - 0.38, art, [FAHL_TIEF, GRUENSTEIN, TERRA, FAHL_TIEF][art])
 		if art == 2:
 			_girlande(Vector3(-q[2] + 0.34, b.y - 0.5, 0.04), Vector3(q[2] - 0.34, b.y - 0.5, 0.04), 0.3)
 	f.lage = alt
@@ -328,7 +330,7 @@ func _pylon(a: Vector3, b: Vector3) -> void:
 	var alt := f.lage
 	for q: Array in [[0.0, h.z, h.x], [PI, h.z, h.x], [PI * 0.5, h.x, h.z], [-PI * 0.5, h.x, h.z]]:
 		f.lage = alt * Transform3D(Basis(Vector3.UP, q[0]), Vector3(m.x, 0, m.z)) * Transform3D(Basis.IDENTITY, Vector3(0, 0, q[1] + 0.02))
-		_feld(q[2] - 0.2, 0.62, 2.34, 0, OCKER)
+		_feld(q[2] - 0.2, 0.62, 2.34, 0, FAHL_TIEF)
 	f.lage = alt * Transform3D(Basis.IDENTITY, Vector3(m.x, b.y, m.z))
 	f.dreh("matt", [Vector2(0.34, -0.01), Vector2(0.3, 0.1), Vector2(0.12, 0.18), Vector2(0.12, 0.3), Vector2(0.46, 0.52), Vector2(0.62, 0.74), Vector2(0.66, 0.76), Vector2(0.64, 0.84), Vector2(0.5, 0.78), Vector2(0.0, 0.7)], 18, [BRONZE, BRONZE.lightened(0.12), BRONZE.darkened(0.1), BRONZE, BRONZE.lightened(0.1), BRONZE.lightened(0.2), GOLD.darkened(0.15), BRONZE.darkened(0.2), Color("5a2a1c")])
 	_flamme(Vector3(0, 0.72, 0), 0.52, 5)
@@ -357,7 +359,7 @@ func _pfeilerfeld(a: Vector3, b: Vector3) -> void:
 	var m := (a + b) * 0.5
 	for s in 2:
 		f.lage = alt * Transform3D(Basis(Vector3.UP, PI * s), Vector3(m.x, 0, m.z)) * Transform3D(Basis.IDENTITY, Vector3(0, 0, (b.z - a.z) * 0.5 - 0.02))
-		_feld((b.x - a.x) * 0.5 - 0.17, a.y + 0.22, b.y - 0.28, 2 if posmod(roundi(m.x), 2) else 1, TERRA if posmod(roundi(m.x), 2) else OCKER)
+		_feld((b.x - a.x) * 0.5 - 0.17, a.y + 0.22, b.y - 0.28, 2 if posmod(roundi(m.x), 2) else 1, TERRA if posmod(roundi(m.x), 2) else FAHL_TIEF)
 	f.lage = alt
 
 
@@ -382,7 +384,7 @@ func _bronzedach(x0: float, x1: float, weit: float, y: float, hoch: float, first
 
 # --- Rand des Platzes ---
 
-## Sockel, auf dem die Säulenreihen stehen: Marmor mit großen Feldern aus Ocker, Ziegelrot und grünem Stein. Vor ihm sieht man helle Figuren gut.
+## Sockel, auf dem die Säulenreihen stehen: Marmor mit großen Feldern aus verblichenem Putz, vereinzelt Ziegelrot und grüner Stein. Vor ihm sieht man helle Figuren gut.
 func _sockelmauer(nr: int) -> void:
 	var t := _mauern[nr]
 	var l := _halbe[nr]
@@ -401,7 +403,7 @@ func _sockelmauer(nr: int) -> void:
 		var x1 := -l + (k + 1) * l * 2.0 / n
 		var m := (x0 + x1) * 0.5
 		var hb := (x1 - x0) * 0.5 - 0.72
-		var ton: Color = [OCKER, GRUENSTEIN, TERRA, OCKER.darkened(0.12)][(k + nr) % 4]
+		var ton: Color = [FAHL_TIEF, FAHL_TIEF.darkened(0.07), TERRA, FAHL_TIEF.lightened(0.06), FAHL_TIEF, GRUENSTEIN, FAHL_TIEF.darkened(0.04)][(k * 3 + nr) % 7]
 		_glatt("matt", Vector3(m - hb, 0.86, -0.02), Vector3(m + hb, 2.64, 0.03), ton.darkened(0.22), ton.darkened(0.04), 0.8, 2.6)
 		if (k + nr) % 3 == 0:  # Efeu wächst von unten hoch
 			var u := m + f.z(-0.5, 0.5) * hb
@@ -430,7 +432,7 @@ func _kolonnade(nr: int, x0: float, x1: float, zu: bool) -> void:
 		_trog(lerpf(x0 + 0.95, x1 - 0.95, (k + 0.5) / n), y0, -0.62, 0.72, 1.3, Color("fff1c4"))
 	var tief := -5.4 if zu else z - 0.95
 	_gesims(f, x0, x1, y1, y1 + 0.75, tief, z + 0.85, 3.3)
-	_glatt("putz", Vector3(x0 + 0.05, y1 + 0.7, tief + 0.05), Vector3(x1 - 0.05, y1 + 1.65, z + 0.9), OCKER.darkened(0.05), OCKER)
+	_glatt("putz", Vector3(x0 + 0.05, y1 + 0.7, tief + 0.05), Vector3(x1 - 0.05, y1 + 1.65, z + 0.9), FAHL.darkened(0.06), FAHL)
 	var m := roundi((x1 - x0) / 1.65)
 	for k in m:
 		_dreischlitz(lerpf(x0, x1, (k + 0.5) / m), y1 + 0.74, y1 + 1.62, z + 0.9)
@@ -501,7 +503,7 @@ func _tempel(o: Vector3) -> void:
 			_block(Vector3(-1.95 + x * 2.0, yb + 0.25 + y * 1.92, -12.9), Vector3(-0.05 + x * 2.0, yb + 1.95 + y * 1.92, -12.68), BRONZE, BRONZE.lightened(0.25), 0.04)
 	var ya := yb + h
 	_gesims(f, -hb - 0.5, hb + 0.5, ya, ya + 1.0, -30, -7.3, 3.4)
-	_glatt("putz", Vector3(-hb - 0.4, ya + 0.95, -29.9), Vector3(hb + 0.4, ya + 2.2, -7.25), OCKER, OCKER)
+	_glatt("putz", Vector3(-hb - 0.4, ya + 0.95, -29.9), Vector3(hb + 0.4, ya + 2.2, -7.25), FAHL, FAHL)
 	for k in 15:
 		_dreischlitz(lerpf(-hb + 0.4, hb - 0.4, k / 14.0), ya + 0.98, ya + 2.18, -7.25)
 	_gesims(f, -hb - 1.1, hb + 1.1, ya + 2.15, ya + 2.8, -30.5, -6.4, 2.4, STUFE)
@@ -533,7 +535,7 @@ func _triumphbogen(nr: int) -> void:
 		_block(Vector3(x - 0.7, 12.4, 2.1), Vector3(x + 0.7, 13.9, 3.6), MARMOR, MARMOR_HELL, 0.05)
 	for x: float in [-5.4, 5.4]:
 		f.lage = hin * Transform3D(Basis.IDENTITY, Vector3(x, 0, 2.2))
-		_feld(1.35, 8.4, 11.6, 2, OCKER)
+		_feld(1.35, 8.4, 11.6, 2, FAHL)
 	f.lage = hin
 	_gesims(f, -8.8, 8.8, 13.4, 14.2, -2.7, 2.7, 2.4, STUFE)
 	_glatt("matt", Vector3(-8.2, 14.1, -2.2), Vector3(8.2, 18.0, 2.2), MARMOR.darkened(0.04), MARMOR.lightened(0.12), 14, 18)
