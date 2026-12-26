@@ -14,7 +14,7 @@ So startet das Spiel auf Noahs Mac: im Projektordner `build` öffnen und `tribut
 5. **Modi:** je einige Runden Klassisch, Reverse, Random und Arena.
 5a. **Gungame:** ein ganzes Spiel gegen den Bot. Passt die Reihenfolge der Waffen, und kommt man an guten Stellen wieder?
 6. **Granate, Rauch, Killcam:** Ist die Killcam verständlich, stört die Zeitlupe?
-7. **Siegerehrung:** ein Duell mit 3 Siegkills zu Ende spielen. Ist das Blut so in Ordnung?
+7. **Ende eines Duells:** ein Duell mit 3 Siegkills zu Ende spielen. Gefällt der Flug über die Karte, und ist die Tafel gut lesbar?
 8. **Menüs:** Steuerung umbelegen, Vollbild an und aus. Ist alles gut lesbar?
 9. **Ton:** Ist etwas zu laut, zu leise oder nervig?
 

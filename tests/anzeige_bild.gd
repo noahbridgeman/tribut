@@ -104,8 +104,6 @@ func _los() -> void:
 	ww.zeige(d, 0, "Hektor")
 	await _bild("waffenwahl")
 	ww.hide()
-	_a.ehrung = ["Hektor", [["Duell", "5 : 3"], ["Trefferquote", "41 %"], ["Kopftreffer", "12"]]]
-	await _bild("ehrung")
 	quit()
 
 

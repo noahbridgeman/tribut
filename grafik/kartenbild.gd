@@ -27,7 +27,7 @@ const BLENDE := 0.72
 
 
 static func fuer(k: Karte) -> Kartenbild:
-	var pfad := "res://grafik/forum.gd" if k.id == "siegerplatz" else "res://grafik/orte/%s.gd" % k.id
+	var pfad := "res://grafik/orte/%s.gd" % k.id
 	if not ResourceLoader.exists(pfad):
 		pfad = "res://grafik/orte/schlicht.gd"
 	return (load(pfad) as GDScript).new(k)
@@ -39,11 +39,9 @@ func _init(k: Karte) -> void:
 	_stoffe()
 	for i in k.fest:
 		if k.arten[i] != "luft" and k.tempo_von(i) == 0.0:
-			_b.fern = "~weg" if _im_weg(k.von[i], k.bis[i]) else ""
 			var m := (k.kern_von[i] + k.kern_bis[i]) * 0.5
 			_b.lage = _ort(m, k.winkel[i]) * _ort(-m) if k.winkel[i] != 0.0 else Transform3D.IDENTITY
 			_kasten(k.arten[i], k.kern_von[i], k.kern_bis[i], i)
-	_b.fern = ""
 	_b.lage = Transform3D.IDENTITY
 	_umgebung()
 	_b.lage = Transform3D.IDENTITY
@@ -55,8 +53,6 @@ func _init(k: Karte) -> void:
 
 ## Das Umgebungslicht dieser Karte gilt, solange sie zu sehen ist.
 func _enter_tree() -> void:
-	if _sonne == null:  # die Siegerehrung steht im Licht des Forums
-		return
 	if _raum == null:
 		_raum = Lichtraum.new()
 		_raum.rechne(karte, _lichtwerte, _lampen.map(func(l: OmniLight3D) -> Array:
@@ -67,11 +63,6 @@ func _enter_tree() -> void:
 	RenderingServer.global_shader_parameter_set(&"schraffiert", 0.0 if s.has("innen") or s.has("nacht") else 1.0)
 	RenderingServer.global_shader_parameter_set(&"mindestlicht", s.get("mindestlicht", Vector3(0.2, 0.25, 0.4) if s.has("nacht") else Vector3(0.05, 0.055, 0.07)))
 	RenderingServer.global_shader_parameter_set(&"schattenton", Vector3(0.95, 0.85, 1.05) if s.has("innen") else Vector3(0.62, 0.66, 1.25))
-
-
-## Kästen, die bei der Siegerehrung im Bild stünden
-func _im_weg(_a: Vector3, _c: Vector3) -> bool:
-	return false
 
 
 ## Jedes Floß ist ein eigener Knoten, der mit der Uhr der Karte wandert.
@@ -94,11 +85,6 @@ func _fahre(zeit: float) -> void:
 		var x := karte.einheit_x(q[1], zeit)
 		q[0].position.x = x - q[2]
 		q[0].visible = absf(x) < karte.halb_x + 6.0
-
-
-func raeume_weg(weg: bool) -> void:
-	for m: Node3D in find_children("*~weg", "MeshInstance3D", true, false):
-		m.visible = not weg
 
 
 ## Von den Karten überschrieben

@@ -46,7 +46,7 @@ var _oeffentlich := false
 var waffenbilder := {}  # von der Wahl einmal aufgenommen
 
 
-func _neu(titel: String, breite := 420.0, spalte := 112.0) -> VBoxContainer:
+func _neu(titel: String, breite := 420.0, spalte := 112.0, schlicht := false) -> VBoxContainer:
 	_spalte = spalte
 	_belegt = ""
 	if _offene:
@@ -58,7 +58,7 @@ func _neu(titel: String, breite := 420.0, spalte := 112.0) -> VBoxContainer:
 		_schleier.show()
 	_code = null
 	_meldung = null
-	var p := Tafel.new(breite)
+	var p := Tafel.new(breite, schlicht)
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_mitte.add_child(p)
 	_seite = p
@@ -197,42 +197,26 @@ func waffen(zurueck: Callable) -> void:
 	_knopf(v, "Zurück", zurueck, true)
 
 
-## Alle Karten mit kleinem Grundriss. Die Auswahl lädt die Karte gleich in den Hintergrund.
+## Alle Karten mit einem Bild daraus. Die Auswahl lädt die Karte gleich in den Hintergrund. „Zufall“ füllt die letzte Reihe auf.
 func karten() -> void:
-	var v := _neu("Karte", 880)
-	var g := GridContainer.new()
-	g.columns = 5
-	g.add_theme_constant_override("h_separation", 6)
-	g.add_theme_constant_override("v_separation", 6)
-	v.add_child(g)
-	for id: String in Karte.alle():
-		var b := _knopf(g, "", func() -> void:
+	var v := _neu("Karte", 0.0)
+	var spalten := 5
+	var alle := Karte.alle() + ["zufall"]
+	var h: HBoxContainer
+	for i in alle.size():
+		if i % spalten == 0:
+			h = _reihe(v)
+		var id: String = alle[i]
+		var b := Kartenfeld.new(id, "Zufall" if id == "zufall" else Karte.name_von(id), id == einst.karte)
+		b.pressed.connect(func() -> void:
+			Ton.spiele("klick", 0.7)
 			einst.karte = id
 			geaendert.emit()
 			karte_gewaehlt.emit()
 			haupt())
-		b.custom_minimum_size = Vector2(160, 122)
-		var an := id == einst.karte
-		Stil.knopf(b, an)
-		var p := Grundriss.new(id, Stil.TINTE if an else Stil.KNOCHEN)
-		p.position = Vector2(9, 9)
-		p.size = Vector2(142, 78)
-		b.add_child(p)
-		var l := Label.new()
-		l.text = Karte.name_von(id)
-		l.add_theme_color_override("font_color", Stil.TINTE if an else Stil.KNOCHEN)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.position = Vector2(0, 91)
-		l.size = Vector2(160, 26)
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(l)
-	var h := _reihe(v, 3)
-	_knopf(h, "Zufall", func() -> void:
-		einst.karte = "zufall"
-		geaendert.emit()
-		karte_gewaehlt.emit()
-		haupt())
-	_knopf(h, "Zurück", haupt)
+		h.add_child(b)
+	h.get_child(-1).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_knopf(v, "Zurück", haupt)
 
 
 func regeln() -> void:
@@ -560,13 +544,16 @@ func _regler(v: Container, name_: String, von: float, bis: float, schritt: float
 		geaendert.emit())
 
 
-## werte: [[Beschriftung, Wert], …]
+## Schmal und durchscheinend, dahinter fliegt die Kamera über die Karte. werte: [[Beschriftung, Wert], …]
 func ende(titel: String, stand: String, werte: Array, knopf: String) -> void:
-	var v := _neu(titel, 440)
-	_titel(v, stand, 84)
+	var v := _neu("", 300, 0.0, true)
+	_schleier.hide()
+	v.add_theme_constant_override("separation", 7)
+	_titel(v, titel, 36 if titel.length() < 10 else 28)  # „Serie gewonnen“ passt sonst nicht
+	_titel(v, stand, 76)
 	for z: Array in werte:
 		var linie := ColorRect.new()
-		linie.color = Color(Stil.KNOCHEN, 0.3)
+		linie.color = Color(Stil.KNOCHEN, 0.22)
 		linie.custom_minimum_size.y = 1
 		v.add_child(linie)
 		var h := _reihe(v)
@@ -574,7 +561,9 @@ func ende(titel: String, stand: String, werte: Array, knopf: String) -> void:
 		_name(h, z[1], 0)
 	_meldung = _text(v, "", 15)
 	_knopf(v, knopf, func() -> void: nochmal.emit(), true)
-	_knopf(v, "Zum Menü", func() -> void: zum_menue.emit())
+	var b := _knopf(v, "Zum Menü", func() -> void: zum_menue.emit())
+	for zustand: Array in [["normal", 0.12], ["hover", 0.24], ["pressed", 0.34]]:  # die Mulde der roten Wand wäre hier kaum zu sehen
+		b.add_theme_stylebox_override(zustand[0], Stil.kasten(Color(Stil.KNOCHEN, zustand[1]), 16.0, 9.0))
 
 
 func melde(t: String) -> void:

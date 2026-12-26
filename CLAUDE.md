@@ -29,7 +29,7 @@ Programm zum Herunterladen für den Mac gebaut, eine Windows-Version ist nicht g
 
 `daten/karten.json` enthält alle 13 Karten in Metern, Mitte = 0, y = Höhe.
 Ein Kasten ist `[x0, x1, y0, y1, z0, z1, art]`, bei schrägen Kästen folgt der Winkel in Grad um die eigene Mitte. Seite A liegt bei negativem x.
-`siegerplatz` ist nur Bühne für die Siegerehrung und Tests, nicht spielbar. Bei `zug` (Flöße) stehen die fahrenden Teile unter `fahrt`.
+`siegerplatz` ist nur für Tests da, nicht spielbar. Bei `zug` (Flöße) stehen die fahrenden Teile unter `fahrt`.
 Kleine Dinge, die keine Deckung geben und nur im Weg stehen, kommen nicht auf die Karten.
 
 Forum, Hafen, Kolosseum, Kerker, Toskana, Wald und Weingut folgen Noahs Vorlagen in Aufbau und Größe. Sie müssen nicht symmetrisch sein.

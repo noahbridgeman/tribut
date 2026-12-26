@@ -3,7 +3,7 @@
 # Mit "waffen" als erster Angabe: eine Partie mit Armbrust, Raketenrohr, Nahkampf und Haken.
 # WAFFE=wolf,igel davor: Gastgeber und Gast haben fest diese Waffen, der Schild muss Schüsse abwehren.
 # Dazu LAUFEN=1 nehmen: Ohne Bots bleiben die beiden leicht hinter einer Mauer hängen.
-# Mit "modi": eine Arena-Serie mit neuer Karte in jeder Runde, bis zur Siegerehrung.
+# Mit "modi": eine Arena-Serie mit neuer Karte in jeder Runde, bis zum Kameraflug am Ende.
 # Mit "gungame": Bots spielen ein ganzes Gungame, dauert einige Minuten.
 # Mit "offen": Beitritt über die öffentliche Liste wie von Hand, braucht Internet, ohne dritten Spieler.
 # KARTE=<Kennung> davor wählt die Karte. LAUFEN=1 lässt Bots spielen, nötig auf Karten ohne Sicht zwischen den Starts.

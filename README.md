@@ -67,7 +67,7 @@ Ein Spieler eröffnet, der andere gibt den Code ein. Das Duell läuft auf dem Re
 
 - `logik/`: Regeln, Bewegung, Waffen. Läuft ohne Bild.
 - `netz/`: Verbindung und Glättung der Gegnerbewegung.
-- `grafik/`: Figuren, Waffen, Effekte, Geräusche, Siegerehrung. `kartenbild.gd` ist die Grundlage aller Karten, manche haben eine eigene Datei in `orte/`, alle nach Vorlagen neu gebauten nutzen vorerst `orte/schlicht.gd`.
+- `grafik/`: Figuren, Waffen, Effekte, Geräusche, Kameraflug am Ende (`flug.gd`). `kartenbild.gd` ist die Grundlage aller Karten, manche haben eine eigene Datei in `orte/`, alle nach Vorlagen neu gebauten nutzen vorerst `orte/schlicht.gd`.
 - `oberflaeche/`: Menüs, Anzeige, Einstellungen. Farben, Schriften und Muster stehen nur in `stil.gd`.
 - `schriften/`: Almendra für Titel und Hauptknöpfe, Alegreya Sans für die übrigen Menüs. Im Spiel steht alles in `tribut_spiel.ttf`, das ist Almendra mit eigenen Ziffern (`werkzeuge/ziffern_bauen.py`). `oberflaeche/zeichen.gd` zeichnet die Sinnbilder und Banner.
 - `grafik/stoffe/`: Oberflächen und Blätter als Bilder. Sie entstehen mit `werkzeuge/stoffe_packen.gd`, `stoffe_malen.gd` und `blaetter_malen.gd`. Die Statuen baut `grafik/statue.gd` beim Start.
@@ -102,7 +102,9 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `godot --path . res://tests/spiel_modi.tscn -- <Ordner> [Sekunden] [Karte]`: spielt jede Karte an, misst die Bildrate und macht Bilder
 - `godot --path . -s tests/ansicht.gd -- <Ordner> <Karte>`: Bilder einer Karte
 - `godot --resolution 320x200 --path . -s tests/anzeige_bild.gd -- <Ordner> <Bild einer Karte>`: Anzeige im Spiel, tribut-Wahl und Waffenwahl
-- `godot --resolution 320x200 --path . -s tests/ehrung_bild.gd -- <Datei>`: Bild der Siegerehrung
+- `godot --headless --path . -s tests/test_flug.gd`: Der Kameraflug am Ende stößt auf keiner Karte irgendwo an
+- `sh werkzeuge/kartenbilder.sh [Karte …]`: rechnet die Bilder der Kartenauswahl neu, nach jeder sichtbaren Änderung an einer Karte
+- `python3 werkzeuge/ohne_fenster.py <Godot> --path . …`: jeder Bildtest ganz ohne Fenster, nimmt niemandem den Fokus
 - `godot --resolution 320x200 --path . -s tests/hand.gd -- <Datei> <Waffe> …`: Waffen in der eigenen Hand. `tests/figur_nah.gd` zeigt die Figuren aus der Nähe, `tests/blick.gd` Karten auf jeder Grafikstufe, `tests/effekte_bild.gd` die Effekte. `LOOK=<0|1>` davor wählt bei allen den Look
 - `godot --path . res://tests/waffen_ansicht.tscn -- <Ordner>`: Bilder aller Waffen
 
