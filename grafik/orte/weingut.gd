@@ -1037,6 +1037,8 @@ func _gutshaus() -> void:
 					_busch(Vector3(lerpf(-0.6, 0.6, k / 2.0), Plan.BRUESTUNG - 0.02, -0.2), 0.24, [ROT[1], WEISS[1], Color.TRANSPARENT][k])
 			f.lage = Transform3D.IDENTITY
 		_b.lage = Transform3D.IDENTITY
+		for i in p.size() - 1:  # Boden im Gang
+			f.platt("matt", PackedVector3Array([_r3(p[i], -0.03), _r3(p[i + 1], -0.03), _r3(p[i + 1] + Plan.aussen(p, i + 1) * (Plan.TIEF + 0.2), -0.03), _r3(p[i] + Plan.aussen(p, i) * (Plan.TIEF + 0.2), -0.03)]), Vector3.UP, STEIN.lerp(SAND, 0.6))
 		for q: Array in [[0, l], [p.size() - 1, l]]:  # Stirnseiten des Ganges
 			var i: int = q[0]
 			var n := Plan.aussen(p, i)
@@ -1044,6 +1046,16 @@ func _gutshaus() -> void:
 			_glatt("putz", Vector3(-1.15, -0.05, -0.12), Vector3(1.15, Plan.TRAUFE + 0.46, 0.12), PUTZ_UNTEN, PUTZ)
 			for s: float in [-0.12, 0.12]:  # Giebel unter der Dachschräge
 				f.platt("putz", PackedVector3Array([Vector3(-1.15, Plan.TRAUFE + 0.46, s), Vector3(1.15, Plan.TRAUFE + 0.46, s), Vector3(1.15, Plan.TRAUFE + 1.22, s)]), Vector3(0, 0, signf(s)), PUTZ)
+			# Steinsockel außen, schließt ans Gelände an
+			var hin := p[i] - p[1 if i == 0 else i - 1]
+			var aussen_ := signf(f.lage.basis.z.dot(_r3(hin, 0.0)))
+			var hoch := 0.0
+			for x: float in [-0.8, 0.0, 0.8, 1.6]:
+				var w: Vector3 = f.lage * Vector3(x, 0, aussen_ * 0.6)
+				hoch = maxf(hoch, hoehe(w.x, w.z))
+			var z0 := 0.05 if aussen_ > 0.0 else -0.5
+			_mauerwerk(Vector3(-0.9, 0, z0), Vector3(1.6, hoch + 0.3, z0 + 0.45), 0, 0.3, 0.0, 0.62)
+			f.quader("matt", Vector3(-0.92, hoch + 0.29, z0 - 0.04), Vector3(1.66, hoch + 0.41, z0 + 0.49), STEIN.lerp(SAND, 0.35), STEIN_OBEN, 0.012, 0.03)
 			f.lage = Transform3D.IDENTITY
 	_kellertor()
 	# Haupthaus, Turm und Flügel dahinter, alle verschieden
@@ -1211,16 +1223,14 @@ func _landschaft() -> void:
 	for l: Array in [STRASSE, ZUFAHRT]:
 		var w := PackedVector2Array(l)
 		var lang := _laenge(w)
-		var s := 12.0
-		while s < lang:
-			var a := Plan.auf(w, s - 0.5)
-			var b := Plan.auf(w, s)
-			var n := (b - a).orthogonal().normalized()
-			for v: float in [-2.6, 2.6]:
-				var q := b + n * (v + f.z(-0.3, 0.3))
-				if _weit(q.x, q.y) > 7.0 and f.wuerfel.randf() < 0.85:
-					_zypresse_schlank(fern, _auf_land(q.x, q.y) - Vector3(0, 0.2, 0), f.z(6.5, 9.5))
-			s += f.z(4.6, 6.4)
+		for v: float in [-2.9, 2.9]:  # jede Seite für sich: Lücken, kleine Gruppen, verschieden hoch
+			var s := 12.0 + f.z(0, 6)
+			while s < lang:
+				var b := Plan.auf(w, s)
+				var q := b + (b - Plan.auf(w, s - 0.5)).orthogonal().normalized() * (v * f.z(0.85, 1.7))
+				if _weit(q.x, q.y) > 7.0:
+					_zypresse_schlank(fern, _auf_land(q.x, q.y) - Vector3(0, 0.2, 0), f.z(4.5, 10.5))
+				s += f.z(2.2, 4.0) if f.wuerfel.randf() < 0.4 else f.z(6.5, 17.0)
 	# Feldstücke auf den Hügeln: [Mitte, halbe Größe, Drehung, Art]
 	for q: Array in [[Vector2(-20, -52), Vector2(12, 9), 0.3, 0], [Vector2(6, -48), Vector2(10, 11), -0.2, 1], [Vector2(-78, -22), Vector2(12, 15), 0.5, 0], [Vector2(-66, 14), Vector2(14, 11), -0.3, 1], [Vector2(-48, 38), Vector2(13, 10), 0.6, 0], [Vector2(-16, 48), Vector2(14, 9), 0.1, 1], [Vector2(16, 52), Vector2(11, 12), -0.4, 0],
 			[Vector2(44, 46), Vector2(12, 10), 0.4, 1], [Vector2(-90, 52), Vector2(18, 14), 0.2, 0], [Vector2(-30, 86), Vector2(20, 14), -0.2, 0], [Vector2(34, -72), Vector2(16, 11), 0.3, 0], [Vector2(-86, -70), Vector2(18, 14), -0.5, 1], [Vector2(12, -98), Vector2(20, 14), 0.1, 1], [Vector2(-122, 6), Vector2(18, 20), 0.2, 0]]:
@@ -1244,9 +1254,12 @@ func _landschaft() -> void:
 
 ## Feld auf einem Hügel: Rebzeilen oder goldener Weizen, folgt dem Gelände
 func _feldstueck(m: Vector2, h: Vector2, dreh: float, art: int) -> void:
+	if art == 1:
+		_kornfeld(m, h, dreh)
+		return
 	var u := Vector2.RIGHT.rotated(dreh)
 	var v := u.orthogonal()
-	var weit := 2.2 if art == 0 else 1.7
+	var weit := 2.2
 	var zeilen := int(h.y * 2.0 / weit)
 	for r in zeilen:
 		var y := -h.y + (r + 0.5) * weit
@@ -1255,20 +1268,53 @@ func _feldstueck(m: Vector2, h: Vector2, dreh: float, art: int) -> void:
 		for k in teile:
 			var a := m + u * (-l + k * 2.4) + v * y
 			var b := a + u * 2.44
-			if _strassenweit(a) < 3.0 or _strassenweit(b) < 3.0 or art == 0 and f.wuerfel.randf() < 0.05:
+			if _strassenweit(a) < 3.0 or _strassenweit(b) < 3.0 or f.wuerfel.randf() < 0.05:
 				continue
-			var d := v * (0.55 if art == 0 else weit * 0.5)
-			var hoch := f.z(1.0, 1.35) if art == 0 else 0.42 + 0.05 * sin(r * 2.3)
-			var c := Color("4f7f34").lerp(Color("a3a83c"), f.z(0, 0.7)) if art == 0 else STROH.lerp(STROH_TIEF, 0.2 + 0.18 * sin(r * 1.7) + f.z(0, 0.06))
+			var d := v * 0.55
+			var hoch := f.z(1.0, 1.35)
+			var c := Color("4f7f34").lerp(Color("a3a83c"), f.z(0, 0.7))
 			var p := [_auf_land(a.x + d.x, a.y + d.y), _auf_land(b.x + d.x, b.y + d.y), _auf_land(b.x - d.x, b.y - d.y), _auf_land(a.x - d.x, a.y - d.y)]
-			var o := p.map(func(x: Vector3) -> Vector3: return x.lerp(_r3((a + b) * 0.5, x.y), 0.12 if art == 0 else 0.0) + Vector3(0, hoch, 0))
+			var o := p.map(func(x: Vector3) -> Vector3: return x.lerp(_r3((a + b) * 0.5, x.y), 0.12) + Vector3(0, hoch, 0))
 			fern.platt("matt", PackedVector3Array(o), Vector3.UP, c.lightened(0.08))
 			for i in 4:
 				var j := (i + 1) % 4
 				var n: Vector3 = ((p[i] + p[j]) * 0.5 - (p[0] + p[2]) * 0.5).normalized()
 				fern.platt("matt", PackedVector3Array([p[i] - Vector3(0, 0.3, 0), p[j] - Vector3(0, 0.3, 0), o[j], o[i]]), (n + Vector3.UP * 0.3).normalized(), c.darkened(0.12))
-			if art == 0:
-				_laub(fern, _r3((a + b) * 0.5, p[0].y + hoch * 0.8), Vector3(0.9, 0.5, 0.9), 6, 0.9, c.darkened(0.15), c.lightened(0.18), 0.4)
+			_laub(fern, _r3((a + b) * 0.5, p[0].y + hoch * 0.8), Vector3(0.9, 0.5, 0.9), 6, 0.9, c.darkened(0.15), c.lightened(0.18), 0.4)
+
+
+## Weizen in der Ferne: eine wogende Fläche mit unruhigem Rand, darauf Büschel von Ähren
+func _kornfeld(m: Vector2, h: Vector2, dreh: float) -> void:
+	const ZELLE := 1.3
+	var ort := func(i: int, k: int) -> Vector2: return m + (Vector2(i, k) * ZELLE).rotated(dreh)
+	var drin := func(i: int, k: int) -> bool:
+		var q := Vector2(i + 0.5, k + 0.5) * ZELLE
+		var w: Vector2 = ort.call(i, k)
+		return pow(absf(q.x / h.x), 3.0) + pow(absf(q.y / h.y), 3.0) < 0.85 + 0.5 * _rausch.get_noise_2d(w.x * 1.5, w.y * 1.5) and _strassenweit(w) > 3.5
+	var hoch := func(q: Vector2) -> Vector3: return _auf_land(q.x, q.y) + Vector3(0, 0.55 + 0.3 * _rausch.get_noise_2d(q.x * 3.0, q.y * 3.0), 0)
+	var farbe := func(q: Vector2) -> Color: return STROH.lerp(STROH_TIEF, clampf(0.3 + 0.7 * _rausch.get_noise_2d(q.x * 1.3 + 40.0, q.y * 1.3), 0.0, 0.8))
+	var auf := Vector3.UP
+	for i in range(-int(h.x / ZELLE) - 2, int(h.x / ZELLE) + 2):
+		for k in range(-int(h.y / ZELLE) - 2, int(h.y / ZELLE) + 2):
+			if not drin.call(i, k):
+				continue
+			var e: Array = [ort.call(i, k), ort.call(i + 1, k), ort.call(i + 1, k + 1), ort.call(i, k + 1)]
+			var o: Array = e.map(hoch)
+			var c: Array = e.map(farbe)
+			fern.tri("matt", o[0], o[1], o[2], auf, auf, auf, c[0], c[1], c[2])
+			fern.tri("matt", o[0], o[2], o[3], auf, auf, auf, c[0], c[2], c[3])
+			for j in 4:  # Rand bis in den Boden
+				var n: Vector2i = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)][j]
+				if not drin.call(i + n.x, k + n.y):
+					var l := (j + 1) % 4
+					var v := Vector2(n).rotated(dreh)
+					fern.platt("matt", PackedVector3Array([o[j] - Vector3(0, 1.2, 0), o[l] - Vector3(0, 1.2, 0), o[l], o[j]]), (_r3(v, 0.6)).normalized(), STROH_TIEF)
+			for j in 3:
+				var q: Vector2 = ort.call(i, k) + (Vector2(f.z(0, 1), f.z(0, 1)) * ZELLE).rotated(dreh)
+				var fuss: Vector3 = hoch.call(q) - Vector3(0, 0.12, 0)
+				var x := Vector3.RIGHT.rotated(auf, f.z(0, TAU)) * f.z(0.18, 0.34)
+				var t: Color = farbe.call(q)
+				fern.tri("blatt", fuss - x, fuss + x, fuss + x * f.z(-0.8, 0.8) + Vector3(0, f.z(0.35, 0.6), 0), auf, auf, auf, t.darkened(0.08), t.darkened(0.08), t.lightened(0.16))
 
 
 ## Haus in der Ferne mit Fenstern je Stockwerk, Tür, Anbau und Ziegeldach
