@@ -4,7 +4,7 @@ Duell-Shooter für zwei Spieler in antiken Arenen. Neubau mit Godot 4.8 und GDSc
 
 **[tribut herunterladen](https://noahbridgeman.github.io/tribut/)**
 
-Stand: alle 13 Karten, 14 Waffen, fünf Modi, Bots in drei Stärken und Online-Duelle per Code. `werkzeuge/app_bauen.sh` baut daraus `build/tribut-mac.zip` zum Verschicken.
+Stand: 7 Karten (6 weitere ruhen, bis sie überarbeitet sind), 14 Waffen, fünf Modi, Bots in drei Stärken und Online-Duelle per Code. `werkzeuge/app_bauen.sh` baut daraus `build/tribut-mac.zip` zum Verschicken.
 
 Nach jedem Kill wird der Sieger schwächer: Der Getötete wählt, ob er Tempo, Leben oder Waffe eine Stufe verliert.
 

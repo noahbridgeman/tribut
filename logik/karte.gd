@@ -52,9 +52,15 @@ static func _lies() -> Dictionary:
 	return _daten
 
 
-## Kennungen aller spielbaren Karten, immer in derselben Reihenfolge
+## Kennungen aller spielbaren Karten, immer in derselben Reihenfolge: Über das Netz geht nur der Platz in dieser Liste
 static func alle() -> Array:
 	return _lies().keys().filter(func(id: String) -> bool: return not _lies()[id].get("nurBild", false))
+
+
+## Karten, die man im Spiel wählen und ziehen kann. Die anderen ruhen („ruht“ in karten.json), bis sie überarbeitet sind.
+## Mit älteren Versionen zusammen kann eine ruhende Karte noch drankommen.
+static func angebot() -> Array:
+	return alle().filter(func(id: String) -> bool: return not _lies()[id].get("ruht", false))
 
 
 static func name_von(karten_id: String) -> String:

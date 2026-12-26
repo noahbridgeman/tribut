@@ -222,8 +222,8 @@ func waffen(zurueck: Callable) -> void:
 ## Alle Karten mit einem Bild daraus. Die Auswahl lädt die Karte gleich in den Hintergrund. „Zufall“ füllt die letzte Reihe auf.
 func karten() -> void:
 	var v := _neu("Karte", 0.0)
-	var spalten := 5
-	var alle := Karte.alle() + ["zufall"]
+	var spalten := 4
+	var alle := Karte.angebot() + ["zufall"]
 	var h: HBoxContainer
 	for i in alle.size():
 		if i % spalten == 0:

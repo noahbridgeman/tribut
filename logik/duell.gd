@@ -178,7 +178,7 @@ func _viel_leben() -> int:
 ## Aus einem gemischten Stapel: Keine Karte kommt wieder, bevor alle dran waren.
 func ziehe_karte() -> String:
 	if _stapel.is_empty():
-		_stapel = Karte.alle().filter(func(id: String) -> bool: return id != karte.id)
+		_stapel = Karte.angebot().filter(func(id: String) -> bool: return id != karte.id)
 		for i in range(_stapel.size() - 1, 0, -1):
 			var j := zufall.randi() % (i + 1)
 			var x: String = _stapel[i]

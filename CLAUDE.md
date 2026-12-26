@@ -28,6 +28,7 @@ Programm zum Herunterladen für den Mac gebaut, eine Windows-Version ist nicht g
 ## Kartendaten
 
 `daten/karten.json` enthält alle 13 Karten in Metern, Mitte = 0, y = Höhe.
+Karten mit `"ruht":true` sind noch nicht überarbeitet und stehen im Spiel nicht zur Wahl. Ist eine fertig, kommt nur dieser Eintrag weg. Die Reihenfolge der Karten bleibt, sie gilt auch übers Netz.
 Ein Kasten ist `[x0, x1, y0, y1, z0, z1, art]`, bei schrägen Kästen folgt der Winkel in Grad um die eigene Mitte. Seite A liegt bei negativem x.
 `siegerplatz` ist nur für Tests da, nicht spielbar. Bei `zug` (Flöße) stehen die fahrenden Teile unter `fahrt`.
 Kleine Dinge, die keine Deckung geben und nur im Weg stehen, kommen nicht auf die Karten.

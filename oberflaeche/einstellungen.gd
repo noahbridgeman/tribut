@@ -88,7 +88,7 @@ func lade() -> void:
 	if not (Bot.STAERKEN.has(bot) or bot == "ziel"):
 		bot = "mittel"
 	karte = str(c.get_value("duell", "karte", karte))
-	if karte != "zufall" and not karte in Karte.alle():
+	if karte != "zufall" and not karte in Karte.angebot():
 		karte = "rom"
 	for f: String in Regeln.FELDER:
 		regeln.set(f, int(c.get_value("regeln", f, regeln.get(f))))

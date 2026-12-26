@@ -531,7 +531,7 @@ func _starte(m: int) -> void:
 	duell.zu_zweit = m == ONLINE
 	if ich == 0:
 		duell.regeln.nimm(einst.regeln.als_liste())
-		duell.neue_karte = Karte.alle().pick_random() if einst.karte == "zufall" else einst.karte
+		duell.neue_karte = Karte.angebot().pick_random() if einst.karte == "zufall" else einst.karte
 	duell.fuehrt = ich == 0
 	duell.spieler[1 - ich].fern = m == ONLINE
 	bots.clear()
