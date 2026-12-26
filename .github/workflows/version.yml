@@ -74,21 +74,25 @@ jobs:
         if: always()
         run: bash tests/windows.sh partie
       - name: Partie gegen den Mac
-        if: github.ref_type == 'branch'
+        if: always() && github.ref_type == 'branch'
         continue-on-error: true
         run: |
-          WIRT=Probe63 WARTE=60 timeout 260 build/probe/probe.exe --headless --audio-driver Dummy --max-fps 120 -- gast build/leer offen > build/mac.txt 2>&1; c=$?
+          WIRT=Probe63 WARTE=120 timeout 260 build/probe/probe.exe --headless --audio-driver Dummy --max-fps 120 -- gast build/leer offen > build/mac.txt 2>&1; c=$?
           { echo "Ende $c"; grep -vE '^(Godot|$)|DBG|INF' build/mac.txt; } | tr -d '\r' | awk '{printf "%s%%0A", $0}' | sed 's/^/::notice title=Gegen den Mac::/'
           exit $c
       - name: Fertiges Spiel starten
         if: always()
         run: bash tests/windows.sh start
+      - name: Bild davon
+        if: always()
+        continue-on-error: true
+        run: bash tests/windows.sh bild
       - name: Tests ohne Bild
         if: always()
         run: |
           curl -fsSL --retry 3 -o godot.zip "$QUELLE/Godot_v4.8-stable_win64.exe.zip"
           echo "$GODOT_SUMME  godot.zip" | sha512sum -c -
-          mkdir -p .tools/godot && unzip -q godot.zip -d .tools/godot
+          mkdir -p .tools/godot && 7z x -y -bso0 -o.tools/godot godot.zip
           bash tests/windows.sh logik .tools/godot/Godot_v4.8-stable_win64_console.exe
   ablegen:
     if: github.ref_type == 'tag'
