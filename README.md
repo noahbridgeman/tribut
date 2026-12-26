@@ -2,6 +2,8 @@
 
 Duell-Shooter für zwei Spieler in antiken Arenen. Neubau mit Godot 4.8 und GDScript.
 
+**[Neueste Version für den Mac herunterladen](https://github.com/noahbridgeman/tribut/releases/latest/download/tribut-mac.zip)**
+
 Stand: alle 13 Karten, 14 Waffen, fünf Modi, Bots in drei Stärken und Online-Duelle per Code. `werkzeuge/app_bauen.sh` baut daraus `build/tribut-mac.zip` zum Verschicken.
 
 Nach jedem Kill wird der Sieger schwächer: Der Getötete wählt, ob er Tempo, Leben oder Waffe eine Stufe verliert.
@@ -27,6 +29,8 @@ Mit „Unfair“ hilft die Wahl dem Führenden statt dem Verlierer. Unter „Reg
 
 1. Aus den Exportvorlagen von Godot 4.8 nur `macos.zip` nach `.tools/vorlagen/` legen.
 2. `werkzeuge/app_bauen.sh` starten.
+
+Zum Veröffentlichen die Nummer in `project.godot` erhöhen, einen Abschnitt in `NEUES.md` schreiben, main pushen und `sh werkzeuge/veroeffentlichen.sh` starten. GitHub baut die App dann selbst und legt sie unter dem Link oben ab.
 
 Die App ist ad-hoc signiert, also ohne Entwicklerzertifikat. macOS sperrt sie deshalb nach einem Download, bis man sie in den Systemeinstellungen freigibt. Wie das geht, steht in `werkzeuge/freunde.txt`, die mit im Zip liegt.
 

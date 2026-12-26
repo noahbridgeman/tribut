@@ -1,0 +1,41 @@
+# Jede Marke wie v0.11.1 baut die App auf einem Mac bei GitHub und legt sie zum Herunterladen ab.
+# Fester Link zur neuesten Version: https://github.com/noahbridgeman/tribut/releases/latest/download/tribut-mac.zip
+# Auslösen: sh werkzeuge/veroeffentlichen.sh
+name: Version veröffentlichen
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  bau:
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MARKE: ${{ github.ref_name }}
+      QUELLE: https://github.com/godotengine/godot/releases/download/4.8-stable
+      GODOT_SUMME: 3df1db4f3b3ecfaf9d759166e3129881a3cf88e3c2ad9190cbd6d7831c42826aa13aa468e71d83c27368c6fabd0f5689b6902ce3ce350e60a04ac081ae8991b5
+      VORLAGEN_SUMME: 1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307
+    steps:
+      - uses: actions/checkout@v5
+      - name: Nummer und Neuigkeiten prüfen
+        run: |
+          grep -qx "config/version=\"${MARKE#v}\"" project.godot || { echo "Marke $MARKE passt nicht zu project.godot"; exit 1; }
+          sh werkzeuge/release_text.sh "${MARKE#v}" > "$RUNNER_TEMP/text.md"
+      - name: Godot holen
+        run: |
+          mkdir -p .tools/godot .tools/vorlagen
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$QUELLE/Godot_v4.8-stable_macos.arm64.zip"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/vorlagen.tpz" "$QUELLE/Godot_v4.8-stable_export_templates.tpz"
+          echo "$GODOT_SUMME  $RUNNER_TEMP/godot.zip" | shasum -a 512 -c -
+          echo "$VORLAGEN_SUMME  $RUNNER_TEMP/vorlagen.tpz" | shasum -a 512 -c -
+          ditto -xk "$RUNNER_TEMP/godot.zip" .tools/godot
+          unzip -p "$RUNNER_TEMP/vorlagen.tpz" templates/macos.zip > .tools/vorlagen/macos.zip
+          rm "$RUNNER_TEMP/vorlagen.tpz"
+      - name: Bauen und prüfen
+        run: |
+          sh werkzeuge/app_bauen.sh build
+          [ "$(plutil -extract CFBundleShortVersionString raw build/tribut.app/Contents/Info.plist)" = "${MARKE#v}" ]
+      - name: Zum Herunterladen ablegen
+        run: gh release create "$MARKE" build/tribut-mac.zip --verify-tag --latest --title "tribut ${MARKE#v}" --notes-file "$RUNNER_TEMP/text.md"
