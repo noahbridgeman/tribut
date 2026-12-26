@@ -21,11 +21,6 @@ jobs:
       - shell: bash
         run: |
           c=0
-          WIRT=Probe63 WARTE=60 timeout 200 build/probe/probe.exe --headless --audio-driver Dummy --max-fps 120 -- gast leer offen > mac.txt 2>&1 || c=$?
+          WIRT=Probe64 WARTE=60 timeout 200 build/probe/probe.exe --headless --audio-driver Dummy --max-fps 120 -- host 'D:/leer' offen > mac.txt 2>&1 || c=$?
           { echo "Ende $c"; grep -vE '^(Godot|$)|DBG' mac.txt; } | tail -c 3500 | tr -d '\r' | awk '{printf "%s%%0A", $0}' | sed 's/^/::notice title=Gegen den Mac::/'
           exit $c
-      - if: always()
-        shell: bash
-        run: |
-          bash tests/windows.sh start || true
-          bash tests/windows.sh bild

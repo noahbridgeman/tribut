@@ -100,7 +100,7 @@ func _ready() -> void:
 			for e: Dictionary in l:
 				if (e["name"] == wirt if wirt else e["kennung"] == k) and not fertig_[0]:
 					fertig_[0] = true
-					main.menue.beitreten_offen.emit(k))
+					main.menue.beitreten_offen.emit(e["kennung"]))
 		main.menue.online()
 	else:
 		main.menue.beitreten.emit(FileAccess.get_file_as_string(datei))
