@@ -10,7 +10,7 @@ Nach jedem Kill wird der Sieger schwächer: Der Getötete wählt, ob er Tempo, L
 | --- | --- |
 | Klassisch | Der Killer wird schwächer, der Getötete wählt. |
 | Reverse | Beide starten ganz unten, der Getötete wird stärker. |
-| Random | Stufen und Waffen werden jede Runde gewürfelt, für beide gleich. |
+| Random | Stufen und Waffen werden jede Runde gewürfelt, für beide gleich. Das Tempo fällt nie unter 86 %: Sprinten, Springen und Rutschen gehen immer. |
 | Arena | Volle Stärke, beide wählen vor jeder Runde eine Waffe. |
 | Gungame | Jeder Kill bringt die nächste von 14 Waffen, vom Sturmgewehr bis zum Dolch. Der Kampf läuft ohne Pause, Tote kommen nach 2 Sekunden wieder. Ein Kill mit der Faust bringt nichts, wirft den anderen aber eine Waffe zurück, Ertrinken auch. |
 

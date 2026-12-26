@@ -94,6 +94,14 @@ func _random() -> void:
 		pruefe(d.phase == Duell.PAUSE, "Random: keine Wahl")
 		_bis(d, Duell.COUNTDOWN)
 	pruefe(gesehen.size() > 12, "Random würfelt jede Runde neu")
+	var werte: Array[Dictionary] = [{}, {}, {}]
+	for i in 400:
+		d.naechste_runde()
+		var s := d.spieler[1]
+		pruefe(s.kann_sprinten() and s.kann_springen() and s.kann_rutschen() and s.tempo_wert() >= 0.86, "Random: immer beweglich")
+		for r in 3:
+			werte[r][s.stufen[r]] = true
+	pruefe(werte[0].size() == 3 and werte[1].size() == 6 and werte[2].size() == 6, "Random: Tempo, Leben und Waffe bleiben gewürfelt")
 
 
 func _arena() -> void:
