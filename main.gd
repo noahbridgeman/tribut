@@ -48,6 +48,7 @@ var _rundflug := 0.0
 var _decke := ColorRect.new()
 var _letzter_kopf := false
 var _seil_gegner := false
+var _stockt := 0.0  # so lange kommt vom Gegner schon nichts mehr
 var _seil_ort := Vector3.ZERO
 var _countdown := 0
 var _lupe := 0.22  # Tempo der Zeitlupe
@@ -911,7 +912,7 @@ func _anzeige(s: Spieler) -> void:
 	if modus == ONLINE and einst.zeig_bilder:
 		var p := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 		if p and Netz.gegner:
-			anzeige.bilder += "   %d ms" % int(p.get_peer(Netz.gegner).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+			anzeige.bilder += "   %d ms · Lücke %d ms" % [int(p.get_peer(Netz.gegner).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)), roundi(_gleiter.luecke() * 1000.0)]
 	if duell.phase == Duell.COUNTDOWN:
 		var n := ceili(duell.uhr)
 		if n != _countdown and n > 0:
@@ -936,6 +937,13 @@ func _zeige_gegner(g: Spieler) -> void:
 	if _gleiter.leer():
 		return
 	var w := _gleiter.lies(_jetzt())
+	g.verschollen = _gleiter.stockt(_jetzt())
+	if g.verschollen and duell.phase == Duell.KAMPF and g.lebt:
+		_stockt += get_process_delta_time()
+		if _stockt > 0.4:
+			anzeige.text("", "Verbindung stockt", 0.3)
+	else:
+		_stockt = 0.0
 	if int(w[13]) != duell.runde:
 		return  # Nachricht aus der alten Runde
 	var fl := int(w[12])
@@ -1290,7 +1298,7 @@ func _lade_ton(nr: int) -> void:
 ## Der Gegner wird online leicht verzögert gezeigt, also auch seine Schüsse in der Killcam.
 func _merke(nr: int, was: Callable) -> void:
 	if not _kc and duell.phase == Duell.KAMPF:
-		_aufnahme.merke(_spielzeit + (Gleiter.VERZUG if modus == ONLINE and nr != ich else 0.0), was)
+		_aufnahme.merke(_spielzeit + (_gleiter.verzug() if modus == ONLINE and nr != ich else 0.0), was)
 
 
 func _schuss(nr: int, enden: Array) -> void:

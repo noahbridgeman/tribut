@@ -636,7 +636,7 @@ func _wirf_haken(s: Spieler) -> void:
 		var d := s.blick(w)
 		var wand := karte.strahl(o, d, Werte.HAKEN_WEIT, true)
 		var weit: float = wand["t"]
-		var mensch := feind.getroffen(o, d, weit, 0.12) if feind.lebt else {}
+		var mensch := feind.getroffen(o, d, weit, 0.12) if feind.greifbar() else {}
 		if mensch:
 			k.gegner = true
 			k.ort = o + d * float(mensch["t"])
@@ -900,7 +900,7 @@ func _feuere(s: Spieler) -> void:
 		var t := zufall.randf() * TAU
 		var d := s.blick(r * sin(t), r * cos(t))
 		var wand := karte.strahl(o, d, 90.0)
-		var mensch := feind.getroffen(o, d, wand["t"]) if feind.lebt else {}
+		var mensch := feind.getroffen(o, d, wand["t"]) if feind.greifbar() else {}
 		var weit: float = mensch["t"] if mensch else wand["t"]
 		if mensch and feind.schild_haelt(o + d * weit, d, mensch["kopf"]):
 			enden.append([o + d * weit, -d, 3])
@@ -950,7 +950,7 @@ func _in_reichweite(s: Spieler, weit: float) -> bool:
 	var weg := feind.ort - s.ort
 	var flach := Vector2(weg.x, weg.z)
 	var vor := Vector2(-sin(s.yaw), -cos(s.yaw))
-	return feind.lebt and flach.length() < weit and absf(weg.y) < 1.5 \
+	return feind.greifbar() and flach.length() < weit and absf(weg.y) < 1.5 \
 			and (flach.length() < 0.9 or flach.normalized().dot(vor) > 0.72) and karte.frei(s.auge(), feind.brust())
 
 
@@ -978,7 +978,7 @@ func _brich_um(p: Vector3, weit: float, von_nr: int) -> void:
 
 ## Treffer am Gegner: zählt für die Statistik und zieht Leben ab, wenn er auf diesem Rechner lebt
 func _triff(s: Spieler, feind: Spieler, sch: float, kopf: bool) -> void:
-	if phase != KAMPF or not feind.lebt:
+	if phase != KAMPF or not feind.greifbar():
 		return
 	s.treffer += 1
 	s.schaden += minf(sch, 100.0)
@@ -1068,7 +1068,7 @@ func _fliege(h: float) -> void:
 		var wand := karte.strahl(g.ort, d, weit + 0.05, g.art != Werte.RAKETE)
 		var nah: bool = wand["t"] < weit + 0.05
 		var feind := spieler[1 - g.nr]
-		var mensch := feind.getroffen(g.ort, d, wand["t"], f["dick"]) if feind.lebt and not g.matt else {}
+		var mensch := feind.getroffen(g.ort, d, wand["t"], f["dick"]) if feind.greifbar() and not g.matt else {}
 		var trifft: bool = mensch and float(mensch["t"]) < weit + 0.05
 		# Abprallen rechnen beide Rechner gleich, das Ende meldet der Schütze
 		if trifft and g.art != Werte.RAKETE and feind.schild_haelt(g.ort + d * float(mensch["t"]), d, mensch["kopf"]):

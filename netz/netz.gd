@@ -464,6 +464,10 @@ func _warte(fertig: Callable, grenze: float) -> void:
 
 func _peer_da(id: int) -> void:
 	_frist(id)
+	# ENet lässt sonst absichtlich Spielstände weg, sobald die Antwortzeit schwankt. Der Gegner ruckelt dann erst recht.
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet and (gastgeber or id == 1):
+		enet.get_peer(id).throttle_configure(5000, 2, 0)
 
 
 ## Beim Laden einer Karte steht das Spiel einige Sekunden still und antwortet nicht. Das darf nicht als Abbruch gelten.

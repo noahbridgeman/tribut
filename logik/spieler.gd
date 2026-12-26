@@ -5,6 +5,7 @@ extends RefCounted
 var nr: int
 ## true: Ein anderer Rechner führt diesen Spieler, hier wird er nur gezeigt.
 var fern := false
+var verschollen := false  # online: es kommt nichts mehr von ihm an, sein Bild steht nur noch da
 var name := ""
 
 # Eingabe
@@ -151,6 +152,11 @@ func ruesten(id: String) -> void:
 	salve = 0
 	streu = 0.0
 	gemerkt = false
+
+
+## Kann er getroffen werden? Ein eingefrorenes Bild nicht, dort ist längst niemand mehr.
+func greifbar() -> bool:
+	return lebt and not verschollen
 
 
 ## Faktor der Tempo-Stufe. Er wirkt auf Laufen, Anlegen und Nachladen.
