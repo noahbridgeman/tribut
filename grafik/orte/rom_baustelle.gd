@@ -88,3 +88,105 @@ static func platte(o: Neubild, a: Vector3, b: Vector3) -> void:
 			var y := (float(q[2]) + float(q[3])) * 0.5 + 0.1
 			o._glatt("matt", Vector3(-0.05, y - 0.09, -d - 0.004), Vector3(0.05, y + 0.09, d + 0.004), TIEF.darkened(0.45), TIEF.darkened(0.45))
 	f.lage = hin
+
+
+# --- Gerüst und Kran. Maße wie _geruest in werkzeuge/forum_kaesten.gd ---
+
+static func _stange(o: Neubild, a: Vector3, b: Vector3, r := 0.045) -> void:
+	var f := o.f
+	var m := a.lerp(b, f.z(0.4, 0.6)) + Vector3(f.z(-0.025, 0.025), 0, f.z(-0.025, 0.025))
+	var c := Neubild.EICHE_HELL.lerp(SEIL, f.z(0.0, 0.5))
+	f.rohr("matt", [a, m, b], [r * 1.1, r, r * 0.85], 6, c.darkened(0.12), c)
+
+
+## Seil, um einen Stoß zweier Stangen gewickelt
+static func _wicklung(o: Neubild, p: Vector3) -> void:
+	var alt := o.f.lage
+	o.f.lage = alt * Transform3D(Basis.IDENTITY, p)
+	o.f.dreh("matt", [Vector2(0.05, -0.09), Vector2(0.085, -0.07), Vector2(0.07, 0.0), Vector2(0.085, 0.07), Vector2(0.05, 0.09)], 7, [SEIL, SEIL.lightened(0.12), SEIL.darkened(0.12), SEIL])
+	o.f.lage = alt
+
+
+## Ein Gerüstboden mit allem, was ihn trägt. Der unterste reicht bis zum Boden, der letzte bekommt oben ein Geländer
+static func boden(o: Neubild, a: Vector3, b: Vector3) -> void:
+	var f := o.f
+	o._bohlen(a, b, 0, 0.16, Neubild.EICHE_HELL)
+	var unten := a.y - 2.1
+	var hoch := b.y + 1.15
+	if unten < 0.1:
+		unten = -0.05
+	for z: float in [a.z - 0.05, b.z + 0.05]:
+		for k in 3:
+			var x := lerpf(a.x + 0.1, b.x - 0.1, k / 2.0)
+			_stange(o, Vector3(x + f.z(-0.02, 0.02), unten, z), Vector3(x + f.z(-0.03, 0.03), hoch + f.z(-0.1, 0.2), z))
+			_wicklung(o, Vector3(x, a.y - 0.06, z))
+		_stange(o, Vector3(a.x - 0.12, a.y - 0.06, z), Vector3(b.x + 0.02, a.y - 0.05, z), 0.04)
+	_stange(o, Vector3(a.x - 0.1, b.y + 0.9, a.z - 0.05), Vector3(b.x + 0.02, b.y + 0.86, a.z - 0.05), 0.035)
+	for k in 2:  # Querstreben, abwechselnd geneigt
+		var x0 := lerpf(a.x + 0.1, b.x - 0.1, k / 2.0)
+		var x1 := lerpf(a.x + 0.1, b.x - 0.1, (k + 1) / 2.0)
+		_stange(o, Vector3(x0 if k else x1, maxf(unten, 0.0) + 0.12, a.z - 0.09), Vector3(x1 if k else x0, a.y - 0.12, a.z - 0.09), 0.032)
+	var x := lerpf(a.x, b.x, 0.3)  # Leiter
+	for s: float in [-0.17, 0.17]:
+		_stange(o, Vector3(x + s, maxf(unten, 0.0), a.z - 0.02), Vector3(x + s, b.y + 0.5, a.z - 0.13), 0.028)
+	for k in 7:
+		var u := (k + 0.6) / 7.0
+		var y := lerpf(maxf(unten, 0.0), b.y + 0.4, u)
+		var z := lerpf(a.z - 0.02, a.z - 0.12, u)
+		f.rohr("matt", [Vector3(x - 0.2, y, z), Vector3(x + 0.2, y, z)], [0.02, 0.02], 5, SEIL, SEIL)
+	var m := (a.z + b.z) * 0.5  # Material auf den Brettern
+	_eimer(o, Vector3(b.x - 0.45, b.y, m + 0.05))
+	for k in 3:
+		var v := lerpf(a.x, b.x, 0.62) + f.z(-0.03, 0.03)
+		o._block(Vector3(v - 0.28, b.y + 0.005 + k * 0.085, m - 0.16), Vector3(v + 0.26, b.y + 0.08 + k * 0.085, m + 0.15), ROH[k], HELL, 0.012)
+	var alt := f.lage
+	f.lage = alt * Transform3D(Basis.IDENTITY, Vector3(b.x - 0.95, b.y + 0.005, m))
+	f.dreh("matt", [Vector2(0.07, 0.0), Vector2(0.17, 0.0), Vector2(0.18, 0.05), Vector2(0.17, 0.1), Vector2(0.07, 0.1)], 12, [SEIL.darkened(0.1), SEIL, SEIL.lightened(0.1), SEIL])  # Seilrolle
+	f.lage = alt
+
+
+static func _eimer(o: Neubild, p: Vector3) -> void:
+	var alt := o.f.lage
+	o.f.lage = alt * Transform3D(Basis.IDENTITY, p)
+	o.f.dreh("matt", [Vector2(0.1, 0.005), Vector2(0.14, 0.25), Vector2(0.115, 0.25), Vector2(0.1, 0.17), Vector2(0.0, 0.17)], 10, [Neubild.EICHE, Neubild.EICHE_HELL, HELL.darkened(0.2), HELL.darkened(0.1)])
+	o.f.lage = alt
+
+
+## Mast mit schrägem Ausleger. m: Mitte des Masts, der Ausleger zeigt über den Durchgang zum hängenden Block
+static func kran(o: Neubild, m: Vector3, hoch: float) -> void:
+	var f := o.f
+	var alt := f.lage
+	f.lage = alt * Transform3D(Basis(Vector3.UP, deg_to_rad(-29.7)), Vector3(m.x, 0, m.z))
+	var c := Neubild.EICHE_HELL
+	f.rohr("matt", [Vector3(0, -0.05, 0), Vector3(0.02, hoch * 0.5, 0), Vector3(0, hoch, 0)], [0.13, 0.12, 0.1], 9, c.darkened(0.2), c)
+	var spitze := Vector3(-2.06, 9.4, 1.85)
+	var fuss := Vector3(0, 4.9, 0)
+	f.rohr("matt", [fuss, spitze + (spitze - fuss).normalized() * 0.3], [0.1, 0.075], 8, c.darkened(0.12), c)
+	for y: float in [4.75, 4.95, 5.15, 8.15]:  # Seilbund am Gelenk und am Kopf
+		f.lage = alt * Transform3D(Basis(Vector3.UP, deg_to_rad(-29.7)), Vector3(m.x, y, m.z))
+		f.dreh("matt", [Vector2(0.1, -0.09), Vector2(0.165, -0.06), Vector2(0.165, 0.06), Vector2(0.1, 0.09)], 10, [SEIL.darkened(0.1), SEIL, SEIL.lightened(0.1)])
+	f.lage = alt * Transform3D(Basis(Vector3.UP, deg_to_rad(-29.7)), Vector3(m.x, 0, m.z))
+	for s: float in [-1.0, 1.0]:  # Rolle an der Spitze
+		o._block(spitze + Vector3(s * 0.08 - 0.02, -0.3, -0.12), spitze + Vector3(s * 0.08 + 0.02, 0.05, 0.12), Neubild.EICHE, c, 0.01)
+	f.rohr("matt", [spitze + Vector3(-0.07, -0.17, 0), spitze + Vector3(0.07, -0.17, 0)], [0.13, 0.13], 10, c, c)
+	_seil(o, Vector3(0, hoch - 0.2, 0), spitze)
+	_seil(o, spitze + Vector3(0.02, -0.1, 0), Vector3(0.0, 1.3, 0.14))
+	f.rohr("matt", [Vector3(-0.2, 1.3, 0.16), Vector3(0.12, 1.3, 0.16)], [0.09, 0.09], 8, SEIL, SEIL)  # Winde
+	_seil(o, Vector3(0, hoch - 0.2, 0), Vector3(-3.7, 0.0, -0.1))  # Abspannung
+	f.lage = alt
+
+
+static func _seil(o: Neubild, a: Vector3, b: Vector3) -> void:
+	o.f.rohr("matt", [a, b], [0.022, 0.022], 5, SEIL, SEIL.lightened(0.1))
+
+
+## Marmorblock am Kran, hoch über den Köpfen
+static func haengeblock(o: Neubild, a: Vector3, b: Vector3) -> void:
+	o._block(a, b, ROH[1], HELL, 0.05)
+	var m := (a + b) * 0.5
+	var haken := Vector3(m.x, b.y + 0.85, m.z)
+	for x: float in [a.x + 0.2, b.x - 0.2]:  # Schlingen um den Block
+		o._glatt("matt", Vector3(x - 0.025, a.y - 0.03, a.z - 0.03), Vector3(x + 0.025, b.y + 0.03, b.z + 0.03), SEIL.darkened(0.1), SEIL)
+		for z: float in [a.z, b.z]:
+			_seil(o, Vector3(x, b.y + 0.02, z), haken)
+	_seil(o, haken, Vector3(m.x, 9.2, m.z))

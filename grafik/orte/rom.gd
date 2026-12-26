@@ -79,6 +79,12 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 			Baustelle.wand(self, a, b)
 		"rohplatte":
 			Baustelle.platte(self, a, b)
+		"brett":
+			Baustelle.boden(self, a, b)
+		"mast":
+			Baustelle.kran(self, (a + b) * 0.5, b.y)
+		"haengeblock":
+			Baustelle.haengeblock(self, a, b)
 		"hallendecke":
 			Baustelle.dach(self, a, b)
 

@@ -6,7 +6,7 @@ class_name Flug
 const RUNDE := 64.0  # Sekunden für eine Schleife
 ## Karte: [Ort, Ziel, Sichtfeld senkrecht, Schwenk in Grad, Anteil näher und ferner, Meter auf und ab]
 const BAHN := {
-	"rom": [Vector3(1, 6.2, 12), Vector3(-2, 5.4, -10), 60.0, 26.0, 0.08, 1.0],
+	"rom": [Vector3(1, 6.4, 6.6), Vector3(-2, 5.4, -10), 64.0, 26.0, 0.08, 1.0],
 	"kolosseum": [Vector3(-21, 8, 8.5), Vector3(4, 6.5, -3), 64.0, 24.0, 0.08, 1.2],
 	"toskana": [Vector3(6, 13, 20), Vector3(-18, 2, -5), 50.0, 20.0, 0.1, 1.5],
 	"weingut": [Vector3(-20, 15, 22), Vector3(9, 1, -2), 50.0, 20.0, 0.08, 1.5],

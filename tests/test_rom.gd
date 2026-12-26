@@ -26,7 +26,7 @@ func _init() -> void:
 		if absf(u.x) < NAH:
 			continue
 		var p := o + d * u.y
-		if p.y < 0.1 or bild._zum_rand(p) < 0.35:
+		if p.y < 0.1 or bild._zum_rand(p) < 0.35 or (u.x > 0.0 and _duenn(p)):
 			continue
 		var s := d.cross(Vector3.UP).normalized() * BREIT
 		var h := s.cross(d)
@@ -48,6 +48,20 @@ func _unterschied(o: Vector3, d: Vector3) -> Vector2:
 			sicht = minf(sicht, o.distance_to(q["position"]))
 	var kugel: float = _k.strahl(o, d, 200.0)["t"]
 	return Vector2(kugel - sicht, minf(kugel, sicht))
+
+
+## Stangen und Seile an Gerüst und Kran sind zu dünn, um Kugeln aufzuhalten. Die Bretter und der Mast haben eigene Kästen.
+func _duenn(p: Vector3) -> bool:
+	var ausleger := Geometry3D.get_closest_point_to_segment(p, Vector3(-3.67, 4.9, 8.87), Vector3(-6.4, 9.8, 9.5))
+	if p.distance_to(ausleger) < 0.3:
+		return true
+	for i in _k.fest:
+		if _k.arten[i] == "luft" and absf(_k.winkel[i]) > 0.0 and absf(_k.winkel[i]) < 1.0:
+			var q := _k._innen(i, p.x, p.z)
+			var h := (_k.kern_bis[i] - _k.kern_von[i]) * 0.5
+			if absf(q.x) < h.x + 0.15 and absf(q.y) < h.z + 0.15 and p.y > _k.von[i].y:
+				return true
+	return false
 
 
 ## Laub über Kniehöhe hängt dicht an einem Kasten
