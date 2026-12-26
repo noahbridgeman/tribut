@@ -13,7 +13,7 @@
 # Mit einem Ordner als Angabe spielt der Gastgeber mit Bild und legt dort Bilder ab.
 cd "$(dirname "$0")/.." || exit 1
 case "$1" in gungame) DAUER=420;; esac
-G="perl -e alarm(shift);exec(@ARGV) ${DAUER:-200} .tools/godot/Godot.app/Contents/MacOS/Godot"  # nach 200 s ist Schluss
+G="perl -e alarm(shift);exec(@ARGV)||exit(127) ${DAUER:-200} .tools/godot/Godot.app/Contents/MacOS/Godot"  # nach 200 s ist Schluss, 127 = Godot fehlt
 W=; case "$1" in waffen|modi|offen|gungame) W=$1; shift;; esac
 T=$(mktemp -d)
 . tests/netz_sperre.sh
