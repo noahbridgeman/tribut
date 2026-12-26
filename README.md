@@ -25,12 +25,14 @@ Mit „Unfair“ hilft die Wahl dem Führenden statt dem Verlierer. Unter „Reg
 1. [Godot 4.8](https://godotengine.org/download) herunterladen und dieses Projekt öffnen.
 2. Mit F5 starten.
 
-### App zum Verschicken bauen
+### Programm zum Verschicken bauen
 
 1. Aus den Exportvorlagen von Godot 4.8 nur `macos.zip` nach `.tools/vorlagen/` legen.
 2. `werkzeuge/app_bauen.sh` starten.
 
-Zum Veröffentlichen die Nummer in `project.godot` erhöhen, einen Abschnitt in `NEUES.md` schreiben, main pushen und `sh werkzeuge/veroeffentlichen.sh` starten. GitHub baut die App dann selbst und legt sie unter dem Link oben ab. Die Seite selbst liegt in `seite/`, nach Änderungen daran `sh werkzeuge/seite_hochladen.sh` starten.
+Für Windows ebenso `windows_release_x86_64.exe` nach `.tools/vorlagen/` legen und `werkzeuge/windows_bauen.sh` starten, das geht auch auf dem Mac. Heraus kommt `build/tribut-windows.zip` mit einer einzigen `tribut.exe`, ohne Installation.
+
+Zum Veröffentlichen die Nummer in `project.godot` erhöhen, einen Abschnitt in `NEUES.md` schreiben, main pushen und `sh werkzeuge/veroeffentlichen.sh` starten. GitHub baut dann beide Fassungen, prüft die für Windows auf einem Windows-Rechner (`tests/windows.sh`) und legt sie unter dem Link oben ab. Die Seite selbst liegt in `seite/`, nach Änderungen daran `sh werkzeuge/seite_hochladen.sh` starten.
 
 Die App ist ad-hoc signiert, also ohne Entwicklerzertifikat. macOS sperrt sie deshalb nach einem Download, bis man sie in den Systemeinstellungen freigibt. Wie das geht, steht in `werkzeuge/freunde.txt`, die mit im Zip liegt.
 

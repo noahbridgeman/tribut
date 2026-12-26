@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>tribut</title>
-<meta name="description" content="Duell-Shooter für zwei, für den Mac.">
+<meta name="description" content="Duell-Shooter für zwei, für Mac und Windows.">
 <meta property="og:title" content="tribut">
-<meta property="og:description" content="Duell-Shooter für zwei, für den Mac.">
+<meta property="og:description" content="Duell-Shooter für zwei, für Mac und Windows.">
 <meta property="og:image" content="https://noahbridgeman.github.io/tribut/vorschau.jpg">
 <link rel="icon" href="symbol.png">
 <style>
@@ -34,7 +34,10 @@ h1 { font: 700 clamp(72px, 22vw, 104px)/.9 Almendra, serif; text-shadow: 0 3px r
 }
 .knopf:hover { background: #fff; }
 .knopf:focus-visible { outline: 3px solid var(--tinte); outline-offset: 2px; }
-#handy { margin-top: 12px; }
+.knopf.zweit { margin-top: 10px; padding: 9px 12px; background: var(--mulde); color: var(--knochen); font-size: 19px; }
+.knopf.zweit:hover { background: var(--tief); }
+#handy, .danach { margin-top: 12px; }
+[hidden] { display: none !important; }
 h2 { font: 700 25px/1.2 Almendra, serif; margin: 28px 0 10px; }
 ol { list-style: none; padding: 0; counter-reset: n; display: grid; gap: 6px; }
 li { counter-increment: n; background: var(--mulde); padding: 11px 14px 11px 46px; position: relative; }
@@ -46,24 +49,63 @@ li::before { content: counter(n); position: absolute; left: 17px; font-weight: 8
 <main>
 	<header><h1>tribut</h1><span id="nummer"></span></header>
 	<p>Duell-Shooter für zwei</p>
-	<!-- Ein weiterer Knopf, etwa für Windows, kommt einfach darunter -->
-	<a class="knopf" href="https://github.com/noahbridgeman/tribut/releases/latest/download/tribut-mac.zip">Für Mac herunterladen</a>
-	<p id="handy" hidden>tribut läuft nur auf dem Mac. Öffne diese Seite dort.</p>
-	<h2>So startest du es</h2>
-	<ol>
-		<li>Öffne die geladene Datei und zieh tribut in den Ordner „Programme“.</li>
-		<li>Öffne tribut. Dein Mac warnt dich, klick auf „Fertig“.</li>
-		<li>Öffne Systemeinstellungen &gt; Datenschutz &amp; Sicherheit. Klick ganz unten auf „Dennoch öffnen“.</li>
-	</ol>
-	<p style="margin-top:14px">Bei einer neuen Version fragt dein Mac noch einmal. Zum Zusammenspielen braucht ihr beide dieselbe Version.</p>
+	<!-- Der Knopf für Windows erscheint erst, wenn die neueste Version eine Datei dafür hat -->
+	<div id="knoepfe">
+		<a class="knopf" id="mac" href="https://github.com/noahbridgeman/tribut/releases/latest/download/tribut-mac.zip">Für Mac herunterladen</a>
+		<a class="knopf zweit" id="windows" hidden href="https://github.com/noahbridgeman/tribut/releases/latest/download/tribut-windows.zip">Für Windows herunterladen</a>
+	</div>
+	<p id="handy" hidden></p>
+	<section id="mac-schritte">
+		<h2>So startest du es<span class="wo" hidden> auf dem Mac</span></h2>
+		<ol>
+			<li>Öffne die geladene Datei und zieh tribut in den Ordner „Programme“.</li>
+			<li>Öffne tribut. Dein Mac warnt dich, klick auf „Fertig“.</li>
+			<li>Öffne Systemeinstellungen &gt; Datenschutz &amp; Sicherheit. Klick ganz unten auf „Dennoch öffnen“.</li>
+		</ol>
+		<p class="danach">Bei einer neuen Version fragt dein Mac noch einmal.</p>
+	</section>
+	<section id="windows-schritte" hidden>
+		<h2>So startest du es<span class="wo" hidden> unter Windows</span></h2>
+		<ol>
+			<li>Klick die geladene Datei mit der rechten Maustaste an und wähle „Alle extrahieren“.</li>
+			<li>Öffne tribut im neuen Ordner. Windows warnt dich, klick auf „Weitere Informationen“.</li>
+			<li>Klick auf „Trotzdem ausführen“.</li>
+		</ol>
+		<p class="danach">Bei einer neuen Version fragt Windows noch einmal.</p>
+	</section>
+	<p class="danach">Zum Zusammenspielen braucht ihr beide dieselbe Version.<span id="gemischt" hidden> Mac und Windows können zusammen spielen.</span></p>
 </main>
 <script>
-// Die Nummer kommt von der neuesten abgelegten Version, von Hand ist hier nichts zu pflegen
+const $ = id => document.getElementById(id);
+const handy = /iPhone|iPad|Android/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const pc = !handy && /Windows/.test(navigator.userAgent);
+
+// Zeigt, was es gibt. Der Knopf für das eigene Gerät steht groß vorn, die Schritte dazu auch.
+function zeige(windows) {
+	$("windows").hidden = $("gemischt").hidden = !windows;
+	const vorn = windows && pc ? "windows" : "mac";
+	for (const art of ["mac", "windows"]) {
+		$(art).classList.toggle("zweit", art !== vorn);
+		$(art + "-schritte").hidden = art !== vorn && !(windows && handy);
+	}
+	document.querySelectorAll(".wo").forEach(w => w.hidden = !(windows && handy));
+	$("knoepfe").prepend($(vorn));
+	$("handy").hidden = !handy && !(pc && !windows);
+	$("handy").textContent = windows ? "tribut läuft nur auf Mac und Windows. Öffne diese Seite dort." : "tribut läuft nur auf dem Mac. Öffne diese Seite dort.";
+}
+zeige(false);
+// Nummer und Dateien kommen von der neuesten abgelegten Version, von Hand ist hier nichts zu pflegen
 fetch("https://api.github.com/repos/noahbridgeman/tribut/releases/latest")
 	.then(r => r.ok ? r.json() : {})
-	.then(j => { if (/^v\d+\.\d+\.\d+$/.test(j.tag_name)) document.getElementById("nummer").textContent = j.tag_name.slice(1); })
+	.then(j => {
+		if (/^v\d+\.\d+\.\d+$/.test(j.tag_name)) $("nummer").textContent = j.tag_name.slice(1);
+		zeige((j.assets || []).some(a => a.name === "tribut-windows.zip"));
+	})
 	.catch(() => {});
-document.getElementById("handy").hidden = !/iPhone|Android|Windows/.test(navigator.userAgent);
+// Wer die Schritte für das andere Gerät braucht, bekommt sie beim Klick auf dessen Knopf
+for (const art of ["mac", "windows"]) $(art).addEventListener("click", () => {
+	if (!handy) for (const a of ["mac", "windows"]) $(a + "-schritte").hidden = a !== art;
+});
 </script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 tribut
-Duell-Shooter für zwei. Läuft nur auf dem Mac.
+Duell-Shooter für zwei. Diese Fassung ist für den Mac.
 
 ERSTER START (nur einmal nötig)
 1. tribut.app in den Ordner "Programme" ziehen.
@@ -17,7 +17,7 @@ NEUESTE VERSION
 https://noahbridgeman.github.io/tribut/
 Deine Nummer steht im Hauptmenü oben rechts.
 
-ZU ZWEIT SPIELEN (über das Internet oder im selben WLAN)
+ZU ZWEIT SPIELEN (über das Internet oder im selben WLAN, auch mit einem Windows-PC)
 1. Fragt macOS nach dem lokalen Netzwerk oder nach eingehenden Verbindungen: "Erlauben".
 2. Einer klickt "Online", wählt "Nur mit Code" oder "Öffentlich" und dann "Duell eröffnen".
 3. Mit Code: Der andere klickt "Online", gibt den Code ein und klickt "Beitreten".
