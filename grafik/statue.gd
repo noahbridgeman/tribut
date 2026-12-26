@@ -1,13 +1,13 @@
 class_name Statue
 extends RefCounted
-## Die fünf Statuen aus dem alten Browserspiel, Maß für Maß übernommen: wenige Flächen, harte Kanten, ein Farbakzent.
+## Die fünf Statuen, in den Maßen des alten Browserspiels: gehauener Stein mit leichten Kanten und kleinen Platzern, ein Farbakzent.
 ## Jedes Teil ist ein Netz mit Eckpunktfarben. Deckkraft 0 heißt: hier gilt die Spielerfarbe.
 
 const TEILE := ["rumpf", "kopf", "huefte", "schenkel", "wade", "oberarm", "unterarm", "lorbeer", "schild", "helm"]
 const H := PI / 2.0
 
 static var _lager := {}
-static var meissel := 0.45
+const KANTE := 0.45  # so stark sind die Flächen einzeln gehauen: 0 = glatt, 1 = harte Kanten
 
 var _w := Weich.new()
 var id: String
@@ -26,9 +26,10 @@ static func netze(gestalt: String) -> Dictionary:
 			s.breit = breite(gestalt)
 			s.frau = s.breit < 1.0
 			s.kleid = 2 if s.frau else (1 if gestalt == "caesar" else 0)
+			s._w.grob = t != "unterarm"  # den sieht man auch in der eigenen Sicht
 			s.call("_" + t)
 			if s._w._p.size() > 0 and not t in ["lorbeer", "schild", "helm"]:
-				s._w.meissel(meissel, 3 if t in ["rumpf", "huefte", "kopf"] else 2)
+				s._w.meissel(KANTE, {"rumpf": 3, "huefte": 2, "schenkel": 1, "oberarm": 1, "unterarm": 2}.get(t, 0))  # Gesicht und Füße bleiben heil
 			r[t] = s._netz()
 		_lager[gestalt] = r
 	return _lager[gestalt]
@@ -80,10 +81,6 @@ func _saeule(ton: String, r0: float, r1: float, h: float, n: int, x: float, y: f
 	_zylinder(_ort(x, y, z, 0, 0, 0, Vector3(sx, 1, sz)), ton, r0, r1, h, n)
 
 
-func _stab(ton: String, a: Vector3, b: Vector3, r0: float, r1: float, n := 6) -> void:
-	_zylinder(Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())), a.lerp(b, 0.5)), ton, r1, r0, a.distance_to(b), n)
-
-
 func _klotz(ton: String, w: float, h: float, l: float, x: float, y: float, z: float, rx := 0.0, ry := 0.0, rz := 0.0) -> void:
 	_quader(_ort(x, y, z, rx, ry, rz), ton, w, h, l)
 
@@ -128,25 +125,6 @@ func _raute(t: Transform3D, ton: String, r: float) -> void:
 		var b := Vector3(sin(H * (i + 1)), 0, cos(H * (i + 1))) * r
 		_dreieck(t, ton, a, b, Vector3(0, r, 0))
 		_dreieck(t, ton, b, a, Vector3(0, -r, 0))
-
-
-## Seitenprofil mit Dicke w. Punkte: [nach vorn (-z), hoch], beliebig gebogen
-func _flach(ton: String, pts: PackedVector2Array, w: float, x: float, y: float, z: float) -> void:
-	if Geometry2D.is_polygon_clockwise(pts):
-		pts.reverse()
-	var t := _ort(x, y, z)
-	var v := func(q: Vector2, s: float) -> Vector3: return Vector3(s * w * 0.5, q.y, -q.x)
-	var d := Geometry2D.triangulate_polygon(pts)
-	for i in range(0, d.size(), 3):
-		var q := [pts[d[i]], pts[d[i + 1]], pts[d[i + 2]]]
-		if (q[1] - q[0]).cross(q[2] - q[0]) < 0.0:
-			q.reverse()
-		_dreieck(t, ton, v.call(q[0], 1.0), v.call(q[1], 1.0), v.call(q[2], 1.0))
-		_dreieck(t, ton, v.call(q[2], -1.0), v.call(q[1], -1.0), v.call(q[0], -1.0))
-	for i in pts.size():
-		var a := pts[i]
-		var b := pts[(i + 1) % pts.size()]
-		_viereck(t, ton, v.call(a, 1.0), v.call(a, -1.0), v.call(b, -1.0), v.call(b, 1.0))
 
 
 ## Rohr um einen Linienzug. zu: Ring
@@ -239,7 +217,7 @@ func _rumpf() -> void:
 			var tuch := []
 			for q: Array in [[0.485, 0.05, 0.05], [0.44, 0.115, 0.056], [0.3, 0.152, 0.066], [0.12, 0.158, 0.08], [-0.06, 0.182, 0.095]]:
 				tuch.append([Vector3(-0.118, q[0], q[1]), Vector3(q[2], 0, 0), Vector3(0, 0, 0.017), 2.4, 9, 0.12])
-			_w.schlauch("x", tuch, 36)
+			_w.schlauch("x", tuch, 27)
 		"medusa":
 			_w.reif("x", _schraeg(0.02, 0.28, 0.78), 0.208, 0.143, 0.034, 0.011, 26)
 			_w.reif("x", _ort(0, 0.1, 0), 0.146 * breit, 0.102, 0.016, 0.007)
@@ -392,7 +370,7 @@ func _rock(y0: float, y1: float, r0: float, r1: float) -> void:
 		var u := i / 4.0
 		var r := lerpf(r0, r1, sin(u * PI / 2.0))
 		ringe.append([Vector3(0, lerpf(y0, y1, u), 0), Vector3(r * breit, 0, 0), Vector3(0, 0, r * 0.77), 2.3, 13, 0.055 * u])
-	_w.schlauch("a", ringe, 44)
+	_w.schlauch("a", ringe, 39)
 
 
 ## Stoff um ein Bein, unten mit farbigem Saum
@@ -402,12 +380,12 @@ func _hosenrock(y0: float, y1: float, r0: float, r1: float, saum: bool) -> void:
 		var u := i / 4.0
 		var r := lerpf(r0, r1, u)
 		ringe.append([Vector3(0, lerpf(y0, y1, u), 0), Vector3(r * 0.95, 0, 0), Vector3(0, 0, r * 1.05), 2.3, 8, lerpf(0.02, 0.085, u)])
-	_w.schlauch("a", ringe, 32, 0.02)
+	_w.schlauch("a", ringe, 24, 0.02)
 	if saum:
 		var s := []
 		for q: Array in [[-0.004, 0.97], [0.0, 1.025], [0.034, 1.02], [0.038, 0.97]]:
 			s.append([Vector3(0, y1 + q[0], 0), Vector3(r1 * 0.95 * q[1], 0, 0), Vector3(0, 0, r1 * 1.05 * q[1]), 2.3, 8, 0.085])
-		_w.schlauch("x", s, 32)
+		_w.schlauch("x", s, 24)
 
 
 func _schenkel() -> void:
@@ -459,22 +437,13 @@ func _dick() -> float:
 
 func _oberarm() -> void:
 	var k := _dick()
-	if Haende.art == "ohne":  # wie bei der Venus von Milo
-		_w.strang("a", Vector3.ZERO, Vector3(0, 0.12, 0), [[0.0, 0.056 * k, 0.06 * k], [0.5, 0.057 * k, 0.062 * k], [1.0, 0.053 * k, 0.059 * k]], Vector3.FORWARD, 12, 2.4, 0.04, -1.0)
-		_w.bruch(0.12, 0.053 * k, 0.059 * k, 0.035)
-		return
 	_w.strang("a", Vector3.ZERO, Vector3(0, 0.265, 0), [[0.0, 0.056 * k, 0.06 * k], [0.25, 0.057 * k, 0.062 * k], [0.55, 0.05 * k, 0.057 * k], [0.85, 0.043 * k, 0.047 * k], [1.0, 0.043 * k, 0.045 * k]], Vector3.FORWARD, 12, 2.4, 0.04, 0.03)
 
 
 ## Unterarm mit Armschiene in der Spielerfarbe
 func _unterarm() -> void:
 	var k := _dick()
-	if Haende.art == "ohne":
-		return
-	var ab := Haende.art == "bruch"
-	_w.strang("a", Vector3.ZERO, Vector3(0, 0.27, 0), [[0.0, 0.043 * k, 0.045 * k], [0.2, 0.046 * k, 0.05 * k], [0.45, 0.042 * k, 0.046 * k], [0.8, 0.028 * k, 0.034 * k], [0.94, 0.0245 if ab else 0.0225, 0.031 if ab else 0.029], [1.0, 0.0245 if ab else 0.021, 0.031 if ab else 0.0275]], Vector3.FORWARD, 14, 2.3, 0.03, -1.0 if ab else 0.014)
-	if ab:
-		_w.bruch(0.27, 0.0245, 0.031, 0.022)
+	_w.strang("a", Vector3.ZERO, Vector3(0, 0.27, 0), [[0.0, 0.043 * k, 0.045 * k], [0.2, 0.046 * k, 0.05 * k], [0.45, 0.042 * k, 0.046 * k], [0.8, 0.028 * k, 0.034 * k], [0.94, 0.0225, 0.029], [1.0, 0.021, 0.0275]], Vector3.FORWARD, 14, 2.3, 0.03, 0.014)
 	var schiene := [[0.0, 0.0455 * k, 0.0505 * k], [0.45, 0.0415 * k, 0.0465 * k], [1.0, 0.0315 * k, 0.037 * k]]
 	_w.strang("x", Vector3(0, 0.1, 0), Vector3(0, 0.222, 0), schiene, Vector3.FORWARD, 14, 2.6)
 	for q: Array in [[0.094, 0.109, 0.0485], [0.214, 0.228, 0.0345]]:  # heller Rand oben und unten

@@ -74,7 +74,6 @@ func _init(farbe: Color, mit_waffe := true, wer := "hoplit", nur_waffe := "") ->
 
 	for rechts: bool in [true, false]:
 		_arme[rechts] = [_teil("oberarm", _halt), _teil("unterarm", _halt), _teil("unterarm", _halt)]
-		(_arme[rechts][2] as Node3D).visible = Haende.art in ["faust", "finger"]
 	for n in Haende.alle():  # im Kampf wird nichts mehr gebaut
 		Haende.haltung(n)
 	if not mit_waffe:
@@ -159,8 +158,6 @@ func _schulter(rechts: bool) -> Vector3:
 ## Beugt den Arm so, dass Ober- und Unterarm ihre Länge behalten. aus: dorthin zeigt der Ellbogen, oben: dorthin der Daumen
 func _lege(rechts: bool, gelenk: Vector3, oben: Vector3, aus := Vector3.ZERO) -> Transform3D:
 	var schulter := _schulter(rechts)
-	if Haende.art == "ohne":  # der Stumpf hängt ruhig, die Waffe schwebt
-		gelenk = schulter + Vector3(0.12 if rechts else -0.12, -0.5, -0.04)
 	var weg := gelenk - schulter
 	var d := weg.length()
 	var t := weg / d

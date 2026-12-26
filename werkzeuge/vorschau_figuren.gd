@@ -4,7 +4,7 @@ extends SceneTree
 ## AUGE und ZIEL als x,y,z legen fest, wo die Kamera steht. BILD_FOV ist ihr senkrechtes Sichtfeld.
 
 const EGO := [["wolf", ""], ["wolf", "laden"], ["luchs", ""], ["wiesel", ""], ["falke", ""], ["hirsch", ""], ["keiler", ""], ["dachs", ""], ["baer", ""],
-	["adler", ""], ["uhu", ""], ["marder", ""], ["karpfen", ""], ["karpfen", "schild"], ["igel", ""], ["wolf", "schlag"], ["karpfen", "faeuste"], ["wolf", "granate"], ["wolf", "zielen"], ["adler", "laden"]]
+	["adler", ""], ["uhu", ""], ["marder", ""], ["karpfen", ""], ["karpfen", "schild"], ["igel", ""], ["wolf", "schlag"], ["karpfen", "faeuste"], ["wolf", "granate"], ["wolf", "zielen"], ["adler", "laden"], ["falke", "zielen"], ["hirsch", "zielen"], ["baer", "zielen"], ["uhu", "zielen"], ["adler", "zielen"]]
 
 var ordner := ""
 var nur := PackedStringArray()
@@ -21,8 +21,6 @@ func _vek(n: String, sonst: Vector3) -> Vector3:
 func _init() -> void:
 	var arg := OS.get_cmdline_user_args()
 	ordner = arg[0]
-	if OS.get_environment("ART"):
-		Haende.art = OS.get_environment("ART")
 	if OS.get_environment("NUR"):
 		nur = OS.get_environment("NUR").split(",")
 	var was := arg[1] if arg.size() > 1 else "ego"

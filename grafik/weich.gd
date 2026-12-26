@@ -8,6 +8,7 @@ const TON := {
 	"x": Color(1, 1, 1, 0), "g": Color("6aa43f"), "k": Color("c98a3c")}
 
 var lage := Transform3D.IDENTITY
+var grob := false  # weniger Flächen für Körper, die man nur auf Abstand sieht
 var _p := PackedVector3Array()
 var _n := PackedVector3Array()
 var _c := PackedColorArray()
@@ -39,24 +40,6 @@ func block(ton: String, ringe: Array, zu0 := true, zu1 := true) -> void:
 		var n: Vector3 = lage.basis * (t[1] - t[0]).cross(t[2] - t[0]) * signf(volumen)
 		if n.length_squared() > 1e-16:
 			flaeche(ton, PackedVector3Array([lage * t[0], lage * t[1], lage * t[2]]), n.normalized())
-
-
-## Bruchstelle am Ende eines runden Glieds, das nach +y läuft: ausgefranster Rand, rauer Kern
-func bruch(y: float, rx: float, rz: float, tief: float) -> void:
-	var z := 11
-	var zufall := RandomNumberGenerator.new()
-	zufall.seed = 5
-	var ringe := [[], [], [], []]
-	for k in z:
-		var w := TAU * k / z
-		var r := Vector3(cos(w) * rx, 0, sin(w) * rz)
-		var h := tief * (0.45 + 0.4 * sin(w + 0.8) + zufall.randf_range(-0.2, 0.25))
-		ringe[0].append(r + Vector3(0, y - 0.004, 0))
-		ringe[1].append(r * 0.97 + Vector3(0, y + h, 0))
-		ringe[2].append(r * zufall.randf_range(0.68, 0.84) + Vector3(0, y + h + tief * zufall.randf_range(-0.1, 0.25), 0))
-		ringe[3].append(r * zufall.randf_range(0.25, 0.4) + Vector3(0, y + tief * zufall.randf_range(0.25, 0.75), 0))
-	block("a", [ringe[0], ringe[1]], true, false)
-	block("s", [ringe[1], ringe[2], ringe[3]], false, true)
 
 
 ## Macht aus der glatten Haut gehauenen Stein: jede Fläche fängt das Licht etwas für sich, an ein paar Stellen ist ein Stück abgeplatzt
@@ -112,17 +95,21 @@ func netz() -> ArrayMesh:
 ## Falten sind freiwillig: so viele Stofffalten laufen um den Ring, so tief im Verhältnis zum Halbmesser.
 ## Haut über alle Ringe. rund0, rund1: Kuppe am Anfang und Ende, so hoch in Metern (0 = flacher Deckel, < 0 = offen)
 func schlauch(ton: String, ringe: Array, seiten := 12, rund0 := 0.0, rund1 := 0.0) -> void:
+	if grob and ringe[0].size() < 6:  # Falten brauchen ihre Ecken
+		seiten = maxi(6, roundi(seiten * 0.36) * 2)
+	var kuppe := [0.3, 0.8] if grob else [0.12, 0.45, 0.8]
 	var alle := []
 	if rund0 > 0.0:
 		var r: Array = ringe[0]
 		var d: Vector3 = (r[0] - ringe[1][0]).normalized()
-		for w: float in [0.12, 0.45, 0.8]:
+		for w: float in kuppe:
 			alle.append([r[0] + d * rund0 * sqrt(1.0 - w * w), r[1] * w, r[2] * w, r[3]])
 	alle.append_array(ringe)
 	if rund1 > 0.0:
 		var r: Array = ringe[-1]
 		var d: Vector3 = (r[0] - ringe[-2][0]).normalized()
-		for w: float in [0.8, 0.45, 0.12]:
+		kuppe.reverse()
+		for w: float in kuppe:
 			alle.append([r[0] + d * rund1 * sqrt(1.0 - w * w), r[1] * w, r[2] * w, r[3]])
 	var start := _p.size()
 	var p := PackedVector3Array()
@@ -199,7 +186,7 @@ func glied(ton: String, punkte: Array, radien: Array, seite: Vector3, seiten := 
 		var z := minf(a.distance_to(b), b.distance_to(c)) * 0.42
 		var ab := b + (a - b).normalized() * z
 		var bc := b + (c - b).normalized() * z
-		for u: float in [0.0, 0.5, 1.0]:
+		for u: float in ([0.15, 0.85] if grob else [0.0, 0.5, 1.0]):
 			weg.append(ab.lerp(b, u).lerp(b.lerp(bc, u), u))
 			dick.append(radien[i] * (0.96 if u != 0.5 else 1.05))
 	weg.append(punkte[-1])
@@ -225,6 +212,8 @@ func strang(ton: String, a: Vector3, b: Vector3, profil: Array, vorn: Vector3, s
 
 ## Band um eine Ellipse, etwa Gürtel, Schärpe oder Saum. b: Lage, x und z sind die Halbmesser, y zeigt in die Breite
 func reif(ton: String, b: Transform3D, rx: float, rz: float, breit: float, dick: float, teile := 20, kantig := 3.0, weiter := 0.0) -> void:
+	if grob:
+		teile = maxi(10, roundi(teile * 0.36) * 2)
 	var ringe := []
 	for i in teile + 1:
 		var w := TAU * i / teile
@@ -237,7 +226,7 @@ func reif(ton: String, b: Transform3D, rx: float, rz: float, breit: float, dick:
 ## Ellipsoid, halb: 0 = ganz, sonst ab dieser Höhe (-1 bis 1)
 func kugel(ton: String, m: Vector3, r: Vector3, seiten := 14, kantig := 2.0, ab := -1.0, basis := Basis.IDENTITY) -> void:
 	var ringe := []
-	var n := 7
+	var n := 5 if grob else 7
 	for i in n:
 		var y := sin(lerpf(asin(maxf(ab, -0.985)), asin(0.985), i / float(n - 1)))
 		var w := sqrt(1.0 - y * y)
