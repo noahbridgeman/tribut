@@ -53,7 +53,7 @@ func _init() -> void:
 	for w: Node3D in ([s, k] if OS.get_cmdline_user_args()[1].contains("mit_hand") else [s]):
 		for m: MeshInstance3D in w.find_children("*", "MeshInstance3D", true, false):
 			var mat := m.material_override as ShaderMaterial
-			if m.name == "rauch" or mat == null or m.mesh == null or not m.mesh is ArrayMesh: continue
+			if "rauch" in str(m.name) or (mat is ShaderMaterial and mat.shader and "rauch" in mat.shader.resource_path) or mat == null or m.mesh == null or not m.mesh is ArrayMesh: continue
 			var t := Transform3D.IDENTITY
 			var q: Node = m
 			var da := true

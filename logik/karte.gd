@@ -382,7 +382,7 @@ const HOLZ := ["hutwall", "budenwand", "counter", "hutroof", "gable", "crate", "
 const METALL := ["speaker", "kohlebecken", "wanne", "kultbild", "gitter", "laterne", "torfluegel", "kaefig", "jungfrau"]
 ## Karten, deren Boden nicht aus Stein ist
 const BODEN := {"Wald": "erde", "Kolosseum": "sand", "Segelschiff": "holz"}
-const WEICH := ["tree", "sand", "zelt", "reben", "heu", "heuwagen", "plane", "planedach", "segel", "taue", "olive", "planter", "pflanztrog", "palmstamm", "cane", "hecke", "ballen", "tuch"]
+const WEICH := ["tree", "sand", "zelt", "reben", "heu", "heuwagen", "plane", "planedach", "segel", "taue", "olive", "planter", "pflanztrog", "palmstamm", "cane", "hecke", "ballen", "tuch", "ladung"]
 
 
 ## Woraus besteht die Stelle? stein, holz, metall oder weich. Bestimmt Staub, Funken und Klang.

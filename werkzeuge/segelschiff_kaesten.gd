@@ -86,12 +86,12 @@ func _mitte(s: float) -> void:
 	if s < 0.0:
 		_dazu("deck", -8.74, 8.74, 0.0, MITTE, -5.55, 5.55)
 	_dazu("aufbau", s * 8.74, s * 15.3, 0.0, Schiff.TRAUFE, -2.3, 2.3)
-	if s < 0.0:  # gewölbtes Zeltdach
-		for q: Array in [[2.4, 0.0, 0.4], [2.1, 0.4, 0.75], [1.3, 0.75, 1.05]]:
-			_dazu("dach", -15.44, -8.6, Schiff.TRAUFE + q[1], Schiff.TRAUFE + q[2], -q[0], q[0])
-	else:
-		for q: Array in [[0.0, -0.04, 0.2], [0.65, 0.2, 0.55], [1.5, 0.55, 0.9], [2.2, 0.9, 1.1]]:  # Walmdach in Stufen
-			_dazu("dach", 8.49 + q[0], 15.55 - q[0], Schiff.TRAUFE + q[1], Schiff.TRAUFE + q[2], -2.55 + q[0], 2.55 - q[0])
+	_dazu("dach", s * 8.55, s * 15.5, Schiff.TRAUFE - 0.04, Schiff.TRAUFE + 0.12, -2.5, 2.5)
+	if s < 0.0:  # gespanntes Sonnentuch
+		_dazu("tuch", -15.2, -8.8, Schiff.TRAUFE + 0.75, Schiff.TRAUFE + 0.95, -2.1, 2.1)
+	else:  # Ladung unter Planen auf dem Dach
+		_dazu("ladung", 9.85, 12.6, Schiff.TRAUFE + 0.1, Schiff.TRAUFE + 0.85, -1.15, 1.05)
+		_dazu("ladung", 13.3, 14.6, Schiff.TRAUFE + 0.1, Schiff.TRAUFE + 0.6, -0.75, 1.15)
 	_dazu("luft", s * 8.49, s * 15.55, Schiff.TRAUFE + 0.2, OBEN, -2.55, 2.55)
 	for z: float in [-1.0, 1.0]:
 		for k in 10:
@@ -120,8 +120,6 @@ func _haus() -> void:
 	_schief("planke", -4.2, -3.05, MITTE, 4.4, 1.13, 1.2)
 	_schief("planke", 3.05, 4.2, MITTE, 4.4, 1.13, 1.2)
 	_schief("roof", -3.05, 3.05, 4.72, 4.86, -1.22, 1.22)
-	_schief("dach", -2.75, 2.75, 4.86, 5.15, -0.85, 0.85)
-	_schief("dach", -2.25, 2.25, 5.15, 5.45, -0.35, 0.35)
 	var m := _stelle(0.0, -1.82)
 	_dazu("mast", m.x - 0.5, m.x + 0.5, MITTE, 34.0, m.y - 0.5, m.y + 0.5)
 	for k in 5:  # das gewölbte Segel
