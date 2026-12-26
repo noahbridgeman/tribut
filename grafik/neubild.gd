@@ -175,7 +175,8 @@ func _stil() -> void:
 	pass
 
 
-func _meer(y: float) -> void:
+## bucht: Halbachsen einer Bucht. Darin ist das Wasser türkis, am Ufer hell, nach vorn (+z) wird es tiefblau.
+func _meer(y: float, bucht := Vector2.ZERO) -> void:
 	var m := MeshInstance3D.new()
 	var p := PlaneMesh.new()
 	p.size = Vector2(1600, 1600)
@@ -183,6 +184,7 @@ func _meer(y: float) -> void:
 	m.position.y = y
 	m.material_override = ShaderMaterial.new()
 	m.material_override.shader = load("res://grafik/meer.gdshader")
+	m.material_override.set_shader_parameter("bucht", bucht)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
 

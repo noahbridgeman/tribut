@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode specular_disabled;
+uniform vec2 bucht = vec2(0.0);
 varying vec3 w;
 float z(vec2 p) { return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); }
 float weich(vec2 p) {
@@ -10,6 +11,11 @@ void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	float d = length(w - CAMERA_POSITION_WORLD);
 	vec3 c = mix(vec3(0.08, 0.50, 0.55), vec3(0.03, 0.20, 0.48), smoothstep(35.0, 110.0, d));
+	if (bucht.x > 0.0) {
+		float nah = smoothstep(0.62, 1.0, length(w.xz / bucht) + 0.06 * weich(w.xz * 0.06));
+		c = mix(vec3(0.02, 0.36, 0.52), vec3(0.17, 0.68, 0.63), nah);
+		c = mix(c, vec3(0.01, 0.13, 0.43), smoothstep(25.0, 130.0, w.z + 0.35 * abs(w.x)));
+	}
 	float l = weich(vec2(w.x * 0.25 + TIME * 0.2, w.z * 1.1));
 	c = mix(c, vec3(0.65, 0.88, 0.90), smoothstep(0.80, 0.84, l) * smoothstep(160.0, 50.0, d) * 0.7);
 	ALBEDO = c;

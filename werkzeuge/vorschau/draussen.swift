@@ -12,7 +12,7 @@ while o < data.count {
   let g = SCNGeometry(sources:[q(p,.vertex,3),q(nn,.normal,3),q(c,.color,4)],elements:[SCNGeometryElement(indices:idx,primitiveType:.triangles)])
   let m = SCNMaterial(); m.lightingModel = art==2 ? .constant : .lambert; m.isDoubleSided = art==1; m.diffuse.contents = NSColor.white
   g.materials=[m]; sc.rootNode.addChildNode(SCNNode(geometry:g)) }
-let sun = SCNNode(); sun.light = SCNLight(); sun.light!.type = .directional; sun.light!.intensity=1050; sun.light!.color=NSColor(red:1,green:0.93,blue:0.8,alpha:1); sun.light!.castsShadow=true; sun.light!.shadowMapSize=CGSize(width:4096,height:4096); sun.light!.orthographicScale=CGFloat(Double(ProcessInfo.processInfo.environment["WEIT"] ?? "") ?? 22); sun.light!.shadowColor=NSColor(white:0,alpha:1); sun.light!.shadowMode = .forward; sun.light!.shadowBias=4; sun.light!.zNear=1; sun.light!.zFar=90
+let sun = SCNNode(); sun.light = SCNLight(); sun.light!.type = .directional; sun.light!.intensity=1050; sun.light!.color=NSColor(red:1,green:0.93,blue:0.8,alpha:1); sun.light!.castsShadow=true; sun.light!.shadowMapSize=CGSize(width:4096,height:4096); sun.light!.orthographicScale=CGFloat(Double(ProcessInfo.processInfo.environment["WEIT"] ?? "") ?? 22); sun.light!.shadowColor=NSColor(white:0,alpha:1); sun.light!.shadowMode = .forward; sun.light!.shadowBias = ProcessInfo.processInfo.environment["BUCHT"] == nil ? 4 : 9; sun.light!.zNear=1; sun.light!.zFar=90
 sun.eulerAngles = SCNVector3(-0.72,0.5,0); let r = sun.worldFront; sun.position=SCNVector3(-CGFloat(r.x)*40,-CGFloat(r.y)*40,-8-CGFloat(r.z)*40); sc.rootNode.addChildNode(sun)
 let am = SCNNode(); am.light=SCNLight(); am.light!.type = .ambient; am.light!.intensity=550; am.light!.color=NSColor(red:0.66,green:0.70,blue:0.94,alpha:1); sc.rootNode.addChildNode(am)
 let cam = SCNNode(); cam.camera=SCNCamera(); cam.camera!.fieldOfView=a.count>4 ? CGFloat(Double(a[4])!) : 62; cam.camera!.zNear=0.05; cam.camera!.zFar=300
@@ -32,6 +32,14 @@ let ctx=CGContext(data:&px,width:bw,height:bh,bitsPerComponent:8,bytesPerRow:bw*
 sc.background.contents = ctx.makeImage()!
 cam.camera!.screenSpaceAmbientOcclusionIntensity=0.28; cam.camera!.screenSpaceAmbientOcclusionRadius=0.7; cam.camera!.screenSpaceAmbientOcclusionBias=0.02
 let sea = SCNNode(geometry:SCNPlane(width:600,height:600)); sea.eulerAngles.x = -CGFloat.pi/2; sea.position.y = -2.6; sea.geometry!.firstMaterial!.diffuse.contents=NSColor(red:0.2,green:0.62,blue:0.75,alpha:1); sea.geometry!.firstMaterial!.lightingModel = .constant; sc.rootNode.addChildNode(sea)
+if let q = ProcessInfo.processInfo.environment["BUCHT"]?.split(separator:",").map({Double($0)!}) { // Farben wie in meer.gdshader
+  let n=3072; var w=[UInt8](repeating:255,count:n*n*4)
+  for j in 0..<n { for i in 0..<n { let x=(Double(i)/Double(n)-0.5)*600, z=(Double(j)/Double(n)-0.5)*600
+    var c=mi([0.02,0.36,0.52],[0.17,0.68,0.63],ss(0.62,1.0,sqrt(x*x/q[0]/q[0]+z*z/q[1]/q[1])+0.06*wf(x*0.06,z*0.06)))
+    c=mi(c,[0.01,0.13,0.43],ss(25,130,z+0.35*abs(x))); c=mi(c,[0.65,0.88,0.90],ss(0.80,0.84,wf(x*0.25,z*1.1))*0.7*ss(160,50,sqrt(x*x+z*z)))
+    for k in 0..<3 { w[(j*n+i)*4+k]=UInt8(min(1,pow(c[k],1/2.2))*255) } } }
+  let g=CGContext(data:&w,width:n,height:n,bitsPerComponent:8,bytesPerRow:n*4,space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:CGImageAlphaInfo.noneSkipLast.rawValue)!
+  sea.geometry!.firstMaterial!.diffuse.contents=g.makeImage()! }
 sc.fogColor=NSColor(red:0.74,green:0.85,blue:0.92,alpha:1); sc.fogStartDistance=CGFloat(Double(ProcessInfo.processInfo.environment["NEBEL"] ?? "") ?? 18); sc.fogEndDistance=250
 let re = SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil); re.scene=sc; re.pointOfView=cam
 let im = re.snapshot(atTime:0,with:CGSize(width:2560,height:1600),antialiasingMode:.multisampling4X)

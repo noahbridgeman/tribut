@@ -92,7 +92,7 @@ func _ueber_bord() -> void:
 func _sicht() -> void:
 	var bild := Kartenbild.fuer(_k)
 	for m in bild.get_children():
-		if m is MeshInstance3D and m.mesh is ArrayMesh and str(m.name).begins_with("matt"):
+		if m is MeshInstance3D and m.mesh is ArrayMesh and (str(m.name).begins_with("matt") or str(m.name).begins_with("putz")):
 			_formen.append(m.mesh.generate_triangle_mesh())
 	var netz := Wegenetz.von(_k)
 	var w := RandomNumberGenerator.new()
