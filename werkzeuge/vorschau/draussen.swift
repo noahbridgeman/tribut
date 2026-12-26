@@ -35,7 +35,15 @@ let ctx=CGContext(data:&px,width:bw,height:bh,bitsPerComponent:8,bytesPerRow:bw*
 sc.background.contents = ctx.makeImage()!
 cam.camera!.screenSpaceAmbientOcclusionIntensity=0.28; cam.camera!.screenSpaceAmbientOcclusionRadius=0.7; cam.camera!.screenSpaceAmbientOcclusionBias=0.02
 let sea = SCNNode(geometry:SCNPlane(width:600,height:600)); sea.eulerAngles.x = -CGFloat.pi/2; sea.position.y = -2.6; sea.geometry!.firstMaterial!.diffuse.contents=NSColor(red:0.2,green:0.62,blue:0.75,alpha:1); sea.geometry!.firstMaterial!.lightingModel = .constant; if env("MEER",[1])[0]>0 { sc.rootNode.addChildNode(sea) }
-sc.fogColor=NSColor(red:du[0],green:du[1],blue:du[2],alpha:1); sc.fogStartDistance=18; sc.fogEndDistance=250
+if let q = ProcessInfo.processInfo.environment["BUCHT"]?.split(separator:",").map({Double($0)!}) { // Farben wie in meer.gdshader
+  let n=4096; var w=[UInt8](repeating:255,count:n*n*4)
+  for j in 0..<n { for i in 0..<n { let x=(Double(i)/Double(n)-0.5)*600, z=(Double(j)/Double(n)-0.5)*600
+    var c=mi([0.02,0.36,0.52],[0.17,0.68,0.63],ss(0.62,1.0,sqrt(x*x/q[0]/q[0]+z*z/q[1]/q[1])+0.06*wf(x*0.06,z*0.06)))
+    c=mi(c,[0.01,0.13,0.43],ss(25,130,z+0.35*abs(x))); c=mi(c,[0.65,0.88,0.90],ss(0.91,0.95,wf(x*0.7,z*2.6))*0.45*ss(160,50,sqrt(x*x+z*z)))
+    for k in 0..<3 { w[(j*n+i)*4+k]=UInt8(min(1,pow(c[k],1/2.2))*255) } } }
+  let g=CGContext(data:&w,width:n,height:n,bitsPerComponent:8,bytesPerRow:n*4,space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:CGImageAlphaInfo.noneSkipLast.rawValue)!
+  sea.geometry!.firstMaterial!.diffuse.contents=g.makeImage()! }
+sc.fogColor=NSColor(red:du[0],green:du[1],blue:du[2],alpha:1); sc.fogStartDistance=CGFloat(Double(ProcessInfo.processInfo.environment["NEBEL"] ?? "") ?? 18); sc.fogEndDistance = CGFloat(Double(ProcessInfo.processInfo.environment["NEBELENDE"] ?? "") ?? 250)
 let re = SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil); re.scene=sc; re.pointOfView=cam
 let im = re.snapshot(atTime:0,with:CGSize(width:env("GROSS",[2560,1600])[0],height:env("GROSS",[2560,1600])[1]),antialiasingMode:.multisampling4X)
 let b = NSBitmapImageRep(data:im.tiffRepresentation!)!; try! b.representation(using:.jpeg,properties:[.compressionFactor:0.9])!.write(to:URL(fileURLWithPath:a[2]))

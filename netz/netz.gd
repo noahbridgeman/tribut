@@ -28,11 +28,10 @@ signal geladen_da(runde: int)
 ## Werte des Gegners für die Siegerehrung: Schüsse, Treffer, Kopftreffer, Schaden
 signal werte_da(w: PackedInt32Array)
 
-const FASSUNG := 15
+const FASSUNG := 16
 const WLAN_PORT := 27555
 const NORAY_PORT := 8890
 const WERTE := 17
-const MAX_KUGELN := 11
 
 const M_KEINE := "Gerade keine Verbindung. Versuch es gleich noch einmal."
 const M_NIEMAND := "Unter diesem Code wartet niemand."
@@ -634,7 +633,7 @@ func _stand(w: PackedFloat64Array) -> void:
 
 @rpc("any_peer", "call_remote", "unreliable", 2)
 func _schuss(orte: PackedVector3Array, normalen: PackedVector3Array, arten: PackedByteArray) -> void:
-	if not _echt() or orte.size() > MAX_KUGELN or orte.size() != normalen.size() or orte.size() != arten.size():
+	if not _echt() or orte.size() > Werte.MEISTE_KUGELN or orte.size() != normalen.size() or orte.size() != arten.size():
 		return
 	var enden := []
 	for i in orte.size():

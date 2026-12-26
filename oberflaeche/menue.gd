@@ -199,9 +199,9 @@ func waffen(zurueck: Callable) -> void:
 
 ## Alle Karten mit kleinem Grundriss. Die Auswahl lädt die Karte gleich in den Hintergrund.
 func karten() -> void:
-	var v := _neu("Karte", 720)
+	var v := _neu("Karte", 880)
 	var g := GridContainer.new()
-	g.columns = 4
+	g.columns = 5
 	g.add_theme_constant_override("h_separation", 6)
 	g.add_theme_constant_override("v_separation", 6)
 	v.add_child(g)
