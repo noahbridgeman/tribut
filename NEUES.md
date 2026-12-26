@@ -2,6 +2,10 @@
 
 Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
+## 1.0.0
+- Die erste volle Version: sieben Karten, für Mac und Windows
+- Inhaltlich gleich wie 0.12.0, beide können zusammen spielen
+
 ## 0.12.0
 - tribut gibt es jetzt auch für Windows, Mac und Windows können zusammen spielen
 - Zur Wahl stehen nur noch die sieben fertigen Karten: Forum, Kerker, Hafen, Toskana, Kolosseum, Weingut und Segelschiff. Die anderen sechs kommen vielleicht überarbeitet zurück
