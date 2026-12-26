@@ -7,7 +7,6 @@ name: Version veröffentlichen
 on:
   push:
     tags: ["v*"]
-    branches: ["claude/project-thread-63cumr"]  # nur zum Ausprobieren
 permissions:
   contents: read
 env:
@@ -22,8 +21,7 @@ jobs:
       VORLAGEN_SUMME: 1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307
     steps:
       - uses: actions/checkout@v5
-      - if: github.ref_type == 'tag'
-        name: Nummer und Neuigkeiten prüfen
+      - name: Nummer und Neuigkeiten prüfen
         run: |
           grep -qx "config/version=\"${MARKE#v}\"" project.godot || { echo "Marke $MARKE passt nicht zu project.godot"; exit 1; }
           sh werkzeuge/release_text.sh "${MARKE#v}" > "$RUNNER_TEMP/text.md"
@@ -73,13 +71,6 @@ jobs:
       - name: Online-Partie auf diesem Rechner
         if: always()
         run: bash tests/windows.sh partie
-      - name: Partie gegen den Mac
-        if: always() && github.ref_type == 'branch'
-        continue-on-error: true
-        run: |
-          WIRT=Probe63 WARTE=120 timeout 260 build/probe/probe.exe --headless --audio-driver Dummy --max-fps 120 -- gast build/leer offen > build/mac.txt 2>&1; c=$?
-          { echo "Ende $c"; grep -vE '^(Godot|$)|DBG|INF' build/mac.txt; } | tr -d '\r' | awk '{printf "%s%%0A", $0}' | sed 's/^/::notice title=Gegen den Mac::/'
-          exit $c
       - name: Fertiges Spiel starten
         if: always()
         run: bash tests/windows.sh start
@@ -95,7 +86,6 @@ jobs:
           mkdir -p .tools/godot && 7z x -y -bso0 -o.tools/godot godot.zip
           bash tests/windows.sh logik .tools/godot/Godot_v4.8-stable_win64_console.exe
   ablegen:
-    if: github.ref_type == 'tag'
     needs: [bau, windows]
     runs-on: ubuntu-latest
     permissions:

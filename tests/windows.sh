@@ -36,10 +36,20 @@ partie)
 logik)
 	$2 --headless --path . --import > /dev/null 2>&1
 	export TESTHEIM=1
-	for t in kern logik modi bots karten waffen treff stau guete maus menue neueste; do
-		timeout 300 $2 --headless --audio-driver Dummy --path . -s tests/test_$t.gd > $T/$t 2>&1; c=$?
-		echo "$t: $c, $(grep -v '^ *$' $T/$t | tail -1)"
-		[ $c = 0 ] && ! grep -q "SCRIPT ERROR" $T/$t || { gut=1; tail -c 2500 $T/$t | sag error "Test $t"; }
-	done > $T/logik; grep '^::' $T/logik; grep -v '^::' $T/logik | sag notice "Tests ohne Bild";;
+	eins() {
+		timeout 600 $G --headless --audio-driver Dummy --path . -s tests/test_$1.gd > $T/$1 2>&1; c=$?
+		grep -q "SCRIPT ERROR" $T/$1 && c="$c mit Skriptfehler"
+		echo "$c" > $T/$1.ende
+	}
+	G=$2; schnell="kern logik modi bots karten waffen treff guete menue neueste"; genau="stau maus"  # die messen Zeiten, darum allein
+	for t in $schnell; do
+		while [ "$(jobs -rp | wc -l)" -ge 4 ]; do sleep 0.5; done
+		eins $t &
+	done; wait
+	for t in $genau; do eins $t; done
+	for t in $schnell $genau; do
+		c=$(cat $T/$t.ende); echo "$t: $c, $(grep -v '^ *$' $T/$t | tail -1 | cut -c1-90)" >> $T/logik
+		[ "$c" = 0 ] || { gut=1; sag error "Test $t" < $T/$t; }
+	done; sag notice "Tests ohne Bild" < $T/logik;;
 esac
 exit $gut
