@@ -1,7 +1,7 @@
 extends Neubild
 ## Forum: Machtzentrum Roms. Rund um den Platz tragen hohe Mauern riesige Säulenreihen, im Norden ragt der Haupttempel auf,
-## hinter den Startplätzen stehen Triumphbögen, dazu Siegessäulen und Kolosse. Warmer Marmor und Ocker, etwas Grün
-## an den Mauern, Purpur an Tempel und Bögen, Gold nur als kleiner Akzent. Dahinter beginnt gleich die dichte Stadt.
+## hinter den Startplätzen stehen Triumphbögen, dazu Siegessäulen und Kolosse. Warmer Marmor und Ocker, viel Grün
+## an Mauern, Säulen und in den Gärten, Purpur an Tempel und Bögen, Gold nur als kleiner Akzent. Dahinter beginnt gleich die dichte Stadt.
 
 const Baustelle := preload("res://grafik/orte/rom_baustelle.gd")
 const Stadt := preload("res://grafik/orte/rom_stadt.gd")
@@ -405,7 +405,7 @@ func _sockelmauer(nr: int) -> void:
 		var hb := (x1 - x0) * 0.5 - 0.72
 		var ton: Color = [FAHL_TIEF, FAHL_TIEF.darkened(0.07), TERRA, FAHL_TIEF.lightened(0.06), FAHL_TIEF, GRUENSTEIN, FAHL_TIEF.darkened(0.04)][(k * 3 + nr) % 7]
 		_glatt("matt", Vector3(m - hb, 0.86, -0.02), Vector3(m + hb, 2.64, 0.03), ton.darkened(0.22), ton.darkened(0.04), 0.8, 2.6)
-		if (k + nr) % 3 == 0:  # Efeu wächst von unten hoch
+		if (k + nr) % 3 != 1:  # Efeu wächst von unten hoch
 			var u := m + f.z(-0.5, 0.5) * hb
 			_ranke([Vector3(u, 0.05, 0.14), Vector3(u + 0.2, 1.3, 0.05), Vector3(u - 0.15, f.z(2.0, 2.9), 0.05)], 0.34, EFEU, 9.0)
 	f.lage = Transform3D.IDENTITY
@@ -426,10 +426,10 @@ func _kolonnade(nr: int, x0: float, x1: float, zu: bool) -> void:
 	for k in n + 1:
 		var x := lerpf(x0 + 0.95, x1 - 0.95, float(k) / n)
 		_riesensaeule(Vector3(x, y0, z), y1 - y0, 0.62)
-		if (k + nr) % 4 == 0:
+		if (k + nr) % 2 == 0:
 			_efeusaeule(Vector3(x, y0 + 0.5, z), 0.62, 3.4 + 1.7 * ((k * 2 + nr) % 3))
-	for k in range(1, n, 3):
-		_trog(lerpf(x0 + 0.95, x1 - 0.95, (k + 0.5) / n), y0, -0.62, 0.72, 1.3, Color("fff1c4"))
+	for k in n:
+		_trog(lerpf(x0 + 0.95, x1 - 0.95, (k + 0.5) / n), y0, -0.62, 0.72, 0.0 if k % 2 else 1.3, Color("e8839a") if k % 2 else Color("fff1c4"))
 	var tief := -5.4 if zu else z - 0.95
 	_gesims(f, x0, x1, y1, y1 + 0.75, tief, z + 0.85, 3.3)
 	_glatt("putz", Vector3(x0 + 0.05, y1 + 0.7, tief + 0.05), Vector3(x1 - 0.05, y1 + 1.65, z + 0.9), FAHL.darkened(0.06), FAHL)
@@ -546,8 +546,8 @@ func _triumphbogen(nr: int) -> void:
 	for x: float in [-8.95, 8.95]:
 		_kuebelzypresse(Vector3(x, 3.6, -0.75), 8.5)
 	for x: float in [-5.4, 5.4]:
-		_trog(x, 3.6, -0.6, 1.0, 0.7, Color("e8839a"))
-	_trog(0.0, 3.6, -0.6, 1.9, 0.7, Color("fff1c4"))
+		_trog(x, 3.6, -0.6, 1.0, 1.7, Color("e8839a"))
+	_trog(0.0, 3.6, -0.6, 1.9, 1.5, Color("fff1c4"))
 	for x: float in [-7.6, 3.2]:
 		_efeusaeule(Vector3(x, 5.4, -1.1), 0.5, 5.0)
 	f.lage = Transform3D.IDENTITY
@@ -624,8 +624,10 @@ func _umgebung() -> void:
 	for x: float in [-11.0, 11.0]:
 		_kuebelzypresse(Vector3(x, 3.6, -0.75), 5.0)
 	f.lage = Transform3D.IDENTITY
-	for q: Array in [[-10, 22.2, 13], [16.5, 22.4, 14], [-33, 12, 13]]:
+	for q: Array in [[-29.5, 21, 12], [29.5, 21, 12], [-10, 22.5, 11], [10, 22.5, 11], [-20, 23, 14], [20, 23, 14], [-31, 13, 15], [31, 13, 15], [-14.6, -27.5, 22], [14.6, -27.5, 22], [-34, -5, 13], [34, 5, 13]]:
 		_baum_spitz(f, Vector3(q[0], 0, q[1]), q[2])
+	for q: Array in [[-5.0, 24, 1.25], [4.2, 25, 1.3], [-15, 25, 1.35], [15, 25, 1.3], [-31, 26, 1.2], [31, 27, 1.2], [-34, 1, 1.15], [34, -1, 1.15]]:
+		_pinie_rund(f, Vector3(q[0], 0, q[1]), q[2])
 	_pflaster()
 	_saum(["wand", "rmauer", "trommel", "altar", "hallenwand"], HALMGRUEN, Color("fff1c4"), 0.55)
 	_fugengras()
@@ -884,11 +886,10 @@ static func hoehe(x: float, w: float) -> float:
 
 ## Die Stadt, dazu ein Aquädukt
 func _stadt() -> void:
-	Stadt.new().baue(fern, hoehe)
-	fern.lage = Transform3D(Basis(Vector3.UP, 0.5), Vector3(-62, 12.0, -108))
-	for k in 16:  # Aquädukt
-		var x := k * 8.0 - 20.0
-		_lochwand_fern(x, 8.0, 15.0, 5.4, 11.5)
+	Stadt.new().baue(self, hoehe)
+	fern.lage = Transform3D(Basis(Vector3.UP, 0.03), Vector3(-84, 15.0, 61.0))
+	for k in 21:  # Aquädukt hinter den ersten Häusern
+		_lochwand_fern(k * 8.0, 8.0, 15.0, 5.4, 11.5)
 	fern.lage = Transform3D.IDENTITY
 
 
@@ -920,7 +921,7 @@ func _gelaende() -> void:
 		var innen := absf(p.x) < 25.0 and absf(p.z) < 17.0
 		var c := Color("e2b98a").lerp(Color("c99a70"), clampf(0.5 + g, 0.0, 1.0))
 		var rand := _zum_rand(p) if innen else 0.0
-		c.a = clampf((g * 0.55 + smoothstep(2.6, 0.2, rand) * 0.64) if innen else 0.12 + g * 0.3, 0.0, 1.0)  # draußen gestampfte Straßen, kaum Gras
+		c.a = clampf((g * 0.55 + smoothstep(2.6, 0.2, rand) * 0.64) if innen else 0.5 + g * 0.8, 0.0, 1.0)
 		return c
 	for fein in 2:
 		var ziel := fern if fein else f
