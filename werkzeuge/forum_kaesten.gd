@@ -1,5 +1,5 @@
 extends SceneTree
-## Passt die Kästen des Forums in daten/karten.json an seine Formen an: Altäre, Säulenfüße, Hallen mit Giebeldach und Feuerschalen.
+## Passt die Kästen des Forums in daten/karten.json an seine Formen an: Altäre, Säulenfüße, Marmorblöcke mit Durchgang und Feuerschalen.
 ## Grundrisse und Laufwege bleiben. Darf mehrmals laufen. Maße wie in grafik/orte/rom.gd.
 ## Godot --headless --path . -s werkzeuge/forum_kaesten.gd
 
@@ -21,7 +21,7 @@ func _init() -> void:
 			_r.append([q[0], q[1], 0.36, q[3], q[4], q[5], "trommel"])
 			continue
 		if q[6] == "contside":
-			q[6] = "hallenwand" if q[1] - q[0] > 3.0 else "torfluegel"
+			q[6] = "hallenwand" if q[1] - q[0] > 3.0 else "rohplatte"
 		q[6] = NAME.get(q[6], q[6])
 		_r.append(q)
 		if q[6] == "hallendecke":
@@ -41,7 +41,7 @@ func _init() -> void:
 	quit()
 
 
-## Gebälk und darüber das Giebeldach in Stufen, die man hinauflaufen kann
+## Balken und darüber der Plattenstapel in Stufen, die man hinauflaufen kann
 func _dach(q: Array) -> void:
 	var m := Vector2(q[0] + q[1], q[4] + q[5]) * 0.5
 	var l: float = (q[1] - q[0]) * 0.5
