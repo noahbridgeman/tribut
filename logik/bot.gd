@@ -9,7 +9,7 @@ const STAERKEN := {
 }
 ## Waffen, die mit einem Treffer töten können, bremsen den Bot, sonst wäre er unfair
 const BREMSE := {"gams": 1.0, "hirsch": 1.0, "keiler": 0.9, "uhu": 0.75, "baer": 0.55, "dachs": 0.25}
-const ABSTAND := {"dachs": 4.0, "baer": 3.2, "wiesel": 7.0, "gams": 15.0, "hirsch": 13.0, "falke": 14.0, "adler": 8.0}
+const ABSTAND := {"dachs": 7.0, "baer": 3.5, "wiesel": 7.0, "gams": 15.0, "hirsch": 13.0, "falke": 14.0, "adler": 8.0}
 enum { JAGEN, KAEMPFEN, VERSTECKEN }
 
 var d: Duell
@@ -317,7 +317,7 @@ func denke(h: float) -> void:
 	if _rutscht > 0.0:
 		s.will_ducken = true
 	_benutze_haken(h, weit, was, klug)
-	s.will_zielen = was == KAEMPFEN and weit > (2.5 if genau_w else 5.5) and not schrot
+	s.will_zielen = was == KAEMPFEN and weit > (2.5 if genau_w else 5.5) and id != "baer"
 	if s.hat_pfanne():  # hinter der Pfanne heran, im Wechsel mit schnellem Laufen
 		s.will_zielen = _sieht and not feind.waffe["nahkampf"] and weit > 3.2 and weit < 16.0 and _wirft <= 0.0 and klug > 0.4 and sin(_alter * 1.9) > 0.1
 	_schiesse(h, heiss, leer, weit, bremse, klug, genau_w, schrot, nahkampf)
@@ -422,7 +422,7 @@ func _schiesse(h: float, heiss: bool, leer: bool, weit: float, bremse: float, kl
 	if _pause > 0.0:
 		_pause -= h
 		return
-	if ab > darf or (schrot and weit > (9.0 if s.waffe["id"] == "baer" else 13.0)) or (genau_w and s.anlegen < 0.9 and weit > 2.5):
+	if ab > darf or (schrot and weit > (11.0 if s.waffe["id"] == "baer" else 18.0)) or (genau_w and s.anlegen < 0.9 and weit > 2.5):
 		return
 	if s.waffe["auto"]:
 		s.will_feuern = true

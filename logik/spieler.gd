@@ -57,7 +57,8 @@ var haken_t := 0.0  # Abklingzeit
 var haken_weg := false  # auf Stufe 1 nur einmal pro Runde
 var mit := 0.0  # Tempo des Floßes unter den Füßen entlang x, auch noch im Sprung
 var schwung := 0.0  # kurz nach dem Haken: Fahrt behalten statt bremsen
-var streu := 0.0
+var streu := 0.0  # 0 = ruhig, 1 = volles Dauerfeuer
+var folge := 0  # wievielter Schuss am Stück, für das Muster des Rückstoßes
 var schuss_t := 99.0
 var schlag_t := 99.0  # seit dem letzten Faustschlag
 var hebt := 0.0  # 1 = Waffe unten vom Sprint
@@ -126,6 +127,7 @@ func neu(p: Vector3, y: float) -> void:
 	pause = 0.0
 	laden = 0.0
 	streu = 0.0
+	folge = 0
 	schuss_t = 99.0
 	schlag_t = 99.0
 	hebt = 0.0
@@ -155,6 +157,7 @@ func ruesten(id: String) -> void:
 	laden = 0.0
 	salve = 0
 	streu = 0.0
+	folge = 0
 	gemerkt = false
 
 

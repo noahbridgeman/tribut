@@ -315,7 +315,7 @@ func _stufen() -> void:
 ## Treffer und Zeit bis zum Kill bei 100 HP auf 6 m, im Nahkampf 1,5 m
 func _kill(id: String) -> void:
 	var soll := {"wolf": [6, 0.42], "luchs": [5, 0.45], "wiesel": [7, 0.45], "falke": [3, 0.56], "gams": [2, 1.16], "hirsch": [2, 1.0], "keiler": [1, 0.16],
-		"dachs": [1, 0.0], "baer": [1, 0.0], "adler": [3, 0.73], "uhu": [1, 0.12], "marder": [2, 0.57], "karpfen": [2, 0.77], "igel": [2, 1.0]}
+		"dachs": [2, 0.71], "baer": [1, 0.0], "adler": [3, 0.73], "uhu": [1, 0.12], "marder": [2, 0.57], "karpfen": [2, 0.77], "igel": [2, 1.0]}
 	var w := Werte.waffe(id)
 	var d := kampf(id, 1.5 if w["nahkampf"] else 6.0)
 	var s := d.spieler[0]
@@ -368,11 +368,8 @@ func _besonderes() -> void:
 	pruefe(s.schuesse == 1, "der gemerkte Schuss kommt, wenn sie oben ist")
 	# Abfall über die Entfernung
 	d = kampf()
-	pruefe(d._abfall(Werte.waffe("wolf"), 24.0) == 1.0 and absf(d._abfall(Werte.waffe("wolf"), 60.0) - 0.72) < 1e-6 and absf(d._abfall(Werte.waffe("dachs"), 16.5) - 0.65) < 1e-6, "Schaden fällt mit der Entfernung")
-	# genau: angelegt keine zusätzliche Streuung im Laufen
-	s.anlegen = 1.0
-	s.tempo = Vector3(5, 0, 0)
-	pruefe(d.streuung(s) == 0.0004, "Gams ist angelegt punktgenau")
+	pruefe(d._abfall(Werte.waffe("wolf"), 24.0) == 1.0 and absf(d._abfall(Werte.waffe("wolf"), 60.0) - 0.72) < 1e-6 and absf(d._abfall(Werte.waffe("dachs"), 23.0) - 0.725) < 1e-6, "Schaden fällt mit der Entfernung")
+	_streuung()
 	# Nahkampf trifft nur nach vorn
 	d = kampf("marder", 1.5)
 	d.spieler[0].yaw = 0.0
@@ -385,6 +382,45 @@ func _besonderes() -> void:
 	d.spieler[0].lauf = Vector2(0, 1)
 	laufe(d, 0.6)
 	pruefe(absf(d.spieler[0].flach() - 5.4 * 1.08) < 0.05, "mit Nahkampfwaffe 8 % schneller")
+
+
+## Angelegt: im Stehen am genauesten, Laufen, Springen und Dauerfeuer streuen mehr. Der Rückstoß folgt einem Muster.
+func _streuung() -> void:
+	for id: String in Werte.WAFFEN:
+		var w := Werte.waffe(id)
+		if w["nahkampf"]:
+			continue
+		pruefe(int(w["kugeln"]) <= Werte.MEISTE_KUGELN, "%s: alle Kugeln kommen online an" % id)
+		var d := kampf(id)
+		var s := d.spieler[0]
+		s.anlegen = 1.0
+		s.boden = true
+		var steht := d.streuung(s)
+		s.tempo = Vector3(Werte.GEHEN * Werte.ZIELEN, 0, 0)
+		var laeuft := d.streuung(s)
+		s.boden = false
+		var springt := d.streuung(s)
+		pruefe(is_equal_approx(steht, w["visier"]) and laeuft > steht and springt > laeuft, "%s: Stehen, Laufen, Sprung streuen immer mehr" % id)
+		s.boden = true
+		s.anlegen = 0.0
+		pruefe(d.streuung(s) > laeuft, "%s: aus der Hüfte ungenauer als angelegt" % id)
+	# Dauerfeuer: wird breiter, beruhigt sich, zieht bei jeder Salve gleich
+	var zug := []
+	for n in 2:
+		var d := kampf("wolf")
+		var s := d.spieler[0]
+		d.spieler[1].ort = Vector3(12, 0, 4)
+		s.will_zielen = true
+		laufe(d, 0.5)
+		s.will_feuern = true
+		laufe(d, 0.45)
+		zug.append(s.rueck)
+		laufe(d, 0.5)
+		pruefe(s.streu > 0.95 and d.streuung(s) > 0.015, "Wolf streut im Dauerfeuer deutlich mehr")
+		s.will_feuern = false
+		laufe(d, 1.0)
+		pruefe(d.streuung(s) < 0.0045 and s.rueck.length() < 0.001, "nach einer Pause ist der Wolf wieder ruhig")
+	pruefe((zug[0] as Vector2).distance_to(zug[1]) < 0.012 and (zug[0] as Vector2).x > 0.03 and (zug[0] as Vector2).y > 0.005, "Rückstoß folgt dem Muster")
 
 
 func _geschosse() -> void:
