@@ -54,7 +54,10 @@ func _greife(rechts: bool, haltung: String, t: Transform3D, ellbogen: Vector3, w
 	hand.mesh = h["netz"]
 	t.origin += weg
 	hand.transform = t
-	_arm[rechts].transform = lage(t * (h["gelenk"] as Vector3), ellbogen, t.basis * (h["achse"] as Vector3), rechts)
+	var gelenk: Vector3 = h["gelenk"]
+	if Haende.art == "bruch" and rechts:  # neben dem Griff statt dahinter, sonst bliebe der Arm unter dem Bild
+		gelenk += Vector3(0.05, 0.008, -0.05)
+	_arm[rechts].transform = lage(t * gelenk, ellbogen, t.basis * (h["achse"] as Vector3), rechts)
 
 
 ## Freie Hand in Verlängerung des Unterarms

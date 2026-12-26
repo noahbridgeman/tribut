@@ -36,7 +36,7 @@ func block(ton: String, ringe: Array, zu0 := true, zu1 := true) -> void:
 	for t: Array in drei:
 		volumen += (t[0] - m).dot((t[1] - m).cross(t[2] - m))
 	for t: Array in drei:
-		var n: Vector3 = lage.basis * (t[1] - t[0]).cross(t[2] - t[0]) * signf(volumen) * signf(lage.basis.determinant())
+		var n: Vector3 = lage.basis * (t[1] - t[0]).cross(t[2] - t[0]) * signf(volumen)
 		if n.length_squared() > 1e-16:
 			flaeche(ton, PackedVector3Array([lage * t[0], lage * t[1], lage * t[2]]), n.normalized())
 

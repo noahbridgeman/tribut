@@ -159,6 +159,8 @@ func _schulter(rechts: bool) -> Vector3:
 ## Beugt den Arm so, dass Ober- und Unterarm ihre Länge behalten. aus: dorthin zeigt der Ellbogen, oben: dorthin der Daumen
 func _lege(rechts: bool, gelenk: Vector3, oben: Vector3, aus := Vector3.ZERO) -> Transform3D:
 	var schulter := _schulter(rechts)
+	if Haende.art == "ohne":  # der Stumpf hängt ruhig, die Waffe schwebt
+		gelenk = schulter + Vector3(0.12 if rechts else -0.12, -0.5, -0.04)
 	var weg := gelenk - schulter
 	var d := weg.length()
 	var t := weg / d

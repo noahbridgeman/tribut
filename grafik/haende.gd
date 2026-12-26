@@ -65,9 +65,9 @@ static func _baue(name: String) -> Dictionary:
 
 ## finger: je vier Punkte (Knöchel, zwei Gelenke, Spitze) vom Zeigefinger an, dick: dazu passende Halbmesser.
 ## bauch: wie weit der Handrücken zwischen Gelenk und Knöcheln nach außen ausweicht
-static func _hand(gelenk: Vector3, achse: Vector3, finger: Array, daumen: Array, seite: Vector3, bauch: Vector3, spiegeln := false) -> Dictionary:
+static func _hand(gelenk: Vector3, achse: Vector3, finger: Array, daumen: Array, seite: Vector3, bauch: Vector3, spiegeln := false, schnitt := []) -> Dictionary:
 	if art != "finger":
-		return _stein(gelenk, achse, finger, daumen, spiegeln)
+		return _stein(gelenk, achse, finger, daumen, spiegeln, schnitt)
 	var w := Weich.new()
 	if spiegeln:
 		w.lage = Transform3D(Basis.from_scale(Vector3(-1, 1, 1)), Vector3.ZERO)
@@ -100,8 +100,9 @@ static func _hand(gelenk: Vector3, achse: Vector3, finger: Array, daumen: Array,
 	return {"netz": w.netz(), "gelenk": gelenk * s, "achse": achse * s}
 
 
+## schnitt: eigenes Sechseck um den Griff statt des aus den Fingern berechneten, um die Mitte des Blocks
 ## Dieselbe Hand als eine gehauene Steinform: vier Finger in einem Block, nur durch Rillen getrennt, dazu ein kantiger Daumen
-static func _stein(gelenk: Vector3, achse: Vector3, finger: Array, daumen: Array, spiegeln: bool) -> Dictionary:
+static func _stein(gelenk: Vector3, achse: Vector3, finger: Array, daumen: Array, spiegeln: bool, schnitt: Array) -> Dictionary:
 	var w := Weich.new()
 	if spiegeln:
 		w.lage = Transform3D(Basis.from_scale(Vector3(-1, 1, 1)), Vector3.ZERO)
@@ -120,6 +121,10 @@ static func _stein(gelenk: Vector3, achse: Vector3, finger: Array, daumen: Array
 		hin = (hin - laengs * hin.dot(laengs)).normalized()
 		ecken.append(ecken[3] + hin * 0.016)
 		ecken.append(ecken[0] + hin * 0.02)
+		if schnitt:
+			ecken = schnitt.map(func(v: Vector3) -> Vector3: return Vector3(v.x, v.y, glied[i][1].z))
+			c = (ecken[0] + ecken[2] + ecken[3] + ecken[5]) * 0.25
+			hin = Vector3.ZERO
 		var rund := []
 		for k in 6:  # gebrochene Kanten
 			var v: Vector3 = ecken[k]
@@ -229,7 +234,8 @@ static func _stuetze(hx: float, y: float, hoch: float, f: float) -> Dictionary:
 		var h := minf(hoch, 0.042)
 		finger.append([Vector3(-hx + 0.012 + kurz, y - 0.0125, z + 0.002), Vector3(-x - 0.0015, y - 0.006, z), Vector3(-x, y + h * 0.58 - kurz, z), Vector3(-x + 0.0045, y + h * 0.58 + 0.018 - kurz * 1.4, z + 0.001)])
 	var daumen := [Vector3(hx + 0.019, y - 0.024, -f + 0.032), Vector3(hx + 0.0165, y - 0.002, -f - 0.002), Vector3(hx + 0.0125, y + 0.017, -f - 0.027), Vector3(hx + 0.0095, y + 0.024, -f - 0.050)]
-	return _hand(Vector3(hx + 0.034, y - 0.047, -f + 0.052), Vector3(0.35, 0.25, -0.9).normalized(), finger, daumen, Vector3.FORWARD, Vector3(0.0, -0.007, -0.006), true)
+	return _hand(Vector3(hx + 0.034, y - 0.047, -f + 0.052), Vector3(0.35, 0.25, -0.9).normalized(), finger, daumen, Vector3.FORWARD, Vector3(0.0, -0.007, -0.006), true, [
+		Vector3(-x - 0.002, y + 0.026, 0), Vector3(-x - 0.009, y + 0.012, 0), Vector3(-x - 0.006, y - 0.014, 0), Vector3(-x + 0.012, y - 0.03, 0), Vector3(x - 0.004, y - 0.03, 0), Vector3(x + 0.004, y - 0.004, 0)])
 
 
 ## Linke Hand um ein Magazin oder den Magazinschacht: von hinten links gegriffen
