@@ -626,8 +626,9 @@ func _boeschung(p: PackedVector2Array, ring: bool, nr: int) -> void:
 		var nn := a.cross(b).normalized()
 		return nn if nn.dot(_r3(l[k][1], 0.0)) > 0.0 else -nn
 	for k in l.size() - 1:
-		for r in reihen:
-			var e := [[k, r], [k + 1, r], [k + 1, r + 1], [k, r + 1]]
+		var weiter := 3 if stil.call(k) and stil.call(k + 1) else 1  # hinter Steinen und Brettern reicht es grob
+		for r in range(0, reihen, weiter):
+			var e := [[k, r], [k + 1, r], [k + 1, r + weiter], [k, r + weiter]]
 			var o := e.map(func(q: Array) -> Vector3: return netz[q[0]][q[1]])
 			var nn := e.map(func(q: Array) -> Vector3: return senk.call(q[0], q[1]))
 			var c := e.map(func(q: Array) -> Color: return farben[q[0]][q[1]])
@@ -695,6 +696,10 @@ func _erdbank(q: PackedVector2Array, h: float) -> void:
 		var y := h * pow(f.z(0.0, 0.93), 1.7)
 		var g := f.z(0.08, 0.19) * (1.3 - 0.75 * y / h)
 		f.lage = _an(a, b, y) * Transform3D(Basis(Vector3.BACK, f.z(-0.5, 0.5)), Vector3.ZERO)
+		if k % 3:
+			f.lage = f.lage * Transform3D(Basis.IDENTITY, Vector3(0, -g * 0.75, 0))
+			_wandstein(g * f.z(0.95, 1.6), g * 1.5, -0.2, f.z(0.0, 0.05), STEIN.lerp(SAND, f.z(0.2, 0.7)), g * 0.45)
+			continue
 		f.stein("matt", Vector3(-g * f.z(0.9, 1.7), -g * 0.75, -0.22), Vector3(g * f.z(0.9, 1.6), g * 0.75, f.z(-0.01, 0.045)), STEIN.lerp(SAND, f.z(0.2, 0.7)), STEIN_OBEN, 0.12, 2, 0.03)
 	for k in int(lang * 1.5):  # Wurzeln und Halme, die aus der Kante hängen
 		var s := f.z(0.05, lang)
@@ -764,7 +769,7 @@ func _trockenmauer(q: PackedVector2Array, h: float, fein: bool, ring: bool, link
 			var ton := STEIN.lerp(SAND, f.z(0.3, 0.75)).darkened(f.z(0, 0.08))
 			if wuerfel(9) == 0:
 				ton = ton.lerp(TON, 0.22)
-			if wuerfel(5):
+			if wuerfel(9):
 				f.lage = f.lage * Transform3D(Basis.IDENTITY, Vector3(0, 0.004, 0))
 				_wandstein(g, lage - 0.008 - 0.005 * (_lagen % 4), -0.2, 0.022, ton, 0.02 if fein else 0.045)
 			else:
@@ -777,7 +782,7 @@ func _trockenmauer(q: PackedVector2Array, h: float, fein: bool, ring: bool, link
 			if lang - s - weit < 0.4:
 				weit = lang - s
 			f.lage = _an(Plan.auf(q, s), Plan.auf(q, s + weit), oben)
-			var g := Plan.auf(q, s).distance_to(Plan.auf(q, s + weit)) * 0.5 - 0.004 - 0.003 * (_lagen % 3)
+			var g := Plan.auf(q, s).distance_to(Plan.auf(q, s + weit)) * 0.5 - 0.004 - 0.0027 * (_lagen % 5)
 			_lagen += 1
 			f.stein("matt", Vector3(-g, 0, -0.42), Vector3(g, deckel + 0.01 + 0.006 * (_lagen % 5), f.z(0.03, 0.055)), STEIN.lerp(SAND, f.z(0.3, 0.55)), STEIN_OBEN, 0.02, 1, 0.03)
 			s += weit
@@ -1195,12 +1200,16 @@ func _nachbarfelder() -> void:
 		var q := Vector2(f.z(-36, 24), f.z(-30, 32))
 		if _in(_loch, q) or _weit(q.x, q.y) < 0.8 or _weit(q.x, q.y) > 13.0 or _strassenweit(q) < 1.4:
 			continue
+		var nah := f
+		if _weit(q.x, q.y) > 5.0:
+			f = fern  # ohne Schatten
 		if k % 6 == 0:
 			_busch(_auf_land(q.x, q.y), f.z(0.4, 0.8), [Color.TRANSPARENT, Color.TRANSPARENT, ROT[1], WEISS[1]][k / 6 % 4])
 		else:
 			_stock(_auf_land(q.x, q.y), f.z(0.35, 0.7))
 			if k % 5 == 0:
 				_kiesel(_auf_land(q.x + 0.5, q.y), f.z(0.1, 0.35))
+		f = nah
 
 
 func _heuwagen(hx: float, hz: float) -> void:
