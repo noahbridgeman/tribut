@@ -87,6 +87,10 @@ func _mitte(s: float) -> void:
 		_dazu("deck", -8.74, 8.74, 0.0, MITTE, -5.55, 5.55)
 	_dazu("aufbau", s * 8.74, s * 15.3, 0.0, Schiff.TRAUFE, -2.3, 2.3)
 	_dazu("dach", s * 8.55, s * 15.5, Schiff.TRAUFE - 0.04, Schiff.TRAUFE + 0.12, -2.5, 2.5)
+	for z: float in [-1.0, 1.0]:  # geschwungene Borde, an den Enden höher
+		_dazu("dach", s * 8.4, s * 15.7, Schiff.TRAUFE - 0.13, Schiff.TRAUFE + 0.24, z * 2.4, z * 2.6)
+		for x: Array in [[8.3, 9.4], [14.6, 15.75]]:
+			_dazu("dach", s * x[0], s * x[1], Schiff.TRAUFE + 0.2, Schiff.TRAUFE + 0.5, z * 2.42, z * 2.58)
 	if s < 0.0:  # gespanntes Sonnentuch
 		_dazu("tuch", -15.2, -8.8, Schiff.TRAUFE + 0.75, Schiff.TRAUFE + 0.95, -2.1, 2.1)
 	else:  # Ladung unter Planen auf dem Dach
@@ -121,10 +125,13 @@ func _haus() -> void:
 	_schief("planke", 3.05, 4.2, MITTE, 4.4, 1.13, 1.2)
 	_schief("roof", -3.05, 3.05, 4.72, 4.86, -1.22, 1.22)
 	var m := _stelle(0.0, -1.82)
-	_dazu("mast", m.x - 0.5, m.x + 0.5, MITTE, 34.0, m.y - 0.5, m.y + 0.5)
-	for k in 5:  # das gewölbte Segel
-		var x: float = m.x + 0.9 + Schiff.bauch((k + 0.5) / 5.0, 0.0) * Schiff.SEGEL / 6.2 * 0.8
-		_dazu("segel", x - 0.2, x + 0.2, Schiff.RAH - Schiff.SEGEL * (k + 1) / 5.0, Schiff.RAH - Schiff.SEGEL * k / 5.0, m.y - 14.0, m.y + 14.0)
+	_dazu("mast", m.x - 0.5, m.x + 0.5, MITTE, 50.0, m.y - 0.5, m.y + 0.5)
+	for k in 9:  # das gewölbte Segel, quer in fünf Bahnen
+		for q in 5:
+			var u := (q - 2) * 0.4
+			var x: float = m.x + 0.9 + Schiff.bauch((k + 0.5) / 9.0, u) * Schiff.SEGEL / 6.2
+			var z: float = m.y + u * Schiff.SEGEL_BREIT
+			_dazu("segel", x - 0.3, x + 0.3, Schiff.RAH - Schiff.SEGEL * (k + 1) / 9.0, Schiff.RAH - Schiff.SEGEL * k / 9.0, z - 0.2 * Schiff.SEGEL_BREIT, z + 0.2 * Schiff.SEGEL_BREIT)
 
 
 func _stelle(u: float, v: float) -> Vector2:

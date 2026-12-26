@@ -3,10 +3,10 @@ extends "res://grafik/orte/hafen.gd"
 ## in einer Bucht mit geschichteten Kalkfelsen, einem verwinkelten Dorf am Hang und einem Strand mit Steg. Links das Heck
 ## unter dem Sonnensegel, rechts der offene Bug, in der Mitte das erhöhte Deck. An Bord ist alles aus Holz und Tuch.
 
-const DIELE := Color("d8a868")
-const DIELE_TIEF := Color("b8844a")
-const RUMPF := Color("8a5636")
-const RUMPF_TIEF := Color("5c3826")
+const DIELE := Color("dcbc88")
+const DIELE_TIEF := Color("ab8658")
+const RUMPF := Color("6e4430")
+const RUMPF_TIEF := Color("452b22")
 const KRUG := Color("c8673a")
 const LADEN := Color("4fa08c")
 const LEINEN := Color("f6ead0")
@@ -26,8 +26,9 @@ const GASSEN := [
 	[Vector2(-42, 34), Vector2(-30, 37), Vector2(-20, 35), Vector2(-10, 39), Vector2(-1.5, 43), Vector2(11, 42), Vector2(22, 39), Vector2(34, 42), Vector2(46, 40)],
 	[Vector2(-30, 37), Vector2(-28, 46), Vector2(-19, 52), Vector2(-5, 51)], [Vector2(22, 39), Vector2(20, 49), Vector2(24, 57)]]
 const VORN := 2.6  # Höhe der kurzen Decks hinter Heck und Bug
-const RAH := 29.0
-const SEGEL := 14.0
+const RAH := 44.0
+const SEGEL := 27.0
+const SEGEL_BREIT := 20.5  # halbe Breite
 
 var _qualm := 0  # so viele Schornsteine rauchen schon
 
@@ -42,7 +43,7 @@ static func rand(x: float) -> float:
 	var h := 1.5 + 1.45 * pow(a / 24.4, 2.0)
 	if absf(x) > 24.4:
 		var d := absf(x) - 24.4
-		h += d * 0.12 + pow(d / 10.0, 2.0) * (1.2 if x > 0.0 else 2.4)
+		h += d * 0.12 + pow(d / 10.0, 2.0) * (1.7 if x > 0.0 else 3.0)
 	return h
 
 
@@ -196,23 +197,32 @@ func _podest(a: Vector3, b: Vector3, seiten: Array, lang: int) -> void:
 func _pfeiler(a: Vector3, b: Vector3) -> void:
 	var m := (a + b) * 0.5
 	var hin := f.lage
-	_glatt("matt", a + Vector3(0.1, 0, 0.1), b - Vector3(0.1, 0.1, 0.1), RUMPF_TIEF, RUMPF_TIEF)
+	_glatt("matt", a + Vector3(0.24, 0, 0.24), b - Vector3(0.24, 0.1, 0.24), RUMPF_TIEF, RUMPF_TIEF)
+	var h := (b - a) * 0.5
+	for i in 9:  # acht runde Balken zu einem Bündel verschnürt
+		if i == 4:
+			continue
+		var dick := 0.215 + f.z(-0.008, 0.0)
+		var p := Vector3(m.x + (i % 3 - 1) * (h.x - 0.215), 0, m.z + (i / 3 - 1) * (h.z - 0.215))
+		var ton := DIELE_TIEF.lerp(RUMPF, f.z(0.25, 0.75))
+		f.rohr("matt", [p, p + Vector3(0, b.y - 0.3, 0)], [dick, dick], 10, ton.darkened(0.15), ton.lightened(0.06))
 	for s in 4:
 		var q := _seite(a, b, s)
 		var l: float = q[1]
 		f.lage = hin * q[0]
-		for i in 2:
-			var x0 := lerpf(-l + 0.16, l - 0.16, i / 2.0) + 0.008
-			var x1 := lerpf(-l + 0.16, l - 0.16, (i + 1) / 2.0) - 0.008
-			var ton := DIELE_TIEF.lerp(RUMPF, f.z(0.1, 0.4))
-			_block(Vector3(x0, 0.0, -0.12), Vector3(x1, b.y - 0.1, -0.045 + f.z(-0.01, 0.005)), ton, ton.lightened(0.12), 0.02)
-		for x: float in [-1.0, 1.0]:
-			_block(Vector3(minf(x * l, x * (l - 0.17)), 0.0, -0.17), Vector3(maxf(x * l, x * (l - 0.17)), b.y - 0.1, -0.003 - 0.003 * (s % 2)), RUMPF.lightened(0.06), RUMPF.lightened(0.2), 0.035)
-		for y: float in [0.7, 2.9]:  # Tauwerk, viermal herumgelegt
+		var w := 0.004 * (s % 2)
+		for y: float in [0.95 if absf(m.x) < 10.0 else 1.75, 3.35]:  # Tauwerk, viermal herumgelegt
 			for k in 4:
-				_block(Vector3(-l - 0.03, y + k * 0.1, -0.1), Vector3(l + 0.03, y + k * 0.1 + 0.094 - (s % 2) * 0.004, 0.035 - (s % 2) * 0.004), SEIL.darkened(0.12 + 0.06 * (k % 2)), SEIL, 0.03)
+				_block(Vector3(-l - 0.03, y + k * 0.1, -0.1), Vector3(l + 0.03, y + k * 0.1 + 0.094 - w, 0.035 - w), SEIL.darkened(0.12 + 0.06 * (k % 2)), SEIL, 0.03)
+		_block(Vector3(-l - 0.05, b.y - 0.62, -0.1), Vector3(l + 0.05, b.y - 0.28 - w, 0.045 - w), ZIEGEL.lerp(RUMPF, 0.3), ZIEGEL.lerp(RUMPF, 0.15), 0.02)
+		for k in 5:  # geschnitzte Scheiben im roten Band
+			f.lage = hin * (q[0] as Transform3D) * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(lerpf(-l + 0.16, l - 0.16, k / 4.0), b.y - 0.45, 0.03))
+			f.dreh("matt", [Vector2(0.1, 0.0), Vector2(0.085, 0.045), Vector2(0.05, 0.03), Vector2(0.0, 0.055)], 10, [BRONZE.lerp(LEINEN, 0.35)])
 	f.lage = hin
-	_block(Vector3(a.x - 0.07, b.y - 0.2, a.z - 0.07), Vector3(b.x + 0.07, b.y, b.z + 0.07), RUMPF, RUMPF.lightened(0.2), 0.05)
+	for y: Array in [[0.0, 0.2, 0.07], [0.2, 0.34, 0.03]]:  # Fuß
+		_block(Vector3(a.x - y[2], a.y + y[0], a.z - y[2]), Vector3(b.x + y[2], a.y + y[1], b.z + y[2]), RUMPF_TIEF, RUMPF, 0.04)
+	_block(Vector3(a.x - 0.03, b.y - 0.3, a.z - 0.03), Vector3(b.x + 0.03, b.y - 0.17, b.z + 0.03), RUMPF, RUMPF.lightened(0.12), 0.03)
+	_block(Vector3(a.x - 0.1, b.y - 0.18, a.z - 0.1), Vector3(b.x + 0.1, b.y, b.z + 0.1), RUMPF, RUMPF.lightened(0.2), 0.05)
 	if absf(m.x) < 10.0 and m.z * m.x > 0.0 or absf(m.x) > 10.0 and absf(m.z) > 7.0:
 		f.lage = _seite(a, b, 0 if m.z > 0.0 else 2)[0]
 		_ranke([Vector3(-0.3, 5.1, 0.03), Vector3(-0.1, 4.2, 0.03), Vector3(0.15, 3.5, 0.03)], 0.2, _bluehen(m.x, 0), 9.0, false)
@@ -297,6 +307,21 @@ func _deckshaus(a: Vector3, b: Vector3) -> void:
 		var ton := DIELE.lerp(RUMPF, f.z(0.15, 0.6))
 		_block(Vector3(-lx + f.z(-0.12, 0.08), TRAUFE + 0.02, z + 0.008), Vector3(lx + f.z(-0.08, 0.12), TRAUFE + 0.09 + f.z(0.0, 0.03), z1 - 0.008), ton, ton.lightened(0.1), 0.016)
 		z = z1
+	for sz: float in [-1.0, 1.0]:  # geschwungene Borde wie an einer Reling, an den Enden zu Schnecken gerollt
+		for k in 10:
+			var x0 := lerpf(-lx, lx, k / 10.0)
+			var x1 := lerpf(-lx, lx, (k + 1) / 10.0)
+			f.balken("matt", Vector3(x0, _schwung(x0 / lx), sz * lz), Vector3(x1, _schwung(x1 / lx), sz * lz), 0.13, 0.35, ZIEGEL.lerp(RUMPF, 0.35), Vector3.UP, 0.02)
+			f.balken("matt", Vector3(x0, _schwung(x0 / lx) + 0.17, sz * lz), Vector3(x1, _schwung(x1 / lx) + 0.17, sz * lz), 0.2, 0.07, RUMPF.lightened(0.1), Vector3.UP, 0.02)
+		for sx: float in [-1.0, 1.0]:
+			var bogen := []
+			var dick := []
+			for k in 11:
+				var w := k / 10.0 * TAU * 1.15
+				var rr := lerpf(0.24, 0.05, k / 10.0)
+				bogen.append(Vector3(sx * (lx + 0.0 + sin(w) * rr), _schwung(1.0) + 0.24 - cos(w) * rr, sz * lz))
+				dick.append(lerpf(0.09, 0.05, k / 10.0))
+			f.rohr("matt", bogen, dick, 7, BRONZE.lerp(RUMPF, 0.2), BRONZE)
 	if a.x > 0.0:
 		_plane(Vector3(-2.3, TRAUFE + 0.1, -1.3), Vector3(0.7, TRAUFE + 0.95, 1.2), SEIL.lerp(LEINEN, 0.35))
 		_plane(Vector3(1.2, TRAUFE + 0.1, -0.9), Vector3(2.7, TRAUFE + 0.7, 1.3), LADEN.lerp(LEINEN, 0.4))
@@ -316,17 +341,21 @@ func _deckshaus(a: Vector3, b: Vector3) -> void:
 
 
 ## Bretterwand in f.lage: die Vorderseite liegt bei z = 0,1. l: halbe Länge, riegel: Höhen der waagerechten Balken
+func _schwung(u: float) -> float:
+	return TRAUFE + 0.02 + 0.3 * u * u * u * u
+
+
 func _holzwand(l: float, y0: float, y1: float, knapp: int, riegel: Array) -> void:
-	var c := LEINEN.lerp(DIELE, 0.38)
-	var n := roundi(l * 2.0 / 0.42)
-	var x := -l + 0.1
-	for i in n:
-		var x1 := lerpf(-l + 0.1, l - 0.1, (i + 1.0) / n) + (f.z(-0.05, 0.05) if i < n - 1 else 0.0)
-		var ton := c.darkened(f.z(0.0, 0.12)).lerp(DIELE, f.z(0.0, 0.3))
-		if f.wuerfel.randf() < 0.2:  # hier ist die Farbe ab
-			ton = DIELE_TIEF.lerp(c, f.z(0.0, 0.4))
-		_block(Vector3(x + 0.006, y0, -0.02), Vector3(x1 - 0.006, y1, 0.045 + f.z(0.0, 0.012)), ton, ton.lightened(0.08), 0.014)
-		x = x1
+	var n := roundi((y1 - y0) / 0.31)
+	for k in n:  # liegende Planken wie am Rumpf, an zufälliger Stelle gestoßen
+		var u := lerpf(y0, y1, float(k) / n)
+		var o := lerpf(y0, y1, (k + 1.0) / n)
+		var stoss := f.z(-l * 0.6, l * 0.6)
+		for q: Array in [[-l + 0.1, stoss], [stoss, l - 0.1]]:
+			var ton := DIELE_TIEF.lerp(RUMPF, f.z(0.2, 0.55))
+			if y1 - o < 0.75 and o < y1 - 0.02 and y1 - y0 > 2.5:  # unter der Traufe ein heller Streifen, die Farbe ist abgewetzt
+				ton = LEINEN.lerp(DIELE, f.z(0.2, 0.7))
+			_block(Vector3(q[0] + 0.005, u + 0.004, -0.02), Vector3(q[1] - 0.005, o - 0.004, 0.045 + f.z(0.0, 0.012)), ton, ton.lightened(0.08), 0.016)
 	for s: float in [-1.0, 1.0]:
 		_block(Vector3(minf(s * l, s * (l - 0.2)), y0, -0.1), Vector3(maxf(s * l, s * (l - 0.2)), y1, 0.098 - 0.004 * knapp), RUMPF, RUMPF.lightened(0.18), 0.025)
 	for y: float in riegel:
@@ -472,58 +501,60 @@ func _heckdach() -> void:
 func _mast(a: Vector3, b: Vector3) -> void:
 	var m := Vector3((a.x + b.x) * 0.5, 0, (a.z + b.z) * 0.5)
 	var hell := DIELE_TIEF.lerp(RUMPF, 0.3)
-	f.rohr("matt", [m + Vector3(0, a.y - 0.1, 0), m + Vector3(0, 12, 0), m + Vector3(0, 24, 0), m + Vector3(0, b.y, 0)], [0.56, 0.52, 0.42, 0.26], 14, hell, hell.lightened(0.1))
-	for y: float in [2.9, 4.6, 7.0, 10.0, 13.5]:  # Tauwicklungen
+	f.rohr("matt", [m + Vector3(0, a.y - 0.1, 0), m + Vector3(0, 16, 0), m + Vector3(0, 34, 0), m + Vector3(0, b.y, 0)], [0.6, 0.58, 0.48, 0.3], 14, hell, hell.lightened(0.1))
+	for y: float in [2.9, 4.6, 7.4, 11.0, 15.0, 20.0]:  # Tauwicklungen
 		for k in 4:
 			f.lage = Transform3D(Basis.IDENTITY, m + Vector3(0, y + k * 0.1, 0))
-			f.dreh("matt", [Vector2(0.5, 0), Vector2(0.6, 0.02), Vector2(0.6, 0.08), Vector2(0.5, 0.1)], 14, [SEIL.darkened(0.15), SEIL.darkened(0.08)])
-	f.lage = Transform3D(Basis.IDENTITY, m + Vector3(0, 30.6, 0))  # Mastkorb
+			f.dreh("matt", [Vector2(0.54, 0), Vector2(0.65, 0.02), Vector2(0.65, 0.08), Vector2(0.54, 0.1)], 14, [SEIL.darkened(0.15), SEIL.darkened(0.08)])
+	f.lage = Transform3D(Basis.IDENTITY, m + Vector3(0, 46.2, 0))  # Mastkorb
 	f.dreh("matt", [Vector2(0.3, -0.3), Vector2(1.15, 0.0), Vector2(1.35, 1.15), Vector2(1.45, 1.15), Vector2(1.45, 1.3), Vector2(1.25, 1.3), Vector2(1.05, 0.12), Vector2(0.0, 0.12)], 12, [RUMPF, DIELE_TIEF, RUMPF, RUMPF, RUMPF, DIELE_TIEF, DIELE])
 	f.lage = Transform3D(Basis.IDENTITY, m + Vector3(0, b.y, 0))
 	f.dreh("matt", [Vector2(0.26, -0.2), Vector2(0.42, -0.1), Vector2(0.42, 0.06), Vector2(0.16, 0.14), Vector2(0.3, 0.4), Vector2(0.0, 0.85)], 12, [HOLZ])
 	f.lage = Transform3D.IDENTITY
 	var rah := m + Vector3(0.75, RAH, 0)
-	f.rohr("matt", [rah + Vector3(0, 0.7, -15.6), rah + Vector3(0, 0.15, -8), rah, rah + Vector3(0, 0.15, 8), rah + Vector3(0, 0.7, 15.6)], [0.14, 0.27, 0.34, 0.27, 0.14], 9, hell, hell)
-	_segel(rah, 14.2, SEGEL)
+	f.rohr("matt", [rah + Vector3(0, 1.1, -22.4), rah + Vector3(0, 0.25, -11.5), rah, rah + Vector3(0, 0.25, 11.5), rah + Vector3(0, 1.1, 22.4)], [0.18, 0.36, 0.46, 0.36, 0.18], 9, hell, hell)
+	_segel(rah, SEGEL_BREIT, SEGEL)
 	var tau := func(u: Vector3, o: Vector3, r: float) -> void: f.rohr("matt", [u, o], [r, r], 5, SEIL.darkened(0.2), SEIL)
 	for s: float in [-1.0, 1.0]:
-		tau.call(rah + Vector3(0.4, -SEGEL + 0.1, s * 14.0), Vector3(-12.0, rand(-12.0), s * (breite(-12.0) + 0.1)), 0.05)  # Schoten
-		tau.call(rah + Vector3(0, 0.7, s * 14.8), m + Vector3(0, 32.4, 0), 0.05)
-		var oben := m + Vector3(0, 27.0, s * 0.3)
+		tau.call(rah + Vector3(0.4, -SEGEL + 0.1, s * (SEGEL_BREIT - 0.3)), Vector3(-12.0, rand(-12.0), s * (breite(-12.0) + 0.1)), 0.06)  # Schoten
+		tau.call(rah + Vector3(0, 1.1, s * 21.4), m + Vector3(0, 48.6, 0), 0.06)
+		var oben := m + Vector3(0, 41.0, s * 0.3)
 		var fuss := range(4).map(func(k: int) -> Vector3: return Vector3(-6.0 + k * 1.5, rand(-6.0 + k * 1.5) + 0.05, s * (breite(-6.0 + k * 1.5) + 0.1)))
 		for v: Vector3 in fuss:
 			tau.call(v, oben, 0.05)
-		for k in range(1, 26):  # Webleinen
-			var t := k / 30.0
+		for k in range(1, 40):  # Webleinen
+			var t := k / 46.0
 			tau.call(fuss[0].lerp(oben, t), fuss[3].lerp(oben, t), 0.025)
 		for x: float in [-7.1, 7.1]:
-			tau.call(Vector3(x, 5.1, s * 6.2), m + Vector3(0, 28.4, 0), 0.05)
-	tau.call(Vector3(37.0, 9.0, 0), m + Vector3(0, 32.6, 0), 0.06)
-	tau.call(Vector3(-32.6, 6.0, 0), m + Vector3(0, 32.6, 0), 0.06)
+			tau.call(Vector3(x, 5.1, s * 6.2), m + Vector3(0, 42.4, 0), 0.05)
+	tau.call(Vector3(39.4, 21.0, 0), m + Vector3(0, 48.8, 0), 0.07)
+	tau.call(Vector3(-32.6, 6.0, 0), m + Vector3(0, 48.8, 0), 0.07)
 	var w := m + Vector3(0, b.y + 0.6, 0)  # Wimpel weht nach vorn
 	for s: float in [-1.0, 1.0]:
-		var alt := [w, w - Vector3(0, 1.3, 0)]
+		var alt := [w, w - Vector3(0, 1.8, 0)]
 		for k in 8:
 			var t := (k + 1) / 8.0
-			var o := w + Vector3(6.0 * t, -0.5 * t + 0.2 * sin(t * 7.0), 0.5 * sin(t * 6.0))
-			var neu := [o, o - Vector3(0, 1.3 * (1.0 - t * 0.85), 0)]
+			var o := w + Vector3(8.5 * t, -0.5 * t + 0.2 * sin(t * 7.0), 0.5 * sin(t * 6.0))
+			var neu := [o, o - Vector3(0, 1.8 * (1.0 - t * 0.85), 0)]
 			f.platt("matt", PackedVector3Array([alt[0], alt[1], neu[1], neu[0]]), Vector3(0, 0, s), ZIEGEL.lerp(LEINEN, 0.15))
 			alt = neu
 
 
 ## Großes Rahsegel aus hellem Leinen, die Bahnen sind kaum sichtbar verschieden
 func _segel(rah: Vector3, breit: float, hoch: float) -> void:
-	var nu := 48 if breit > 5.0 else 24
-	var nv := 16 if breit > 5.0 else 8
+	var nu := 48 if breit > 10.0 else 24
+	var nv := 16 if breit > 10.0 else 8
 	var g := hoch / 6.2
 	var ort := func(u: float, t: float, vor := 0.0) -> Vector3:
 		return rah + Vector3(0.1 + vor + g * (bauch(t, u) + 0.05 * sin(u * 26.0) * t), -0.12 - hoch * t + 0.45 * g * t * (1.0 - u * u), u * breit * (1.0 - 0.07 * sin(t * PI)))
-	for seite: float in [0.0, -0.03]:
+	for seite: float in [0.0, -0.09]:
 		for i in nu:
 			for k in nv:
 				var c := LEINEN if (i / 4) % 2 == 0 else LEINEN.lerp(SAND, 0.45)
-				if breit > 5.0 and [Vector2i(9, 9), Vector2i(30, 5), Vector2i(37, 11), Vector2i(20, 12)].any(func(v: Vector2i) -> bool: return i >= v.x and i < v.x + 4 and k >= v.y and k < v.y + 2):
+				if breit > 10.0 and [Vector2i(9, 9), Vector2i(30, 5), Vector2i(37, 11), Vector2i(20, 12)].any(func(v: Vector2i) -> bool: return i >= v.x and i < v.x + 4 and k >= v.y and k < v.y + 2):
 					c = SEIL.lerp(LEINEN, 0.5)  # Flicken
+				if breit > 10.0 and k in [2, 3]:
+					c = ZIEGEL.lerp(LEINEN, 0.22 if (i / 4) % 2 == 0 else 0.12)  # breiter roter Streifen
 				if k == 0 or k == nv - 1:
 					c = LEINEN.lerp(SEIL, 0.45)
 				var u0 := 2.0 * i / nu - 1.0
@@ -712,12 +743,12 @@ func _vorschiff() -> void:
 	for k: float in [-0.35, 0.15, 0.65]:  # drei Klingen aus Bronze
 		f.balken("matt", Vector3(36.6, SEE + 0.35 + k * 0.7, 0), Vector3(41.2, SEE + 0.4 + k * 0.8, 0), 2.0, 0.3, BRONZE, Vector3.UP, 0.06)
 	f.balken("matt", Vector3(36.8, SEE + 0.45, 0), Vector3(40.6, SEE + 0.6, 0), 0.5, 1.9, BRONZE.darkened(0.1), Vector3.UP, 0.06)
-	f.rohr("matt", [Vector3(27.6, VORN - 0.1, 0), Vector3(36.6, 16.6, 0)], [0.4, 0.22], 10, hell, hell.lightened(0.1))  # Vormast
-	var rah := Vector3(36.0, 15.0, 0)
-	f.rohr("matt", [rah - Vector3(0, 0, 5.8), rah, rah + Vector3(0, 0, 5.8)], [0.1, 0.18, 0.1], 7, hell, hell)
-	_segel(rah, 5.2, 6.0)
+	f.rohr("matt", [Vector3(27.6, VORN - 0.1, 0), Vector3(39.9, 21.8, 0)], [0.42, 0.24], 10, hell, hell.lightened(0.1))  # Vormast
+	var rah := Vector3(39.3, 20.2, 0)
+	f.rohr("matt", [rah - Vector3(0, 0, 8.4), rah, rah + Vector3(0, 0, 8.4)], [0.13, 0.22, 0.13], 7, hell, hell)
+	_segel(rah, 7.6, 8.0)
 	for s: float in [-1.0, 1.0]:
-		f.rohr("matt", [rah + Vector3(0.3, -5.9, s * 5.0), Vector3(31.0, rand(31.0), s * (breite(31.0) + 0.1))], [0.04, 0.04], 4, SEIL.darkened(0.2), SEIL)
+		f.rohr("matt", [rah + Vector3(0.3, -7.9, s * 7.4), Vector3(31.0, rand(31.0), s * (breite(31.0) + 0.1))], [0.04, 0.04], 4, SEIL.darkened(0.2), SEIL)
 	for q: Array in [[Vector3(25.0, VORN, 4.4), Vector3(26.8, VORN + 1.5, 6.2)], [Vector3(25.1, VORN, -5.9), Vector3(26.5, VORN + 1.1, -4.5)]]:
 		_holzkiste(q[0], q[1])
 	for q: Array in [[Vector3(26.0, VORN, 2.2), 1.0], [Vector3(26.2, VORN, -2.4), 1.1]]:
@@ -749,8 +780,8 @@ func _heckzier() -> void:
 	f.platt("matt", PackedVector3Array([Vector3(-24.62, VORN - 0.1, -9.9), Vector3(-24.62, VORN - 0.1, 9.9), Vector3(-24.62, 4.45, 9.9), Vector3(-24.62, 4.45, -9.9)]), Vector3.LEFT, RUMPF)
 	for k in 5:  # fünf Bohlen laufen vom Steven hoch und fächern sich über dem Heck auf
 		var v := k - 2.0
-		var bogen := [Vector3(-28.4, SEE - 0.4, 0), Vector3(-31.8, 1.8, v * 0.18), Vector3(-34.0, 6.8, v * 0.25), Vector3(-34.9, 11.0, v * 0.28), Vector3(-34.1 + 0.05 * k, 14.4 - 0.05 * k, v * 0.26), Vector3(-31.8 + 0.1 * k, 16.6 - 0.2 * k, v * 0.24), Vector3(-29.4 + 0.1 * k, 17.0 - 0.35 * k, v * 0.22), Vector3(-27.8 + 0.1 * k, 18.2 - 0.6 * k, v * 0.2)]
-		f.rohr("matt", bogen, [0.6, 0.52, 0.45, 0.42, 0.4, 0.37, 0.32, 0.12], 8, RUMPF, DIELE_TIEF)
+		var bogen := [Vector3(-28.4, SEE - 0.4, 0), Vector3(-31.8, 1.8, v * 0.18), Vector3(-34.0, 6.8, v * 0.25), Vector3(-34.9, 12.6, v * 0.28), Vector3(-34.1 + 0.05 * k, 17.6 - 0.05 * k, v * 0.26), Vector3(-31.8 + 0.1 * k, 20.6 - 0.2 * k, v * 0.24), Vector3(-29.4 + 0.1 * k, 21.2 - 0.35 * k, v * 0.22), Vector3(-27.8 + 0.1 * k, 22.8 - 0.6 * k, v * 0.2)]
+		f.rohr("matt", bogen, [0.64, 0.58, 0.52, 0.48, 0.45, 0.4, 0.34, 0.12], 8, RUMPF, DIELE_TIEF)
 	for s: float in [-1.0, 1.0]:
 		var o := Vector3(-26.6, 4.9, s * (breite(26.6) + 0.5))
 		var u := Vector3(-30.4, SEE - 1.0, s * (breite(26.6) + 3.0))
@@ -855,22 +886,22 @@ func _ferne() -> void:
 	_felsen()
 	_dorf()
 	_strandgut()
-	for k in 26:  # Zypressen oben auf den Felsen und am Hang
+	for k in 56:  # Zypressen oben auf den Felsen und am Hang
 		var a := f.z(LAND_VON + 0.4, LAND_BIS - 0.35)
-		_baum_spitz(fern, _am_hang(a, f.z(74.0, 95.0) if strand(a) > 0.1 else f.z(19.0, 55.0)) - Vector3(0, 0.3, 0), f.z(7.0, 12.0), true)
-	for k in 30:  # Haine aus Pinien und Oliven, dazwischen Buschwerk und Felsbrocken
+		_zypresse(_am_hang(a, f.z(74.0, 95.0) if strand(a) > 0.1 else f.z(19.0, 55.0)) - Vector3(0, 0.3, 0), f.z(7.0, 12.0))
+	for k in 40:  # Haine aus Pinien und Oliven, dazwischen Buschwerk und Felsbrocken
 		var a := f.z(LAND_VON + 0.35, LAND_BIS - 0.3)
 		var d := f.z(74.0, 104.0) if strand(a) > 0.1 else f.z(20.0, 85.0)
 		for i in 4:
 			_baum_fern(_am_hang(a + f.z(-0.05, 0.05), d + f.z(-4.0, 4.0)), f.z(0.8, 1.6))
-		for i in 3:
+		for i in 1:
 			_polster(_am_hang(a + f.z(-0.07, 0.07), d + f.z(-7.0, 7.0)), f.z(0.9, 1.7))
 	for k in 22:  # Felsen, die aus der Wiese schauen
 		var a := f.z(LAND_VON + 0.4, LAND_BIS - 0.35)
 		var hier := _landlage(a, f.z(76.0, 105.0) if strand(a) > 0.1 else f.z(24.0, 90.0), f.z(-0.8, 0.8))
 		var g := f.z(1.5, 4.0)
 		_felsmasse(hier, g * 1.4, g, g * f.z(0.4, 0.9), -1.5)
-	_tempel(-0.5, 24.0)
+	_tempel(_landlage(-0.5, 24.0) * Transform3D(Basis.IDENTITY, Vector3(0, -1.2, 0)), 1.0, 0.0)
 	for q: Array in [[34, 74, 2.7, 16.0], [-66, 46, 0.5, 14.0]]:
 		_schiff(fern, Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], SEE, q[1])), q[3], HOLZ, OCKER, 1.0)
 	_leuchtturm(Vector3(92, SEE, 60))
@@ -1024,7 +1055,7 @@ func _dorf() -> void:
 		weg.append(PackedVector2Array(g))
 	var steht := []  # [Mitte, Halbmesser]
 	steht.append([Vector2(8.5, 51.0), 5.0])
-	_kirche(_im_dorf(8.5, 51.0, 0.25))
+	_tempel(_im_dorf(8.5, 51.0, 0.25) * Transform3D(Basis.IDENTITY, Vector3(0, 0.6, 0)), 0.7, 4.6)
 	for nr in weg.size():
 		var linie: PackedVector2Array = weg[nr]
 		for seite: float in [-1.0, 1.0]:
@@ -1081,7 +1112,7 @@ func _dorf() -> void:
 		var o := _im_dorf(m.x, m.y).origin
 		match gesetzt % 5:
 			0:
-				_baum_spitz(fern, o - Vector3(0, 0.2, 0), f.z(6.0, 11.0), true)
+				_zypresse(o - Vector3(0, 0.2, 0), f.z(6.0, 11.0))
 			1, 3:
 				_baum_fern(o, f.z(0.8, 1.25))
 			2:
@@ -1408,28 +1439,6 @@ func _trockenmauer(m: Vector2, lang: float, dreh: float) -> void:
 		s += l
 
 
-## Kleine Kirche mit Glockenturm am Platz
-func _kirche(lage: Transform3D) -> void:
-	_hauskoerper(lage, 6.4, 10.0, 6.2, Color("f3e4c6"), false)
-	fern.lage = lage * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
-	_satteldach(10.0, 6.4, 6.2, 2.2, Color("f3e4c6"))
-	fern.lage = lage
-	fern.quader("matt", Vector3(-1.4, 0, 4.9), Vector3(1.4, 3.5, 5.12), KALKTON[0], STEIN_OBEN, 0.05, 0.08)
-	fern.platt("matt", _torform(0.0, 0.95, 0.0, 3.0, 5.15), Vector3.BACK, HOLZ)
-	var turm := lage * Transform3D(Basis.IDENTITY, Vector3(-4.7, 0, 2.6))
-	_hauskoerper(turm, 3.6, 3.6, 13.2, Color("ecd6ae"), true)
-	fern.lage = turm
-	for w in 4:
-		var hier := turm * Transform3D(Basis(Vector3.UP, PI * 0.5 * w), Vector3.ZERO)
-		fern.lage = hier
-		fern.quader("matt", Vector3(-1.0, 10.0, 1.7), Vector3(1.0, 12.6, 1.86), KALKTON[2], STEIN_OBEN, 0.02, 0.06)
-		fern.platt("matt", _torform(0.0, 0.7, 10.2, 12.3, 1.89), Vector3.BACK, Color("3a3a4c"))
-		fern.quader("matt", Vector3(-1.98, 9.4, 1.6), Vector3(1.98 - 0.01 * w, 9.7, 1.98), KALKTON[0], STEIN_OBEN, 0.01, 0.05)
-	fern.lage = turm
-	fern.dach(4.4, 4.4, 13.22, 1.7, ZIEGEL, ZIEGEL_TIEF, HOLZ, false)
-	fern.lage = Transform3D.IDENTITY
-
-
 ## Strand: nasser Saum und Schaum am Wasser, Steine, Gras, Ruderboote und ein Steg
 func _strandgut() -> void:
 	for reihe: Array in [[-0.9, 0.55, 0.0, 0.8], [-3.4, 0.35, 2.0, 0.45]]:  # Schaumlinien
@@ -1512,8 +1521,18 @@ func _kahn(lage: Transform3D, lang: float, streif: Color) -> void:
 
 
 ## Kleiner heller Tempel mit rotem Dach auf den Felsen
-func _tempel(a: float, d: float) -> void:
-	fern.lage = _landlage(a, d) * Transform3D(Basis.IDENTITY, Vector3(0, -1.2, 0))
+func _tempel(hier: Transform3D, g: float, sockel: float) -> void:
+	if sockel > 0.0:  # Unterbau aus großen Quadern, damit er über den Dächern steht
+		fern.lage = hier
+		for k in 4:
+			var y0 := -2.0 + k * (sockel + 2.0) / 4.0
+			var y1 := -2.0 + (k + 1) * (sockel + 2.0) / 4.0
+			for x in 3:
+				var v := (0.5 if k % 2 else 0.0) * 2.4
+				fern.stein("matt", Vector3(maxf(-4.0, -4.0 + x * 2.67 - v), y0, -5.3), Vector3(minf(4.0, -4.0 + (x + 1) * 2.67 - (v if x < 2 else 0.0)), y1 - 0.02, 5.3), KALKTON[wuerfel(5)], KALKTON[2], 0.03, 0, 0.06)
+		for k in 8:
+			fern.quader("matt", Vector3(-1.7, -1.0, 5.2), Vector3(1.7, sockel * (8 - k) / 8.0, 5.55 + 0.34 * k), KALKTON[2], PUTZ, 0.02, 0.03)
+	fern.lage = hier * Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * g), Vector3(0, sockel, 0))
 	for k in 3:
 		fern.quader("matt", Vector3(-5.6 + 0.4 * k, 0.6 * k, -7.6 + 0.4 * k), Vector3(5.6 - 0.4 * k, 0.6 * k + 0.6, 7.6 - 0.4 * k), KALK[1].lerp(PUTZ, 0.6), PUTZ, 0.02, 0.05)
 	fern.quader("matt", Vector3(-2.8, 1.8, -5.2), Vector3(2.8, 7.4, 4.0), KALK[1].lerp(PUTZ, 0.4), PUTZ, 0.02, 0.05)
@@ -1532,8 +1551,21 @@ func _tempel(a: float, d: float) -> void:
 ## Baum am Hang mit runder, dichter Krone
 func _baum_fern(o: Vector3, g: float) -> void:
 	fern.lage = Transform3D.IDENTITY
-	fern.rohr("matt", [o - Vector3(0, 0.3, 0), o + Vector3(0.1, 1.6, 0) * g, o + Vector3(-0.1, 3.2, 0) * g], [0.3 * g, 0.22 * g, 0.16 * g], 5, HOLZ, HOLZ)
-	fern.krone("blatt", o + Vector3(0, 4.2, 0) * g, Vector3(2.4, 1.8, 2.3) * g, 70, 1.02 * g, BLATT_T, Color("8fb846"), 0.15, true)
+	if wuerfel(5) < 2:  # Ölbaum: kurzer krummer Stamm, silbrige runde Krone
+		var s := f.z(-0.5, 0.5) * g
+		fern.rohr("matt", [o - Vector3(0, 0.3, 0), o + Vector3(s, 0.9 * g, 0.1), o + Vector3(-s * 0.4, 1.9 * g, 0)], [0.36 * g, 0.24 * g, 0.18 * g], 5, HOLZ, HOLZ)
+		fern.krone("blatt", o + Vector3(-s * 0.6, 2.7 * g, 0), Vector3(1.9, 1.3, 1.8) * g, 66, 0.62 * g, Color("5d7a4c"), Color("b3bf8a"), -0.35, true)
+		return
+	var neigung := Vector3(f.z(-0.7, 0.7), 0, f.z(-0.5, 0.5)) * g  # Schirmpinie: hoher Stamm, flacher Schirm
+	var h := f.z(4.6, 6.2) * g
+	fern.rohr("matt", [o - Vector3(0, 0.3, 0), o + neigung * 0.3 + Vector3(0, h * 0.5, 0), o + neigung + Vector3(0, h, 0)], [0.26 * g, 0.2 * g, 0.14 * g], 5, Color("8a5a3c"), Color("a8714a"))
+	fern.krone("blatt", o + neigung + Vector3(0, h + 0.35 * g, 0), Vector3(3.0, 0.95, 2.8) * g, 72, 0.92 * g, Color("2f6a3a"), Color("86ad4a"), -0.1, true)
+
+
+func _zypresse(o: Vector3, h: float) -> void:
+	fern.lage = Transform3D.IDENTITY
+	fern.rohr("matt", [o - Vector3(0, 0.4, 0), o + Vector3.UP * h * 0.2], [h * 0.025, h * 0.02], 5, HOLZ, HOLZ)
+	fern.krone("blatt", o + Vector3.UP * h * 0.54, Vector3(h * 0.085, h * 0.47, h * 0.085), 42, h * 0.13, Color("20523a"), Color("4f8a48"), -1.6, true)
 
 
 ## Land in Ringen um die Bucht: Sand mit nassem Saum, dahinter Wiese mit Sandflecken, unter den Felsen dunkler Stein
