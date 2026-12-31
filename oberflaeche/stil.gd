@@ -66,9 +66,9 @@ static func fuer(groesse: int, t: String) -> Font:
 	return fett
 
 
-## Überschriften und Knöpfe stehen in Großbuchstaben, nur der Name des Spiels bleibt klein
+## Überschriften und Knöpfe stehen in Großbuchstaben, nur der Name des Spiels bleibt, wie er ist
 static func gross(t: String) -> String:
-	return t if t == "tribut" else t.to_upper()
+	return t if t == "Tribun" else t.to_upper()
 
 
 static func kasten(f: Color, seite := 16.0, hoch := 7.0) -> StyleBoxFlat:

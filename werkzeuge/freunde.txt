@@ -1,16 +1,16 @@
-tribut
+Tribun
 Duell-Shooter für zwei. Diese Fassung ist für den Mac.
 
 ERSTER START (nur einmal nötig)
-1. tribut.app in den Ordner "Programme" ziehen.
+1. Tribun.app in den Ordner "Programme" ziehen.
 2. Doppelklick. macOS meldet, dass es die App nicht prüfen kann. Auf "Fertig" klicken,
    NICHT auf "In den Papierkorb legen".
 3. Apfel-Menü > Systemeinstellungen > Datenschutz & Sicherheit. Ganz nach unten zu "Sicherheit".
-   Neben "tribut" auf "Dennoch öffnen" klicken und mit dem Mac-Passwort bestätigen.
+   Neben "Tribun" auf "Dennoch öffnen" klicken und mit dem Mac-Passwort bestätigen.
    (Der Knopf ist nur etwa eine Stunde nach Schritt 2 da.)
 4. Im nächsten Fenster noch einmal "Dennoch öffnen". Ab jetzt reicht ein Doppelklick.
 
-Die Meldung kommt, weil tribut kein bezahltes Apple-Entwicklerzertifikat hat.
+Die Meldung kommt, weil Tribun kein bezahltes Apple-Entwicklerzertifikat hat.
 Mach das nur, wenn die Datei von der Seite unten kommt oder direkt von jemandem, dem du vertraust.
 
 NEUESTE VERSION

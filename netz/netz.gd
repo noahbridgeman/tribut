@@ -42,7 +42,7 @@ const M_KURZ := "Der Code hat sechs Zeichen."
 const M_ROUTER := "Eure Internetanschlüsse lassen keine direkte Verbindung zu."
 const M_VORBEI := "Dieses Duell ist nicht mehr offen."
 const M_ABBRUCH := "Die Verbindung ist abgebrochen."
-const M_FASSUNG := "Ihr habt verschiedene Versionen von tribut."
+const M_FASSUNG := "Ihr habt verschiedene Versionen von Tribun."
 
 var _geduldig := false
 var vermittler := ""  # eigener noray-Server, leer = öffentliche Nachrichtenbretter

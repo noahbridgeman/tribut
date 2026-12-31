@@ -18,7 +18,7 @@ if [ "$1" = probe ]; then
 	rm -f project.godot.alt export_presets.cfg.alt
 	Z=build/probe; N=probe
 else
-	Z=build/windows; N=tribut
+	Z=build/windows; N=Tribun
 fi
 rm -rf $Z && mkdir -p $Z
 $G --headless --path . --import > /dev/null 2>&1
@@ -26,11 +26,11 @@ $G --headless --path . --export-release Windows $Z/$N.exe || exit 1
 # Alles steckt in einer Datei: So startet das Spiel auch, wenn jemand sie allein aus dem Zip zieht
 [ "$(ls $Z)" = "$N.exe" ] || { echo "Neben $N.exe liegt noch etwas:"; ls $Z; exit 1; }
 [ $N = probe ] && exit 0
-fremd=$(python3 -I werkzeuge/inhalt_pruefen.py $Z/tribut.exe)
+fremd=$(python3 -I werkzeuge/inhalt_pruefen.py $Z/Tribun.exe)
 [ -z "$fremd" ] || { echo "Nicht aus dem Git, aber im Spiel. So nicht weitergeben:"; echo "$fremd"; exit 1; }
-rm -rf build/zip build/tribut-windows.zip && mkdir -p build/zip/tribut && cp $Z/tribut.exe build/zip/tribut/
+rm -rf build/zip build/tribut-windows.zip && mkdir -p build/zip/Tribun && cp $Z/Tribun.exe build/zip/Tribun/
 for p in "freunde_windows.txt:Lies mich zuerst.txt" "lizenzen.txt:Lizenzen.txt"; do  # BOM und Zeilenenden für Windows
-	{ printf '\357\273\277'; awk '{printf "%s\r\n", $0}' "werkzeuge/${p%%:*}"; } > "build/zip/tribut/${p#*:}"
+	{ printf '\357\273\277'; awk '{printf "%s\r\n", $0}' "werkzeuge/${p%%:*}"; } > "build/zip/Tribun/${p#*:}"
 done
-(cd build/zip && zip -qrX ../tribut-windows.zip tribut) && rm -rf build/zip
-du -sh $Z/tribut.exe build/tribut-windows.zip
+(cd build/zip && zip -qrX ../tribut-windows.zip Tribun) && rm -rf build/zip
+du -sh $Z/Tribun.exe build/tribut-windows.zip
