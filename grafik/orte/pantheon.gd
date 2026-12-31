@@ -1649,7 +1649,7 @@ func _ecken() -> void:
 			[Vector3(-22.35, 0, -7.87), 1, 1, "scherben", 0.0], [Vector3(-23.2, 0, 5.25), 1, -1, "kruege", 0.0], [Vector3(-20.35, 0, 6.2), -1, -1, "schutt", 2.4],
 			[Vector3(22.35, 0, -7.87), -1, 1, "rollen", 0.0], [Vector3(23.2, 0, 5.25), -1, -1, "stumpf", 0.0], [Vector3(20.4, 0, 6.2), 1, -1, "kruege", 2.4]]:
 		_ecke(q[0], q[1], q[2], q[3], q[4])
-	for q: Array in [[Vector3(-22.85, 0, -6.2), 1.0], [Vector3(22.85, 0, -6.2), 1.05], [Vector3(-3.55, 0, 9.2), 0.85], [Vector3(3.55, 0, 9.2), 0.95], [Vector3(0, G, 9.2), 1.0], [Vector3(-18.6, 0, 10.0), 1.0], [Vector3(18.6, 0, 10.0), 0.95], [Vector3(-5.3, 0, -9.0), 0.8], [Vector3(5.3, 0, -9.0), 0.85], [Vector3(16.15, 0, -9.0), 0.8]]:
+	for q: Array in [[Vector3(-22.85, 0, -6.2), 1.0], [Vector3(22.85, 0, -6.2), 1.05], [Vector3(-18.6, 0, 10.0), 1.0], [Vector3(18.6, 0, 10.0), 0.95]]:
 		_topfpflanze(q[0], q[1])
 	for s: float in [-1.0, 1.0]:  # etwas Licht in die dunklen Seitenhallen
 		f.lage = Transform3D(Basis(Vector3.UP, s * -PI * 0.5), Vector3(s * 19.03, 0, 8.4))
@@ -1795,6 +1795,7 @@ func _nebenraeume() -> void:
 	# Dächer über den Nebenräumen, von innen nicht zu sehen: halten die Sonne aus den Fugen
 	for q: Array in [[-23.9, 7.3, 6.75, 23.9, 14.1], [-24.0, 4.0, -14.1, -4.2, -8.3], [4.2, 4.0, -14.1, 24.0, -8.3], [-4.3, 7.12, -13.4, 4.3, -8.3]]:
 		_glatt("matt", Vector3(q[0], q[1], q[2]), Vector3(q[3], q[1] + 0.25, q[4]), MOERTEL, MOERTEL)
+	_glatt("matt", Vector3(-4.06, 2.4, -13.1), Vector3(-3.7, 7.1, -12.57), MOERTEL, MOERTEL)  # Spalt in der Ecke neben der Nische
 	_mauerecke(Vector3(4.0, 0, -13.3), Vector3(4.49, 3.4, -12.53))
 	for s: float in [-1.0, 1.0]:  # Kante der Treppenwand
 		_mauerecke(Vector3(s * 7.79 - 0.16, 0, 9.75), Vector3(s * 7.79 + 0.16, 3.1, 10.06))

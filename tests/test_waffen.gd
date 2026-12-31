@@ -32,6 +32,20 @@ func _hoch(knoten: Node3D, lage: Transform3D) -> float:
 	return h
 
 
+## Größter Ausschlag der Visierung um die Bildmitte in Grad, beim Laufen und Umsehen
+func _ausschlag(sicht: Sicht, s: Spieler, tempo: float, dreh: float) -> float:
+	s.tempo = Vector3(tempo, 0, 0)
+	s.boden = true
+	var weit := 0.0
+	for n in 480:
+		sicht.zeige(s, 1.0 / 120.0, Vector2(dreh * sin(n / 120.0 * TAU) / 120.0, 0.0))
+		if n >= 240:
+			var auge: Vector3 = sicht.modell.transform * Vector3(0, sicht.modell.visier, 0)
+			weit = maxf(weit, rad_to_deg(Vector2(auge.x, auge.y).length() / -auge.z))
+	s.tempo = Vector3.ZERO
+	return weit
+
+
 func _los() -> void:
 	# Abzugsbügel: seine Pfosten müssen oben in ein anderes Teil hineinragen
 	for id: String in Werte.WAFFEN:
@@ -67,6 +81,18 @@ func _los() -> void:
 		var haltung: String = Haende.GRIFF[id][0]
 		pruefe(haltung.begins_with("pistole") == sicht.modell.daten.has("faust"), id + ": Pistolengriff nur an Waffen mit Pistolengriff")
 		pruefe(sicht.arme._hand[true].visible == (haltung != "") and sicht.arme._hand[false].visible == (Haende.GRIFF[id][1] != ""), id + ": Hände fehlen oder sind zu viel")
+	# Angelegt bleibt die Waffe ruhig, steht aber nicht starr
+	s.ruesten("wolf")
+	s.will_zielen = true
+	s.anlegen = 1.0
+	var laufen := _ausschlag(sicht, s, 6.0, 0.0)
+	var umsehen := _ausschlag(sicht, s, 0.0, 2.0)
+	print("Angelegt: Laufen %.3f Grad, Umsehen %.3f Grad" % [laufen, umsehen])
+	pruefe(laufen > 0.05 and laufen < 0.17, "Waffe schwankt angelegt beim Laufen falsch (%.3f Grad)" % laufen)
+	pruefe(umsehen > 0.2 and umsehen < 0.8, "Waffe zieht angelegt beim Umsehen falsch nach (%.3f Grad)" % umsehen)
+	s.will_zielen = false
+	s.anlegen = 0.0
+	print("Hüfte: Laufen und Umsehen %.3f Grad" % _ausschlag(sicht, s, 6.0, 2.0))
 	s.ruesten("keiler")
 	s.laden_dauer = 2.3
 	for rp: float in [0.0, 0.25, 0.4, 0.49, 0.51, 0.6, 0.75, 0.999]:

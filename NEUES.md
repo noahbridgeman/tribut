@@ -2,6 +2,16 @@
 
 Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
+## 1.3.0
+- Kaiserthermen: Überall Wasser mit Brunnen und Wasserfällen, dazu Sonnenuntergang und Berge mit Schneekuppen. Neu sind eine begehbare Anhöhe und ein Weg vom Kaltbecken in die Südgasse
+- Werft: Ein Gang unter Hof und Brücke verbindet alle vier Gruben. Die Gruben sind tiefer, Holzstiegen führen hinaus, unter der Brücke stehen zwei Fässer als Deckung
+- Pantheon: Die engen Gänge sind frei, dort steht nichts mehr im Weg
+- Auf den neuen Karten sind viele Stellen dicht, durch die man ungewollt hindurchsehen konnte. Im Wald bleiben Schüsse über den Wagen nicht mehr in der Luft hängen
+- Ducken, Rutschen und Zielen: In den Einstellungen wählt ihr, ob ihr die Taste haltet oder damit umschaltet
+- Waffen schwanken beim Zielen nur noch halb so stark
+- Das Gladiatorenschild ist leichter: Ihr lauft damit schneller und habt es schneller oben
+- Alle brauchen diese Version, mit 1.2.1 und älter könnt ihr nicht zusammen spielen
+
 ## 1.2.1
 - Wer beim Laden einer Karte kurz ein Paket verliert, fliegt nicht mehr aus dem Spiel
 - Die Kills im Endstand stimmen jetzt auf allen Rechnern überein

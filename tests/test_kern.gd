@@ -191,7 +191,7 @@ func _schild() -> void:
 			s.will_sprint = rennt
 			laufe(d, 0.8)
 			tempo.append(s.flach())
-	pruefe(absf(tempo[2] / tempo[0] - 0.72) < 0.02 and absf(tempo[3] / tempo[1] - 0.72) < 0.02, "mit dem Schild deutlich langsamer: %.1f statt %.1f, im Sprint %.1f statt %.1f m/s" % [tempo[2], tempo[0], tempo[3], tempo[1]])
+	pruefe(absf(tempo[2] / tempo[0] - 0.85) < 0.02 and absf(tempo[3] / tempo[1] - 0.85) < 0.02 and tempo[2] < tempo[0] * Werte.RUECKWAERTS, "mit dem Schild etwas langsamer: %.1f statt %.1f, im Sprint %.1f statt %.1f m/s" % [tempo[2], tempo[0], tempo[3], tempo[1]])
 	# Stoß mit beiden Tasten, danach kurz offen
 	for taste: StringName in [&"will_feuern", &"will_schlagen"]:
 		var d := kampf("igel", 1.5)
