@@ -1649,7 +1649,7 @@ func _ecken() -> void:
 			[Vector3(-22.35, 0, -7.87), 1, 1, "scherben", 0.0], [Vector3(-23.2, 0, 5.25), 1, -1, "kruege", 0.0], [Vector3(-20.35, 0, 6.2), -1, -1, "schutt", 2.4],
 			[Vector3(22.35, 0, -7.87), -1, 1, "rollen", 0.0], [Vector3(23.2, 0, 5.25), -1, -1, "stumpf", 0.0], [Vector3(20.4, 0, 6.2), 1, -1, "kruege", 2.4]]:
 		_ecke(q[0], q[1], q[2], q[3], q[4])
-	for q: Array in [[Vector3(-22.85, 0, -6.2), 1.0], [Vector3(22.85, 0, -6.2), 1.05], [Vector3(-3.55, 0, 9.2), 0.85], [Vector3(3.55, 0, 9.2), 0.95], [Vector3(0, G, 9.2), 1.0], [Vector3(-18.6, 0, 10.0), 1.0], [Vector3(18.6, 0, 10.0), 0.95], [Vector3(-5.3, 0, -9.0), 0.8], [Vector3(5.3, 0, -9.0), 0.85], [Vector3(16.15, 0, -9.0), 0.8]]:
+	for q: Array in [[Vector3(-22.85, 0, -6.2), 1.0], [Vector3(22.85, 0, -6.2), 1.05], [Vector3(-18.6, 0, 10.0), 1.0], [Vector3(18.6, 0, 10.0), 0.95]]:
 		_topfpflanze(q[0], q[1])
 	for s: float in [-1.0, 1.0]:  # etwas Licht in die dunklen Seitenhallen
 		f.lage = Transform3D(Basis(Vector3.UP, s * -PI * 0.5), Vector3(s * 19.03, 0, 8.4))
