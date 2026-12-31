@@ -8,7 +8,7 @@
  },
  "zelle": {
   "schleifen": {"zug": -21, "feuer": -22},
-  "einzeln": {"namen": ["tropfen_0", "tropfen_1", "tropfen_2"], "pause": [15, 40], "laut": -18}
+  "einzeln": {"namen": ["tropfen_0", "tropfen_1", "tropfen_2"], "pause": [15, 40], "laut": -24}
  },
  "hafen": {
   "schleifen": {"wellen": -22, "wind": -22},
