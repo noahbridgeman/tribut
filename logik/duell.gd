@@ -559,7 +559,7 @@ func tick(dt: float) -> void:
 		uhr += dt
 		if karte.dampf and int(uhr / Werte.DAMPF_ALLE) != _dampf_nr:  # Badehaus: abwechselnd aus den Quellen
 			_dampf_nr = int(uhr / Werte.DAMPF_ALLE)
-			wolken.append([karte.dampf[_dampf_nr % karte.dampf.size()], 0.0, Werte.RAUCH_WEIT, Werte.RAUCH_DAUER])
+			wolken.append([karte.dampf[_dampf_nr % karte.dampf.size()], 0.0, Werte.DAMPF_WEIT, Werte.RAUCH_DAUER])
 	var n := maxi(1, ceili(dt / SCHRITT - 0.01))
 	var h := dt / n
 	for i in n:
@@ -1236,7 +1236,7 @@ func fremdes_ende(kennung: int, was: int, ort: Vector3, n: Vector3) -> void:
 
 func _beende(g: Geschoss, was: int, n: Vector3) -> void:
 	if was == Geschoss.NEBEL:
-		wolken.append([g.ort, 0.0, Werte.RAUCH_WEIT, Werte.RAUCH_DAUER])
+		wolken.append([g.ort, 0.0, karte.rauch_weit, Werte.RAUCH_DAUER])
 	if was == Geschoss.STECKT:
 		g.steckt = true
 		g.mit = karte.tempo_bei(g.ort, 0.1)

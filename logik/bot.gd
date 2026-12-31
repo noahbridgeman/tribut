@@ -483,7 +483,7 @@ func _wirf(h: float, weit: float, leer: bool, verletzt: bool, klug: float, nahka
 	if _rauch_t <= 0.0:
 		_rauch_t = _z.randf_range(0.6, 1.6)
 		if s.rauch > 0 and _sieht and weit > (9.0 if nahkampf else 6.0) and s.boden and (nahkampf or verletzt or leer) and _z.randf() < klug * 0.55:
-			_hole_aus(Werte.RAUCH, hin, _wurfwinkel(weit * 0.45 if nahkampf else minf(5.0, weit * 0.5)))
+			_hole_aus(Werte.RAUCH, hin, _wurfwinkel(weit * 0.45 if nahkampf else minf(d.karte.rauch_weit + 1.9, weit * 0.5)))
 			return
 	_granate_t -= h
 	if _granate_t <= 0.0 and (not nahkampf or s.hat_schild()):

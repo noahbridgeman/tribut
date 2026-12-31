@@ -36,6 +36,7 @@ var _tempo_x: PackedFloat32Array = []  # je Kasten, 0 = steht
 var _x_von: PackedFloat32Array = []
 var _x_bis: PackedFloat32Array = []
 var dampf: Array[Vector3] = []
+var rauch_weit := 3.5  # Radius der Rauchgranate, wächst mit der Karte
 var ortung := 40.0  # nach so vielen Sekunden sieht jeder, wo der andere ist
 var dach_ab := 2.35  # wer länger so hoch steht, wird geortet
 ## Standbilder, die bei einem Treffer zerspringen (Kasten-Nummern)
@@ -74,6 +75,7 @@ static func lade(karten_id: String) -> Karte:
 	k.name = d["name"]
 	k.halb_x = d["halbeBreite"]
 	k.halb_z = d["halbeTiefe"]
+	k.rauch_weit = clampf(sqrt(4.0 * k.halb_x * k.halb_z) * Werte.RAUCH_ANTEIL, Werte.RAUCH_WEIT[0], Werte.RAUCH_WEIT[1])
 	k.wasser = d.get("wasser", [])
 	k.toedlich = d.get("wasserToedlich", false)
 	for q: Array in d.get("dampfQuellen", []):

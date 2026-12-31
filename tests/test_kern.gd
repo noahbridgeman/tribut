@@ -614,7 +614,9 @@ func _geschosse() -> void:
 	laufe(d, 4.0)
 	pruefe(d.wolken.size() == 1 and s.rauch == 0, "Rauch hat gezündet")
 	var w: Vector3 = d.wolken[0][0] + Vector3(0, 1, 0)
-	pruefe(d.dicht(w - Vector3(5, 0, 0), w + Vector3(5, 0, 0)) and not d.dicht(w + Vector3(-5, 0, 5), w + Vector3(5, 0, 5)), "Rauch schluckt Sicht nur in der Wolke")
+	var rand: float = d.karte.rauch_weit + 0.5
+	pruefe(d.dicht(w - Vector3(9, 0, 0), w + Vector3(9, 0, 0)) and not d.dicht(w + Vector3(-9, 0, rand), w + Vector3(9, 0, rand)), "Rauch schluckt Sicht nur in der Wolke")
+	pruefe(Karte.lade("hafen").rauch_weit == 3.5 and Karte.lade("toskana").rauch_weit == 4.5, "Rauch wächst mit der Karte, aber nicht ohne Grenze")
 	laufe(d, 9.0)
 	pruefe(d.wolken.is_empty(), "Rauch ist verflogen")
 	# fremdes Geschoss macht hier keinen Schaden

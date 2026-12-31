@@ -154,7 +154,7 @@ func _init() -> void:
 	for i in 4:
 		var m := MultiMeshInstance3D.new()
 		_vorrat(m, ballen, 40)
-		m.custom_aabb = AABB(Vector3(-5, -5, -5), Vector3(10, 10, 10))
+		m.custom_aabb = AABB(Vector3(-7, -7, -7), Vector3(14, 14, 14))
 		m.visible = false
 		_nebel.append(m)
 	var feuer := ballen.duplicate() as SphereMesh
