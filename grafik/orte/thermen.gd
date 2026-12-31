@@ -540,7 +540,7 @@ func _gestutzt(bauen: Callable, bleibt: Callable) -> void:
 func _steinlage(x0: float, x1: float, y0: float, y1: float, dick: float, loecher: Array, oben := Callable()) -> void:
 	if loecher.is_empty() and not oben.is_valid():
 		_gestutzt(_als_relief.bind(func() -> void: super._steinwand(x0, x1, y0, y1, dick, loecher, oben)), func(o: Vector3, n: Vector3) -> bool: return n.z > 0.05 or (n.y > 0.9 and o.y > y1 - 0.1))
-		f.platt("matt", PackedVector3Array([Vector3(x0, y0, -0.05), Vector3(x1, y0, -0.05), Vector3(x1, y1 - 0.02, -0.05), Vector3(x0, y1 - 0.02, -0.05)]), Vector3.BACK, _ton[0].darkened(0.15))
+		f.platt("matt", PackedVector3Array([Vector3(x0, y0, -0.05), Vector3(x1, y0, -0.05), Vector3(x1, y1, -0.05), Vector3(x0, y1, -0.05)]), Vector3.BACK, _ton[0].darkened(0.15))
 	else:
 		_gestutzt(_als_relief.bind(func() -> void: super._steinwand(x0, x1, y0, y1, dick, loecher, oben)), func(o: Vector3, n: Vector3) -> bool:
 			if n.z > 0.05:
@@ -577,6 +577,7 @@ func _fugengrund(x0: float, x1: float, y0: float, y1: float, loecher: Array, obe
 	for q: Array in loecher:
 		for k in 9:
 			kanten.append(clampf(q[0] + q[1] * (k / 8.0 - 0.5), x0, x1))
+		kanten.append_array([clampf(q[0] - q[1] * 0.5 - 0.6, x0, x1), clampf(q[0] + q[1] * 0.5 + 0.6, x0, x1)])
 	if oben.is_valid():
 		for k in range(1, 24):
 			kanten.append(lerpf(x0, x1, k / 24.0))
@@ -587,7 +588,7 @@ func _fugengrund(x0: float, x1: float, y0: float, y1: float, loecher: Array, obe
 		var b: float = kanten[i + 1]
 		if b - a < 0.004:
 			continue
-		var ya := y1 - 0.02
+		var ya := y1
 		var yb := ya
 		if oben.is_valid():
 			ya = minf(ya, oben.call(a) - 0.3)
@@ -596,17 +597,25 @@ func _fugengrund(x0: float, x1: float, y0: float, y1: float, loecher: Array, obe
 		var ub := y0
 		for q: Array in loecher:
 			if absf((a + b) * 0.5 - q[0]) < q[1] * 0.5:
-				ua = _bogen(q, a - q[0]) + 0.12
-				ub = _bogen(q, b - q[0]) + 0.12
+				ua = _bogen(q, a - q[0]) + 0.03
+				ub = _bogen(q, b - q[0]) + 0.03
 				if q[2] > y0 + 0.05:
 					f.platt("matt", PackedVector3Array([Vector3(a, y0, -0.05), Vector3(b, y0, -0.05), Vector3(b, q[2], -0.05), Vector3(a, q[2], -0.05)]), Vector3.BACK, c)
 		if ya > ua and yb > ub:
 			f.platt("matt", PackedVector3Array([Vector3(a, ua, -0.05), Vector3(b, ub, -0.05), Vector3(b, yb, -0.05), Vector3(a, ya, -0.05)]), Vector3.BACK, c)
+			if loecher.any(func(q: Array) -> bool: return absf((a + b) * 0.5 - q[0]) < q[1] * 0.5 + 0.6):  # rund um Öffnungen sieht man die Mauer auch von innen
+				var weg: Vector3 = f.get("weg")
+				f.set("weg", Vector3.ZERO)
+				f.platt("matt", PackedVector3Array([Vector3(a, ua, -0.06), Vector3(b, ub, -0.06), Vector3(b, yb, -0.06), Vector3(a, ya, -0.06)]), Vector3.FORWARD, c)
+				f.set("weg", weg)
 
 
 func _mauerwerk(a: Vector3, b: Vector3, lang: int, lage_h := 0.46, deckel := 0.17, breit := 0.8, ueber := 0.04) -> void:
 	_gestutzt(func() -> void: super._mauerwerk(a, b, lang, lage_h, deckel, breit, ueber), func(o: Vector3, n: Vector3) -> bool:
-		return n.y > -0.9 and (absf(n[lang]) < 0.9 or o[lang] < a[lang] + 0.15 or o[lang] > b[lang] - 0.15))
+		return (n.y > -0.9 or o.y > b.y - deckel - 0.03) and (absf(n[lang]) < 0.9 or o[lang] < a[lang] + 0.15 or o[lang] > b[lang] - 0.15))
+	if f.lage.origin.y + a.y > 0.3:  # Sturz über einer Öffnung: Von unten sähe man sonst in die hohle Mauer
+		var u := a.y + 0.012
+		f.platt("matt", PackedVector3Array([Vector3(a.x, u, a.z), Vector3(b.x, u, a.z), Vector3(b.x, u, b.z), Vector3(a.x, u, b.z)]), Vector3.DOWN, _ton[0].darkened(0.15))
 
 
 ## Dachfläche: Traufe bei z = tief auf Höhe y von u0 bis u1, First bei z = 0 von o0 bis o1.
@@ -1365,6 +1374,7 @@ func _wasserleitung(px: float, pfeiler: Array, bruch_a: float, bruch_b: float) -
 		var y: float = q[1]
 		_block(Vector3(z - d - 0.1, y - 0.05, -tief - 0.13), Vector3(z + d + 0.1, y + 0.22, tief + 0.13), MARMOR[0], MARMOR[2], 0.03)
 		y += 0.22
+		_glatt("matt", Vector3(z - d + 0.06, y - 0.02, -tief + 0.07), Vector3(z + d - 0.06, fuss - 0.1, tief - 0.07), GRAU[0].darkened(0.3), GRAU[0].darkened(0.3))  # Kern hinter den Fugen
 		var r := 0
 		while y < fuss - 0.3:
 			var h := minf(0.14 if r % 4 == 3 else f.z(0.36, 0.46), fuss - 0.24 - y)
@@ -1786,6 +1796,14 @@ func _westhaus() -> void:
 		_glatt("putz", _p(q[0], q[2]) + Vector3(0.1, 0, 0.1), _p(q[1], q[3], F) - Vector3(0.1, 0, 0.1), putz, putz)
 	_durchgang(700, 827, 580, 650, F)
 	_durchgang(605, 827, 950, 1032, F)
+	# Rückseite der Durchgangswand an der Nordtreppe und Schluss zwischen Kern und Dielen an der Südtreppe
+	var zufall := f.wuerfel.state
+	f.lage = Transform3D(Basis(Vector3.UP, PI), _p(783, 578.4))
+	_steinwand(_p(741, 0).x - _p(783, 0).x, _p(825, 0).x - _p(783, 0).x, -0.1, OG - 0.02, 0.1, [])
+	f.lage = Transform3D.IDENTITY
+	f.wuerfel.state = zufall
+	_glatt("putz", _p(609, 1099, F - 0.03), _p(823, 1102.6, OG - 0.095), putz, putz)
+	_glatt("putz", _p(609, 1102.6, F - 0.03), _p(823, 1105.8, OG - 0.03), putz, putz)
 	# Außenwände: unten Stein, oben Putz
 	var o := {"nr": 0, "putz": 0, "laden": 0}
 	var tor := func(m: float, b: float) -> Array: return [m, b, -0.2, F - 0.05, 1.0, "tor"]
@@ -2200,7 +2218,7 @@ func _sonnensegel(a: Vector3, b: Vector3, breit: float, c: Color) -> void:
 			n = n if n.y > 0.0 else -n
 			var ton := c.darkened(0.05 * (k % 2) + f.z(0, 0.03))
 			f.platt("matt", PackedVector3Array(q), n, ton)
-			f.platt("matt", PackedVector3Array(q.map(func(v: Vector3) -> Vector3: return v - n * 0.015)), -n, ton.darkened(0.08))
+			f.platt("matt", PackedVector3Array(q.map(func(v: Vector3) -> Vector3: return v - Vector3(0, 0.015, 0))), -n, ton.darkened(0.08))
 	for e: Array in [[0, a], [12, b]]:
 		for k: int in [0, 6]:
 			var o: Vector3 = p.call(e[0], k)
