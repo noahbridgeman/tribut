@@ -2,6 +2,19 @@
 
 Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
+## 1.1.0
+- Fünf neue Karten: Steinbruch, Werft, Pantheon, Neapolis und Kaiserthermen. Der Wald ist neu gebaut und wieder dabei, damit stehen 13 Karten zur Wahl
+- Flagge: In den Regeln einschaltbar. Wer sie mitten auf der Karte erobert, gewinnt die Runde
+- Karte „Beide wählen“: Vor jedem Duell nimmt jeder eine Karte, das Los entscheidet
+- Controller werden unterstützt, die Tasten lassen sich umbelegen
+- Granaten: Eine Warnung zeigt, wenn eine in der Nähe liegt, und die Explosion sieht besser aus
+- Rauchgranaten machen eine größere Wolke, und eine Markierung zeigt, wo dein geworfenes Messer steckt
+- Schönere Figuren und eine eigene Halle, in der ihr sie auswählt
+- Gams und Hirsch treffen angelegt auch im Laufen genau das Fadenkreuz
+- Der Look „Gezeichnet“ ist weg, alle spielen mit demselben Aussehen
+- Bei der Revanche liegt kein Menü mehr über dem Spiel
+- Beide brauchen diese Version, mit 1.0.0 könnt ihr nicht zusammen spielen
+
 ## 1.0.0
 - Die erste volle Version: sieben Karten, für Mac und Windows
 - Inhaltlich gleich wie 0.12.0, beide können zusammen spielen
