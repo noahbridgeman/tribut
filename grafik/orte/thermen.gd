@@ -14,7 +14,15 @@ const STROH := Color("e2bd62")
 const ZIEGELBAND: Array[Color] = [Color("b56648"), Color("d08a66"), Color("e6ab88")]
 const MARMOR: Array[Color] = [Color("d6cdc4"), Color("efe8dc"), Color("fbf6ec")]
 const NASS: Array[Color] = [Color("3aa6a4"), Color("5cc3b8"), Color("8fdccb")]
-const BECKEN := [[842.0, 1006.0, 906.0, 1094.0], [1118.0, 1262.0, 640.0, 742.0]]
+const BECKEN := [[842.0, 1006.0, 930.0, 1094.0], [1118.0, 1262.0, 640.0, 742.0], [850.0, 1020.0, 703.0, 812.0], [442.0, 602.0, 1270.0, 1319.0], [1540.0, 1664.0, 780.0, 880.0],
+	[1636.0, 1726.0, 1295.0, 1400.0], [1205.0, 1268.0, 1180.0, 1330.0], [535.0, 605.0, 954.0, 984.0], [779.0, 805.0, 1188.0, 1246.0], [1220.0, 1260.0, 922.0, 954.0]]
+## Rinnen tragen das Wasser von Becken zu Becken, unter den Mauern hindurch
+const RINNEN := [[330.0, 846.0, 984.0, 1000.0], [1002.0, 1642.0, 978.0, 994.0], [1642.0, 1658.0, 978.0, 1064.0], [1658.0, 1716.0, 1048.0, 1064.0], [886.0, 902.0, 810.0, 932.0],
+	[1016.0, 1122.0, 710.0, 726.0], [1258.0, 1402.0, 632.0, 648.0], [1504.0, 1562.0, 650.0, 666.0], [1562.0, 1578.0, 650.0, 784.0], [926.0, 942.0, 1090.0, 1276.0], [934.0, 1226.0, 1386.0, 1402.0],
+	[1226.0, 1242.0, 1326.0, 1402.0], [1264.0, 1640.0, 1306.0, 1322.0], [1642.0, 1658.0, 1064.0, 1299.0], [362.0, 378.0, 706.0, 984.0], [362.0, 554.0, 690.0, 706.0], [362.0, 378.0, 1000.0, 1292.0],
+	[378.0, 444.0, 1276.0, 1292.0], [1232.0, 1248.0, 950.0, 978.0]]
+
+const SPIEGEL := -0.075  # So hoch steht das Wasser in Becken und Rinnen. Nur fürs Auge, gelaufen wird auf Höhe null
 
 var _nr := 0
 var _fensterzahl := 0
@@ -65,6 +73,9 @@ func _form() -> Form:
 func _init(k: Karte) -> void:
 	super(k)
 	for m in get_children():
+		if m is MeshInstance3D and m.name.begins_with("nass_"):
+			m.material_override = _nasser_stoff()
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if m is MeshInstance3D and m.name.begins_with("wand_"):
 			m.material_override = werk("matt")
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -143,7 +154,7 @@ func _siebe_stoff(id: String) -> void:
 	f._p[id] = ganz[0]
 	f._n[id] = ganz[1]
 	f._c[id] = ganz[2]
-var _kreise := [[590.0, 664.0, 4.2], [886.0, 1335.0, 3.9], [1455.0, 655.0, 2.8], [1180.0, 1330.0, 0.0], [286.0, 1017.0, 2.35], [1759.0, 1054.0, 2.35]]
+var _kreise := [[598.0, 648.0, 3.5], [886.0, 1335.0, 3.9], [1455.0, 655.0, 2.8], [1180.0, 1330.0, 0.0], [286.0, 1017.0, 2.35], [1759.0, 1054.0, 2.35]]
 
 
 static func _p(x: float, z: float, y := 0.0) -> Vector3:
@@ -328,17 +339,16 @@ func _pflanztrog(a: Vector3, b: Vector3, lang: int) -> void:
 
 
 func _brunnen(a: Vector3, b: Vector3) -> void:
-	_ton = GRAU
+	_ton = MARMOR
 	var d := 0.36
 	for q: Array in [[a, Vector3(b.x, 0.86, a.z + d), 0], [Vector3(a.x, a.y, b.z - d), Vector3(b.x, 0.86, b.z), 0], [Vector3(a.x + 0.004, a.y, a.z + d), Vector3(a.x + d, 0.855, b.z - d), 2], [Vector3(b.x - d, a.y, a.z + d), Vector3(b.x - 0.004, 0.855, b.z - d), 2]]:
 		_mauerwerk(q[0], q[1], q[2], 0.34, 0.16, 0.6, 0.03)
 	var m := (a + b) * 0.5
-	f.platt("matt", PackedVector3Array([Vector3(a.x + d, 0.68, a.z + d), Vector3(b.x - d, 0.68, a.z + d), Vector3(b.x - d, 0.68, b.z - d), Vector3(a.x + d, 0.68, b.z - d)]), Vector3.UP, NASS[0])
+	f.platt("nass", PackedVector3Array([Vector3(a.x + d, 0.68, a.z + d), Vector3(b.x - d, 0.68, a.z + d), Vector3(b.x - d, 0.68, b.z - d), Vector3(a.x + d, 0.68, b.z - d)]), Vector3.UP, NASS[0])
 	for k in 5:
 		var o := Vector3(m.x + f.z(-0.6, 0.6), 0.686, m.z + f.z(-0.6, 0.6))
 		f.platt("matt", PackedVector3Array([o + Vector3(-0.3, 0, 0), o + Vector3(0, 0, -0.03), o + Vector3(0.3, 0, 0), o + Vector3(0, 0, 0.03)]), Vector3.UP, NASS[2])
 	f.lage = Transform3D(Basis.IDENTITY, Vector3(m.x, 0, m.z))
-	f.dreh("matt", [Vector2(0.3, 0.3), Vector2(0.3, 0.7), Vector2(0.2, 0.78), Vector2(0.15, 0.95), Vector2(0.46, 1.1), Vector2(0.5, 1.19), Vector2(0.42, 1.19), Vector2(0.0, 1.1)], 14, [GRAU[0], GRAU[1], GRAU[1], GRAU[2], GRAU[2], GRAU[2], NASS[0]])
 	f.lage = Transform3D.IDENTITY
 
 
@@ -1060,7 +1070,7 @@ func _zisterne(a: Vector3, b: Vector3, i: int) -> void:
 					f.stein("matt", Vector3(loecher[k][0] - 0.36, 0.53 + j * 0.15, -0.32), Vector3(loecher[k][0] + 0.36, 0.67 + j * 0.15, 0.0), c, c.lightened(0.1), 0.04, 4, 0.05)
 			f.lage = q[0] * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.14))
 	f.lage = Transform3D.IDENTITY
-	f.platt("matt", PackedVector3Array([Vector3(a.x + 0.3, b.y - 0.08, a.z + 0.3), Vector3(b.x - 0.3, b.y - 0.08, a.z + 0.3), Vector3(b.x - 0.3, b.y - 0.08, b.z - 0.3), Vector3(a.x + 0.3, b.y - 0.08, b.z - 0.3)]), Vector3.UP, NASS[1])
+	f.platt("nass", PackedVector3Array([Vector3(a.x + 0.3, b.y - 0.08, a.z + 0.3), Vector3(b.x - 0.3, b.y - 0.08, a.z + 0.3), Vector3(b.x - 0.3, b.y - 0.08, b.z - 0.3), Vector3(a.x + 0.3, b.y - 0.08, b.z - 0.3)]), Vector3.UP, NASS[1])
 
 
 ## Rohe Marmorblöcke in Lagen, mit Bruchkanten und Seilen
@@ -1148,7 +1158,9 @@ func _steinbank(a: Vector3, b: Vector3, sitz: float, beet: bool) -> void:
 
 
 ## Trittsteine dort, wo man am häufigsten durch die Becken läuft (aus 900 berechneten Wegen). Knapp über dem Wasser, ohne Kasten
-const TRITT := [[[842, 985], [866, 960], [900, 946], [940, 947], [974, 964], [1006, 990]], [[842, 1006], [868, 1034], [905, 1050], [945, 1050], [978, 1036], [1006, 1009]],
+const TRITT := [[[530, 642], [565, 612], [625, 605], [664, 626]], [[848, 742], [900, 762], [965, 765], [1022, 748]], [[945, 698], [932, 755], [895, 815]], [[500, 1262], [508, 1295], [498, 1326]],
+	[[1645, 884], [1602, 838], [1545, 776]], [[1236, 1176], [1242, 1250], [1234, 1332]],
+	[[842, 985], [866, 960], [900, 946], [940, 947], [974, 964], [1006, 990]], [[842, 1006], [868, 1034], [905, 1050], [945, 1050], [978, 1036], [1006, 1009]],
 	[[911, 906], [936, 920], [964, 946]], [[976, 1056], [970, 1074], [973, 1094]],
 	[[1118, 677], [1150, 681], [1190, 675], [1230, 679], [1262, 676]], [[1118, 716], [1160, 720], [1205, 721], [1238, 710], [1262, 694]],
 	[[927, 1264], [903, 1291], [883, 1318], [884, 1350], [893, 1382], [892, 1414]], [[824, 1284], [850, 1279], [882, 1284]], [[926, 1285], [950, 1287]], [[1402, 673], [1430, 677], [1462, 673], [1508, 676]]]
@@ -1178,25 +1190,21 @@ func _trittsteine() -> void:
 			f.lage = Transform3D(Basis(Vector3.UP, atan2(vor.x, vor.z) + f.z(-0.35, 0.35)), o)
 			var gx := f.z(0.34, 0.5)
 			var gz := f.z(0.27, 0.35)
-			var ring := PackedVector3Array()
-			for i in 10:  # heller Wasserrand
-				var w := -TAU * i / 10.0
-				ring.append(Vector3(cos(w) * (gx + 0.045) * f.z(0.96, 1.08), 0.0145, sin(w) * (gz + 0.045) * f.z(0.96, 1.08)))
-			f.platt("matt", ring, Vector3.UP, NASS[2])
-			var hoch := f.z(0.05, 0.075)
+			var hoch := f.z(0.035, 0.06)
 			var fl := []
 			var oben := PackedVector3Array()
-			var ecken := 6 + k % 3
+			var ecken := 9 + k % 3
 			for i in ecken:
-				var w := TAU * i / ecken + f.z(-0.24, 0.24)
-				oben.append(Vector3(cos(w) * gx * f.z(0.84, 1.08), hoch, sin(w) * gz * f.z(0.84, 1.08)))
+				var w := TAU * i / ecken + f.z(-0.1, 0.1)
+				oben.append(Vector3(cos(w) * gx * f.z(0.93, 1.05), hoch, sin(w) * gz * f.z(0.93, 1.05)))
+			_uferlinie(oben, 0.03, 0.075)
 			var umgekehrt := oben.duplicate()
 			umgekehrt.reverse()
 			fl.append(umgekehrt)
 			for i in ecken:
 				var a := oben[i]
 				var b := oben[(i + 1) % ecken]
-				fl.append(PackedVector3Array([a, b, Vector3(b.x * 1.04, -0.06, b.z * 1.04), Vector3(a.x * 1.04, -0.06, a.z * 1.04)]))
+				fl.append(PackedVector3Array([a, b, Vector3(b.x * 1.04, -0.16, b.z * 1.04), Vector3(a.x * 1.04, -0.16, a.z * 1.04)]))
 			var c := _feldstein().darkened(f.z(0.08, 0.2))
 			f.koerper("matt", fl, 0.022, c, c.lightened(0.14), 0.02)
 			if wuerfel(4) == 0:
@@ -1424,7 +1432,7 @@ func _wasserleitung(px: float, pfeiler: Array, bruch_a: float, bruch_b: float) -
 			for s: float in [-1.0, 1.0]:
 				if f.wuerfel.randf() < 0.9:
 					f.quader("matt", Vector3(x + 0.005, 7.185, minf(s * 0.55, s * 0.3)), Vector3(e - 0.005, 7.56 + f.z(-0.05, 0.05), maxf(s * 0.55, s * 0.3)), MARMOR[0].lerp(WARM[1], f.z(0, 0.7)), MARMOR[2], 0.015, 0.03)
-			f.platt("matt", PackedVector3Array([Vector3(x, 7.38, 0.31), Vector3(e, 7.38, 0.31), Vector3(e, 7.38, -0.31), Vector3(x, 7.38, -0.31)]), Vector3.UP, NASS[wuerfel(2) + 1])
+			f.platt("nass", PackedVector3Array([Vector3(x, 7.38, 0.31), Vector3(e, 7.38, 0.31), Vector3(e, 7.38, -0.31), Vector3(x, 7.38, -0.31)]), Vector3.UP, NASS[wuerfel(2) + 1])
 			x = e
 		var l: float = st[1] - st[0]
 		for k in int(l / 2.6):
@@ -1436,7 +1444,7 @@ func _wasserleitung(px: float, pfeiler: Array, bruch_a: float, bruch_b: float) -
 	if bruch:
 		for k in 5:
 			var s := (k - 2) * 0.12
-			f.rohr("matt", [Vector3(bb + 0.3, 7.4, s), Vector3(bb - 0.12, 7.36, s), Vector3(bb - 0.34, 6.6, s * 1.1), Vector3(bb - 0.5, 4.0, s * 1.25), Vector3(bb - 0.58, 0.02, s * 1.5)], [0.06, 0.07, 0.075, 0.09, 0.13], 6, NASS[2], Color("d6f2e8"))
+			f.rohr("nass", [Vector3(bb + 0.3, 7.4, s), Vector3(bb - 0.12, 7.36, s), Vector3(bb - 0.34, 6.6, s * 1.1), Vector3(bb - 0.5, 4.0, s * 1.25), Vector3(bb - 0.58, 0.02, s * 1.5)], [0.06, 0.07, 0.075, 0.09, 0.13], 6, NASS[2], Color("d6f2e8"))
 		for k in 9:
 			var w := TAU * k / 9.0
 			_knolle(Vector3(bb - 0.58 + cos(w) * 0.42, 0.02, sin(w) * 0.5), f.z(0.07, 0.13), Color("e2f6ee"))
@@ -1491,9 +1499,9 @@ func _brunnenwand(a: Vector3, b: Vector3) -> void:
 					f.platt("matt", PackedVector3Array([Vector3(-0.6 + k * 0.2, 0.5 + r * 0.2, -0.335), Vector3(-0.42 + k * 0.2, 0.5 + r * 0.2, -0.335), Vector3(-0.42 + k * 0.2, 0.68 + r * 0.2, -0.335), Vector3(-0.6 + k * 0.2, 0.68 + r * 0.2, -0.335)]), Vector3.BACK, [NASS[1], NASS[2], MARMOR[1]][(r * 2 + k) % 3])
 		_knolle(Vector3(0, 1.35, -0.24), 0.17, MARMOR[1])
 		_knolle(Vector3(0, 1.3, -0.12), 0.09, MARMOR[2])
-		f.rohr("matt", [Vector3(0, 1.28, -0.06), Vector3(0, 1.2, 0.06), Vector3(0, 0.8, 0.13), Vector3(0, 0.02, 0.16)], [0.03, 0.045, 0.055, 0.09], 7, NASS[2], Color("d6f2e8"))
+		f.rohr("nass", [Vector3(0, 1.28, -0.06), Vector3(0, 1.2, 0.06), Vector3(0, 0.8, 0.13), Vector3(0, 0.02, 0.16)], [0.03, 0.045, 0.055, 0.09], 7, NASS[2], Color("d6f2e8"))
 	f.lage = Transform3D.IDENTITY
-	_wasserflaeche(Rect2(a.x + 0.3, b.z + 0.03, l * 2.0 - 0.6, 0.6))
+	_wasserflaeche(Rect2(a.x + 0.3, b.z + 0.03, l * 2.0 - 0.6, 0.6), 0.012)
 
 
 func _marmorwagen(a: Vector3, b: Vector3, ladung: int) -> void:
@@ -1516,21 +1524,23 @@ func _marmorwagen(a: Vector3, b: Vector3, ladung: int) -> void:
 # --- Wasser ---
 
 ## Flaches Becken, bündig mit dem Boden: Mosaik in Türkistönen, darauf helle Lichtlinien
-func _wasserflaeche(r: Rect2) -> void:
-	var s := 0.42
-	var nx := maxi(1, roundi(r.size.x / s))
-	var nz := maxi(1, roundi(r.size.y / s))
+func _wasserflaeche(r: Rect2, y := SPIEGEL) -> void:
+	var nx := maxi(1, roundi(r.size.x / 0.42))
+	var nz := maxi(1, roundi(r.size.y / 0.42))
+	var ton := func(m: Vector2) -> Color:  # Farbe je Ecke, damit kein Schachbrett entsteht
+		var welle := 0.5 + 0.5 * sin(m.x * 1.7 + sin(m.y * 1.3) * 1.4) * cos(m.y * 1.5 + m.x * 0.4)
+		var rand := minf(minf(m.x - r.position.x, r.end.x - m.x), minf(m.y - r.position.y, r.end.y - m.y))
+		return NASS[1].lerp(NASS[0], clampf(rand * 0.6, 0.0, 1.0)).lerp(NASS[2], welle * 0.35)
 	for i in nx:
 		for k in nz:
-			var a := r.position + Vector2(r.size.x * i / nx, r.size.y * k / nz)
-			var b := r.position + Vector2(r.size.x * (i + 1) / nx, r.size.y * (k + 1) / nz)
-			var m := (a + b) * 0.5
-			var welle := 0.5 + 0.5 * sin(m.x * 1.7 + sin(m.y * 1.3) * 1.4) * cos(m.y * 1.5 + m.x * 0.4)
-			var rand := minf(minf(m.x - r.position.x, r.end.x - m.x), minf(m.y - r.position.y, r.end.y - m.y))
-			var c := NASS[1].lerp(NASS[0], clampf(rand * 0.5, 0.0, 1.0)).lerp(NASS[2], welle * 0.4).lightened(f.z(0, 0.05))
-			f.platt("matt", PackedVector3Array([Vector3(a.x, 0.012, a.y), Vector3(b.x, 0.012, a.y), Vector3(b.x, 0.012, b.y), Vector3(a.x, 0.012, b.y)]), Vector3.UP, c)
-	for k in int(r.get_area() * 0.9):
-		_glitzern(Vector3(f.z(r.position.x + 0.3, r.end.x - 0.3), 0.017 + 0.0005 * (k % 6), f.z(r.position.y + 0.15, r.end.y - 0.15)))
+			var p := []
+			for e: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				p.append(r.position + Vector2(r.size.x * (i + e.x) / nx, r.size.y * (k + e.y) / nz))
+			for d: Array in [[0, 1, 2], [0, 2, 3]]:
+				var a: Vector2 = p[d[0]]
+				var b: Vector2 = p[d[1]]
+				var c: Vector2 = p[d[2]]
+				f.tri("nass", Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(c.x, y, c.y), Vector3.UP, Vector3.UP, Vector3.UP, ton.call(a), ton.call(b), ton.call(c))
 
 
 func _glitzern(o: Vector3) -> void:
@@ -1565,13 +1575,19 @@ func _becken() -> void:
 				while x < t[1] + 0.44 - 0.01:
 					var e := minf(x + (f.z(0.7, 1.2) if reihe else 0.22), t[1] + 0.45)
 					if reihe:
-						f.quader("matt", Vector3(x + 0.006, -0.1, 0.0), Vector3(e - 0.006, 0.026 + 0.002 * s, 0.45), MARMOR[0].lerp(MARMOR[1], f.z(0, 1)), MARMOR[2], 0.008, 0.02)
+						var luecke := _luecke(t[0], x, e)
+						if luecke.x < e:  # hier läuft eine Rinne hinein
+							e = luecke.x
+							if e - x < 0.1:
+								x = luecke.y
+								continue
+						f.quader("matt", Vector3(x + 0.006, -0.16, 0.0), Vector3(e - 0.006, 0.06 + 0.004 * s, 0.45), MARMOR[0].lerp(MARMOR[1], f.z(0, 1)), MARMOR[2], 0.008, 0.02)
 					elif absf(x + 0.11) < t[1] - 0.2:
-						f.platt("matt", PackedVector3Array([Vector3(x, 0.02, -0.2), Vector3(e - 0.02, 0.02, -0.2), Vector3(e - 0.02, 0.02, -0.02), Vector3(x, 0.02, -0.02)]), Vector3.UP, [Color("2f6f88"), MARMOR[2], Color("d08a66")][roundi((x + 50.0) / 0.22) % 3])
+						f.platt("nass", PackedVector3Array([Vector3(x, SPIEGEL + 0.008, -0.2), Vector3(e - 0.02, SPIEGEL + 0.008, -0.2), Vector3(e - 0.02, SPIEGEL + 0.008, -0.02), Vector3(x, SPIEGEL + 0.008, -0.02)]), Vector3.UP, _unter_wasser([Color("2f6f88"), MARMOR[2], Color("d08a66")][roundi((x + 50.0) / 0.22) % 3]))
 					x = e
 		f.lage = Transform3D.IDENTITY
 	for q: Array in [[985, 930], [860, 1075], [1140, 660], [1240, 720], [1205, 655]]:
-		_seerose(_p(q[0], q[1], 0.022))
+		_seerose(_p(q[0], q[1], SPIEGEL + 0.01))
 	for q: Array in [[1395, 1210], [1105, 1000], [760, 1000]]:
 		_rauch(_p(q[0], q[1], 0.4), 6)
 
@@ -1582,21 +1598,21 @@ func _rundbecken(o: Vector3, r: float) -> void:
 		for k in n:
 			var pk := func(kk: int, rr: int) -> Vector3:
 				var w := TAU * kk / n
-				return o + Vector3(cos(w), 0, sin(w)) * r * rr / 6.0 + Vector3(0, 0.012, 0)
-			var c := NASS[0].lerp(NASS[1], ring / 5.0).lightened(f.z(0, 0.07))
+				return o + Vector3(cos(w), 0, sin(w)) * r * rr / 6.0 + Vector3(0, SPIEGEL, 0)
+			var c := NASS[0].lerp(NASS[1], ring / 5.0)
 			if ring == 5:
-				c = [Color("2f6f88"), MARMOR[2], Color("d08a66"), MARMOR[2]][k % 4]
+				c = _unter_wasser([Color("2f6f88"), MARMOR[2], Color("d08a66"), MARMOR[2]][k % 4])
 			var q := [pk.call(k, ring), pk.call(k + 1, ring), pk.call(k + 1, ring + 1), pk.call(k, ring + 1)]
-			f.tri("matt", q[0], q[1], q[2], Vector3.UP, Vector3.UP, Vector3.UP, c, c, c)
-			f.tri("matt", q[0], q[2], q[3], Vector3.UP, Vector3.UP, Vector3.UP, c, c, c)
-	for k in roundi(r * r * 2.4):
-		var w := f.z(0, TAU)
-		_glitzern(o + Vector3(cos(w), 0, sin(w)) * r * sqrt(f.z(0, 0.55)) + Vector3(0, 0.017 + 0.0005 * (k % 6), 0))
-	_seerose(o + Vector3(r * 0.4, 0.022, -r * 0.35))
+			var d: Color = c if ring == 5 else NASS[0].lerp(NASS[1], (ring + 1) / 5.0)
+			f.tri("nass", q[0], q[1], q[2], Vector3.UP, Vector3.UP, Vector3.UP, c, c, d)
+			f.tri("nass", q[0], q[2], q[3], Vector3.UP, Vector3.UP, Vector3.UP, c, d, d)
+	_seerose(o + Vector3(r * 0.4, SPIEGEL + 0.01, -r * 0.35))
 	var zahl := roundi(TAU * (r + 0.2) / 0.8)
 	for k in zahl:
 		f.lage = Transform3D(Basis(Vector3.UP, -TAU * k / zahl), o)
-		f.quader("matt", Vector3(r - 0.02, -0.1, -0.385), Vector3(r + 0.45, 0.026 + 0.003 * (k % 2), 0.385), MARMOR[0].lerp(MARMOR[1], f.z(0, 1)), MARMOR[2], 0.01, 0.02)
+		if _in_rinne(f.lage * Vector3(r + 0.2, 0, 0), 0.1):
+			continue
+		f.quader("matt", Vector3(r - 0.02, -0.16, -0.385), Vector3(r + 0.45, 0.06 + 0.006 * (k % 2), 0.385), MARMOR[0].lerp(MARMOR[1], f.z(0, 1)), MARMOR[2], 0.01, 0.02)
 	f.lage = Transform3D.IDENTITY
 
 
@@ -2071,6 +2087,9 @@ func _umgebung() -> void:
 	_als_relief(_boden_belag)
 	_bewuchs()
 	_als_relief(_becken)
+	_als_relief(_rinnen)
+	_als_relief(_ufer)
+	_wasserspiele()
 	_landschaft_rund()
 	_siebe()
 
@@ -2229,14 +2248,17 @@ func _boden_belag() -> void:
 			var w := 0.5 + 0.5 * sin(m.x * 0.8 + 1.3) * cos(m.y * 0.7 - 0.4) * 0.8 + 0.2 * sin(m.x * 2.1 + m.y * 1.7)
 			return w < dichte + 0.12 and not _im_kreis(m, 0.9) and _leer(m.x, m.y, -0.35)
 		p.lege(Vector2(_p(q[0], 0).x, _p(0, q[2]).z), Vector2(_p(q[1], 0).x, _p(0, q[3]).z))
-	_uebungsring(_p(590, 664), 4.2)
-	for q: Array in [_kreise[1], _kreise[2], _kreise[4], _kreise[5]]:
+	for q: Array in [_kreise[0], _kreise[1], _kreise[2], _kreise[4], _kreise[5]]:
 		_rundbecken(_p(q[0], q[1]), q[2])
 
 
 func _im_kreis(m: Vector2, r: float) -> bool:
 	for q: Array in BECKEN:
 		if m.x > _p(q[0], 0).x - r and m.x < _p(q[1], 0).x + r and m.y > _p(0, q[2]).z - r and m.y < _p(0, q[3]).z + r:
+			return true
+	for q: Array in RINNEN:
+		var weit := minf(r, 0.3)
+		if m.x > _p(q[0], 0).x - weit and m.x < _p(q[1], 0).x + weit and m.y > _p(0, q[2]).z - weit and m.y < _p(0, q[3]).z + weit:
 			return true
 	return _kreise.any(func(q: Array) -> bool: return q[2] > 0.0 and m.distance_to(Vector2(_p(q[0], 0).x, _p(0, q[1]).z)) < q[2] + r)
 
@@ -2374,6 +2396,9 @@ func _gelaende() -> void:
 			var z := -186.0 if fein else -30.0
 			var z1 := -z
 			while z < z1 - 0.01:
+				if fein == 0 and _gelaende_mit_loch(x, z, farbe):
+					z += s
+					continue
 				if fein == 0 or absf(x + 3.0) > 48.0 or absf(z + 3.0) > 30.0:
 					var q := []
 					for e: Array in [[0, 0], [1, 0], [1, 1], [0, 1]]:
@@ -2390,3 +2415,266 @@ func _gelaende() -> void:
 
 func _blindtor(x: float, breit: float, hoch: float, farbe: Color) -> void:
 	_ohne_ruecken(func() -> void: super._blindtor(x, breit, hoch, farbe))
+
+
+static var _nass: ShaderMaterial
+
+
+static func _nasser_stoff() -> ShaderMaterial:
+	if _nass == null:
+		_nass = ShaderMaterial.new()
+		_nass.shader = load("res://grafik/orte/thermen_wasser.gdshader")
+	return _nass
+
+
+## Schneidet Becken und Rinnen aus einem Meter Boden heraus. false: hier ist kein Wasser
+func _gelaende_mit_loch(x: float, z: float, farbe: Callable) -> bool:
+	if _loecher.is_empty():
+		for q: Array in BECKEN + RINNEN:
+			var a := _p(q[0], q[2])
+			var b := _p(q[1], q[3])
+			_loecher.append(PackedVector2Array([Vector2(a.x, a.z), Vector2(b.x, a.z), Vector2(b.x, b.z), Vector2(a.x, b.z)]))
+		for q: Array in _kreise:
+			if q[2] > 0.0:
+				var o := _p(q[0], q[1])
+				var rund := PackedVector2Array()
+				for k in 36:
+					rund.append(Vector2(o.x + cos(TAU * k / 36.0) * (q[2] + 0.02), o.z + sin(TAU * k / 36.0) * (q[2] + 0.02)))
+				_loecher.append(rund)
+	var teile: Array[PackedVector2Array] = [PackedVector2Array([Vector2(x, z), Vector2(x + 1.0, z), Vector2(x + 1.0, z + 1.0), Vector2(x, z + 1.0)])]
+	var nass := false
+	for l: PackedVector2Array in _loecher:
+		var neu: Array[PackedVector2Array] = []
+		for t in teile:
+			if Geometry2D.intersect_polygons(t, l).is_empty():
+				neu.append(t)
+			else:
+				nass = true
+				neu.append_array(Geometry2D.clip_polygons(t, l))
+		teile = neu
+	if not nass:
+		return false
+	for t in teile:
+		var ecken := Geometry2D.triangulate_polygon(t)
+		for i in range(0, ecken.size(), 3):
+			var p := []
+			for k in 3:
+				p.append(Vector3(t[ecken[i + k]].x, -0.02, t[ecken[i + k]].y))
+			f.tri("boden", p[0], p[1], p[2], Vector3.UP, Vector3.UP, Vector3.UP, farbe.call(p[0], true), farbe.call(p[1], true), farbe.call(p[2], true))
+	return true
+
+
+var _loecher: Array[PackedVector2Array] = []
+
+
+## Farbe, wie sie durch flaches Wasser scheint
+static func _unter_wasser(c: Color) -> Color:
+	return c.lerp(NASS[1], 0.12 if c.r > c.b + 0.2 else 0.35)
+
+
+func _in_rinne(o: Vector3, weit := 0.0) -> bool:
+	return RINNEN.any(func(q: Array) -> bool: return o.x > _p(q[0], 0).x - weit and o.x < _p(q[1], 0).x + weit and o.z > _p(0, q[2]).z - weit and o.z < _p(0, q[3]).z + weit)
+
+
+## Sucht am Beckenrand zwischen x und e die erste Stelle, an der eine Rinne mündet: Anfang und Ende
+func _luecke(t: Transform3D, x: float, e: float) -> Vector2:
+	var u := x
+	while u < e:
+		if _in_rinne(t * Vector3(u, 0, 0.2)):
+			var bis := u
+			while _in_rinne(t * Vector3(bis, 0, 0.2)):
+				bis += 0.02
+			return Vector2(u, bis)
+		u += 0.02
+	return Vector2(INF, INF)
+
+
+## Heller Saum, wo etwas aus dem Wasser ragt. rand läuft um die Mitte, innen und aussen sind Abstände davon
+func _uferlinie(rand: PackedVector3Array, innen: float, aussen: float) -> void:
+	var n := rand.size()
+	var mitte := Vector3.ZERO
+	for v in rand:
+		mitte += v / n
+	var punkt := func(i: int, ab: float) -> Vector3:
+		var v := rand[i % n] - mitte
+		v.y = 0.0
+		var o := mitte + v + v.normalized() * ab
+		return Vector3(o.x, SPIEGEL + 0.0045, o.z)
+	var breit := []
+	for i in n:
+		breit.append(aussen * f.z(0.75, 1.3))
+	for i in n:
+		var c := Color("c4f0e4")
+		f.platt("matt", PackedVector3Array([punkt.call(i, -innen), punkt.call(i + 1, -innen), punkt.call(i + 1, breit[(i + 1) % n]), punkt.call(i, breit[i])]), Vector3.UP, c)
+
+
+## Saum um alles, was in einem Becken steht: Brunnen, Bänke, Säulen
+func _ufer() -> void:
+	for i in karte.fest:
+		if karte.von[i].y > 0.05 or karte.bis[i].y < 0.15 or karte.arten[i] == "luft":
+			continue
+		var m := (karte.kern_von[i] + karte.kern_bis[i]) * 0.5
+		var h := (karte.kern_bis[i] - karte.kern_von[i]) * 0.5
+		if maxf(h.x, h.z) > 6.0:
+			continue
+		var t := _ort(Vector3(m.x, 0, m.z), karte.winkel[i])
+		if not range(9).any(func(k: int) -> bool: return _im_becken(t * Vector3(h.x * (k % 3 - 1), 0, h.z * (k / 3 - 1)))):
+			continue
+		f.lage = t
+		if karte.bis[i].y > 0.2 and karte.arten[i] != "zu":
+			f.quader("matt", Vector3(-h.x - 0.03, -0.16, -h.z - 0.03), Vector3(h.x + 0.03, 0.035, h.z + 0.03), MARMOR[0], MARMOR[1], 0.01, 0.025)
+		for s in 4:
+			var quer := s % 2 == 1
+			var l := h.z if quer else h.x
+			var ab := h.x if quer else h.z
+			var n := maxi(1, roundi(l * 2.0 / 0.35))
+			var w0 := f.z(0.05, 0.11)
+			for k in n:
+				var w1 := f.z(0.05, 0.11)
+				var a := lerpf(-l, l, float(k) / n)
+				var b := lerpf(-l, l, float(k + 1) / n)
+				f.lage = t * Transform3D(Basis(Vector3.UP, PI * 0.5 * s), Vector3.ZERO)
+				if _im_becken(f.lage * Vector3((a + b) * 0.5, 0, ab + 0.1)):
+					f.platt("matt", PackedVector3Array([Vector3(a, SPIEGEL + 0.0055, ab - 0.08), Vector3(b, SPIEGEL + 0.0055, ab - 0.08), Vector3(b, SPIEGEL + 0.0055, ab + w1), Vector3(a, SPIEGEL + 0.0055, ab + w0)]), Vector3.UP, Color("c4f0e4"))
+				w0 = w1
+	f.lage = Transform3D.IDENTITY
+
+
+func _im_becken(o: Vector3) -> bool:
+	return BECKEN.any(func(q: Array) -> bool: return o.x > _p(q[0], 0).x and o.x < _p(q[1], 0).x and o.z > _p(0, q[2]).z and o.z < _p(0, q[3]).z) 		or _kreise.any(func(q: Array) -> bool: return q[2] > 0.0 and o.distance_to(_p(q[0], q[1])) < q[2])
+
+
+## Liegt der Punkt im Wasser eines Beckens oder einer anderen Rinne?
+func _im_nassen(o: Vector3, ohne: int) -> bool:
+	for q: Array in BECKEN:
+		if o.x > _p(q[0], 0).x - 0.4 and o.x < _p(q[1], 0).x + 0.4 and o.z > _p(0, q[2]).z - 0.4 and o.z < _p(0, q[3]).z + 0.4:
+			return true
+	for i in RINNEN.size():
+		var q: Array = RINNEN[i]
+		if i != ohne and o.x > _p(q[0], 0).x and o.x < _p(q[1], 0).x and o.z > _p(0, q[2]).z and o.z < _p(0, q[3]).z:
+			return true
+	return _kreise.any(func(q: Array) -> bool: return q[2] > 0.0 and o.distance_to(_p(q[0], q[1])) < q[2] + 0.4)
+
+
+## Schmale Wasserläufe mit Randsteinen. Sie liegen etwas höher als die Becken und laufen über deren Rand hinein
+func _rinnen() -> void:
+	f.lage = Transform3D.IDENTITY
+	for i in RINNEN.size():
+		var q: Array = RINNEN[i]
+		var a := _p(q[0], q[2])
+		var b := _p(q[1], q[3])
+		f.lage = Transform3D.IDENTITY
+		_wasserflaeche(Rect2(a.x, a.z, b.x - a.x, b.z - a.z), SPIEGEL + 0.02 + 0.002 * (i % 3))
+		for s in 4:
+			var t := _seite(a, b + Vector3(0, 1, 0), s)
+			f.lage = t[0]
+			var x: float = -t[1]
+			while x < t[1] - 0.05:
+				var e := minf(x + f.z(0.4, 0.75), t[1])
+				if t[1] - e < 0.25:
+					e = t[1]
+				var frei := true
+				for u: float in [x + 0.05, (x + e) * 0.5, e - 0.05]:
+					frei = frei and not _im_nassen(t[0] * Vector3(u, 0, 0.1), i)
+				if frei:
+					var c := MARMOR[0].lerp([MARMOR[1], WARM[1], GRAU[1]][wuerfel(3)], f.z(0.2, 1))
+					f.quader("matt", Vector3(x + 0.006, -0.08, -0.02), Vector3(e - 0.006, 0.062 + f.z(0, 0.014), 0.2 + f.z(0, 0.05)), c, c.lightened(0.15), 0.012, 0.02)
+				x = e
+	f.lage = Transform3D.IDENTITY
+
+
+## Wasser stürzt von o in Richtung hin herunter bis auf die Höhe unten
+func _wasserfall(o: Vector3, hin: Vector3, breit: float, weit: float, unten := SPIEGEL + 0.01) -> void:
+	f.lage = Transform3D(Basis(Vector3.UP.cross(hin), Vector3.UP, hin), Vector3(o.x, 0, o.z))
+	_block(Vector3(-breit * 0.5 - 0.16, o.y - 0.2, -0.12), Vector3(breit * 0.5 + 0.16, o.y - 0.03, 0.2), MARMOR[0], MARMOR[2], 0.03)
+	for s: float in [-1.0, 1.0]:
+		_block(Vector3(s * (breit * 0.5 + 0.08) - 0.08, o.y - 0.03, -0.12), Vector3(s * (breit * 0.5 + 0.08) + 0.08, o.y + 0.13, 0.17), MARMOR[0], MARMOR[2], 0.025)
+	var zahl := maxi(3, roundi(breit / 0.17))
+	var tief := o.y - unten
+	for k in zahl:
+		var x := lerpf(-breit, breit, (k + 0.5) / zahl) * 0.5
+		var w := weit * f.z(0.92, 1.05)
+		f.rohr("nass", [Vector3(x, o.y + 0.02, -0.1), Vector3(x, o.y, 0.2), Vector3(x * 1.02, o.y - tief * 0.2, lerpf(0.2, w, 0.5)), Vector3(x * 1.05, o.y - tief * 0.55, lerpf(0.2, w, 0.82)), Vector3(x * 1.1, unten, w)],
+			[0.07, 0.085, 0.085, 0.095, 0.12], 5, NASS[1].lerp(NASS[2], f.z(0, 1)), Color("d6f2e8"))
+	for k in roundi(breit * 9.0):  # Gischt
+		_knolle(Vector3(f.z(-0.55, 0.55) * breit, unten, weit + f.z(-0.22, 0.26)), f.z(0.06, 0.14), Color("e2f6ee"))
+	f.lage = Transform3D.IDENTITY
+
+
+## Wasser läuft als Schleier über den Rand einer Schale: von Radius r auf Höhe y hinunter bis auf unten.
+## Der Schleier hat Deckkraft null in der Farbe, daran erkennt ihn der Stoff und reißt ihn in Strähnen auf
+func _ueberlauf(r: float, y: float, unten: float) -> void:
+	var weit := (y - unten) * 0.07
+	var n := 24
+	var lagen := [[r - 0.06, y + 0.012], [r + 0.015, y + 0.004], [r + 0.03 + weit * 0.5, lerpf(y, unten, 0.25)], [r + 0.03 + weit, unten]]
+	for k in n:
+		for l in 3:
+			var ecke := func(ll: int, kk: int) -> Vector3: return Vector3(cos(TAU * kk / n) * lagen[ll][0], lagen[ll][1], sin(TAU * kk / n) * lagen[ll][0])
+			var q := [ecke.call(l, k), ecke.call(l, k + 1), ecke.call(l + 1, k + 1), ecke.call(l + 1, k)]
+			var aus := func(v: Vector3) -> Vector3: return Vector3(v.x, 0.0, v.z).normalized()
+			var c := Color(NASS[2].lerp(Color("d6f2e8"), l / 2.0), 0.0)
+			f.tri("nass", q[0], q[1], q[2], aus.call(q[0]), aus.call(q[1]), aus.call(q[2]), c, c, c)
+			f.tri("nass", q[0], q[2], q[3], aus.call(q[0]), aus.call(q[2]), aus.call(q[3]), c, c, c)
+	for k in roundi(r * 34.0):  # Gischt
+		var w := f.z(0, TAU)
+		_knolle(Vector3(cos(w), 0, sin(w)) * (r + 0.03 + weit + f.z(-0.05, 0.07)) + Vector3(0, unten - 0.02, 0), f.z(0.03, 0.065), Color("e2f6ee"))
+
+
+## Schale aus Marmor mit geripptem Bauch, gefüllt mit Wasser. y ist die Höhe des Randes
+func _brunnenschale(r: float, y: float, tief: float) -> void:
+	f.dreh("matt", [Vector2(r * 0.16, y - tief), Vector2(r * 0.42, y - tief * 0.86), Vector2(r * 0.74, y - tief * 0.55), Vector2(r * 0.93, y - tief * 0.2), Vector2(r, y - 0.05), Vector2(r, y), Vector2(r - 0.09, y + 0.004), Vector2(r - 0.13, y - 0.05)], 20,
+		[MARMOR[0].darkened(0.12), MARMOR[0], MARMOR[0], MARMOR[1], MARMOR[1], MARMOR[2], MARMOR[2], MARMOR[0]])
+	var kreis := PackedVector3Array()
+	for k in 20:
+		kreis.append(Vector3(cos(-TAU * k / 20.0) * (r - 0.1), y - 0.012, sin(-TAU * k / 20.0) * (r - 0.1)))
+	f.platt("nass", kreis, Vector3.UP, NASS[1])
+	for k in 12:  # Rippen am Bauch
+		var w := TAU * (k + 0.5) / 12.0
+		var d := Vector3(cos(w), 0, sin(w))
+		f.rohr("matt", [d * r * 0.36 + Vector3(0, y - tief * 0.9, 0), d * r * 0.76 + Vector3(0, y - tief * 0.55, 0), d * r * 0.95 + Vector3(0, y - tief * 0.2, 0)], [r * 0.03, r * 0.06, r * 0.04], 5, MARMOR[0], MARMOR[2])
+
+
+## Pinienzapfen aus Stein, wie auf römischen Brunnen. Aus der Spitze quillt Wasser
+func _zapfen(y: float, r: float) -> void:
+	f.dreh("matt", [Vector2(r * 0.7, y - 0.03), Vector2(r * 1.05, y + 0.02), Vector2(r * 0.6, y + 0.07), Vector2(r * 0.85, y + r * 0.9), Vector2(r * 0.7, y + r * 1.9), Vector2(0.0, y + r * 2.7)], 10, [MARMOR[0], MARMOR[2], MARMOR[0], WARM[0], WARM[1], WARM[2]])
+	for reihe in 4:
+		for k in 8:
+			var w := TAU * (k + 0.5 * (reihe % 2)) / 8.0
+			var u := (reihe + 0.6) / 4.3
+			var rr: float = r * [0.86, 0.86, 0.7, 0.42][reihe]
+			_knolle(Vector3(cos(w) * rr, y + 0.06 + u * r * 2.3, sin(w) * rr), r * 0.27, WARM[0].lerp(WARM[2], f.z(0.1, 0.8)))
+
+
+## Freistehender Brunnen mit zwei Schalen in einem Becken
+func _schalenbrunnen(o: Vector3) -> void:
+	f.lage = Transform3D(Basis.IDENTITY, o)
+	f.dreh("matt", [Vector2(0.72, -0.14), Vector2(0.72, 0.16), Vector2(0.6, 0.2), Vector2(0.56, 0.32), Vector2(0.34, 0.4), Vector2(0.24, 0.56), Vector2(0.26, 0.7), Vector2(0.4, 0.8)], 8, [MARMOR[0], MARMOR[1], MARMOR[2], MARMOR[1], MARMOR[1], MARMOR[1], MARMOR[0], MARMOR[1]])
+	_brunnenschale(1.15, 1.1, 0.42)
+	f.dreh("matt", [Vector2(0.3, 1.02), Vector2(0.28, 1.16), Vector2(0.16, 1.24), Vector2(0.13, 1.5), Vector2(0.2, 1.62)], 12, [MARMOR[1], MARMOR[2], MARMOR[1], MARMOR[1], MARMOR[1]])
+	_brunnenschale(0.58, 1.84, 0.26)
+	_zapfen(1.83, 0.15)
+	_ueberlauf(0.58, 1.84, 1.1)
+	_ueberlauf(1.15, 1.1, SPIEGEL + 0.01)
+	f.lage = Transform3D.IDENTITY
+
+
+func _wasserspiele() -> void:
+	_ton = GRAU  # Mauer unter der Treppe zur Anhöhe
+	for r in 7:
+		_mauerwerk(_p(1206.0 + r * 12.0, 790, r * 0.3714) - Vector3(0, 0, 0.05), _p(1291, 791.6, (r + 1) * 0.3714 - (0.17 if r == 6 else 0.0)), 0, 0.37, 0.0, 0.8, 0.0)
+	for q: Array in [[_p(1199, 1258, 7.3), Vector3.RIGHT, 1.2, 1.15], [_p(778, 1217, 7.3), Vector3.RIGHT, 0.9, 0.7], [_p(945, 692, 2.6), Vector3.BACK, 1.3, 0.95], [_p(1150, 627, 2.6), Vector3.BACK, 1.5, 1.0],
+			[_p(1675, 830, 3.75), Vector3.LEFT, 1.6, 1.0], [_p(1738, 1345, 3.75), Vector3.LEFT, 1.6, 1.0], [_p(613, 1288, 3.4), Vector3.LEFT, 1.2, 1.0], [_p(570, 942, 3.4), Vector3.BACK, 1.3, 1.1],
+			[_p(1186, 892, 4.65), Vector3.BACK, 0.9, 0.5, 2.55], [_p(1240, 911, 2.6), Vector3.BACK, 1.1, 0.85]]:
+		_wasserfall(q[0], q[1], q[2], q[3], q[4] if q.size() > 4 else SPIEGEL + 0.01)
+	_schalenbrunnen(_p(598, 648))
+	f.lage = Transform3D(Basis.IDENTITY, _p(922, 999))  # Schale im gemauerten Becken der großen Halle
+	for s in 4:
+		f.lage = Transform3D(Basis(Vector3.UP, PI * 0.5 * s), _p(922, 999))
+		for k in 3:
+			f.quader("matt", Vector3(-1.4 + k * 0.89, -0.14, 1.1), Vector3(-1.4 + k * 0.89 + 0.88, 0.17, 1.4 + 0.004 * s), MARMOR[0], MARMOR[2], 0.012, 0.035)
+	f.lage = Transform3D(Basis.IDENTITY, _p(922, 999))
+	f.dreh("matt", [Vector2(0.36, 0.6), Vector2(0.34, 0.76), Vector2(0.2, 0.84), Vector2(0.17, 0.98), Vector2(0.26, 1.08)], 12, [MARMOR[1], MARMOR[2], MARMOR[1], MARMOR[1]])
+	_brunnenschale(0.72, 1.34, 0.3)
+	_zapfen(1.33, 0.17)
+	_ueberlauf(0.72, 1.34, 0.7)
+	f.lage = Transform3D.IDENTITY
