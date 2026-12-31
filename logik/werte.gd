@@ -52,6 +52,18 @@ const WIEDER := 2.0  # so lange ist man im Gungame tot
 const WIEDER_KURZ := 1.2  # mindestens so lange, wenn der andere schon länger tot ist
 const SCHUTZ := 1.5  # danach so lange unverwundbar, oder bis man selbst angreift
 
+## Flagge: Frei wird sie, wenn beide dort sein können und Zeit für ein erstes Gefecht war. Erobern dauert so lange, dass der andere
+## von fast überall noch hinkommt und angreifen kann. Es zählt immer das Tempo des Langsameren, siehe Duell._stelle_flaggenzeit.
+const FLAGGE_KAMPF := 4.0
+const FLAGGE_LAENGSTENS := 15.0  # sonst steht man sich bei ganz lahmen Beinen die Füße in den Bauch
+const FLAGGE_ALLES := 3.0  # so viel länger, wenn eine Runde das ganze Duell entscheidet
+const FLAGGE_WEG := 2.0  # so viel schneller holt man die Eroberung des anderen wieder zurück
+const FLAGGE_WEIT := 2.5
+const FLAGGE_FREI := 3.0  # Gungame: So weit müssen beide weg sein, wo die nächste erscheint
+const FLAGGE_STEIN := [0.55, 0.65]  # halbe Breite und Höhe des Steinhaufens
+const FLAGGE_HOCH := 4.4  # samt etwas Luft
+const FLAGGE_MAST := [0.1, 3.9]
+
 const WAHL := 12.0
 const WAFFENWAHL := 14.0
 const KARTENWAHL := 20.0

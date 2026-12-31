@@ -16,7 +16,7 @@ Nach jedem Kill wird der Sieger schwächer: Der Getötete wählt, ob er Tempo, L
 | Arena | Volle Stärke, beide wählen vor jeder Runde eine Waffe. |
 | Gungame | Jeder Kill bringt die nächste von 14 Waffen, vom Sturmgewehr bis zum Dolch. Der Kampf läuft ohne Pause, Tote kommen nach 2 Sekunden wieder. Ein Kill mit der Faust bringt nichts, wirft den anderen aber eine Waffe zurück, Ertrinken auch. |
 
-Mit „Unfair“ hilft die Wahl dem Führenden statt dem Verlierer. Mit der Karte „Beide wählen“ nimmt vor jedem Duell jeder eine Karte und das Los entscheidet. Gespielte Karten fallen weg, bis alle dran waren. Unter „Regeln“ stehen Siegkills, Serien, Kartenwechsel, Haken und Waffen.
+Mit „Unfair“ hilft die Wahl dem Führenden statt dem Verlierer. Mit der Karte „Beide wählen“ nimmt vor jedem Duell jeder eine Karte und das Los entscheidet. Gespielte Karten fallen weg, bis alle dran waren. Unter „Regeln“ stehen Siegkills (ab 1), Serien, Kartenwechsel, Haken, Flagge und Waffen. Mit Flagge gewinnt die Runde auch, wer lange genug allein bei ihr steht. Im Gungame bringt sie die nächste Waffe und steht danach woanders. Die Zeiten folgen aus dem Weg auf der Karte und dem Tempo des langsameren Spielers.
 
 ![Die Karten in einem älteren Stand](bilder/karten.jpg)
 
@@ -108,8 +108,9 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `godot --headless --path . -s tests/test_floesse.gd`: Floßketten, Mitfahren, Umsteigen, Ertrinken
 - `godot --headless --path . -s tests/test_modi.gd`: Modi, Serien, Kartenwechsel, Kartenwahl, Arena-Wahl, Gungame, Übertragung an den Gast
 - `godot --headless --path . -s tests/test_flimmern.gd [-- <Karte>]`: sucht Flächen, die genau aufeinander liegen
+- `godot --headless --path . -s tests/test_flagge.gd [-- <Karte>]`: Flagge erobern, abnehmen, umkämpft, Übertragung an den Gast, Plätze und Bots auf jeder Karte
 - `tests/netz.sh`: Duell direkt, weitergeleitet und per Adresse
-- `tests/netz_spiel.sh`: ganze Partien samt Revanche, ein dritter Spieler wird abgewiesen. Mit `waffen`: Armbrust, Raketenrohr, Nahkampf, Haken. Mit `modi`: Arena-Serie mit neuer Karte in jeder Runde, mit `gungame` ein ganzes Gungame, mit `random` eine Partie mit sehr viel Leben
+- `tests/netz_spiel.sh`: ganze Partien samt Revanche, ein dritter Spieler wird abgewiesen. Mit `waffen`: Armbrust, Raketenrohr, Nahkampf, Haken. Mit `modi`: Arena-Serie mit neuer Karte in jeder Runde, mit `gungame` ein ganzes Gungame, mit `random` eine Partie mit sehr viel Leben, mit `flagge` gewinnen beide Seiten Runden über die Flagge
 - `godot --headless --path . -s tests/test_stau.gd`: Gegner bei schlechter Leitung: keine Sprünge, keine Treffer auf eingefrorene Gegner
 - `godot --headless --path . -s tests/test_treff.gd`: Unsinn und Angriffe von Fremden auf Liste und Verbindungsaufbau
 - `tests/netz_internet.sh`: Duell per Code und aus der Liste über die echten öffentlichen Dienste. `tests/netz_spiel.sh offen` spielt es mit allen Menüs

@@ -258,17 +258,22 @@ func regeln() -> void:
 	var r := einst.regeln
 	var gungame := r.modus == Regeln.GUNGAME
 	if not gungame:
-		_regler(v, "Siegkills", 3, 25, 1, r.ziel, "%d", func(x: float) -> void: r.ziel = int(x))
+		_regler(v, "Siegpunkte" if r.mit_flagge() else "Siegkills", 1, 25, 1, r.ziel, "%d", func(x: float) -> void: r.ziel = int(x))
 	if r.waehlt():
 		_auswahl(v, "Kills bis tribut", {1: "1", 2: "2", 3: "3"}, r.takt, func(x: int) -> void: r.takt = x)
 	_auswahl(v, "Best of", {1: "1", 3: "3", 5: "5"}, r.serie, func(x: int) -> void: r.serie = x)
 	if einst.karte != "wahl":  # sonst wählen ohnehin beide vor jedem Duell
 		_auswahl(v, "Kartenwechsel", {0: "Nie", 2: "Jedes Duell"} if gungame else {0: "Nie", 1: "Jede Runde", 2: "Jedes Duell"}, Regeln.DUELL if gungame and r.wechsel else r.wechsel, func(x: int) -> void: r.wechsel = x)
 	_auswahl(v, "Haken", {1: "An", 0: "Aus"}, r.haken, func(x: int) -> void: r.haken = x)
+	_auswahl(v, "Flagge", {1: "An", 0: "Aus"}, r.flagge, func(x: int) -> void:
+		r.flagge = x
+		regeln())
 	if r.modus == Regeln.ARENA:
 		_auswahl(v, "Waffe verbraucht", {1: "An", 0: "Aus"}, r.verbraucht, func(x: int) -> void: r.verbraucht = x)
 	elif not gungame:
 		_auswahl(v, "Waffen", {0: "Standard", 1: "Gemischt"}, r.gemischt, func(x: int) -> void: r.gemischt = x)
+	if r.mit_flagge():
+		_text(v, "Wer lange genug allein bei der Flagge steht, %s. Die Zeiten passen sich Karte und Tempo an." % ("bekommt die nächste Waffe" if gungame else "gewinnt die Runde"))
 	_knopf(v, "Fertig", haupt, true)
 
 

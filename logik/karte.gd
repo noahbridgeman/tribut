@@ -39,6 +39,11 @@ var dampf: Array[Vector3] = []
 var rauch_weit := 3.5  # Radius der Rauchgranate, wächst mit der Karte
 var ortung := 40.0  # nach so vielen Sekunden sieht jeder, wo der andere ist
 var dach_ab := 2.35  # wer länger so hoch steht, wird geortet
+## Wo eine Flagge stehen kann, leer = nirgends
+var flaggen: Array[Vector3] = []
+var flaggen_wege: Array[Vector2] = []  # Laufmeter: vom fernsten Start, von fast überall
+var flaggen_groesse: PackedFloat32Array = []  # unter Decken steht eine kleinere, 1 = volle Höhe
+var _flagge_ab := -1  # erster der beiden Kästen der Flagge
 ## Standbilder, die bei einem Treffer zerspringen (Kasten-Nummern)
 var attrappen: PackedInt32Array = []
 var _ganz := {}  # Lage der zersprungenen
@@ -82,6 +87,9 @@ static func lade(karten_id: String) -> Karte:
 		k.dampf.append(Vector3(q[0], q[1], q[2]))
 	k.ortung = d["ortungNachSekunden"]
 	k.dach_ab = d["dachOrtungAbMeter"]
+	for q: Array in d.get("flaggen", []):
+		k.flaggen.append(Vector3(q[0], q[2], q[1]))
+		k.flaggen_wege.append(Vector2(q[3], q[4]))
 	k.starts = [d["starts"]["A"], d["starts"]["B"]]
 	for b: Array in d["kaesten"]:
 		k._dazu(b[6], Vector3(b[0], b[2], b[4]), Vector3(b[1], b[3], b[5]), deg_to_rad(b[7]) if b.size() > 7 else 0.0)
@@ -102,7 +110,32 @@ static func lade(karten_id: String) -> Karte:
 				var a := Vector3(q[0] * s, 0.5, (-6.2 - q[2]) * s)
 				var b := Vector3(q[1] * s, q[3], (-6.2 + q[2]) * s)
 				k._dazu("bug", a.min(b), a.max(b))
+	for f in k.flaggen:
+		k.flaggen_groesse.append(clampf((float(k.strahl(f + Vector3(0, 0.05, 0), Vector3.UP, 6.0)["t"]) - 0.05) / Werte.FLAGGE_HOCH, 0.4, 1.0))
 	return k
+
+
+## Steinhaufen und Mast halten auf wie alles andere. INF nimmt die Flagge weg.
+func stelle_flagge(p: Vector3, gross := 1.0) -> void:
+	if _flagge_ab < 0:
+		if not p.is_finite():
+			return
+		_flagge_ab = fest
+		for art: String in ["flaggenstein", "flaggenmast"]:  # vor der Deko, denn sie halten auch Spieler auf
+			arten.insert(fest, art)
+			von.insert(fest, Vector3.ZERO)
+			bis.insert(fest, Vector3.ZERO)
+			kern_von.insert(fest, Vector3.ZERO)
+			kern_bis.insert(fest, Vector3.ZERO)
+			winkel.insert(fest, 0.0)
+			_form.insert(fest, ZYLINDER_Y)
+			fest += 1
+	var masse := [Werte.FLAGGE_STEIN, Werte.FLAGGE_MAST]
+	for i in 2:
+		var g := Vector3(masse[i][0], 0, masse[i][0]) * gross
+		var a := p - g if p.is_finite() else Vector3(0, -90, 0)
+		von[_flagge_ab + i] = a
+		bis[_flagge_ab + i] = p + g + Vector3(0, masse[i][1] * gross, 0) if p.is_finite() else a + Vector3(0.1, 0.1, 0.1)
 
 
 ## Zwei Ketten: eine wie in der Datei, dieselbe um die Kartenmitte gedreht in die andere Richtung
@@ -384,7 +417,7 @@ func _schraeg_getroffen(i: int, o: Vector3, d: Vector3) -> Vector4:
 
 const HOLZ := ["hutwall", "budenwand", "counter", "hutroof", "gable", "crate", "table", "barrel", "woodstep", "carfloor", "carwall", "pallet", "desk",
 	"brett", "pfosten", "strebe", "schindel", "stufe", "huettendach", "fass", "fass3", "kiste", "karren", "wagen", "palisade", "bett", "zugtier",
-	"planke", "tritt", "faesser", "kiel", "rumpf", "ramme", "deck", "heck", "reling", "mast", "aufbau", "balliste", "schildwand", "bruecke", "regal",
+	"planke", "tritt", "faesser", "kiel", "rumpf", "ramme", "deck", "heck", "reling", "mast", "flaggenmast", "aufbau", "balliste", "schildwand", "bruecke", "regal",
 	"baum", "tisch", "gift", "van", "cont", "contside", "controof", "kranbein", "carroof", "post", "roof", "thron", "strebe",
 	"muelle", "cont_klein", "planwagen", "schuppen", "huettenboden", "huettenwand", "boden", "schwelle", "aussentreppe", "floss", "stamm", "fracht", "gebaelk", "traubenkiste", "olivenkiste", "liegefass", "presse", "presskorb", "kellertor"]
 const METALL := ["speaker", "kohlebecken", "wanne", "kultbild", "gitter", "laterne", "torfluegel", "kaefig", "jungfrau"]

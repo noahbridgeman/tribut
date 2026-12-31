@@ -6,6 +6,7 @@
 # Mit "modi": eine Arena-Serie mit neuer Karte in jeder Runde, bis zum Kameraflug am Ende.
 # Mit "gungame": Bots spielen ein ganzes Gungame, dauert einige Minuten.
 # Mit "random": ab Runde 2 sehr viel Leben, beide Seiten müssen dieselben Werte haben.
+# Mit "flagge": erst erobert der Gastgeber die Flagge, dann zweimal der Gast.
 # Mit "offen": Beitritt über die öffentliche Liste wie von Hand, braucht Internet, ohne dritten Spieler.
 # KARTE=<Kennung> davor wählt die Karte, KARTE=wahl lässt vor jedem Duell beide wählen (mit LAUFEN=1). LAUFEN=1 lässt Bots spielen, nötig auf Karten ohne Sicht zwischen den Starts.
 # LANGSAM=1: Der Gastgeber lädt die erste Karte 10 Sekunden länger, die Verbindung muss das überstehen.
@@ -15,7 +16,7 @@
 cd "$(dirname "$0")/.." || exit 1
 case "$1" in gungame) DAUER=420;; esac
 G="perl -e alarm(shift);exec(@ARGV)||exit(127) ${DAUER:-200} .tools/godot/Godot.app/Contents/MacOS/Godot"  # nach 200 s ist Schluss, 127 = Godot fehlt
-W=; case "$1" in waffen|modi|offen|gungame|random) W=$1; shift;; esac
+W=; case "$1" in waffen|modi|offen|gungame|random|flagge) W=$1; shift;; esac
 T=$(mktemp -d)
 . tests/netz_sperre.sh
 werkzeuge/noray.sh > "$T/noray.log" 2>&1 & N=$!

@@ -22,6 +22,7 @@ signal schaden_da(runde: int, schaden: float, art: int)
 ## art: 0 = getötet, 1 = ertrunken, 2 = mit der Faust erschlagen
 signal tod_da(runde: int, art: int)
 signal phase_da(p: Dictionary)
+signal flagge_da(runde: int, stand: float, wer: int)
 signal revanche_da
 signal waffe_da(runde: int, waffe: int)
 signal geladen_da(runde: int)
@@ -621,6 +622,11 @@ func sende_phase(p: Dictionary) -> void:
 		_phase.rpc_id(gegner, p)
 
 
+func sende_flagge(runde: int, stand: float, wer: int) -> void:
+	if aktiv() and gastgeber:
+		_flagge.rpc_id(gegner, runde, stand, wer)
+
+
 func sende_revanche() -> void:
 	if aktiv():
 		_revanche.rpc_id(gegner)
@@ -735,6 +741,12 @@ func _phase(p: Dictionary) -> void:
 		return
 	if Duell.nachricht_gut(p):
 		phase_da.emit(p)
+
+
+@rpc("authority", "call_remote", "reliable", 3)
+func _flagge(runde: int, stand: float, wer: int) -> void:
+	if _echt() and not gastgeber and is_finite(stand) and absf(stand) <= 1.0 and wer >= Duell.NIEMAND and wer <= Duell.BEIDE:
+		flagge_da.emit(runde, stand, wer)
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)

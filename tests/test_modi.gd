@@ -414,7 +414,7 @@ func _gast() -> void:
 	g.fuehrt = false
 	h.zu_zweit = true
 	h.zufall.seed = 3
-	h.regeln.nimm(PackedInt32Array([Regeln.ARENA, 0, 2, 1, 3, Regeln.RUNDE, 0, 1, 1]))
+	h.regeln.nimm(PackedInt32Array([Regeln.ARENA, 0, 2, 1, 3, Regeln.RUNDE, 0, 1, 1, 1]))
 	h.phase_neu.connect(func(_p: int) -> void:
 		var n := h.als_nachricht()
 		pruefe(Duell.nachricht_gut(n), "Nachricht gültig in Phase %d" % h.phase)
@@ -443,8 +443,8 @@ func _gast() -> void:
 func _regeln() -> void:
 	var r := Regeln.new()
 	pruefe(not r.nimm(PackedInt32Array([1, 2])) and r.modus == 0, "falsche Länge ändert nichts")
-	pruefe(r.nimm(PackedInt32Array([99, -4, 900, 0, 4, 7, 5, 5, 5])), "Werte werden begrenzt")
-	pruefe(r.als_liste() == PackedInt32Array([4, 0, 25, 1, 5, 3, 1, 1, 1]), "begrenzt auf %s" % [r.als_liste()])
+	pruefe(r.nimm(PackedInt32Array([99, -4, 900, 0, 4, 7, 5, 5, 5, 5])), "Werte werden begrenzt")
+	pruefe(r.als_liste() == PackedInt32Array([4, 0, 25, 1, 5, 3, 1, 1, 1, 1]), "begrenzt auf %s" % [r.als_liste()])
 
 
 ## Bots spielen jeden Modus zu Ende

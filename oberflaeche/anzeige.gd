@@ -21,6 +21,12 @@ var bilder := ""
 var selbst_geortet := false
 var geworfen := Vector2.INF  # wo das eigene geworfene Messer oder die Pfanne im Bild liegt
 var ortung := Vector2.INF  # wo der geortete Gegner im Bild ist
+var flagge := Vector3.INF  # ihr Fuß in der Welt, INF = keine
+var flaggen_hoch := 1.0  # unter Decken ist sie kleiner
+var flaggen_wem := 0  # wie in grafik/flagge.gd
+var flaggen_anteil := 0.0
+var flaggen_lage := ""  # wer sie gerade erobert
+var kamera: Camera3D
 var nebel := 0.0  # 1 = mitten im Rauch
 var _unterlage := StyleBoxFlat.new()
 var tasten := {"haken": "E", "rauch": "F", "granate": "G"}
@@ -179,6 +185,8 @@ func _draw() -> void:
 			hinweis = "Bolzen aufheben"
 		Zeichen.schrift(self, Vector2(m.x, size.y - 84), hinweis, 22)
 
+	if flagge.is_finite():
+		_flagge(m)
 	if geworfen.is_finite() and spieler.lebt:
 		Zeichen.bild(self, Zeichen.PFANNE if w["id"] == "karpfen" else Zeichen.MESSER, geworfen, 26.0, HELL)
 	if ortung.is_finite() and spieler.lebt:  # Raute über dem georteten Gegner, auch durch Wände
@@ -313,6 +321,20 @@ func _waffe() -> void:
 		_schild(links - 42.0, tasten["granate"], spieler.messer > 0, Zeichen.PFANNE if w["id"] == "karpfen" else Zeichen.MESSER, 0.0)
 	elif duell == null or duell.regeln.modus != Regeln.GUNGAME:
 		_schild(links - 42.0, tasten["granate"], spieler.granaten > 0, Zeichen.GRANATE, 0.0)
+
+
+## Wegzeichen zur Flagge. Unter der Uhr steht, wer sie erobert und wie weit, solange sich dort etwas tut.
+func _flagge(m: Vector2) -> void:
+	Flaggenzeichen.zeichne(self, kamera, size, flagge - Vector3(0, Flaggenzeichen.HOCH * (1.0 - flaggen_hoch), 0), flaggen_wem, flaggen_anteil)
+	if flaggen_lage == "" and flaggen_anteil <= 0.0:
+		return
+	var f: Color = Flaggenzeichen.FARBE[flaggen_wem]
+	var y := 112.0
+	Zeichen.schrift(self, Vector2(m.x, y), flaggen_lage, 22)
+	var u := Vector2(m.x - BALKEN * 0.5, y + 10.0)
+	Zeichen.flaeche(self, _klinge(u, 0.0, 1.0), Color(Stil.TINTE, 0.45))
+	if flaggen_anteil > 0.0:
+		Zeichen.flaeche(self, _klinge(u, 0.0, flaggen_anteil), f)
 
 
 ## Treffer- und Killmarke

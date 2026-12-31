@@ -69,6 +69,10 @@ var _blendet: Tween
 var _laedt := false  # eine Karte wird geladen, das Spiel steht hinter der Decke
 var _lauf := 0  # wächst mit jedem Laden, damit überholte Abläufe sich beenden
 var _schild := Label.new()
+var _flagge: Flagge
+var _flagge_frei := false  # schon angesagt
+var _flagge_wer := Duell.NIEMAND
+var _flagge_ansage := 0.0  # so lange schweigt die nächste, falls jemand im Kreis hin und her läuft
 
 
 func _ready() -> void:
@@ -118,6 +122,9 @@ func _ready() -> void:
 	_wende_an()
 	duell = Duell.new(karte)
 	Wegenetz.von(karte)
+	_flagge = Flagge.fuers_spiel()
+	_flagge.rotation.y = PI / 2.0  # das Tuch zeigt zu beiden Seiten
+	add_child(_flagge)
 	_beschrifte_decke()
 	_laedt = true
 	await _waerme_auf(true)
@@ -246,6 +253,10 @@ func _waerme_auf(erstes: bool) -> void:
 			var t := Spieler.new(1)
 			t.neu(p - Vector3(0, 1.4, 0), 0.0)
 			effekte.zerspringe(t)
+		if erstes:  # jeden Stand der Flagge einmal zeichnen
+			_flagge.position = o + d * 6.0 - Vector3(0, 2.5, 0)
+			_flagge.show()
+			_flagge.stelle(1 + i / (Flagge.STUFEN + 1) % 2, float(i % (Flagge.STUFEN + 1)) / Flagge.STUFEN)
 		if erstes and i % 5 == 4:
 			waffenwahl.zeige(probewahl, 0, _gegner)
 		await get_tree().process_frame
@@ -257,6 +268,7 @@ func _waerme_auf(erstes: bool) -> void:
 			f.visible = false
 	effekte.raeume_auf()
 	effekte.verstecke_reste()
+	_stelle_flagge()
 	wahl.hide()
 	waffenwahl.hide()
 	anzeige.kino = ""
@@ -454,6 +466,9 @@ func _verbinde_signale() -> void:
 			_gegner_zerspringt()
 			duell.zaehle_tod(1))
 	Netz.phase_da.connect(_phase_kommt)
+	Netz.flagge_da.connect(func(r: int, stand: float, wer: int) -> void:
+		if modus == ONLINE:
+			duell.uebernimm_flagge(r, stand, wer))
 	Netz.revanche_da.connect(func() -> void:
 		_revanche[1 - ich] = true
 		menue.melde(_bereit_text())
@@ -525,6 +540,7 @@ func _menue_zeigen() -> void:
 func _menueduell() -> void:
 	bots.clear()
 	duell = Duell.new(karte)
+	_flagge.hide()
 	_flug_aus()
 	waffenwahl.hide()
 	kartenwahl.hide()
@@ -592,7 +608,9 @@ func _starte(m: int) -> void:
 	_revanche = [false, false]
 	duell.phase_neu.connect(_phase)
 	duell.abschuss.connect(_abschuss_gungame)
+	duell.flagge_geholt.connect(_flagge_geholt)
 	duell.wieder_da.connect(_wieder_da)
+	duell.flagge_neu.connect(_flagge_neu)
 	duell.schuss.connect(_schuss)
 	duell.treffer.connect(_treffer)
 	duell.stich.connect(_stich)
@@ -834,6 +852,7 @@ func _process(dt: float) -> void:
 		seile[ich] = [s.haken != null and s.lebt, _haken_spitze(s)]
 		seile[1 - ich] = [_seil_gegner and g.lebt, _seil_ort] if modus == ONLINE else [g.haken != null and g.lebt, g.haken.ort if g.haken else Vector3.ZERO]
 		_aufnahme.nimm(_spielzeit, duell, seile)
+	_zeige_flagge(dt)
 	_anzeige(s)
 	if _killcam(dt):
 		return
@@ -1165,6 +1184,7 @@ func _revanche_pruefen() -> void:
 
 ## Alles aus der letzten Runde verschwindet
 func _raeume_runde() -> void:
+	_stelle_flagge()
 	_revanche = [false, false]
 	_countdown = 0
 	_zeitlupe = 0.0
@@ -1228,7 +1248,9 @@ func _phase(p: int) -> void:
 		Duell.PAUSE, Duell.ENDE, Duell.WAHL:
 			var gewonnen := duell.killer == ich
 			var nass := duell.spieler[1 - duell.killer].ertrunken
-			if gewonnen:
+			if duell.durch_flagge:  # niemand ist gefallen: kein Kranz, keine Killcam
+				Ton.spiele("upgrade" if gewonnen else "karte", 0.8)
+			elif gewonnen:
 				anzeige.kill_marke(_letzter_kopf)
 				Ton.spiele("kill")
 				_zeitlupe = 0.62
@@ -1244,9 +1266,12 @@ func _phase(p: int) -> void:
 			elif p == Duell.PAUSE and duell.regeln.waehlt() and duell.punkte[duell.killer] % duell.regeln.takt:
 				var n: int = duell.regeln.takt - duell.punkte[duell.killer] % duell.regeln.takt
 				unter = "tribut in %d %s" % [n, "Kill" if n == 1 else "Kills"]
-			if nass:
+			if nass or duell.durch_flagge:
 				_kc_warte = 0.0
-			anzeige.text("Ertrunken" if nass and not gewonnen else ("Kill" if gewonnen else "Getötet"), unter, Wahl.VORLAUF if p == Duell.WAHL else 1.8)
+			var titel := "Ertrunken" if nass and not gewonnen else ("Kill" if gewonnen else "Getötet")
+			if duell.durch_flagge:
+				titel = "Flagge erobert" if gewonnen else "Flagge verloren"
+			anzeige.text(titel, unter, Wahl.VORLAUF if p == Duell.WAHL else 1.8)
 			if p == Duell.WAHL:
 				_zeige_wahl()
 			if p == Duell.ENDE:
@@ -1254,7 +1279,77 @@ func _phase(p: int) -> void:
 					_gespielt[_gegner] = duell.gespielt
 				if modus == ONLINE:
 					Netz.sende_werte(duell.spieler[ich])
-				_zeige_ende(gewonnen, duell, 1.7 if nass else 3.9)
+				_zeige_ende(gewonnen, duell, 1.7 if nass or duell.durch_flagge else 3.9)
+
+
+# Flagge
+
+## Zu Beginn der Runde an ihren Platz. Gebaut ist sie seit dem Start des Spiels.
+func _stelle_flagge() -> void:
+	var o := duell.flagge if modus != MENUE and duell.phase != Duell.LADEN else Vector3.INF
+	_flagge.visible = o.is_finite()
+	_flagge_frei = false
+	_flagge_wer = Duell.NIEMAND
+	_flagge_ansage = 0.0
+	if _flagge.visible:
+		_flagge.position = o
+		_flagge.scale = Vector3.ONE * duell.karte.flaggen_groesse[duell.flaggen_platz]
+		_flagge.stelle(Flagge.NIEMAND, 0.0)
+
+
+func _zeige_flagge(dt: float) -> void:
+	anzeige.flagge = Vector3.INF
+	if not _flagge.visible:
+		return
+	_flagge_ansage -= dt
+	var stand := duell.flaggen_stand if ich == 0 else -duell.flaggen_stand
+	var wem := Flagge.NIEMAND if absf(stand) < 0.001 else Flagge.ICH if stand > 0.0 else Flagge.GEGNER
+	_flagge.stelle(wem, absf(stand))
+	if duell.phase == Duell.KAMPF and duell.flagge_offen() and not _flagge_frei:
+		_flagge_frei = true
+		anzeige.text("", "Flagge frei: %d Sekunden halten" % duell.flagge_dauer, 1.8)
+		Ton.spiele("los", 0.5)
+	if duell.phase != Duell.KAMPF and duell.phase != Duell.COUNTDOWN:
+		return
+	anzeige.flagge = _flagge.position
+	anzeige.flaggen_hoch = _flagge.scale.y
+	anzeige.kamera = sicht
+	anzeige.flaggen_wem = wem
+	anzeige.flaggen_anteil = absf(stand)
+	anzeige.flaggen_lage = ""
+	var hier := duell.phase == Duell.KAMPF and duell.bei_flagge(duell.spieler[ich])
+	if not duell.flagge_offen():
+		if hier:
+			anzeige.flaggen_lage = "Frei in %d" % ceili(duell.flagge_ab - duell.uhr)
+	elif duell.flaggen_wer == Duell.BEIDE:
+		anzeige.flaggen_lage = "Umkämpft"
+	elif duell.flaggen_wer == ich:
+		anzeige.flaggen_lage = "Du eroberst die Flagge"
+	elif duell.flaggen_wer == 1 - ich:
+		anzeige.flaggen_lage = ("%s holt sie zurück" if wem == Flagge.ICH else "%s erobert die Flagge") % _gegner
+
+
+## Der Gastgeber meldet jeden Stand weiter. Zu hören ist nur, wenn einer anfängt.
+func _flagge_neu(stand: float, wer: int) -> void:
+	if modus == ONLINE and duell.fuehrt:
+		Netz.sende_flagge(duell.runde, stand, wer)
+	if wer != _flagge_wer and wer in [0, 1] and _flagge_ansage <= 0.0:
+		_flagge_ansage = 1.5
+		Ton.spiele("aufheben" if wer == ich else "karte", 0.8)
+	_flagge_wer = wer
+
+
+## Gungame: Es geht ohne Pause weiter, die nächste Flagge steht schon
+func _flagge_geholt(nr: int) -> void:
+	if modus == ONLINE and duell.fuehrt:
+		Netz.sende_phase(duell.als_nachricht())
+	_stelle_flagge()
+	Ton.spiele("upgrade" if nr == ich else "karte", 0.8)
+	if nr != ich:
+		anzeige.text("", "%s hat die Flagge erobert" % _gegner, 1.6)
+		return
+	var waffe: String = Werte.waffe(duell.leiter_waffe(ich))["name"]
+	anzeige.text("Flagge erobert", ("Letzte Waffe: %s" if duell.punkte[ich] == duell.ziel - 1 else "%s") % waffe, 1.6)
 
 
 ## Gungame: Der Kampf läuft weiter, also keine Zeitlupe und keine Killcam

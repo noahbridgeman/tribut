@@ -17,6 +17,9 @@ var random := false  # sehr viel Leben, beide Seiten müssen dasselbe sehen
 var _hp_gegner := 0.0
 var gungame := false  # ein ganzes Gungame, Bots spielen
 var _wieder := 0
+var flagge := false  # Runde 1 erobert der Gastgeber die Flagge, danach der Gast. Niemand schießt
+var _meldungen := 0
+var _geholt := 0
 var offen := false  # über die öffentliche Liste, braucht Internet
 var karten := {}
 var fliegt := 0
@@ -41,10 +44,11 @@ func _ready() -> void:
 		offen = a[2] == "offen"
 		gungame = a[2] == "gungame"
 		random = a[2] == "random"
-		ordner = "" if geht or waffen or modi or offen or gungame or random else a[2]
+		flagge = a[2] == "flagge"
+		ordner = "" if geht or waffen or modi or offen or gungame or random or flagge else a[2]
 	if a.size() > 3:
 		ordner = a[3]
-	get_tree().create_timer(float(OS.get_environment("WARTE")) + (400.0 if gungame else 180.0 if OS.get_environment("LAUFEN") else 105.0 if waffen or modi else 70.0)).timeout.connect(func() -> void:
+	get_tree().create_timer(float(OS.get_environment("WARTE")) + (400.0 if gungame else 180.0 if OS.get_environment("LAUFEN") else 105.0 if waffen or modi or flagge else 70.0)).timeout.connect(func() -> void:
 		var x: Spieler = main.duell.spieler[main.ich]
 		var y: Spieler = main.duell.spieler[1 - main.ich]
 		_schluss(1, "Zeit abgelaufen: Partie %d Runde %d Phase %d Uhr %.1f, ich %s Leben %.0f Munition %d Schüsse %d, Gegner %s, freie Sicht %s" % [partien, main.duell.runde, main.duell.phase, main.duell.uhr, x.ort, x.leben, x.munition, x.schuesse, y.ort, main.karte.frei(x.auge(), y.ort + Vector3.UP)]))
@@ -57,18 +61,21 @@ func _ready() -> void:
 	if rolle == "host" and OS.has_environment("WIRT"):
 		main.einst.name = OS.get_environment("WIRT")
 	main.einst.karte = OS.get_environment("KARTE") if OS.has_environment("KARTE") else ("hafen" if modi else "rom")
-	main.einst.regeln.nimm(PackedInt32Array([Regeln.ARENA, 0, 2, 1, 3, Regeln.RUNDE, 1, 1, 1] if modi and rolle == "host" else [0, 0, 3 if waffen else 2, 1, 1, 0, 1, 1, 1]))
+	main.einst.regeln.nimm(PackedInt32Array([Regeln.ARENA, 0, 2, 1, 3, Regeln.RUNDE, 1, 1, 1, 1] if modi and rolle == "host" else [0, 0, 3 if waffen else 2, 1, 1, 0, 1, 1, 1, 0]))
 	if random and rolle == "host":
 		main.einst.regeln.modus = Regeln.RANDOM
 	if gungame and rolle == "host":
 		main.einst.regeln.modus = Regeln.GUNGAME
+	if (flagge or gungame) and rolle == "host":
+		main.einst.regeln.flagge = 1
+	Netz.flagge_da.connect(func(_r: int, _s: float, _w: int) -> void: _meldungen += 1)
 	Netz.getrennt.connect(func(g: String) -> void:
 		if rolle == "dritter":
 			_schluss(0 if g == Netz.M_VOLL else 1, g)
 		elif geht:  # der andere ist mitten im Duell gegangen, wir müssen heil im Menü landen
 			await get_tree().create_timer(1.0).timeout
 			_schluss(0 if main.modus == main.MENUE and g == Netz.M_ABBRUCH else 1, "allein im Menü: " + g)
-		elif partien < (1 if waffen or gungame or random else 2) and not fertig:
+		elif partien < (1 if waffen or gungame or random or flagge else 2) and not fertig:
 			_schluss(1, g))
 	Netz.verbunden.connect(func(n: String) -> void:
 		Netz.wurf_da.connect(func(_k: int, art: int, _o: Vector3, _t: Vector3) -> void: _zaehle("Geschoss %d" % art))
@@ -79,6 +86,10 @@ func _ready() -> void:
 				_zaehle("abgewehrt"))
 		Netz.schlag_da.connect(func() -> void: _zaehle("Schlag"))
 		main.duell.phase_neu.connect(_phase)
+		main.duell.flagge_geholt.connect(func(_nr: int) -> void:
+			_geholt += 1
+			if main._flagge.position != main.duell.flagge:
+				_schluss(1, "nächste Flagge fehlt im Bild"))
 		main.duell.wieder_da.connect(func(wer: Array) -> void:
 			_wieder += 1
 			if main.anzeige.spieler != main.duell.spieler[main.ich] or not main.duell.spieler.all(func(q: Spieler) -> bool: return q.lebt):
@@ -120,10 +131,13 @@ func _phase(p: int) -> void:
 	if gungame:
 		if p == Duell.ENDE:
 			partien += 1
-			print("Gungame: ", main.duell.punkte, " Sieger ", main.duell.sieger, " Kills ", main.duell.kills, " wiedergekommen ", _wieder, ", Uhr %d s" % main.duell.uhr)
+			print("Gungame: ", main.duell.punkte, " Sieger ", main.duell.sieger, " Kills ", main.duell.kills, " Flaggen ", _geholt, " wiedergekommen ", _wieder, ", Uhr %d s" % main.duell.uhr)
 			var d: Duell = main.duell  # festhalten: Ist der andere zuerst weg, läuft hier schon das Duell im Menü
 			await get_tree().create_timer(3.0).timeout
 			_schluss(0 if _wieder == d.runde - 1 and d.punkte.max() == 14 and s.schuesse > 0 else 1, "Runden %d" % d.runde)
+		return
+	if flagge:
+		_flaggen_phase(p)
 		return
 	if p in [Duell.COUNTDOWN, Duell.KAMPF, Duell.WAHL, Duell.WAFFENWAHL]:
 		if main.anzeige.spieler != s or main.anzeige.duell != main.duell or not main.anzeige.is_visible_in_tree():
@@ -246,6 +260,27 @@ func _phase(p: int) -> void:
 			_schluss(0 if brueche == runden else 1, "zersprungen: %d von %d" % [brueche, runden])
 
 
+func _flaggen_phase(p: int) -> void:
+	var d: Duell = main.duell
+	var holt := 0 if d.runde == 1 else 1
+	if p == Duell.KAMPF:
+		if not main._flagge.visible or main._flagge.position != d.flagge:
+			_schluss(1, "Flagge steht nicht im Bild")
+		if main.ich == holt:
+			d.spieler[main.ich].ort = d.flagge + Vector3(1.3, 0, 0)
+	elif p in [Duell.WAHL, Duell.ENDE]:
+		print("Runde %d: Platz %d, durch Flagge %s, Punkte %s, Stand %.2f, gezeigt %d %.2f" % [d.runde, d.flaggen_platz, d.durch_flagge, d.punkte, d.flaggen_stand, main.anzeige.flaggen_wem, main.anzeige.flaggen_anteil])
+		var soll := Flagge.ICH if main.ich == holt else Flagge.GEGNER
+		if not d.durch_flagge or d.killer != holt or main.anzeige.flaggen_wem != soll or main.anzeige.flaggen_anteil < 0.9 or main._kc:
+			_schluss(1, "Eroberung falsch gezeigt")
+		elif p == Duell.WAHL and d.waehler == main.ich:
+			main._waehle(0)
+		elif p == Duell.ENDE:
+			partien += 1
+			await get_tree().create_timer(3.5).timeout
+			_schluss(0 if d.punkte == [1, 2] and d.kills == [0, 0] and (rolle == "host" or _meldungen > 90) else 1, "Meldungen vom Gastgeber: %d" % _meldungen)
+
+
 ## Zwei Plätze mit freier Sicht, auf beiden Rechnern dieselben
 func _freier_platz(n: Wegenetz, wer: int) -> Vector3:
 	for i in n.punkte.size():
@@ -302,6 +337,8 @@ var _bot: Bot
 
 
 func _lenke(s: Spieler) -> void:
+	if flagge:
+		return
 	if gungame or OS.get_environment("LAUFEN"):  # auf großen Karten sehen sich zwei Stehende nie
 		if _bot == null or _bot.d != main.duell:
 			_bot = Bot.new(main.duell, main.ich, "schwer")
