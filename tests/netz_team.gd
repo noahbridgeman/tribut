@@ -1,12 +1,20 @@
 extends Node
 ## 2 gegen 2 online, von Bots an den Tasten gespielt. Aufruf siehe netz_team.sh.
+## Mit „hostgeht“ (alle) geht der Gastgeber in Runde 2, die Gäste müssen heil im Menü landen.
+## Mit „klettert“ schwingt sich dieser Spieler in jeder Runde durch ein Fenster der Toskana, die anderen müssen es sehen.
 ## Rollen: host, gast. Mit „geht“ verlässt dieser Gast die Partie in Runde 2, ein Bot muss übernehmen.
+
+const FENSTER := Vector3(-14.8, 0.0, -7.9)
 
 var main: Node3D
 var rolle := ""
 var gaeste := 3
 var geht := false
 var zu_viert := true
+var host_geht := false
+var klettert := false
+var _geklettert := {}  # Nummer: so viele Bilder an einer Kante gesehen
+var _t := 0.0
 var ordner := ""
 var _bot: Bot
 var _zugeschaut := 0
@@ -19,10 +27,12 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	rolle = a[0]
 	gaeste = int(a[1])
-	geht = a.has("geht")
+	host_geht = a.has("hostgeht")
+	geht = a.has("geht") or host_geht and rolle == "host"
+	klettert = a.has("klettert")
 	zu_viert = not a.has("duell")
 	ordner = OS.get_environment("BILDER")
-	get_tree().create_timer(110.0).timeout.connect(func() -> void: _schluss(1, "Zeit abgelaufen, Phase %d Runde %d Punkte %s" % [main.duell.phase, main.duell.runde, main.duell.punkte]))
+	get_tree().create_timer(240.0).timeout.connect(func() -> void: _schluss(1, "Zeit abgelaufen, Phase %d Runde %d Punkte %s" % [main.duell.phase, main.duell.runde, main.duell.punkte]))
 	main = load("res://main.tscn").instantiate()
 	main.fernsteuerung = _lenke
 	add_child(main)
@@ -30,14 +40,16 @@ func _ready() -> void:
 	Netz.internet = false  # im selben Netz über die Adresse
 	main.einst.name = a[2]
 	main.einst.zu_viert = zu_viert
-	main.einst.karte = "zelle"
+	main.einst.karte = OS.get_environment("KARTE") if OS.has_environment("KARTE") else "zelle"
 	main.einst.bot = "mittel"
-	main.einst.regeln.nimm(PackedInt32Array([0, 0, 2, 1, 1, 0, 1, 1, 1, 0]))
+	main.einst.regeln.nimm(PackedInt32Array([int(OS.get_environment("MODUS")), 0, 2, 1, 1, 0, 1, 1, 1, 0]))
 	Netz.verbunden.connect(func(_n: String) -> void:
 		print("Start als Nummer %d, Plätze %s" % [main.ich, Netz.namen()])
 		main.duell.phase_neu.connect(_phase))
-	Netz.getrennt.connect(func(g: String) -> void: _schluss(0 if _partien == 2 else 1, "getrennt: " + g))  # am Ende darf der Gastgeber zuerst gehen
-	Netz.gegangen.connect(func(nr: int) -> void: print("gegangen: ", nr))
+	Netz.getrennt.connect(func(g: String) -> void:
+		await get_tree().create_timer(1.0).timeout
+		_schluss(0 if _partien == 2 or host_geht and main.menue.visible else 1, "getrennt: %s Phase %d, Runde %d, %.1f s" % [g, main.duell.phase, main.duell.runde, Time.get_ticks_msec() / 1000.0]))  # am Ende darf der Gastgeber zuerst gehen
+	Netz.gegangen.connect(func(nr: int) -> void: print("gegangen: %d, Phase %d, Runde %d, %.1f s" % [nr, main.duell.phase, main.duell.runde, Time.get_ticks_msec() / 1000.0]))
 	if rolle == "host":
 		Netz.lobby_da.connect(func() -> void:
 			var da: int = Netz.sitze.filter(func(s: Dictionary) -> bool: return not s.is_empty()).size()
@@ -56,6 +68,8 @@ func _phase(p: int) -> void:
 	if p == Duell.WAHL and d.waehler == main.ich:
 		await get_tree().create_timer(1.4).timeout
 		main._waehle(range(3).filter(d.waehlbar)[0])
+	if p == Duell.KAMPF:
+		_t = 0.0
 	if p == Duell.KAMPF and geht and d.runde == 2:
 		await get_tree().create_timer(0.5).timeout
 		main.menue.zum_menue.emit()
@@ -69,7 +83,7 @@ func _phase(p: int) -> void:
 			_knipse("ende")
 			await get_tree().create_timer(0.7).timeout
 			var steht := range(main.duell.spieler.size()).filter(func(nr: int) -> bool: return nr != main.ich and _fremd.get(nr, 0) < 20)
-			_schluss(0 if steht.is_empty() and main.menue.visible else 1, "zugeschaut %d Bilder, bewegt %s" % [_zugeschaut, _fremd])
+			_schluss(0 if steht.is_empty() and main.menue.visible else 1, "zugeschaut %d Bilder, bewegt %s, geklettert %s" % [_zugeschaut, _fremd, _geklettert])
 		else:
 			await get_tree().create_timer(1.0).timeout
 			main._revanche_wunsch()
@@ -79,7 +93,9 @@ func _process(_dt: float) -> void:
 	if not is_instance_valid(main) or main.duell == null or main.modus != main.ONLINE:
 		return
 	_zugeschaut += int(main._zuschau >= 0)
+	_t += _dt
 	for s: Spieler in main.duell.spieler:
+		_geklettert[s.nr] = _geklettert.get(s.nr, 0) + int(s.klettert)
 		if s.ort.distance_to(_ort.get(s.nr, Vector3.INF)) > 0.3:
 			_ort[s.nr] = s.ort
 			_fremd[s.nr] = _fremd.get(s.nr, 0) + 1
@@ -92,7 +108,14 @@ func _knipse(n: String) -> void:
 		get_viewport().get_texture().get_image().save_jpg(ordner + "/" + n + ".jpg", 0.9)
 
 
-func _lenke(_s: Spieler) -> void:
+func _lenke(s: Spieler) -> void:
+	if klettert and main.duell.phase == Duell.KAMPF and _t < 3.0 and s.lebt:
+		if _t < 0.05 or s.ort.distance_to(FENSTER) > 6.0:
+			s.neu(FENSTER, 0.0)
+		s.lauf = Vector2(0, 1)
+		s.yaw = 0.0
+		s.will_springen = _t > 0.2 and _t < 0.4
+		return
 	if _bot == null or _bot.d != main.duell:
 		_bot = Bot.new(main.duell, main.ich, "mittel")
 	_bot.denke(get_process_delta_time())

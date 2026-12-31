@@ -183,6 +183,11 @@ func _gast() -> void:
 				g.zaehle_tod(nr, 2 if nr else 1)
 			h.zaehle_tod(nr, 2 if nr else 1)
 	pruefe(gaeste.all(func(g: Duell) -> bool: return g.phase == Duell.ENDE and g.sieger == 0 and g.punkte == [3, 0] and g.kills == h.kills and range(4).all(func(i: int) -> bool: return g.spieler[i].kills == h.spieler[i].kills)), "alle Gäste haben denselben Endstand und dieselben Kills")
+	var zuviel: Duell = gaeste[0]
+	zuviel.spieler[1].kills += 1  # ein Kill, den der Gastgeber nicht mehr gewertet hat
+	zuviel._gutschriften.append(1)
+	zuviel.uebernimm(h.als_nachricht())
+	pruefe(range(4).all(func(i: int) -> bool: return zuviel.spieler[i].kills == h.spieler[i].kills), "ein zu viel gezählter Kill verschwindet mit dem Endstand")
 	var n := h.als_nachricht()
 	for kaputt: Array in [["n", 3], ["n", 40], ["killer", 4], ["waehler", 4], ["p3", 3], ["o3", Vector3(NAN, 0, 0)], ["t2", 99], ["a2", 99]]:
 		var m := n.duplicate()

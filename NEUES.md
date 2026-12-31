@@ -2,6 +2,12 @@
 
 Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
+## 1.2.1
+- Wer beim Laden einer Karte kurz ein Paket verliert, fliegt nicht mehr aus dem Spiel
+- Die Kills im Endstand stimmen jetzt auf allen Rechnern überein
+- Wer noch eine alte Version hat, bekommt wieder die richtige Meldung
+- Wer 1.2.0 hat, kann weiter mitspielen
+
 ## 1.2.0
 - Das Spiel heißt jetzt Tribun. Auf dem Mac liegt es als neue App neben der alten, die alte tribut.app könnt ihr löschen
 - 2 gegen 2: Zu viert auf allen 13 Karten und in allen Modi. Beim Eröffnen „2 gegen 2“ wählen und den Code verschicken
