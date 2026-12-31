@@ -124,6 +124,7 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `HOME=<leerer Ordner> godot --resolution 1600x1000 --path . res://tests/klick.tscn`: Mausklicks treffen auch bei fester Auflösung
 - `tests/netz_abbruch.sh`: ein Spieler geht mitten im Duell
 - `godot --path . res://tests/messen.tscn -- 20`: Bildrate mit allen Waffen. Mit `--disable-vsync` vor der Szene ohne Bildschirmtakt
+- `godot --resolution 1280x720 --path . res://tests/team_bild.tscn -- <Ordner>`: Lobby und Anzeige bei 2 gegen 2
 - `godot --path . res://tests/menue_bild.tscn -- <Ordner>`: Bilder aller Menüs
 - `godot --path . res://tests/spiel_modi.tscn -- <Ordner> [Sekunden] [Karte]`: spielt jede Karte an, misst die Bildrate und macht Bilder
 - `godot --path . -s tests/ansicht.gd -- <Ordner> <Karte>`: Bilder einer Karte
