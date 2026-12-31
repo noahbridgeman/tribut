@@ -13,17 +13,11 @@ uniform vec3 wolke_hell : source_color = vec3(1.0);
 uniform float sterne = 0.0;
 uniform float scheibe = 0.0; // Halbmesser von Sonne oder Mond im Bogenmaß, 0 = nicht zu sehen
 uniform vec3 scheibenfarbe : source_color = vec3(1.0);
+uniform float getuermt = 0.0; // Gewitterwolken: dunkle Ballen vor der Decke
 uniform float schauer = 0.0; // Regenschleier weit draußen, nur gemalt
 uniform float schauer_ort = 0.0; // seine Himmelsrichtung
 
-float z(vec2 p) { return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); }
-float weich(vec2 p) {
-	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(z(i), z(i + vec2(1,0)), f.x), mix(z(i + vec2(0,1)), z(i + vec2(1,1)), f.x), f.y);
-}
-float ballen(vec2 p) {
-	return weich(p) * 0.56 + weich(p * 2.1 + 5.0) * 0.27 + weich(p * 4.7 + 9.0) * 0.17;
-}
+#include "res://grafik/wolken.gdshaderinc"
 void sky() {
 	vec3 d = EYEDIR;
 	float h = max(d.y, 0.0);
@@ -46,7 +40,7 @@ void sky() {
 		c += scheibenfarbe * exp(-a * 9.0) * 0.35;
 	}
 	// Wolken auf einer flachen Decke, zum Horizont hin gestaucht
-	vec2 p = d.xz / (h + 0.16) * 1.15 + 3.0;
+	vec2 p = decke(d);
 	float n = ballen(p);
 	float ab = mix(0.72, 0.18, bedeckt);
 	float w = smoothstep(ab, ab + 0.10, n) * smoothstep(0.03, 0.13, h);
@@ -56,6 +50,11 @@ void sky() {
 	vec3 wolke = mix(wolke_tief, wolke_hell, licht * (0.55 + 0.45 * s));
 	wolke = mix(wolke, mix(rand, schein, s), smoothstep(0.26, 0.05, h) * 0.45);
 	c = mix(c, wolke, w * 0.94);
+	if (getuermt > 0.0) {
+		vec2 b = turm(p) * getuermt * smoothstep(0.02, 0.16, h);
+		c = mix(c, wolke_tief * 0.8, b.x * 0.6);
+		c = mix(c, wolke_hell, b.y * (0.18 + 0.3 * s));
+	}
 	if (schauer > 0.0) {
 		float x = atan(d.x, -d.z) - schauer_ort - h * 0.5; // der Wind drückt ihn schräg
 		float schleier = smoothstep(0.36, 0.10, abs(x)) * (0.72 + 0.28 * weich(vec2(x * 38.0, 2.0))) * smoothstep(0.42, 0.16, h);

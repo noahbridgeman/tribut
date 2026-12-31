@@ -158,6 +158,8 @@ func _licht(s: Dictionary) -> void:
 		hm.set_shader_parameter("sonne", _sonne.basis.z)
 	else:
 		hm.shader = load("res://grafik/verlauf.gdshader")
+	if s.has("leuchten"):
+		_wetterleuchten(s["leuchten"])
 	e.sky = Sky.new()
 	e.sky.sky_material = hm
 	e.sky.radiance_size = Sky.RADIANCE_SIZE_32
@@ -876,3 +878,23 @@ func _band(o: Vector3, d: Vector3, breit: float, hoch: float, auf := Vector3.UP)
 			_block(Vector3(s * h.x - 0.03, q * h.y - 0.035, -0.035), Vector3(s * h.x + 0.03, q * h.y + 0.035, 0.035), EISEN.lightened(0.12), EISEN.lightened(0.3), 0.012)
 			_block(Vector3(q * h.x - 0.035, s * h.y - 0.03, -0.035), Vector3(q * h.x + 0.035, s * h.y + 0.03, 0.035), EISEN.lightened(0.12), EISEN.lightened(0.3), 0.012)
 	f.lage = alt
+
+
+## Haube am Himmel, auf der die Wolken von innen aufleuchten
+func _wetterleuchten(werte: Dictionary) -> void:
+	var m := MeshInstance3D.new()
+	m.name = "wetterleuchten"
+	var k := SphereMesh.new()
+	k.radius = 1.0
+	k.height = 2.0  # ganze Kugel: der Boden einer Halbkugel läge genau in der Kamera
+	k.radial_segments = 24
+	k.rings = 12
+	m.mesh = k
+	var w := ShaderMaterial.new()
+	w.shader = load("res://grafik/wetterleuchten.gdshader")
+	for n: String in werte:
+		w.set_shader_parameter(n, Color(werte[n]) if werte[n] is String else werte[n])
+	m.material_override = w
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.custom_aabb = AABB(Vector3.ONE * -500.0, Vector3.ONE * 1000.0)
+	add_child(m)
