@@ -3,7 +3,7 @@
 Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
 ## 1.4.0
-- Jede Stimmung anders: Hafen kurz vor dem Gewitter, Neapolis zur blauen Stunde, Wald am frühen Morgen, Werft an einem grauen Tag mit Regen, Segelschiff bei Sonnenaufgang, Kolosseum bei Nacht
+- Eigene Tageszeit und eigenes Wetter: Hafen kurz vor dem Gewitter, Neapolis zur blauen Stunde, Wald am frühen Morgen, Werft an einem grauen Tag mit Regen, Segelschiff bei Sonnenaufgang, Kolosseum bei Nacht
 - Forum: Düsterer Himmel mit Gewitterwolken, die von innen aufleuchten
 - Leise Umgebungsgeräusche auf allen 13 Karten, zum Beispiel Wellen, Vögel, Grillen und fernes Grollen. Den Regler „Umgebung“ findet ihr in den Einstellungen
 - An Karten, Waffen und Bewegung ist nichts geändert
