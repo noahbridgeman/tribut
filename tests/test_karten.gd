@@ -6,8 +6,8 @@ var _fehler := 0
 
 
 func _init() -> void:
-	pruefe(Karte.alle().size() == 13 and not "tempel" in Karte.alle() and not "siegerplatz" in Karte.alle(), "13 spielbare Karten: %s" % [Karte.alle()])
-	pruefe(Karte.angebot() == ["rom", "zelle", "hafen", "toskana", "kolosseum", "weingut", "segelschiff"], "7 Karten im Angebot: %s" % [Karte.angebot()])
+	pruefe(Karte.alle().size() == 18 and not "tempel" in Karte.alle() and not "siegerplatz" in Karte.alle(), "18 spielbare Karten: %s" % [Karte.alle()])
+	pruefe(Karte.angebot() == ["rom", "wald", "zelle", "hafen", "toskana", "kolosseum", "weingut", "segelschiff", "steinbruch", "werft", "pantheon", "neapolis", "thermen"], "13 Karten im Angebot: %s" % [Karte.angebot()])
 	for id: String in Karte.alle():
 		_kleinteile(Karte.lade(id))
 	_schraeg()

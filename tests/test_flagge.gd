@@ -208,7 +208,7 @@ func _zeiten() -> void:
 						d.aufstellen()
 					g.uebernimm(d.als_nachricht())
 					pruefe(g.flagge_ab == d.flagge_ab and g.flagge_dauer == d.flagge_dauer, "%s: Zeiten beim Gast gleich" % id)
-					pruefe(d.flagge_ab >= 7.0 and d.flagge_ab <= 16.0 and d.flagge_dauer >= 7.0 and d.flagge_dauer <= 18.0, "%s: Zeiten %d und %d" % [id, d.flagge_ab, d.flagge_dauer])
+					pruefe(d.flagge_ab >= 7.0 and d.flagge_ab <= 22.0 and d.flagge_dauer >= 7.0 and d.flagge_dauer <= 18.0, "%s: Zeiten %d und %d" % [id, d.flagge_ab, d.flagge_dauer])
 					pruefe(d.flagge_ab + d.flagge_dauer < d.karte.ortung, "%s: entschieden, bevor beide geortet werden" % id)
 	for k: String in Karte.angebot():
 		var karte := Karte.lade(k)

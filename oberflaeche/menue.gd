@@ -228,9 +228,9 @@ static func _kartenname(id: String) -> String:
 ## „Zufall“ füllt die letzte Reihe auf, „Beide wählen“ steht flach darunter. Ist die Reihe schon voll, teilen sich beide die flache.
 func karten() -> void:
 	var v := _neu("Karte", 0.0)
-	var spalten := 4
 	var alle := Karte.angebot() + ["zufall", "wahl"]
 	var bilder := Karte.angebot().size()
+	var spalten := 4 if bilder <= 11 else 5
 	var flach := bilder if bilder % spalten == 0 else bilder + 1
 	var h: HBoxContainer
 	for i in alle.size():

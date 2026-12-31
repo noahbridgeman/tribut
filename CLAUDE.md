@@ -27,7 +27,7 @@ Programm zum Herunterladen für Mac und Windows gebaut. Beide spielen zusammen, 
 
 ## Kartendaten
 
-`daten/karten.json` enthält alle 13 Karten in Metern, Mitte = 0, y = Höhe.
+`daten/karten.json` enthält alle 18 Karten in Metern, Mitte = 0, y = Höhe.
 Karten mit `"ruht":true` sind noch nicht überarbeitet und stehen im Spiel nicht zur Wahl. Ist eine fertig, kommt nur dieser Eintrag weg. Die Reihenfolge der Karten bleibt, sie gilt auch übers Netz.
 Ein Kasten ist `[x0, x1, y0, y1, z0, z1, art]`, bei schrägen Kästen folgt der Winkel in Grad um die eigene Mitte. Seite A liegt bei negativem x.
 `flaggen` sind die Plätze der Flagge `[x, z, y, Weg, weit]`, von beiden Seiten etwa gleich schnell erreichbar. Weg und weit sind Laufmeter vom fernsten Start und von fast überall, daraus folgen die Zeiten der Flagge (`Duell._stelle_flaggenzeit`). `tests/test_flagge.gd` prüft sie.
