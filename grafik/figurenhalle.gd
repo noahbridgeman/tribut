@@ -31,6 +31,14 @@ func _init() -> void:
 	add_child(_strahl)
 
 
+## Ihr Himmel gilt nur über die Kamera (umwelt). Hinge er in der Welt, bekäme ihn nach dem ersten Kartenwechsel jede Karte:
+## Bei mehreren gewinnt der, der am längsten im Baum ist, und die Halle bleibt immer dort.
+func _licht(s: Dictionary) -> void:
+	super(s)
+	for u in find_children("*", "WorldEnvironment", false, false):
+		u.free()
+
+
 ## Umgebungslicht und Sonne gelten erst, wenn die Halle zu sehen ist
 func _enter_tree() -> void:
 	pass
