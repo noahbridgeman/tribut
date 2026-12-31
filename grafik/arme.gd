@@ -114,6 +114,13 @@ func _linke(w: WaffeModell, griff: Array, laedt: float, schlag: float) -> void:
 		_greife(false, haltung, lag, ELLBOGEN_L, ort - lag * (Haende.haltung(haltung)["gelenk"] as Vector3))
 
 
+## Beim Hochziehen und im Fenster stützt sich die linke Hand vorn auf, u: wie weit sie schon dort ist
+func stuetze(u: float) -> void:
+	visible = true
+	_zeige(false, true)
+	_frei(false, "locker", UNTEN.lerp(Vector3(-0.13, -0.17, -0.5), u), ELLBOGEN_L, Vector3(0.85, 0.5, 0).normalized())
+
+
 func _leere_haende(wippt: Vector3, ding: Node3D, schlag: float, rechts: bool) -> void:
 	_zeige(true, true)
 	_zeige(false, true)

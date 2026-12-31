@@ -4,6 +4,8 @@ extends Control
 
 signal ueben
 signal eroeffnen(oeffentlich: bool)
+signal tauschen  # Lobby: Teams neu einteilen
+signal los
 signal beitreten_offen(kennung: String)
 signal liste_an(an: bool)
 signal beitreten(code: String)
@@ -173,7 +175,7 @@ func haupt() -> void:
 	var platz := Control.new()  # der Schriftzug braucht weniger Höhe, als die Schrift dafür frei hält
 	platz.custom_minimum_size.y = 86
 	v.add_child(platz)
-	_titel(platz, "tribut", 108).position = Vector2(-3, -24)
+	_titel(platz, "Tribun", 108).position = Vector2(-3, -24)
 	var ecke := VBoxContainer.new()  # rechts oben die Nummer, darunter der Hinweis auf eine neuere
 	ecke.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ecke.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -383,9 +385,17 @@ func _input(e: InputEvent) -> void:
 	_danach.call()
 
 
+const GROESSEN := {0: "1 gegen 1", 1: "2 gegen 2"}
+
+
 func gegen_bot() -> void:
 	var v := _neu("Gegen Bot", 540, 80)
-	_auswahl(v, "Gegner", {"ziel": "Übungsziel", "leicht": "Leicht", "mittel": "Mittel", "schwer": "Schwer"}, einst.bot, func(x: String) -> void: einst.bot = x)
+	_auswahl(v, "Größe", GROESSEN, int(einst.zu_viert), func(x: int) -> void:
+		einst.zu_viert = x == 1
+		if einst.zu_viert and einst.bot == "ziel":
+			einst.bot = "leicht"
+		gegen_bot.call_deferred())
+	_auswahl(v, "Bots" if einst.zu_viert else "Gegner", {"leicht": "Leicht", "mittel": "Mittel", "schwer": "Schwer"} if einst.zu_viert else {"ziel": "Übungsziel", "leicht": "Leicht", "mittel": "Mittel", "schwer": "Schwer"}, einst.bot, func(x: String) -> void: einst.bot = x)
 	_knopf(v, "Start", func() -> void: ueben.emit(), true)
 	_knopf(v, "Zurück", haupt)
 
@@ -464,6 +474,7 @@ func online(meldung := "") -> void:
 		einst.name = Netz.putze(t)
 		geaendert.emit())
 	_auswahl(v, "Neues Duell", {0: "Nur mit Code", 1: "Öffentlich"}, int(_oeffentlich), func(x: int) -> void: _oeffentlich = x == 1)
+	_auswahl(v, "Größe", GROESSEN, int(einst.zu_viert), func(x: int) -> void: einst.zu_viert = x == 1)
 	_knopf(v, "Duell eröffnen", func() -> void: eroeffnen.emit(_oeffentlich), true)
 	var h := _reihe(v)
 	var code := _feld(h, "", "Code", 15)
@@ -486,7 +497,7 @@ func online(meldung := "") -> void:
 	liste_an.emit(true)
 
 
-## Offene Duelle: [{kennung, name, karte, modus, passt}, …]
+## Offene Duelle: [{kennung, name, karte, modus, passt, groesse}, …]
 func zeige_offene(liste: Array, da := true) -> void:
 	if _offene == null:
 		return
@@ -500,7 +511,7 @@ func zeige_offene(liste: Array, da := true) -> void:
 		h.add_theme_constant_override("separation", 12)
 		_offene.add_child(h)
 		var karte := _kartenname(e["karte"])
-		var l := _text(h, "%s · %s · %s" % [e["name"], karte, Regeln.MODI[e["modus"]]])
+		var l := _text(h, "%s · %s · %s%s" % [e["name"], karte, Regeln.MODI[e["modus"]], " · 2 gegen 2" if e.get("groesse", 2) == 4 else ""])
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.size_flags_stretch_ratio = 2.4
@@ -520,7 +531,41 @@ func warten(t: String) -> void:
 	_knopf(v, "Abbrechen", func() -> void: zum_menue.emit())
 
 
+var _lobby_code := ""
+var _lobby_text := ""
+
+
+## Zu viert: Wer ist da, wer spielt mit wem? Der Gastgeber (ich = 0) teilt ein und startet, freie Plätze übernehmen Bots.
+func lobby(sitze: Array[Dictionary], ich: int) -> void:
+	var v := _neu("2 gegen 2", 560)
+	if ich == 0 and _lobby_code:
+		var h := _reihe(v)
+		var c := _titel(h, _lobby_code, 60 if _lobby_code.length() < 8 else 34)
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_knopf(h, "Code kopieren", func() -> void: DisplayServer.clipboard_set(_lobby_code)).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if ich == 0 and _lobby_text:
+		_text(v, _lobby_text)
+	var teams := _reihe(v, 24)
+	for t: int in [ich % 2, 1 - ich % 2]:
+		var spalte := VBoxContainer.new()
+		spalte.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		teams.add_child(spalte)
+		_titel(spalte, "Dein Team" if t == ich % 2 else "Gegner", 26)
+		for nr: int in [t, t + 2]:
+			var s := sitze[nr]
+			var l := _text(spalte, "Frei, sonst Bot" if s.is_empty() else str(s["name"]) + (" (du)" if nr == ich else ""), 21)
+			l.modulate.a = 0.6 if s.is_empty() else 1.0
+	if ich == 0:
+		_knopf(v, "Teams tauschen", func() -> void: tauschen.emit())
+		_knopf(v, "Los", func() -> void: los.emit(), true)
+	else:
+		_text(v, "Es geht los, sobald %s startet." % sitze[0].get("name", ""))
+	_knopf(v, "Abbrechen", func() -> void: zum_menue.emit())
+
+
 func zeige_code(code: String, wlan: bool) -> void:
+	_lobby_code = code
+	_lobby_text = "Dein Duell steht in der Liste." if code.is_empty() else "Gerade kein Internet. Im selben WLAN klappt es mit dieser Adresse als Code." if wlan else "Schick den anderen diesen Code."
 	if _code == null:
 		return
 	if code.is_empty():

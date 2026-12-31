@@ -8,4 +8,4 @@ sh werkzeuge/release_text.sh "$n" > /dev/null || exit 1
 git diff --quiet HEAD || { echo "Es gibt Änderungen, die nicht eingecheckt sind"; exit 1; }
 git fetch -q origin main || exit 1
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "Dieser Stand ist nicht main"; exit 1; }
-git tag -a "v$n" -m "tribut $n" && git push origin "v$n"
+git tag -a "v$n" -m "Tribun $n" && git push origin "v$n"

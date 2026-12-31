@@ -1,13 +1,13 @@
-# tribut: Regeln für die Zusammenarbeit
+# Tribun: Regeln für die Zusammenarbeit
 
-tribut ist ein 3D-Ego-Shooter für genau zwei Spieler. Er wird mit Godot 4.8 und GDScript als
-Programm zum Herunterladen für Mac und Windows gebaut. Beide spielen zusammen, jede Version erscheint für beide. Vorläufer war ein Browserspiel in einer HTML-Datei.
+Tribun ist ein 3D-Ego-Shooter für zwei Spieler oder vier (2 gegen 2, freie Plätze übernehmen Bots). Er wird mit Godot 4.8 und GDScript als
+Programm zum Herunterladen für Mac und Windows gebaut. Mac und Windows spielen zusammen, jede Version erscheint für beide. Vorläufer war ein Browserspiel in einer HTML-Datei.
 
 ## Was zählt
 
 1. Gute Optik und rucklerfreies Spiel gehen vor.
 2. Installierbar ohne Entwicklerzertifikat.
-3. Ein Spieler hostet das Duell selbst, der andere tritt per Code bei.
+3. Ein Spieler hostet das Duell selbst, die anderen treten per Code bei.
 
 ## Arbeiten mit Git
 
@@ -23,7 +23,8 @@ Programm zum Herunterladen für Mac und Windows gebaut. Beide spielen zusammen, 
 - Was man sieht, hält Spieler und Kugeln auf. Unsichtbare Grenzen (Art `luft`) halten nur Spieler und Bolzen auf, nie Kugeln.
 - Flächen liegen nie genau aufeinander, sonst flimmern sie.
 - Alles, was über das Netz kommt, wird geprüft und begrenzt. Späte oder doppelte Nachrichten dürfen nichts kaputt machen.
-- Texte im Spiel sind deutsch und kurz. Der Name „tribut“ steht immer klein.
+- Texte im Spiel sind deutsch und kurz. Das Spiel heißt „Tribun“, so geschrieben. Klein „tribut“ heißt nur noch die Wahl nach den Kills.
+- Technisch bleibt es bei `tribut`: Repo, Downloadadressen, Zip-Namen, App-Kennung, Netzkennungen und der Ordner der Einstellungen (`custom_user_dir_name`). Nicht umbenennen, sonst gehen Einstellungen, Links oder Verbindungen verloren.
 
 ## Kartendaten
 

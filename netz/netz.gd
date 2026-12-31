@@ -1,5 +1,6 @@
 extends Node
-## Verbindung zwischen zwei Spielern. Einer eröffnet und ist Gastgeber, der andere tritt per Code bei.
+## Verbindung zwischen zwei oder vier Spielern. Einer eröffnet und ist Gastgeber (Nummer 0), die anderen treten per Code bei.
+## Gäste sind nur mit dem Gastgeber verbunden. Er reicht weiter, was sie melden, und spielt die Bots auf freien Plätzen.
 ## Öffentliche Nachrichtenbretter bringen beide zusammen (Treffpunkt), danach läuft das Spiel direkt zwischen den Rechnern.
 ## Ein eigener noray-Vermittler geht auch, er leitet notfalls weiter.
 ## Ohne Internet klappt es im selben WLAN über die Adresse des Gastgebers.
@@ -9,49 +10,57 @@ signal code_da(code: String, nur_wlan: bool)
 signal offene_da(liste: Array, verbunden: bool)
 signal bruch_da(runde: int, nr: int)
 signal verbunden(name: String)
+## Zu viert: Wer sitzt wo? Siehe sitze. Los geht es mit verbunden, sobald der Gastgeber startet
+signal lobby_da
+## Zu viert: Dieser Mitspieler ist mitten in der Partie gegangen
+signal gegangen(nr: int)
 signal getrennt(grund: String)
-signal stand_da(werte: PackedFloat64Array)
+## nr ist im Folgenden die Nummer des Spielers, von dem etwas kommt
+signal stand_da(nr: int, werte: PackedFloat64Array)
 ## enden: je Kugel [Ort, Normale, Art]. Leer = Hieb mit der Nahkampfwaffe
-signal schuss_da(enden: Array)
-signal schlag_da
-signal wurf_da(kennung: int, art: int, ort: Vector3, tempo: Vector3)
-signal ende_da(kennung: int, was: int, ort: Vector3, normale: Vector3)
-signal wahl_da(runde: int, reihe: int)
+signal schuss_da(nr: int, enden: Array)
+signal schlag_da(nr: int)
+signal wurf_da(nr: int, kennung: int, art: int, ort: Vector3, tempo: Vector3)
+signal ende_da(nr: int, kennung: int, was: int, ort: Vector3, normale: Vector3)
+signal wahl_da(nr: int, runde: int, reihe: int)
 ## art: 0 = Treffer, 1 = am Kopf, 2 = Faustschlag
-signal schaden_da(runde: int, schaden: float, art: int)
+signal schaden_da(von: int, an: int, runde: int, schaden: float, art: int)
 ## art: 0 = getötet, 1 = ertrunken, 2 = mit der Faust erschlagen
-signal tod_da(runde: int, art: int)
+signal tod_da(nr: int, runde: int, art: int, von: int)
 signal phase_da(p: Dictionary)
 signal flagge_da(runde: int, stand: float, wer: int)
-signal revanche_da
-signal waffe_da(runde: int, waffe: int)
-signal geladen_da(runde: int)
-signal kartenstimme_da(karte: int)
-## Werte des Gegners für die Siegerehrung: Schüsse, Treffer, Kopftreffer, Schaden
-signal werte_da(w: PackedInt32Array)
+signal revanche_da(nr: int)
+signal waffe_da(nr: int, runde: int, waffe: int)
+signal geladen_da(nr: int, runde: int)
+signal kartenstimme_da(nr: int, karte: int)
+## Werte eines anderen für die Siegerehrung: Schüsse, Treffer, Kopftreffer, Schaden
+signal werte_da(nr: int, w: PackedInt32Array)
 
-const FASSUNG := 18
+const FASSUNG := 19
 const WLAN_PORT := 27555
 const NORAY_PORT := 8890
 const WERTE := 17
 
 const M_KEINE := "Gerade keine Verbindung. Versuch es gleich noch einmal."
 const M_NIEMAND := "Unter diesem Code wartet niemand."
-const M_VOLL := "In diesem Duell spielen schon zwei."
+const M_VOLL := "Dieses Duell ist schon voll."
 const M_KURZ := "Der Code hat sechs Zeichen."
 const M_ROUTER := "Eure Internetanschlüsse lassen keine direkte Verbindung zu."
 const M_VORBEI := "Dieses Duell ist nicht mehr offen."
 const M_ABBRUCH := "Die Verbindung ist abgebrochen."
-const M_FASSUNG := "Ihr habt verschiedene Versionen von tribut."
+const M_FASSUNG := "Ihr habt verschiedene Versionen von Tribun."
 
 var _geduldig := false
 var vermittler := ""  # eigener noray-Server, leer = öffentliche Nachrichtenbretter
 var internet := true  # aus = nur WLAN, für Tests
 var mein_name := "Spieler"
 var meine_figur := ["hoplit", "blau"]
-var seine_figur := ["hoplit", "orange"]
 var gastgeber := false
-var gegner := 0
+var laeuft := false  # die Partie ist gestartet
+var groesse := 2  # so viele Plätze hat sie
+var mein_nr := 0
+## Je Platz {name, gestalt, farbe}, beim Gastgeber auch peer. Leer = frei, dort spielt ein Bot
+var sitze: Array[Dictionary] = []
 var wege := ["direkt", "weitergeleitet"]  # Reihenfolge der Versuche über noray
 var weg := ""  # wie die Verbindung zustande kam: direkt, weitergeleitet, wlan
 
@@ -61,7 +70,7 @@ var treff := Treffpunkt.new()
 var _wach := 0.0
 var _ruft := false  # tritt gerade einem offenen Duell bei
 var _stun_ips: Array = []  # [Adresse, Port] der Dienste, die geantwortet haben
-var _schaden_fenster: Array[int] = []
+var _schaden_fenster := {}  # Nummer des Schützen: Zeitpunkte
 
 
 func _ready() -> void:
@@ -79,13 +88,49 @@ func _ready() -> void:
 
 
 func aktiv() -> bool:
-	return gegner != 0
+	return laeuft
+
+
+## Spielt auf diesem Platz ein Mensch?
+func mensch(nr: int) -> bool:
+	return nr >= 0 and nr < sitze.size() and not sitze[nr].is_empty()
+
+
+func namen() -> Array:
+	return sitze.map(func(s: Dictionary) -> String: return s.get("name", "Bot"))
+
+
+## Über wen die Antwortzeit gemessen wird, 0 = niemand
+func gegenstelle() -> int:
+	return 0 if not laeuft else 1 if not gastgeber else _gaeste()[0] if _gaeste() else 0
+
+
+func _gaeste() -> Array:
+	return sitze.filter(func(s: Dictionary) -> bool: return s.get("peer", 0) > 1).map(func(s: Dictionary) -> int: return s["peer"])
+
+
+func _sitz_von(id: int) -> int:
+	for nr in sitze.size():
+		if sitze[nr].get("peer", 0) == id:
+			return nr
+	return -1
+
+
+## Wartet der Gastgeber noch auf jemanden?
+func _platz_frei() -> bool:
+	return gastgeber and not laeuft and sitze.any(func(s: Dictionary) -> bool: return s.is_empty())
 
 
 ## Öffentliche Duelle stehen mit Name, Karte und Modus in der Liste, die anderen findet man nur mit dem Code.
-func eroeffnen(oeffentlich := false, karte := "rom", modus := 0) -> void:
+func eroeffnen(oeffentlich := false, karte := "rom", modus := 0, plaetze := 2) -> void:
 	trennen()
 	gastgeber = true
+	groesse = plaetze
+	mein_nr = 0
+	sitze.clear()
+	for i in groesse:
+		sitze.append({})
+	sitze[0] = {"name": mein_name, "gestalt": meine_figur[0], "farbe": meine_figur[1], "peer": 1}
 	var lauf := _lauf
 	var ok := not oeffentlich and await _anmelden(lauf)
 	if lauf != _lauf:
@@ -94,7 +139,7 @@ func eroeffnen(oeffentlich := false, karte := "rom", modus := 0) -> void:
 		await _eroeffne_im_netz(oeffentlich, karte, modus, lauf)
 		return
 	var peer := ENetMultiplayerPeer.new()
-	if peer.create_server(Noray.local_port if ok else WLAN_PORT, 3) != OK:
+	if peer.create_server(Noray.local_port if ok else WLAN_PORT, groesse + 1) != OK:
 		_abbruch(M_KEINE)
 		return
 	multiplayer.multiplayer_peer = peer
@@ -176,7 +221,7 @@ func _zeige_offene() -> void:
 	var aus := []
 	for k: String in treff.liste:
 		var e: Dictionary = treff.liste[k]
-		aus.append({"kennung": k, "name": e["name"], "karte": e["karte"], "modus": e["modus"], "passt": e["fassung"] == FASSUNG})
+		aus.append({"kennung": k, "name": e["name"], "karte": e["karte"], "modus": e["modus"], "passt": e["fassung"] == FASSUNG, "groesse": e["groesse"]})
 	offene_da.emit(aus, treff.offen())
 
 
@@ -186,13 +231,13 @@ func _eroeffne_im_netz(oeffentlich: bool, karte: String, modus: int, lauf: int) 
 	if lauf != _lauf:
 		return
 	var peer := ENetMultiplayerPeer.new()
-	if peer.create_server(port, 3) != OK:
+	if peer.create_server(port, groesse + 1) != OK:
 		_abbruch(M_KEINE)
 		return
 	multiplayer.multiplayer_peer = peer
 	var code := "" if oeffentlich else Treffpunkt.neuer_code()
 	if oeffentlich:
-		await treff.oeffne_oeffentlich(mein_name, karte, modus, FASSUNG, ziele)
+		await treff.oeffne_oeffentlich(mein_name, karte, modus, FASSUNG, ziele, groesse)
 	else:
 		treff.oeffne_mit_code(code, ziele)
 	await _warte(func() -> bool: return lauf != _lauf or treff.offen(), 10.0)
@@ -324,7 +369,7 @@ static func _lang(a: String) -> String:
 ## Ein Gast hat sich gemeldet: Pakete an seine Adressen öffnen unseren Router für ihn.
 func _treff_ruft(ziele: Array) -> void:
 	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-	if not gastgeber or gegner != 0 or peer == null:
+	if not _platz_frei() or peer == null:
 		return
 	weg = "direkt"
 	for z: Array in ziele:
@@ -338,7 +383,7 @@ func _process(dt: float) -> void:
 		return
 	_wach = 0.0
 	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-	if gastgeber and gegner == 0 and peer and peer.host:
+	if _platz_frei() and peer and peer.host:
 		for s: Array in _stun_ips:
 			peer.host.socket_send(s[0], s[1], Stun.frage(Crypto.new().generate_random_bytes(12)))
 
@@ -348,7 +393,9 @@ func trennen(brett_bleibt := false) -> void:
 	_ruft = false
 	treff.schliesse(brett_bleibt)
 	_stun_ips = []
-	gegner = 0
+	laeuft = false
+	sitze.clear()
+	mein_nr = 0
 	weg = ""
 	_schaden_fenster.clear()
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
@@ -454,8 +501,9 @@ func _verbinde(adresse: String, port: int, von_port: int, lauf: int) -> bool:
 func _noray_ruft(adresse: String, port: int, art: String) -> void:
 	if not gastgeber or not (multiplayer.multiplayer_peer is ENetMultiplayerPeer):
 		return
-	if gegner == 0:
-		weg = art
+	if not _platz_frei():
+		return
+	weg = art
 	PacketHandshake.over_enet_peer(multiplayer.multiplayer_peer, adresse, port, 4.0)
 
 
@@ -478,8 +526,8 @@ func geduld(an: bool) -> void:
 	if an == _geduldig:
 		return
 	_geduldig = an
-	if gegner != 0:
-		_frist(gegner)
+	for id in multiplayer.get_peers():
+		_frist(id)
 
 
 func _frist(id: int) -> void:
@@ -489,12 +537,45 @@ func _frist(id: int) -> void:
 
 
 func _peer_weg(id: int) -> void:
-	if id == gegner:
+	var nr := _sitz_von(id) if gastgeber else -1
+	if nr < 0:  # ein Abgewiesener. Verliert ein Gast den Gastgeber, meldet das server_disconnected
+		return
+	if groesse == 2:
 		_abbruch_gleich(M_ABBRUCH)
+		return
+	sitze[nr] = {}
+	if laeuft:
+		_an_alle(&"_verlassen", nr, [])
+		gegangen.emit(nr)
+	else:
+		_verteile()
 
 
-func _echt() -> bool:
-	return gegner != 0 and multiplayer.get_remote_sender_id() == gegner
+## Von wem eine Nachricht wirklich kommt, -1 = ungültig. Dem Gastgeber sagt es die Leitung, nr ist dann egal.
+func _von(nr := 0) -> int:
+	if not laeuft:
+		return -1
+	var id := multiplayer.get_remote_sender_id()
+	if gastgeber:
+		return _sitz_von(id)
+	return nr if id == 1 and nr >= 0 and nr < groesse and nr != mein_nr else -1
+
+
+## Schickt eine Nachricht von Spieler nr an alle anderen Rechner. Gäste schicken sie dem Gastgeber, er reicht sie weiter.
+func _an_alle(was: StringName, nr: int, werte: Array, ausser := 0) -> void:
+	if not laeuft:
+		return
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	for id: int in (_gaeste() if gastgeber else [1]):
+		if id == ausser or enet == null or id not in multiplayer.get_peers():
+			continue
+		if enet.get_peer(id).get_state() == ENetPacketPeer.STATE_CONNECTED:  # gehen mehrere zugleich, stehen sie noch kurz in der Liste
+			callv(&"rpc_id", [id, was, nr] + werte)
+
+
+func _weiter(was: StringName, nr: int, werte: Array) -> void:
+	if gastgeber and groesse > 2:
+		_an_alle(was, nr, werte, multiplayer.get_remote_sender_id())
 
 
 static func putze(n: String) -> String:
@@ -505,32 +586,110 @@ static func putze(n: String) -> String:
 	return aus if aus else "Spieler"
 
 
-## Gleicher Kanal wie _phase, damit die Begrüßung immer vor der ersten Phase ankommt.
+## Der Gast stellt sich vor. Name und Reihenfolge der Angaben bleiben, damit auch andere Fassungen eine Absage bekommen.
 @rpc("any_peer", "call_remote", "reliable", 3)
 func _hallo(fassung: int, name_: String, gestalt := "", farbe := "") -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if gastgeber:
-		var nein := M_VOLL if gegner != 0 and gegner != id else (M_FASSUNG if fassung != FASSUNG else "")
-		if nein:
-			_abgelehnt.rpc_id(id, nein)
-			await get_tree().create_timer(0.5).timeout
-			var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-			if enet and id in multiplayer.get_peers():
-				enet.disconnect_peer(id)
-			return
-		if gegner == id:
-			return
-		gegner = id
-		treff.schliesse()  # nicht mehr in der Liste
-		_hallo.rpc_id(id, FASSUNG, mein_name, meine_figur[0], meine_figur[1])
-	elif id == 1:
-		if gegner != 0:
-			return
-		gegner = 1
-	else:
+	if not gastgeber or _sitz_von(id) >= 0:
 		return
-	seine_figur = [gestalt, farbe]  # unbekannte Werte fängt Figur ab
-	verbunden.emit(putze(name_))
+	var nein := M_VOLL if not _platz_frei() else (M_FASSUNG if fassung != FASSUNG else "")
+	if nein:
+		_abgelehnt.rpc_id(id, nein)
+		await get_tree().create_timer(0.5).timeout
+		var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+		if enet and id in multiplayer.get_peers():
+			enet.disconnect_peer(id)
+		return
+	for nr: int in ([1] if groesse == 2 else [2, 1, 3]):  # der Erste kommt ins Team des Gastgebers
+		if sitze[nr].is_empty():
+			sitze[nr] = {"name": _eigener_name(putze(name_)), "gestalt": gestalt.left(16), "farbe": farbe.left(16), "peer": id}  # unbekannte Figuren fängt Figur ab
+			break
+	if groesse == 2:
+		los()
+	else:
+		_verteile()
+
+
+## Heißen zwei gleich, bekommt der Zweite eine Zahl, sonst weiß niemand, wer gemeint ist
+func _eigener_name(n: String) -> String:
+	var aus := n
+	var i := 2
+	while namen().has(aus):
+		aus = n.left(11) + str(i)
+		i += 1
+	return aus
+
+
+## Der Gastgeber teilt die Teams neu ein: Jeder Gast rückt einen Platz weiter.
+func tausche() -> void:
+	if gastgeber and groesse > 2 and not laeuft:
+		var s := sitze[1]
+		sitze[1] = sitze[2]
+		sitze[2] = sitze[3]
+		sitze[3] = s
+		_verteile()
+
+
+func _als_text() -> PackedStringArray:
+	var w := PackedStringArray()
+	for s in sitze:
+		w.append_array([s.get("name", ""), s.get("gestalt", ""), s.get("farbe", "")])
+	return w
+
+
+func _verteile() -> void:
+	for id: int in _gaeste():
+		if id in multiplayer.get_peers():
+			_lobby.rpc_id(id, _als_text(), _sitz_von(id))
+	lobby_da.emit()
+
+
+## Der Gastgeber startet. Freie Plätze übernehmen Bots.
+func los() -> void:
+	if not gastgeber or laeuft or sitze.is_empty():
+		return
+	for id: int in _gaeste():
+		if id in multiplayer.get_peers():
+			_los.rpc_id(id, _als_text(), _sitz_von(id))
+	laeuft = true
+	treff.schliesse()  # nicht mehr in der Liste
+	verbunden.emit(_anderer())
+
+
+func _anderer() -> String:
+	return namen()[1 - mein_nr] if groesse == 2 else "2 gegen 2"
+
+
+func _nimm_sitze(w: PackedStringArray, nr: int) -> bool:
+	if gastgeber or laeuft or not w.size() in [6, 12] or nr < 1 or nr >= w.size() / 3 or w[nr * 3].is_empty():
+		return false
+	groesse = w.size() / 3
+	mein_nr = nr
+	sitze.clear()
+	for i in groesse:
+		sitze.append({} if w[i * 3].is_empty() else {"name": putze(w[i * 3]), "gestalt": w[i * 3 + 1], "farbe": w[i * 3 + 2]})
+	return true
+
+
+@rpc("authority", "call_remote", "reliable", 3)
+func _lobby(w: PackedStringArray, nr: int) -> void:
+	if _nimm_sitze(w, nr):
+		lobby_da.emit()
+
+
+## Gleicher Kanal wie _phase, damit der Start immer vor der ersten Phase ankommt.
+@rpc("authority", "call_remote", "reliable", 3)
+func _los(w: PackedStringArray, nr: int) -> void:
+	if _nimm_sitze(w, nr):
+		laeuft = true
+		verbunden.emit(_anderer())
+
+
+@rpc("authority", "call_remote", "reliable", 3)
+func _verlassen(nr: int) -> void:
+	if _von(nr) > 0 and mensch(nr):
+		sitze[nr] = {}
+		gegangen.emit(nr)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -538,16 +697,13 @@ func _abgelehnt(grund: String) -> void:
 	_abbruch_gleich(grund if grund in [M_VOLL, M_FASSUNG] else M_KEINE)
 
 
-# Senden
+# Senden. nr ist man selbst oder beim Gastgeber auch einer seiner Bots.
 
-func sende_stand(w: PackedFloat64Array) -> void:
-	if aktiv():
-		_stand.rpc_id(gegner, w)
+func sende_stand(nr: int, w: PackedFloat64Array) -> void:
+	_an_alle(&"_stand", nr, [w])
 
 
-func sende_schuss(enden: Array) -> void:
-	if not aktiv():
-		return
+func sende_schuss(nr: int, enden: Array) -> void:
 	var orte := PackedVector3Array()
 	var normalen := PackedVector3Array()
 	var arten := PackedByteArray()
@@ -555,116 +711,114 @@ func sende_schuss(enden: Array) -> void:
 		orte.append(e[0])
 		normalen.append(e[1])
 		arten.append(e[2])
-	_schuss.rpc_id(gegner, orte, normalen, arten)
+	_an_alle(&"_schuss", nr, [orte, normalen, arten])
 
 
-func sende_schlag() -> void:
-	if aktiv():
-		_schlag.rpc_id(gegner)
+func sende_schlag(nr: int) -> void:
+	_an_alle(&"_schlag", nr, [])
 
 
-func sende_bruch(runde: int, nr: int) -> void:
-	if aktiv():
-		_bruch.rpc_id(gegner, runde, nr)
+func sende_bruch(nr: int, runde: int, was: int) -> void:
+	_an_alle(&"_bruch", nr, [runde, was])
 
 
 func sende_wurf(g: Geschoss) -> void:
-	if aktiv():
-		_wurf.rpc_id(gegner, g.kennung, g.art, g.ort, g.tempo)
+	_an_alle(&"_wurf", g.nr, [g.kennung, g.art, g.ort, g.tempo])
 
 
 func sende_ende(g: Geschoss, was: int, normale: Vector3) -> void:
-	if aktiv():
-		_ende.rpc_id(gegner, g.kennung, was, g.ort, normale)
+	_an_alle(&"_ende", g.nr, [g.kennung, was, g.ort, normale])
 
 
 ## Der Gast bittet den Gastgeber um seine tribut-Wahl
 func sende_wahl(runde: int, reihe: int) -> void:
-	if aktiv():
-		_wahl.rpc_id(gegner, runde, reihe)
+	_an_alle(&"_wahl", mein_nr, [runde, reihe])
 
 
-func sende_schaden(runde: int, sch: float, art: int) -> void:
-	if aktiv():
-		_schaden.rpc_id(gegner, runde, sch, art)
+## Nur an den Getroffenen. Er zieht sich selbst die Lebenspunkte ab.
+func sende_schaden(von: int, an: int, runde: int, sch: float, art: int) -> void:
+	if not gastgeber:
+		_an_alle(&"_schaden", von, [an, runde, sch, art])
+	elif laeuft and mensch(an) and sitze[an]["peer"] in multiplayer.get_peers():
+		_schaden.rpc_id(sitze[an]["peer"], von, an, runde, sch, art)
 
 
-func sende_tod(runde: int, art := 0) -> void:
-	if aktiv():
-		_tod.rpc_id(gegner, runde, art)
+func sende_tod(nr: int, runde: int, art := 0, von := -1) -> void:
+	_an_alle(&"_tod", nr, [runde, art, von])
 
 
 ## Arena: Der Gast nennt dem Gastgeber seine Waffe
 func sende_waffe(runde: int, waffe: int) -> void:
-	if aktiv():
-		_waffe.rpc_id(gegner, runde, waffe)
+	_an_alle(&"_waffe", mein_nr, [runde, waffe])
 
 
 ## Kartenwahl: Der Gast nennt dem Gastgeber seine Karte
 func sende_kartenstimme(karte: int) -> void:
-	if aktiv():
-		_kartenstimme.rpc_id(gegner, karte)
+	_an_alle(&"_kartenstimme", mein_nr, [karte])
 
 
 ## Der Gast hat die Karte dieser Runde fertig geladen
 func sende_geladen(runde: int) -> void:
-	if aktiv():
-		_geladen.rpc_id(gegner, runde)
+	_an_alle(&"_geladen", mein_nr, [runde])
 
 
 func sende_werte(s: Spieler) -> void:
-	if aktiv():
-		_werte.rpc_id(gegner, PackedInt32Array([s.schuesse, s.treffer, s.koepfe, roundi(s.schaden)]))
+	_an_alle(&"_werte", s.nr, [PackedInt32Array([s.schuesse, s.treffer, s.koepfe, roundi(s.schaden)])])
 
 
 func sende_phase(p: Dictionary) -> void:
-	if aktiv() and gastgeber:
-		_phase.rpc_id(gegner, p)
+	if gastgeber:
+		_an_alle(&"_phase", 0, [p])
 
 
 func sende_flagge(runde: int, stand: float, wer: int) -> void:
-	if aktiv() and gastgeber:
-		_flagge.rpc_id(gegner, runde, stand, wer)
+	if gastgeber:
+		_an_alle(&"_flagge", 0, [runde, stand, wer])
 
 
 func sende_revanche() -> void:
-	if aktiv():
-		_revanche.rpc_id(gegner)
+	_an_alle(&"_revanche", mein_nr, [])
 
 
-# Empfangen: alles prüfen, bevor es ins Spiel kommt
+# Empfangen: alles prüfen, bevor es ins Spiel kommt und an andere weitergeht
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
-func _stand(w: PackedFloat64Array) -> void:
-	if not _echt() or w.size() != WERTE:
+func _stand(nr: int, w: PackedFloat64Array) -> void:
+	nr = _von(nr)
+	if nr < 0 or w.size() != WERTE:
 		return
 	for v in w:
 		if not is_finite(v) or absf(v) > 1e7:
 			return
-	stand_da.emit(w)
+	_weiter(&"_stand", nr, [w])
+	stand_da.emit(nr, w)
 
 
 @rpc("any_peer", "call_remote", "unreliable", 2)
-func _schuss(orte: PackedVector3Array, normalen: PackedVector3Array, arten: PackedByteArray) -> void:
-	if not _echt() or orte.size() > Werte.MEISTE_KUGELN or orte.size() != normalen.size() or orte.size() != arten.size():
+func _schuss(nr: int, orte: PackedVector3Array, normalen: PackedVector3Array, arten: PackedByteArray) -> void:
+	nr = _von(nr)
+	if nr < 0 or orte.size() > Werte.MEISTE_KUGELN or orte.size() != normalen.size() or orte.size() != arten.size():
 		return
 	var enden := []
 	for i in orte.size():
 		if not _ort_gut(orte[i]) or not normalen[i].is_finite() or arten[i] > 3:
 			return
 		enden.append([orte[i], normalen[i].limit_length(1.0), int(arten[i])])
-	schuss_da.emit(enden)
+	_weiter(&"_schuss", nr, [orte, normalen, arten])
+	schuss_da.emit(nr, enden)
 
 
-var _schlag_zeit := 0
+var _schlag_zeit := {}
 
 
 @rpc("any_peer", "call_remote", "unreliable", 2)
-func _schlag() -> void:
+func _schlag(nr: int) -> void:
+	nr = _von(nr)
 	var jetzt := Time.get_ticks_msec()
-	if _echt() and jetzt - _schlag_zeit > 400:  # öfter kann niemand schlagen
-		_schlag_zeit = jetzt
-		schlag_da.emit()
+	if nr >= 0 and jetzt - _schlag_zeit.get(nr, -1000) > 400:  # öfter kann niemand schlagen
+		_schlag_zeit[nr] = jetzt
+		_weiter(&"_schlag", nr, [])
+		schlag_da.emit(nr)
 
 
 static func _ort_gut(p: Vector3) -> bool:
@@ -672,90 +826,105 @@ static func _ort_gut(p: Vector3) -> bool:
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)
-func _wurf(kennung: int, art: int, ort: Vector3, tempo: Vector3) -> void:
-	if _echt() and Werte.FLUG.has(art) and _ort_gut(ort) and tempo.is_finite():
-		wurf_da.emit(kennung, art, ort, tempo)
+func _wurf(nr: int, kennung: int, art: int, ort: Vector3, tempo: Vector3) -> void:
+	nr = _von(nr)
+	if nr >= 0 and Werte.FLUG.has(art) and _ort_gut(ort) and tempo.is_finite():
+		_weiter(&"_wurf", nr, [kennung, art, ort, tempo])
+		wurf_da.emit(nr, kennung, art, ort, tempo)
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)
-func _ende(kennung: int, was: int, ort: Vector3, normale: Vector3) -> void:
-	if _echt() and was >= 0 and was <= Geschoss.NEBEL and _ort_gut(ort) and normale.is_finite():
-		ende_da.emit(kennung, was, ort, normale.normalized() if normale.length() > 0.01 else Vector3.UP)
+func _ende(nr: int, kennung: int, was: int, ort: Vector3, normale: Vector3) -> void:
+	nr = _von(nr)
+	if nr >= 0 and was >= 0 and was <= Geschoss.NEBEL and _ort_gut(ort) and normale.is_finite():
+		_weiter(&"_ende", nr, [kennung, was, ort, normale])
+		ende_da.emit(nr, kennung, was, ort, normale.normalized() if normale.length() > 0.01 else Vector3.UP)
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)
-func _wahl(runde: int, reihe: int) -> void:
-	if _echt() and gastgeber and reihe >= 0 and reihe < 3:
-		wahl_da.emit(runde, reihe)
+func _wahl(_nr: int, runde: int, reihe: int) -> void:
+	if gastgeber and _von() >= 0 and reihe >= 0 and reihe < 3:
+		wahl_da.emit(_von(), runde, reihe)
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)
-func _schaden(runde: int, sch: float, art: int) -> void:
-	if not _echt() or art < 0 or art > 2 or not is_finite(sch) or sch <= 0.0 or sch > 210.0:
+func _schaden(von: int, an: int, runde: int, sch: float, art: int) -> void:
+	von = _von(von)
+	if von < 0 or an < 0 or an >= groesse or an % 2 == von % 2 or art < 0 or art > 2 or not is_finite(sch) or sch <= 0.0 or sch > 210.0:
 		return
-	# Mehr Treffer pro Sekunde, als die Waffe schießen kann, zählen nicht
+	# Mehr Treffer pro Sekunde, als die Waffe schießen kann, zählen nicht. Zu viert kann eine Explosion zwei auf einmal treffen
 	var jetzt := Time.get_ticks_msec()
-	while _schaden_fenster and jetzt - _schaden_fenster[0] > 2000:
-		_schaden_fenster.pop_front()
-	if _schaden_fenster.size() >= 28:
+	var fenster: Array = _schaden_fenster.get_or_add(von, [])
+	while fenster and jetzt - fenster[0] > 2000:
+		fenster.pop_front()
+	if fenster.size() >= 28:
 		return
-	_schaden_fenster.append(jetzt)
-	schaden_da.emit(runde, sch, art)
+	fenster.append(jetzt)
+	if gastgeber and an != 0 and mensch(an):
+		sende_schaden(von, an, runde, sch, art)
+	elif gastgeber or an == mein_nr:
+		schaden_da.emit(von, an, runde, sch, art)
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)
-func _tod(runde: int, art: int) -> void:
-	if _echt() and gastgeber and art >= 0 and art <= 2:
-		tod_da.emit(runde, art)
+func _tod(nr: int, runde: int, art: int, von: int) -> void:
+	nr = _von(nr)
+	if nr >= 0 and art >= 0 and art <= 2 and von >= -1 and von < groesse:
+		_weiter(&"_tod", nr, [runde, art, von])
+		tod_da.emit(nr, runde, art, von)
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)
-func _waffe(runde: int, waffe: int) -> void:
-	if _echt() and gastgeber:
-		waffe_da.emit(runde, waffe)
+func _waffe(_nr: int, runde: int, waffe: int) -> void:
+	if gastgeber and _von() >= 0:
+		waffe_da.emit(_von(), runde, waffe)
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)
-func _kartenstimme(karte: int) -> void:
-	if _echt() and gastgeber:
-		kartenstimme_da.emit(karte)
+func _kartenstimme(_nr: int, karte: int) -> void:
+	if gastgeber and _von() >= 0:
+		kartenstimme_da.emit(_von(), karte)
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)
-func _geladen(runde: int) -> void:
-	if _echt() and gastgeber:
-		geladen_da.emit(runde)
+func _geladen(_nr: int, runde: int) -> void:
+	if gastgeber and _von() >= 0:
+		geladen_da.emit(_von(), runde)
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)
-func _werte(w: PackedInt32Array) -> void:
-	if _echt() and w.size() == 4:
+func _werte(nr: int, w: PackedInt32Array) -> void:
+	nr = _von(nr)
+	if nr >= 0 and w.size() == 4:
 		for i in 4:
 			w[i] = clampi(w[i], 0, 999999)
-		werte_da.emit(w)
+		_weiter(&"_werte", nr, [w])
+		werte_da.emit(nr, w)
 
 
 @rpc("authority", "call_remote", "reliable", 3)
-func _phase(p: Dictionary) -> void:
-	if not _echt() or gastgeber:
-		return
-	if Duell.nachricht_gut(p):
+func _phase(_nr: int, p: Dictionary) -> void:
+	if laeuft and not gastgeber and Duell.nachricht_gut(p):
 		phase_da.emit(p)
 
 
 @rpc("authority", "call_remote", "reliable", 3)
-func _flagge(runde: int, stand: float, wer: int) -> void:
-	if _echt() and not gastgeber and is_finite(stand) and absf(stand) <= 1.0 and wer >= Duell.NIEMAND and wer <= Duell.BEIDE:
+func _flagge(_nr: int, runde: int, stand: float, wer: int) -> void:
+	if laeuft and not gastgeber and is_finite(stand) and absf(stand) <= 1.0 and wer >= Duell.NIEMAND and wer <= Duell.BEIDE:
 		flagge_da.emit(runde, stand, wer)
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)
-func _revanche() -> void:
-	if _echt():
-		revanche_da.emit()
+func _revanche(nr: int) -> void:
+	nr = _von(nr)
+	if nr >= 0:
+		_weiter(&"_revanche", nr, [])
+		revanche_da.emit(nr)
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)
-func _bruch(runde: int, nr: int) -> void:
-	if _echt() and nr >= 0 and nr < 64:
-		bruch_da.emit(runde, nr)
+func _bruch(nr: int, runde: int, was: int) -> void:
+	nr = _von(nr)
+	if nr >= 0 and was >= 0 and was < 64:
+		_weiter(&"_bruch", nr, [runde, was])
+		bruch_da.emit(runde, was)

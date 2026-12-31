@@ -3,9 +3,9 @@ extends RefCounted
 ## Ein Gegner, der wirklich kämpft. Er benutzt dieselben Tasten wie ein Mensch und weiß nur, was er sieht und hört.
 
 const STAERKEN := {
-	"leicht": {"reagiert": 0.55, "dreht": 4.2, "fehler": 0.062, "ruhig": 0.75, "kopf": 0.05, "salve": [0.25, 0.5], "pause": [0.35, 0.7], "seite": 0.45, "granate": 0.1, "klug": 0.15},
-	"mittel": {"reagiert": 0.34, "dreht": 7.0, "fehler": 0.036, "ruhig": 0.5, "kopf": 0.18, "salve": [0.35, 0.8], "pause": [0.18, 0.4], "seite": 0.8, "granate": 0.4, "klug": 0.55},
-	"schwer": {"reagiert": 0.21, "dreht": 11.0, "fehler": 0.021, "ruhig": 0.34, "kopf": 0.34, "salve": [0.5, 1.1], "pause": [0.08, 0.22], "seite": 1.0, "granate": 0.7, "klug": 0.95},
+	"leicht": {"reagiert": 0.85, "dreht": 3.0, "fehler": 0.1, "ruhig": 1.1, "kopf": 0.0, "salve": [0.2, 0.4], "pause": [0.6, 1.1], "seite": 0.3, "granate": 0.05, "klug": 0.1},
+	"mittel": {"reagiert": 0.58, "dreht": 4.6, "fehler": 0.062, "ruhig": 0.75, "kopf": 0.06, "salve": [0.25, 0.55], "pause": [0.38, 0.72], "seite": 0.6, "granate": 0.2, "klug": 0.45},
+	"schwer": {"reagiert": 0.36, "dreht": 7.5, "fehler": 0.038, "ruhig": 0.5, "kopf": 0.17, "salve": [0.35, 0.8], "pause": [0.2, 0.42], "seite": 0.85, "granate": 0.45, "klug": 0.8},
 }
 ## Waffen, die mit einem Treffer töten können, bremsen den Bot, sonst wäre er unfair
 const BREMSE := {"gams": 1.0, "hirsch": 1.0, "keiler": 0.9, "uhu": 0.75, "baer": 0.55, "dachs": 0.25}
@@ -14,7 +14,7 @@ enum { JAGEN, KAEMPFEN, VERSTECKEN }
 
 var d: Duell
 var ich: Spieler
-var feind: Spieler
+var feind: Spieler  # auf wen er es gerade abgesehen hat, zu viert wechselt das
 var staerke: Dictionary
 var netz: Wegenetz
 var _z := RandomNumberGenerator.new()
@@ -66,7 +66,7 @@ var _platz := -1
 func _init(duell: Duell, nr: int, wie := "mittel") -> void:
 	d = duell
 	ich = d.spieler[nr]
-	feind = d.spieler[1 - nr]
+	feind = d.feinde(nr)[nr / 2]
 	staerke = STAERKEN.get(wie, STAERKEN["mittel"])
 	netz = Wegenetz.von(d.karte)
 	_z.randomize()
@@ -75,8 +75,8 @@ func _init(duell: Duell, nr: int, wie := "mittel") -> void:
 		if g.art == Werte.RAKETE:
 			_hoert_schuss(g.nr))
 	d.platsch.connect(func(wer: int, _s: bool) -> void:
-		if wer == feind.nr and ich.ort.distance_to(feind.ort) < 13.0:
-			_hoert(feind.ort))
+		if wer % 2 != ich.nr % 2 and ich.ort.distance_to(d.spieler[wer].ort) < 13.0:
+			_hoert(d.spieler[wer].ort))
 
 
 func saat(s: int) -> void:
@@ -111,8 +111,8 @@ func _neu() -> void:
 
 
 func _hoert_schuss(wer: int) -> void:
-	if wer == feind.nr and not feind.waffe["leise"]:
-		_hoert(feind.ort)
+	if wer % 2 != ich.nr % 2 and not d.spieler[wer].waffe["leise"]:
+		_hoert(d.spieler[wer].ort)
 
 
 func _hoert(p: Vector3) -> void:
@@ -121,17 +121,33 @@ func _hoert(p: Vector3) -> void:
 	_plan = minf(_plan, 0.15)
 
 
-func _sieht_ihn() -> bool:
-	if not feind.lebt:
+## Zu viert: Er nimmt den nächsten Gegner, den er sieht. Wen er gerade bekämpft, lässt er nicht ohne Grund los.
+func _waehle_feind() -> void:
+	var best := feind
+	var weit := INF
+	for f in d.feinde(ich.nr):
+		if not f.lebt:
+			continue
+		var w := f.ort.distance_to(ich.ort) - (4.0 if f == feind else 0.0) + (0.0 if _sieht_ihn(f) else 1000.0)
+		if w < weit:
+			weit = w
+			best = f
+	if best != feind:
+		feind = best
+		_gesehen = 0.0
+
+
+func _sieht_ihn(f: Spieler) -> bool:
+	if not f.lebt:
 		return false
-	var w := feind.ort - ich.ort
+	var w := f.ort - ich.ort
 	var weit := Vector2(w.x, w.z).length()
 	if weit > 2.5 and absf(wrapf(atan2(-w.x, -w.z) - ich.yaw, -PI, PI)) > (1.7 if _gesehen > 0.0 else 1.05):
 		return false
 	var a := ich.auge()
-	if d.dicht(a, feind.brust()):
+	if d.dicht(a, f.brust()):
 		return false
-	return d.karte.frei(a, feind.ort + Vector3(0, feind.hoehe() - 0.17, 0)) or d.karte.frei(a, feind.brust())
+	return d.karte.frei(a, f.ort + Vector3(0, f.hoehe() - 0.17, 0)) or d.karte.frei(a, f.brust())
 
 
 func _geh(p: Vector3) -> void:
@@ -203,7 +219,9 @@ func denke(h: float) -> void:
 	_schau -= h
 	if _schau <= 0.0:
 		_schau = 0.06
-		_sieht = _sieht_ihn()
+		if d.zu_viert():
+			_waehle_feind()
+		_sieht = _sieht_ihn(feind)
 	if _sieht:
 		_gesehen += h
 		_verloren = 0.0
@@ -212,8 +230,9 @@ func denke(h: float) -> void:
 		_verloren += h
 		if _verloren > 0.5:
 			_gesehen = 0.0
-	if d.geortet(feind.nr):
-		_weiss = feind.ort
+	for f in d.feinde(ich.nr):
+		if not _sieht and d.geortet(f.nr):
+			_weiss = f.ort
 	var weg3 := feind.ort - s.ort
 	var weit := Vector2(weg3.x, weg3.z).length()
 	var bremse: float = BREMSE.get(id, 0.0)
@@ -416,7 +435,7 @@ func _suche_ziel() -> void:
 	if d.flaggen_wer == Duell.BEIDE:  # umkämpft: Der andere muss ganz nah sein
 		_geh(feind.ort)
 		return
-	if _will_flagge() and not (_weiss.is_finite() and _verloren < 2.0 and d.flaggen_wer != feind.nr):
+	if _will_flagge() and not (_weiss.is_finite() and _verloren < 2.0 and d.flaggen_wer != feind.nr % 2):
 		_an_flagge = ich.ort.distance_to(_stand) < 0.6
 		if _an_flagge:
 			_weg = []

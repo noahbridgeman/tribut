@@ -14,6 +14,19 @@ const AUGE := 1.64
 const HOEHE := 1.82
 const DUCK_TIEFE := 0.68
 
+## Hochziehen an Kanten: in der Luft davor vorwärts drücken und Springen halten. Höhen ab dem letzten Stand, etwas über den Kopf hinaus.
+const KANTE_HOCH := 2.0
+const KANTE_TIEF := 1.55  # darunter kommt man mit einem Sprung hinauf
+const KANTE_HALTEN := 0.12  # wer Springen nur antippt, springt bloß
+const KANTE_ZUG := 3.8
+const KANTE_VOR := 3.4  # oben über die Kante
+const KANTE_WEIT := 0.5
+## Fenster: davor vorwärts drücken und springen, dann geht es geduckt in einem Zug hindurch
+const FENSTER_AB := 0.9  # so nah muss die Brüstung sein
+const FENSTER_TIEF := 1.7  # weiter ist der Weg über die Brüstung nie
+const FENSTER_HUB := 5.5
+const FENSTER_TEMPO := [4.6, 7.5]  # wer schneller ankommt, kommt auch schneller hindurch
+
 const RUTSCH_DAUER := 0.62
 const RUTSCH_PAUSE := 1.1
 const RUTSCH_SCHUB := 1.28

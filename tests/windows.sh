@@ -10,18 +10,18 @@ S='SCRIPT ERROR|Parse Error|USER ERROR|ERROR:|crashed'
 case "$1" in
 start)
 	# So packt auch der Explorer aus
-	powershell -NoProfile -Command "Expand-Archive -Force build/tribut-windows.zip $T/zip"; E=$T/zip/tribut/tribut.exe
+	powershell -NoProfile -Command "Expand-Archive -Force build/tribut-windows.zip $T/zip"; E=$T/zip/Tribun/Tribun.exe
 	timeout 120 $E --headless --audio-driver Dummy --quit-after 200 > $T/ohne_bild 2>&1; c=$?
 	{ echo "Ende mit $c"; cat $T/ohne_bild; } | sag notice "Start ohne Bild"
 	[ $c = 0 ] && grep -q Godot $T/ohne_bild && ! grep -qE "$S" $T/ohne_bild || gut=1;;
 fenster)  # nach start
-	E=$T/zip/tribut/tribut.exe
+	E=$T/zip/Tribun/Tribun.exe
 	# Mit Bild: Der Rechner hat keine Grafikkarte, Windows rechnet das Bild selbst. Es geht nur darum, dass das Menü erscheint.
 	$E --audio-driver Dummy --windowed --resolution 960x540 > $T/mit_bild 2>&1 & P=$!
 	sleep 100
 	powershell -NoProfile -File tests/windows_bild.ps1 $T/bild.jpg
 	kill -0 $P 2>/dev/null && lebt=ja || lebt=nein
-	taskkill //F //IM tribut.exe > /dev/null 2>&1
+	taskkill //F //IM Tribun.exe > /dev/null 2>&1
 	{ echo "läuft nach 100 s: $lebt"; head -40 $T/mit_bild; } | sag notice "Start mit Bild"
 	[ $lebt = ja ] && ! grep -qE 'SCRIPT ERROR|Parse Error' $T/mit_bild || gut=1
 ;;

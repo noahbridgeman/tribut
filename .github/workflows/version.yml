@@ -1,4 +1,4 @@
-# Jede Marke wie v0.11.1 baut tribut für Mac und Windows bei GitHub, startet es unter Windows einmal und legt beides zum Herunterladen ab.
+# Jede Marke wie v0.11.1 baut Tribun für Mac und Windows bei GitHub, startet es unter Windows einmal und legt beides zum Herunterladen ab.
 # Alle Windows-Tests samt Online-Partie laufen nur auf Zweigen „pruefung/…“, sinnvoll nach Änderungen am Netz:
 #   git push origin HEAD:refs/heads/pruefung/netz
 # Auf main wird nur der Vorrat an umgewandelten Bildern und Klängen erneuert, wenn sich welche geändert haben. Das spart jedem Bau Minuten.
@@ -56,7 +56,7 @@ jobs:
         if: github.ref != 'refs/heads/main'
         run: |
           sh werkzeuge/app_bauen.sh build
-          [ "$(plutil -extract CFBundleShortVersionString raw build/tribut.app/Contents/Info.plist)" = "$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)" ]
+          [ "$(plutil -extract CFBundleShortVersionString raw build/Tribun.app/Contents/Info.plist)" = "$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)" ]
       - name: Für Windows bauen
         if: github.ref != 'refs/heads/main'
         run: sh werkzeuge/windows_bauen.sh
@@ -128,7 +128,7 @@ jobs:
           sh werkzeuge/release_text.sh "${MARKE#v}" > "$RUNNER_TEMP/text.md"
           if gh release view "$MARKE" > /dev/null 2>&1; then  # Marke kam über die GitHub-Seite, dann gibt es den Eintrag schon
             gh release upload "$MARKE" build/tribut-mac.zip build/tribut-windows.zip --clobber
-            gh release edit "$MARKE" --verify-tag --prerelease=false --latest --title "tribut ${MARKE#v}" --notes-file "$RUNNER_TEMP/text.md"
+            gh release edit "$MARKE" --verify-tag --prerelease=false --latest --title "Tribun ${MARKE#v}" --notes-file "$RUNNER_TEMP/text.md"
           else
-            gh release create "$MARKE" build/tribut-mac.zip build/tribut-windows.zip --verify-tag --latest --title "tribut ${MARKE#v}" --notes-file "$RUNNER_TEMP/text.md"
+            gh release create "$MARKE" build/tribut-mac.zip build/tribut-windows.zip --verify-tag --latest --title "Tribun ${MARKE#v}" --notes-file "$RUNNER_TEMP/text.md"
           fi
