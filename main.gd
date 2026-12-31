@@ -33,6 +33,8 @@ var menue: Menue
 var _gleiter := Gleiter.new()
 var _maus := Vector2.ZERO  # Bewegung der Maus für dieses Bild
 var _mausfluss := Mausfluss.new()
+var pad := Controller.new()
+var _stick := Vector2.ZERO  # Drehung durch den Controller für dieses Bild, im Bogenmaß
 var _bild_t := 0  # Beginn des letzten Bildes in µs
 var _abstand := 0.0  # längster Abstand zweier Bilder in ms, für die Anzeige der Bildrate
 var _abstand_neu := 0.0
@@ -107,6 +109,10 @@ func _ready() -> void:
 	_decke.draw.connect(func() -> void: Stil.wand(_decke, Rect2(Vector2.ZERO, _decke.size)))
 	_decke.set_anchors_preset(Control.PRESET_FULL_RECT)
 	flaeche.add_child(_decke)
+	add_child(pad)
+	pad.gewechselt.connect(_beschrifte_tasten)
+	Input.joy_connection_changed.connect(_controller_da)
+	Input.set_ignore_joypad_on_unfocused_application(true)  # sonst steuert er weiter, während man etwas anderes macht
 	Input.use_accumulated_input = false  # Mausfluss braucht jede Meldung einzeln
 	_verbinde_signale()
 	_wende_an()
@@ -469,8 +475,32 @@ func _wende_an() -> void:
 	Ton.lautstaerke(einst.laut)
 	schaerfe.stelle(einst.zeilen, einst.fest60)
 	Guete.stelle(einst.grafik, get_viewport())
+	pad.belegung = einst.knoepfe
+	pad.staerke = einst.stick
+	pad.umgekehrt = einst.stick_umgekehrt
+	pad.ruettelt = einst.vibration
+	_beschrifte_tasten()
+
+
+func _beschrifte_tasten() -> void:
 	for a: String in anzeige.tasten:
-		anzeige.tasten[a] = einst.tastenname(a).left(6)
+		anzeige.tasten[a] = pad.knopfname(a) if pad.an else einst.tastenname(a).left(6)
+
+
+## Geht der Controller mitten im Kampf aus, hält das Spiel an wie beim Wechsel in ein anderes Programm.
+func _controller_da(nr: int, da: bool) -> void:
+	if da or not pad.an or nr != pad.nr:
+		return
+	pad.an = false
+	pad.loslassen()
+	_beschrifte_tasten()
+	if modus != MENUE and duell.phase != Duell.ENDE and not pausiert and not menue.visible and not fernsteuerung.is_valid():
+		_pausiere(true)
+
+
+func _ruettle(schwach: float, stark: float, dauer: float) -> void:
+	if modus != MENUE and not _kc:
+		pad.ruettle(schwach, stark, dauer)
 
 
 func _menue_zeigen() -> void:
@@ -587,7 +617,10 @@ func _starte(m: int) -> void:
 		_zeige_bruch(nr)
 		if modus == ONLINE and von == ich:
 			Netz.sende_bruch(duell.runde, nr))
-	duell.haken_fest.connect(func(nr: int) -> void: _ton(nr, "haken_fest", 0.7))
+	duell.haken_fest.connect(func(nr: int) -> void:
+		_ton(nr, "haken_fest", 0.7)
+		if nr == ich:
+			_ruettle(0.3, 0.35, 0.12))
 	duell.tod.connect(_tod)
 	duell.laedt.connect(_lade_ton)
 	duell.leer.connect(func(nr: int) -> void: _ton(nr, "leer", 0.7))
@@ -632,7 +665,9 @@ func _fange_maus() -> void:
 
 func _pausiere(an: bool) -> void:
 	pausiert = an
+	pad.loslassen()
 	if an:
+		pad.still()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		menue.pause(modus == ONLINE)
 	else:
@@ -676,16 +711,35 @@ func _unhandled_input(e: InputEvent) -> void:
 			einst.zeig_bilder = not einst.zeig_bilder
 		elif e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_3 and not pausiert:
 			wahl.versuche(e.physical_keycode - KEY_1)
-	elif e is InputEventMouseButton and e.pressed and modus == UEBUNG and bots.is_empty() and not pausiert and duell.phase == Duell.KAMPF \
-			and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		# Nur in der Übung: mit dem Mausrad alle Waffen ausprobieren
+	elif e is InputEventJoypadButton and e.pressed:
+		if e.button_index == JOY_BUTTON_START and duell.phase != Duell.ENDE:
+			_pausiere(not pausiert)
+		elif e.button_index == JOY_BUTTON_A and not pausiert:
+			for w: Control in _auswahlen():
+				if w.visible:
+					w.bestaetige()
+		elif e.button_index in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT] and not e.button_index in einst.knoepfe.values():
+			_probiere_waffe(1 if e.button_index == JOY_BUTTON_DPAD_RIGHT else -1)
+	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_probiere_waffe(1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+
+
+## Alles, was man zwischen den Runden wählt
+func _auswahlen() -> Array[Control]:
+	return [wahl, waffenwahl]
+
+
+## Nur in der Übung: mit Mausrad oder Steuerkreuz alle Waffen ausprobieren
+func _probiere_waffe(r: int) -> void:
+	if modus == UEBUNG and bots.is_empty() and not pausiert and duell.phase == Duell.KAMPF:
 		var alle: Array = Werte.WAFFEN.keys()
 		var s := duell.spieler[ich]
-		s.ruesten(alle[posmod(alle.find(s.waffe["id"]) + (1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), alle.size())])
+		s.ruesten(alle[posmod(alle.find(s.waffe["id"]) + r, alle.size())])
 		anzeige.text("", s.waffe["name"], 0.8)
 
 
-func _eingabe(s: Spieler) -> void:
+func _eingabe(s: Spieler, dt: float) -> void:
+	_stick = Vector2.ZERO
 	if pausiert or menue.visible:
 		s.lauf = Vector2.ZERO
 		s.will_sprint = false
@@ -713,10 +767,13 @@ func _eingabe(s: Spieler) -> void:
 	s.will_schlagen = einst.gedrueckt("schlagen")
 	s.will_feuern = einst.gedrueckt("feuern")
 	s.will_zielen = einst.gedrueckt("zielen")
-	var f := MAUS * einst.maus * lerpf(1.0, float(s.waffe["zoom"]), s.anlegen)
+	pad.steuere(s)
+	var zoom := lerpf(1.0, float(s.waffe["zoom"]), s.anlegen)
+	var f := MAUS * einst.maus * zoom
+	_stick = pad.blick(dt, zoom)
 	if s.lebt:
-		s.yaw = wrapf(s.yaw - _maus.x * f, -PI, PI)
-		s.pitch = clampf(s.pitch - _maus.y * f, -1.5, 1.5)
+		s.yaw = wrapf(s.yaw - _maus.x * f + _stick.x, -PI, PI)
+		s.pitch = clampf(s.pitch - _maus.y * f + _stick.y, -1.5, 1.5)
 
 
 func _miss_abstand() -> void:
@@ -749,8 +806,12 @@ func _process(dt: float) -> void:
 	var s := duell.spieler[ich]
 	var g := duell.spieler[1 - ich]
 	_maus = _mausfluss.nimm(dt)
-	_eingabe(s)
-	var maus := _maus * 0.0022
+	_eingabe(s, dt)
+	var schritt := pad.schritt(dt)
+	for w: Control in _auswahlen():
+		if w.visible:
+			w.lenke(schritt, pad.bestaetigen() if pad.an and not pausiert else "")
+	var maus := _maus * 0.0022 - _stick
 	var spiel_dt := dt
 	if _zeitlupe > 0.0:
 		_zeitlupe -= dt
@@ -1063,6 +1124,7 @@ func _ich_getroffen(sch: float) -> void:
 	anzeige.wunde(sch, duell.spieler[1 - ich].ort - duell.spieler[ich].ort)
 	sicht.getroffen(sch)
 	Ton.spiele("schmerz", 0.9)
+	_ruettle(0.4, clampf(sch / 60.0, 0.3, 1.0), 0.2)
 
 
 func _phase_kommt(p: Dictionary) -> void:
@@ -1390,6 +1452,8 @@ func _schuss(nr: int, enden: Array) -> void:
 ## Rückstoß, Mündungsfeuer und Knall. Gibt den Ort der Mündung zurück.
 func _abschuss(nr: int) -> Vector3:
 	var w := _koerper(nr).waffe
+	if nr == ich:  # schwere Waffen rütteln stärker und länger
+		_ruettle(0.25, clampf(float(w["stoss"]) * 7.0, 0.1, 0.85), 0.07 + float(w["stoss"]))
 	var von: Vector3
 	if nr == _augen():
 		sicht.nimm(w["id"])
@@ -1452,6 +1516,7 @@ func _pfanne_klingt(nr: int, ort: Vector3, laut: float) -> void:
 	Ton.spiele("klonk", laut, ort)
 	if nr == _augen():
 		sicht.getroffen(9.0)
+		_ruettle(0.5, 0.3, 0.12)
 
 
 func _block(nr: int, ort: Vector3, n: Vector3) -> void:
@@ -1547,6 +1612,7 @@ func _zeige_einschlag(nr: int, ort: Vector3, was: int, n: Vector3, granate := fa
 			var spuerbar := 18.0 if granate else 12.0
 			if weit < spuerbar:
 				sicht.getroffen((42.0 if granate else 30.0) * (1.0 - weit / spuerbar))
+				_ruettle(0.6, 1.0 - weit / spuerbar, 0.35)
 		Geschoss.STECKT:
 			effekte.einschlag(ort, n, false)
 			Ton.spiele("steckt", 0.7, ort)

@@ -61,6 +61,7 @@ func _neu(titel: String, breite := 420.0, spalte := 112.0, schlicht := false) ->
 		_schleier.show()
 	_code = null
 	_meldung = null
+	_belegt_knopf = ""
 	var p := Tafel.new(breite, schlicht)
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_mitte.add_child(p)
@@ -305,6 +306,44 @@ func steuerung(zurueck: Callable) -> void:
 	_knopf(v, "Fertig", zurueck, true)
 
 
+## Was am Controller einstellbar ist, dazu die Belegung: Knopf anklicken, dann am Controller drücken. Start oder Esc bricht ab.
+func controller(zurueck: Callable) -> void:
+	var v := _neu("Controller", 700, 168)
+	_regler(v, "Empfindlichkeit", 0.3, 2.5, 0.05, einst.stick, "%.2f", func(x: float) -> void: einst.stick = x)
+	_auswahl(v, "Vibration", {1: "An", 0: "Aus"}, int(einst.vibration), func(x: int) -> void: einst.vibration = x == 1)
+	_auswahl(v, "Hoch und runter", {0: "Normal", 1: "Umgekehrt"}, int(einst.stick_umgekehrt), func(x: int) -> void: einst.stick_umgekehrt = x == 1)
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 24)
+	g.add_theme_constant_override("v_separation", 2)
+	v.add_child(g)
+	for a: String in Controller.STANDARD:
+		var h := _reihe(g)
+		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_name(h, Einstellungen.TASTEN[a][0], 118)
+		var b := Button.new()
+		var n: Array = Controller.NAMEN[einst.knoepfe[a]]
+		var name_: String = n[0] if n[0] == n[1] else "%s / %s" % n
+		b.text = name_
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.focus_mode = Control.FOCUS_NONE
+		Stil.knopf(b, false, 3.0)
+		b.pressed.connect(func() -> void:
+			if _belegt_knopf == "":
+				_belegt_knopf = a
+				_danach = controller.bind(zurueck)
+				b.text = "Knopf drücken …")
+		h.add_child(b)
+	_text(v, "Linker Stick läuft, rechter schaut. LS / L3 und RS / R3: Stick eindrücken. Sprint und Ducken schalten um. Start ist immer Pause.", 15)
+	var unten := _reihe(v, 3)
+	_knopf(unten, "Standard", func() -> void:
+		einst.knoepfe = Controller.STANDARD.duplicate()
+		geaendert.emit()
+		controller(zurueck))
+	_knopf(unten, "Fertig", zurueck, true)
+
+
+var _belegt_knopf := ""  # wartet auf einen Knopf am Controller
 var _belegt := ""
 var _belegt_ab := 0
 var _danach: Callable
@@ -312,6 +351,16 @@ var _danach: Callable
 
 ## Fängt die nächste Taste ab, solange eine Belegung wartet. Esc bricht ab.
 func _input(e: InputEvent) -> void:
+	if _belegt_knopf:
+		var knopf := Controller.knopf_von(e)
+		if knopf >= 0:
+			einst.belege_knopf(_belegt_knopf, knopf)
+			geaendert.emit()
+		if knopf >= 0 or e is InputEventKey and e.pressed and e.physical_keycode == KEY_ESCAPE or e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START:
+			get_viewport().set_input_as_handled()
+			_belegt_knopf = ""
+			_danach.call()
+		return
 	if _belegt == "":
 		return
 	var code := 0
@@ -487,6 +536,7 @@ func pause(online_: bool) -> void:
 	var h := _reihe(v, 3)
 	_knopf(h, "Grafik", grafik.bind(pause.bind(online_)))
 	_knopf(h, "Steuerung", steuerung.bind(pause.bind(online_)))
+	_knopf(h, "Controller", controller.bind(pause.bind(online_)))
 	_knopf(h, "Waffen", waffen.bind(pause.bind(online_)))
 	_knopf(v, "Weiterspielen", func() -> void: weiter.emit(), true)
 	_knopf(v, "Zum Menü", func() -> void: zum_menue.emit())
@@ -498,6 +548,7 @@ func einstellungen(zurueck: Callable) -> void:
 	var h := _reihe(v, 3)
 	_knopf(h, "Grafik", grafik.bind(einstellungen.bind(zurueck)))
 	_knopf(h, "Steuerung", steuerung.bind(einstellungen.bind(zurueck)))
+	_knopf(h, "Controller", controller.bind(einstellungen.bind(zurueck)))
 	_text(v, "Eigener Vermittler (noray), sonst leer lassen", 15)
 	var f := _feld(v, einst.vermittler, "Adresse", 80)
 	f.text_changed.connect(func(t: String) -> void:

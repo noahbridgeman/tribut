@@ -12,8 +12,8 @@ func _los() -> void:
 	var m: Control = load("res://oberflaeche/menue.gd").new(load("res://oberflaeche/einstellungen.gd").new())
 	root.add_child(m)
 	m.neuere = "0.99.99"  # der Hinweis muss auch passen
-	for f: String in ["haupt", "karten", "regeln", "gegen_bot", "online", "waffen", "pause", "grafik", "steuerung", "einstellungen"]:
-		if f in ["waffen", "grafik", "steuerung", "einstellungen"]:
+	for f: String in ["haupt", "karten", "regeln", "gegen_bot", "online", "waffen", "pause", "grafik", "steuerung", "controller", "einstellungen"]:
+		if f in ["waffen", "grafik", "steuerung", "controller", "einstellungen"]:
 			m.call(f, m.haupt)
 		elif f == "pause":
 			m.pause(false)

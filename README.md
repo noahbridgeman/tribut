@@ -54,6 +54,20 @@ Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen.
 | Mausrad | nur beim Übungsziel: Waffe wechseln |
 | Esc, F3 | Pause, Bildrate |
 
+Im Spiel geht auch ein PlayStation- oder Xbox-Controller, die Menüs bleiben bei der Maus. Es gilt immer, was zuletzt benutzt wurde. Unter Einstellungen, Controller lassen sich alle Knöpfe außer Start neu belegen, dort stehen auch Empfindlichkeit und Vibration.
+
+| Controller | Wirkung |
+| --- | --- |
+| Linker, rechter Stick | Laufen, Umsehen |
+| RT / R2, LT / L2 | Schießen, Zielen |
+| LB / L1 | Enterhaken |
+| RB / R1, Y / △ | Granate, Rauch: halten und loslassen |
+| A / ×, B / ○, X / □ | Springen, Ducken (schaltet um, im Sprint rutschen), Nachladen |
+| Stick eindrücken | links Sprinten (schaltet um), rechts Schlagen |
+| Steuerkreuz oder linker Stick, dann A / × | tribut und Waffe wählen |
+| Steuerkreuz links, rechts | nur beim Übungsziel: Waffe wechseln |
+| Start / Options | Pause |
+
 ## Grafik einstellen
 
 Unter Einstellungen, Grafik (auch in der Pause) gibt es vier Vorlagen: Sparsam, Mittel, Hoch und Ultra. Darunter lässt sich alles einzeln stellen: Auflösung, Bildrate, Schatten, Oberflächen, Kantenglättung, 3D-Schärfe, Eckenschatten, Spiegelungen, Lichtstrahlen, Streulicht und Leuchten. Im Vollbild darf macOS den Spielmodus einschalten, der Hintergrundarbeit zurückhält und so kurze Hänger seltener macht. Beim ersten Start schlägt das Spiel eine Vorlage passend zum Mac vor, danach ändert sich nichts von selbst.
@@ -87,6 +101,7 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 
 - `godot --headless --path . -s tests/test_logik.gd`: Regeln, Bewegung, Feuerrate
 - `godot --headless --path . -s tests/test_kern.gd`: Stufen, tribut-Wahl, alle Waffen, Geschosse, Haken
+- `HOME=<leerer Ordner> godot --headless --path . -s tests/test_controller.gd`: Controller im Spiel, Auswahl zwischen den Runden, Umbelegen
 - `godot --headless --path . -s tests/test_waffen.gd`: Hand am Griff, Abzug fest am Gehäuse, Raketenrohr beim Laden aus dem Bild
 - `godot --headless --path . -s tests/test_bots.gd [-- <Karte>]`: Bots kämpfen auf jeder Karte, prüft auch Wege und Startplätze
 - `godot --headless --path . -s tests/test_karten.gd`: Kartendaten, störende Kleinteile, schräge Wände
