@@ -51,6 +51,7 @@ const M_ABBRUCH := "Die Verbindung ist abgebrochen."
 const M_FASSUNG := "Ihr habt verschiedene Versionen von Tribun."
 
 var _geduldig := false
+var _ping_t := 0.0
 var vermittler := ""  # eigener noray-Server, leer = öffentliche Nachrichtenbretter
 var internet := true  # aus = nur WLAN, für Tests
 var mein_name := "Spieler"
@@ -378,6 +379,7 @@ func _treff_ruft(ziele: Array) -> void:
 
 ## Beim Warten hält ein kleines Paket alle zehn Sekunden den Weg durch den eigenen Router offen.
 func _process(dt: float) -> void:
+	_beruhige(dt)
 	_wach += dt
 	if _wach < 10.0:
 		return
@@ -521,6 +523,37 @@ func _peer_da(id: int) -> void:
 		enet.get_peer(id).throttle_configure(5000, 2, 0)
 
 
+## Steht ein Rechner beim Laden still, hält ENet die Leitung danach lange für träge und schickt Verlorenes erst nach
+## vielen Sekunden noch einmal. Viele kurze Pings zeigen ihm in etwa einer Sekunde, wie schnell sie wirklich ist.
+func _beruhige(dt: float) -> void:
+	_ping_t -= dt
+	if _ping_t > 0.0:
+		return
+	_ping_t = 0.03
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet == null:
+		return
+	for id: int in multiplayer.get_peers():
+		if not gastgeber and id != 1:
+			continue
+		var p := enet.get_peer(id)
+		if _traege(p):
+			p.ping()
+
+
+## So lange wartet ENet, bis es Verlorenes noch einmal schickt
+func _traege(p: ENetPacketPeer) -> bool:
+	return p.get_state() == ENetPacketPeer.STATE_CONNECTED and p.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME) + 4.0 * p.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME_VARIANCE) > 600.0
+
+
+## Nach dem Laden kurz warten, bis die Leitungen wieder richtig eingeschätzt sind. Ginge vorher etwas verloren, hinge das Duell.
+func ruhig() -> void:
+	await get_tree().create_timer(0.15).timeout
+	await _warte(func() -> bool:
+		var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+		return enet == null or not Array(multiplayer.get_peers()).any(func(id: int) -> bool: return (gastgeber or id == 1) and _traege(enet.get_peer(id))), 2.0)
+
+
 ## Beim Laden einer Karte steht das Spiel einige Sekunden still und antwortet nicht. Das darf nicht als Abbruch gelten.
 func geduld(an: bool) -> void:
 	if an == _geduldig:
@@ -533,7 +566,7 @@ func geduld(an: bool) -> void:
 func _frist(id: int) -> void:
 	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	if enet and (gastgeber or id == 1) and id in multiplayer.get_peers():
-		enet.get_peer(id).set_timeout(0, 30000 if _geduldig else 3000, 60000 if _geduldig else 8000)
+		enet.get_peer(id).set_timeout(0, 30000 if _geduldig else 3000, 600000)  # Schluss ist nach sechs vergeblichen Versuchen. Die Höchstzeit ist lang, sonst fliegt raus, wem beim Laden ein einziges Paket verloren ging
 
 
 func _peer_weg(id: int) -> void:
@@ -594,6 +627,8 @@ func _hallo(fassung: int, name_: String, gestalt := "", farbe := "") -> void:
 		return
 	var nein := M_VOLL if not _platz_frei() else (M_FASSUNG if fassung != FASSUNG else "")
 	if nein:
+		if nein == M_FASSUNG and fassung < 19:
+			nein = nein.replace("Tribun", "tribut")  # bis 1.1.0 hieß das Spiel so, nur diesen Text zeigt es an
 		_abgelehnt.rpc_id(id, nein)
 		await get_tree().create_timer(0.5).timeout
 		var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
@@ -694,6 +729,7 @@ func _verlassen(nr: int) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _abgelehnt(grund: String) -> void:
+	grund = grund.replace("tribut", "Tribun")
 	_abbruch_gleich(grund if grund in [M_VOLL, M_FASSUNG] else M_KEINE)
 
 

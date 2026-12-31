@@ -80,6 +80,7 @@ var _partien := 0
 ## Wer den letzten Kill gemacht hat
 var killer := -1
 ## Wer zuletzt gefallen ist
+var _gutschriften: Array[int] = []  # wem in dieser Serie der Reihe nach Kills gutgeschrieben wurden
 var letzter := -1
 var _stapel: Array = []
 ## false: main lädt die Karte samt Bild und meldet sich mit geladen()
@@ -207,6 +208,7 @@ func _neue_serie() -> void:
 		s.koepfe = 0
 		s.schaden = 0.0
 		s.kills = 0
+	_gutschriften.clear()
 
 
 func serie_vorbei() -> bool:
@@ -463,6 +465,8 @@ func uebernimm(p: Dictionary) -> void:
 	regeln.nimm(p["regeln"])
 	duelle = [p["d0"], p["d1"]]
 	kills = [p["g0"], p["g1"]]
+	if p["phase"] != KAMPF:  # im Kampf weiß der Gastgeber vielleicht noch nicht alles
+		_berichtige_kills()
 	for i in spieler.size():
 		plaetze[i] = p["p%d" % i]
 		arena[i] = p["a%d" % i]
@@ -692,6 +696,7 @@ func zaehle_tod(nr: int, von := -1) -> void:
 	killer = von
 	if not spieler[nr].ertrunken:
 		spieler[von].kills += 1
+		_gutschriften.append(von)
 	if not fuehrt:
 		return
 	if regeln.modus != Regeln.GUNGAME or not spieler[nr].ertrunken:
@@ -702,6 +707,17 @@ func zaehle_tod(nr: int, von := -1) -> void:
 		_gewinne_runde(von)
 	else:
 		gefallen.emit(nr)
+
+
+## Fallen am Rundenende zwei fast zugleich, hat der Gast manchmal einen Kill mehr gezählt als der Gastgeber. Der letzte zählt dann nicht.
+func _berichtige_kills() -> void:
+	for t in 2:
+		while im_team(t).reduce(func(z: int, s: Spieler) -> int: return z + s.kills, 0) > kills[t]:
+			var i := _gutschriften.rfind_custom(func(nr: int) -> bool: return nr % 2 == t)
+			if i < 0:
+				break
+			spieler[_gutschriften[i]].kills -= 1
+			_gutschriften.remove_at(i)
 
 
 ## Ist der Tod dieses Spielers in dieser Runde schon verbucht?
