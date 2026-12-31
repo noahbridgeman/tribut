@@ -19,6 +19,7 @@ var staerke: Dictionary
 var netz: Wegenetz
 var _z := RandomNumberGenerator.new()
 var _runde := -1
+var _karte: Karte
 
 var _gesehen := 0.0  # so lange ist der Gegner schon im Blick
 var _verloren := 9.0
@@ -84,6 +85,7 @@ func saat(s: int) -> void:
 
 func _neu() -> void:
 	_runde = d.runde
+	_karte = d.karte  # nach der Kartenwahl kommt eine neue, ohne dass die Runde weiterzählt
 	netz = Wegenetz.von(d.karte)
 	netz.sperre(d.flagge)
 	_waehle_stand()
@@ -173,7 +175,7 @@ func entscheide(h: float) -> void:
 
 ## Setzt die Tasten für dieses Bild. Danach rechnet Duell.tick.
 func denke(h: float) -> void:
-	if _runde != d.runde or (d.phase == Duell.COUNTDOWN and _alter > 0.0):
+	if _runde != d.runde or _karte != d.karte or (d.phase == Duell.COUNTDOWN and _alter > 0.0):
 		_neu()
 	var s := ich
 	var k := staerke

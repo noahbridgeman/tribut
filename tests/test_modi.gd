@@ -352,6 +352,15 @@ func _kartenwahl() -> void:
 	pruefe(folge.size() == n and d.phase == Duell.KARTENWAHL and d.freie_karten().size() == n, "danach sind alle wieder da")
 	_bis(d, Duell.KARTENLOS)  # niemand wählt
 	pruefe(d.karte_frei(d.stimmen[0]) and d.karte_frei(d.stimmen[1]), "nach Ablauf der Zeit wird irgendeine genommen")
+	# Der Bot kennt die geloste Karte, obwohl die Runde nicht weiterzählt
+	d = _neu(Regeln.RANDOM, {"ziel": 1, "wechsel": Regeln.KARTENWAHL})
+	var bot := Bot.new(d, 1)
+	bot.denke(0.016)
+	d.waehle_karte(0, d.freie_karten()[3])
+	_bis(d, Duell.KAMPF)
+	bot.denke(0.016)
+	pruefe(bot.netz == Wegenetz.von(d.karte), "Bot nimmt die Wege der gelosten Karte")
+	d = _neu(Regeln.RANDOM, {"ziel": 1, "wechsel": Regeln.KARTENWAHL})
 	# Das Los ist fair
 	var erste := 0
 	for i in 400:
