@@ -19,7 +19,7 @@ var serie := ""
 var uhr := ""
 var bilder := ""
 var selbst_geortet := false
-var pfanne := Vector2.INF  # wo die eigene, geworfene Pfanne im Bild liegt
+var geworfen := Vector2.INF  # wo das eigene geworfene Messer oder die Pfanne im Bild liegt
 var ortung := Vector2.INF  # wo der geortete Gegner im Bild ist
 var nebel := 0.0  # 1 = mitten im Rauch
 var _unterlage := StyleBoxFlat.new()
@@ -179,8 +179,8 @@ func _draw() -> void:
 			hinweis = "Bolzen aufheben"
 		Zeichen.schrift(self, Vector2(m.x, size.y - 84), hinweis, 22)
 
-	if pfanne.is_finite() and spieler.lebt:
-		Zeichen.bild(self, Zeichen.PFANNE, pfanne, 26.0, HELL)
+	if geworfen.is_finite() and spieler.lebt:
+		Zeichen.bild(self, Zeichen.PFANNE if w["id"] == "karpfen" else Zeichen.MESSER, geworfen, 26.0, HELL)
 	if ortung.is_finite() and spieler.lebt:  # Raute über dem georteten Gegner, auch durch Wände
 		var puls := 9.0 + 2.0 * sin(Time.get_ticks_msec() / 160.0)
 		var form := PackedVector2Array([ortung + Vector2(0, -puls), ortung + Vector2(puls, 0), ortung + Vector2(0, puls), ortung + Vector2(-puls, 0), ortung + Vector2(0, -puls)])

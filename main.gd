@@ -905,11 +905,11 @@ func _anzeige(s: Spieler) -> void:
 	anzeige.fernrohr = sicht.im_rohr and s.lebt
 	anzeige.selbst_geortet = duell.geortet(ich)
 	anzeige.ortung = Vector2.INF
-	anzeige.pfanne = Vector2.INF
-	if s.nur_faeuste():  # wo die eigene Pfanne liegt
+	anzeige.geworfen = Vector2.INF
+	if s.waffe["nahkampf"] and s.messer == 0:  # wo das eigene Messer steckt oder die Pfanne liegt
 		for g in duell.geschosse:
-			if g.nr == ich and g.art == Werte.PFANNE and g.steckt and sicht.is_position_in_frustum(g.ort):
-				anzeige.pfanne = sicht.unproject_position(g.ort + Vector3(0, 0.35, 0)) * anzeige.size / Vector2(get_viewport().get_visible_rect().size)
+			if g.nr == ich and g.art in [Werte.MESSER, Werte.PFANNE] and g.steckt and sicht.is_position_in_frustum(g.ort):
+				anzeige.geworfen = sicht.unproject_position(g.ort + Vector3(0, 0.35, 0)) * anzeige.size / Vector2(get_viewport().get_visible_rect().size)
 	if duell.geortet(1 - ich):
 		var p := duell.spieler[1 - ich].brust()
 		var r := sicht.global_transform.affine_inverse() * p
