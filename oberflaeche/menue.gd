@@ -175,7 +175,7 @@ func haupt() -> void:
 	var platz := Control.new()  # der Schriftzug braucht weniger Höhe, als die Schrift dafür frei hält
 	platz.custom_minimum_size.y = 86
 	v.add_child(platz)
-	_titel(platz, "tribut", 108).position = Vector2(-3, -24)
+	_titel(platz, "Tribun", 108).position = Vector2(-3, -24)
 	var ecke := VBoxContainer.new()  # rechts oben die Nummer, darunter der Hinweis auf eine neuere
 	ecke.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ecke.mouse_filter = Control.MOUSE_FILTER_IGNORE

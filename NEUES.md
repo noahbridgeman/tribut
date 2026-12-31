@@ -3,6 +3,7 @@
 Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
 ## 1.2.0
+- Das Spiel heißt jetzt Tribun. Auf dem Mac liegt es als neue App neben der alten, die alte tribut.app könnt ihr löschen
 - 2 gegen 2: Zu viert auf allen 13 Karten und in allen Modi. Beim Eröffnen „2 gegen 2“ wählen und den Code verschicken
 - Der Gastgeber teilt die Teams ein. Freie Plätze übernehmen Bots, es geht also auch zu zweit oder zu dritt
 - Wer fällt, schaut dem Mitspieler zu. Die Runde gewinnt das Team, von dem am Ende noch jemand steht

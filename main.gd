@@ -304,7 +304,7 @@ func _waerme_auf(erstes: bool) -> void:
 
 
 func _beschrifte_decke() -> void:
-	_schild.text = "tribut"
+	_schild.text = "Tribun"
 	_schild.add_theme_font_override("font", Stil.fett)
 	_schild.add_theme_font_size_override("font_size", 140)
 	_schild.add_theme_color_override("font_color", Stil.KNOCHEN)

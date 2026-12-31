@@ -3,7 +3,7 @@
 Alles hier kann nur ein Mensch beurteilen. Regeln, Bots, Online-Ablauf und Bildrate sind automatisch geprüft.
 Zusammen dauert es ungefähr 40 Minuten. Es reicht, zu jeder Zeile „gut“ oder ein Stichwort zu notieren.
 
-So startet das Spiel auf Noahs Mac: im Projektordner `build` öffnen und `tribut.app` doppelklicken.
+So startet das Spiel auf Noahs Mac: im Projektordner `build` öffnen und `Tribun.app` doppelklicken.
 
 ## Allein (etwa 25 Minuten)
 

@@ -1,8 +1,8 @@
-# tribut
+# Tribun
 
 Shooter für zwei oder vier Spieler (1 gegen 1, 2 gegen 2) in antiken Arenen. Neubau mit Godot 4.8 und GDScript.
 
-**[tribut herunterladen](https://noahbridgeman.github.io/tribut/)**
+**[Tribun herunterladen](https://noahbridgeman.github.io/tribut/)**
 
 Stand: 13 Karten (5 weitere ruhen, bis sie überarbeitet sind), 14 Waffen, fünf Modi, Bots in drei Stärken und Online-Duelle per Code. `werkzeuge/app_bauen.sh` baut daraus `build/tribut-mac.zip` zum Verschicken.
 
@@ -30,7 +30,7 @@ Mit „Unfair“ hilft die Wahl dem Führenden statt dem Verlierer. Mit der Kart
 1. Aus den Exportvorlagen von Godot 4.8 nur `macos.zip` nach `.tools/vorlagen/` legen.
 2. `werkzeuge/app_bauen.sh` starten.
 
-Für Windows ebenso `windows_release_x86_64.exe` nach `.tools/vorlagen/` legen und `werkzeuge/windows_bauen.sh` starten, das geht auch auf dem Mac. Heraus kommt `build/tribut-windows.zip` mit einer einzigen `tribut.exe`, ohne Installation.
+Für Windows ebenso `windows_release_x86_64.exe` nach `.tools/vorlagen/` legen und `werkzeuge/windows_bauen.sh` starten, das geht auch auf dem Mac. Heraus kommt `build/tribut-windows.zip` mit einer einzigen `Tribun.exe`, ohne Installation.
 
 Zum Veröffentlichen die Nummer in `project.godot` erhöhen, einen Abschnitt in `NEUES.md` schreiben, main pushen und `sh werkzeuge/veroeffentlichen.sh` starten. GitHub baut dann beide Fassungen, prüft die für Windows auf einem Windows-Rechner (`tests/windows.sh`) und legt sie unter dem Link oben ab. Die Seite selbst liegt in `seite/`, nach Änderungen daran `sh werkzeuge/seite_hochladen.sh` starten.
 

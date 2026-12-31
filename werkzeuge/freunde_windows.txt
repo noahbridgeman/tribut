@@ -1,16 +1,16 @@
-tribut
+Tribun
 Duell-Shooter für zwei. Für Windows 10 und 11 (64 Bit).
 
 ERSTER START (nur einmal nötig)
 1. Zip mit der rechten Maustaste anklicken, "Alle extrahieren".
-2. Doppelklick auf tribut.exe. Installieren musst du nichts.
+2. Doppelklick auf Tribun.exe. Installieren musst du nichts.
 3. Windows meldet "Der Computer wurde durch Windows geschützt". Auf "Weitere Informationen"
    klicken, dann auf "Trotzdem ausführen". Ab jetzt reicht ein Doppelklick.
 
-Die Meldung kommt, weil tribut kein bezahltes Zertifikat hat.
+Die Meldung kommt, weil Tribun kein bezahltes Zertifikat hat.
 Mach das nur, wenn die Datei von der Seite unten kommt oder direkt von jemandem, dem du vertraust.
 Fehlt der Knopf "Trotzdem ausführen", ist auf manchen PCs mit Windows 11 die "Intelligente
-App-Steuerung" an. Dann lässt sich tribut dort nicht starten.
+App-Steuerung" an. Dann lässt sich Tribun dort nicht starten.
 
 NEUESTE VERSION
 https://noahbridgeman.github.io/tribut/
