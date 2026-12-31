@@ -1,0 +1,44 @@
+{
+ "rom": {
+  "schleifen": {"wind": -23, "feuer": -25},
+  "einzeln": {"namen": ["donner_0", "donner_1"], "pause": [45, 110], "laut": -15}
+ },
+ "wald": {
+  "schleifen": {"voegel": -27, "bach": -36, "wind": -25}
+ },
+ "zelle": {
+  "schleifen": {"zug": -21, "feuer": -22},
+  "einzeln": {"namen": ["tropfen_0", "tropfen_1", "tropfen_2"], "pause": [15, 40], "laut": -24}
+ },
+ "hafen": {
+  "schleifen": {"wellen": -22, "wind": -22},
+  "einzeln": {"namen": ["donner_0", "donner_1"], "pause": [25, 70], "laut": -13}
+ },
+ "toskana": {
+  "schleifen": {"voegel": -25, "wind": -27}
+ },
+ "kolosseum": {
+  "schleifen": {"grillen": -30, "feuer": -23, "wind": -27}
+ },
+ "weingut": {
+  "schleifen": {"aehren": -33, "wind": -25, "voegel": -32}
+ },
+ "segelschiff": {
+  "schleifen": {"wellen": -28, "wasser": -30, "wind": -23}
+ },
+ "steinbruch": {
+  "schleifen": {"zug": -21, "grillen": -30, "feuer": -23}
+ },
+ "werft": {
+  "schleifen": {"wind": -21, "aehren": -34}
+ },
+ "pantheon": {
+  "schleifen": {"zug": -19, "voegel": -31}
+ },
+ "neapolis": {
+  "schleifen": {"wasser": -25, "grillen": -33, "wind": -28}
+ },
+ "thermen": {
+  "schleifen": {"bach": -32, "wasser": -28, "wind": -27, "voegel": -35}
+ }
+}

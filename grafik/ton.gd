@@ -13,6 +13,7 @@ var _i := 0
 var _j := 0
 var _aus := false
 var stumm := false  # im Hauptmenü kämpfen die Bots lautlos
+var ambiente := Ambiente.new()  # leise Umgebung der Karte
 
 
 func _ready() -> void:
@@ -27,6 +28,7 @@ func _ready() -> void:
 	var grenze := AudioEffectHardLimiter.new()
 	grenze.ceiling_db = -0.5
 	AudioServer.add_bus_effect(bus, grenze)
+	add_child(ambiente)
 	for i in STIMMEN:
 		var a := AudioStreamPlayer.new()
 		add_child(a)
@@ -54,6 +56,7 @@ func lautstaerke(v: float) -> void:
 ## Vor dem Beenden: Laufende Geräusche hängen sonst noch am Tonsystem, wenn Godot aufräumt.
 func beende() -> void:
 	_aus = true
+	ambiente.beende()
 	for a in _nah:
 		a.stop()
 		a.stream = null
