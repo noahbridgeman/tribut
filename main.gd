@@ -19,8 +19,8 @@ var fernsteuerung := Callable()
 var sicht := Sicht.new()
 var schaerfe := Schaerfe.new()
 var effekte := Effekte.new()
-var figuren: Array[Figur] = [null, null]  # die beiden aus _alle_figuren, die gerade spielen
-var _alle_figuren := [{}, {}]
+var figuren: Array[Figur] = [null, null, null, null]  # die aus _alle_figuren, die gerade spielen
+var _alle_figuren := [{}, {}, {}, {}]
 var _ausstellung := Figurenhalle.new()  # die fünf Statuen der Figurenwahl
 var _figurenwahl := false
 var bots: Array[Bot] = []
@@ -30,7 +30,20 @@ var waffenwahl := Waffenwahl.new()
 var kartenwahl := Kartenwahl.new()
 var _gespielt := {}  # Name des Gegners: die mit ihm gespielten Karten als Bits, solange das Programm läuft
 var menue: Menue
-var _gleiter := Gleiter.new()
+## Was von einem Spieler auf einem anderen Rechner ankommt und nicht in Spieler steht
+class Fern:
+	var gleiter := Gleiter.new()
+	var seil := false
+	var seil_ort := Vector3.ZERO
+	var zersprungen := -1  # in dieser Runde schon gezeigt
+	var stockt := 0.0  # so lange kommt schon nichts mehr
+	var uhr := 0.0  # Senderzeit des letzten Stands. Springt ein Bot ein, zählt er sie weiter
+
+
+var _fern: Array[Fern] = [Fern.new(), Fern.new(), Fern.new(), Fern.new()]
+var _namen := ["Spieler", "Übung", "Bot", "Bot"]
+var _zuschau := -1  # wessen Augen man nach dem eigenen Tod benutzt, -1 = die eigenen
+var _tot_t := 0.0
 var _maus := Vector2.ZERO  # Bewegung der Maus für dieses Bild
 var _mausfluss := Mausfluss.new()
 var pad := Controller.new()
@@ -42,18 +55,14 @@ var _abstand_zeit := 0.0
 var _maus_neu := 0
 var _takt := 0.0
 var _zeitlupe := 0.0
-var _zersprungen := -1
 var _uebung_ziel := Vector3.ZERO
 var _uebung_t := 0.0
 var _speichern := 0.0
-var _gegner := "Übung"
-var _revanche := [false, false]
+var _gegner := "Übung"  # Name des Gegners, zu viert „Die Gegner“
+var _revanche := [false, false, false, false]
 var _rundflug := 0.0
 var _decke := ColorRect.new()
 var _letzter_kopf := false
-var _seil_gegner := false
-var _stockt := 0.0  # so lange kommt vom Gegner schon nichts mehr
-var _seil_ort := Vector3.ZERO
 var _countdown := 0
 var _lupe := 0.22  # Tempo der Zeitlupe
 var _aufnahme := Aufnahme.new()
@@ -86,7 +95,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		add_child(schaerfe)
 		get_window().size_changed.connect(schaerfe.neu)
-	for nr in 2:
+	for nr in 4:
 		for id: String in Figur.GESTALTEN:
 			var g := Figur.new(Figur.FARBEN["blau"], true, id)
 			g.visible = false
@@ -142,8 +151,22 @@ func _besetze(nr: int, gestalt: String, farbe: String) -> void:
 		figuren[nr].visible = false
 	figuren[nr] = _alle_figuren[nr].get(gestalt, _alle_figuren[nr]["hoplit"])
 	figuren[nr].faerbe(Figur.FARBEN.get(farbe, Figur.FARBEN["orange"]))
-	if nr == 0:
-		sicht.setze(figuren[0].gestalt, figuren[0].akzent)
+	if nr == ich:
+		sicht.setze(figuren[nr].gestalt, figuren[nr].akzent)
+
+
+## Zu viert zählt auf einen Blick, wer Freund ist: Der Mitspieler ist blau, die Gegner sind orange. Die Gestalt bleibt, wie gewählt.
+func _besetze_team(nr: int, gestalt: String) -> void:
+	_besetze(nr, gestalt, "blau" if Duell.team(nr) == Duell.team(ich) else "orange")
+
+
+## Name für „… wählt“ und Ähnliches
+func _name(nr: int) -> String:
+	return _namen[nr] if nr >= 0 else _gegner
+
+
+func _mein_team(nr: int) -> bool:
+	return Duell.team(nr) == Duell.team(ich)
 
 
 ## Übungsgegner und Bots bekommen eine andere Gestalt und Farbe als man selbst
@@ -215,15 +238,15 @@ func _waerme_auf(erstes: bool) -> void:
 			s.ort = Vector3(-s.ort.x, s.ort.y, -s.ort.z)
 		var o := s.auge()
 		var d := s.blick()
-		for k in 2:
+		for k in 4:
 			# figuren bleibt unberührt, während des Ladens kann schon ein Duell feststehen
 			for f: Figur in _alle_figuren[k].values():
 				f.visible = false
-			var probe_figur: Figur = _alle_figuren[k].values()[i % 5]
+			var probe_figur: Figur = _alle_figuren[k].values()[(i + k / 2) % 5]
 			probe_figur.visible = true
 			var g := Spieler.new(k)
 			g.ruesten(id)
-			g.neu(o + d * 2.5 + Vector3(k - 0.5, -1.6, 0), 0.0)
+			g.neu(o + d * (2.5 + k / 2) + Vector3(k % 2 - 0.5, -1.6, 0), 0.0)
 			probe_figur.zeige(g, 0.016)
 		sicht.zeige(s, 0.016, Vector2.ZERO)
 		sicht.schuss()
@@ -232,7 +255,7 @@ func _waerme_auf(erstes: bool) -> void:
 		effekte.einschlag(p, -d, true, ["stein", "holz", "metall", "weich"][i % 4])
 		effekte.pulverdampf(p)
 		effekte.blut(p, -d)
-		effekte.leuchte(i % 2, p)
+		effekte.leuchte(i % 4, p)
 		effekte.huelse(p, sicht.basis, Vector3.ZERO)
 		var probe: Array[Geschoss] = []
 		for art: int in Werte.FLUG:
@@ -246,7 +269,7 @@ func _waerme_auf(erstes: bool) -> void:
 		effekte.zeige_wolken([[o + d * 7.0, 3.0, 1.0, 9.0], [o + d * 8.0, 3.0, 1.0, 9.0], [o + d * 9.0, 3.0, 1.0, 9.0], [o + d * 10.0, 3.0, 1.0, 9.0]] as Array[Array])
 		s.holt_aus = [0, Werte.GRANATE, Werte.RAUCH, 0][i / 2 % 4]
 		anzeige.kino = "Killcam Siegkill" if i > 20 else ""
-		effekte.seil(i % 2, true, o + d, o + d * 4.0)
+		effekte.seil(i % 4, true, o + d, o + d * 4.0)
 		if i % 6 == 0:
 			effekte.knall(p, -d, i % 12 == 0)
 		if i % 8 == 0:
@@ -276,6 +299,7 @@ func _waerme_auf(erstes: bool) -> void:
 	anzeige.text("")
 	# Auch mitten im Duell wird geladen, danach muss die Anzeige wieder den eigenen Spieler zeigen
 	anzeige.duell = duell
+	anzeige.namen = _namen
 	anzeige.spieler = null if modus == MENUE else duell.spieler[ich]
 
 
@@ -370,18 +394,18 @@ func _verbinde_signale() -> void:
 			duell.waehle_karte(ich, k)
 		else:
 			Netz.sende_kartenstimme(k))
-	Netz.kartenstimme_da.connect(func(k: int) -> void:
+	Netz.kartenstimme_da.connect(func(nr: int, k: int) -> void:
 		if modus == ONLINE and duell.fuehrt:
-			duell.waehle_karte(1, k))
-	Netz.waffe_da.connect(func(r: int, w: int) -> void:
+			duell.waehle_karte(nr, k))
+	Netz.waffe_da.connect(func(nr: int, r: int, w: int) -> void:
 		if modus == ONLINE and duell.fuehrt and r == duell.runde:
-			duell.waehle_waffe(1, w))
-	Netz.geladen_da.connect(func(r: int) -> void:
+			duell.waehle_waffe(nr, w))
+	Netz.geladen_da.connect(func(nr: int, r: int) -> void:
 		if modus == ONLINE and duell.fuehrt and r == duell.runde:
-			duell.geladen(1))
-	Netz.werte_da.connect(func(w: PackedInt32Array) -> void:
+			duell.geladen(nr))
+	Netz.werte_da.connect(func(nr: int, w: PackedInt32Array) -> void:
 		if modus == ONLINE:
-			var g := duell.spieler[1 - ich]
+			var g := duell.spieler[nr]
 			g.schuesse = w[0]
 			g.treffer = w[1]
 			g.koepfe = w[2]
@@ -393,20 +417,24 @@ func _verbinde_signale() -> void:
 	menue.karte_gewaehlt.connect(func() -> void:
 		if modus == MENUE:
 			_menueduell())
-	Netz.wahl_da.connect(func(r: int, reihe: int) -> void:
+	Netz.wahl_da.connect(func(nr: int, r: int, reihe: int) -> void:
 		if modus == ONLINE and duell.fuehrt and r == duell.runde:
-			duell.waehle(1, reihe))
-	Netz.wurf_da.connect(func(kennung: int, art: int, ort: Vector3, tempo: Vector3) -> void:
+			duell.waehle(nr, reihe))
+	Netz.wurf_da.connect(func(nr: int, kennung: int, art: int, ort: Vector3, tempo: Vector3) -> void:
 		if modus == ONLINE and duell.phase == Duell.KAMPF:
-			duell.fremdes_geschoss(kennung, art, ort, tempo))
-	Netz.ende_da.connect(func(kennung: int, was: int, ort: Vector3, n: Vector3) -> void:
+			duell.fremdes_geschoss(kennung, art, ort, tempo, nr))
+	Netz.ende_da.connect(func(nr: int, kennung: int, was: int, ort: Vector3, n: Vector3) -> void:
 		if modus == ONLINE:
-			duell.fremdes_ende(kennung, was, ort, n))
+			duell.fremdes_ende(kennung, was, ort, n, nr))
 	menue.ueben.connect(func() -> void: _starte(UEBUNG))
 	menue.eroeffnen.connect(func(oeffentlich: bool) -> void:
 		_netz_vorbereiten()
 		menue.warten("Einen Moment …")
-		Netz.eroeffnen(oeffentlich, einst.karte, einst.regeln.modus))
+		Netz.eroeffnen(oeffentlich, einst.karte, einst.regeln.modus, 4 if einst.zu_viert else 2))
+	menue.tauschen.connect(Netz.tausche)
+	menue.los.connect(Netz.los)
+	Netz.lobby_da.connect(_zeige_lobby)
+	Netz.gegangen.connect(_gegangen)
 	menue.beitreten_offen.connect(func(k: String) -> void:
 		_netz_vorbereiten()
 		Netz.beitreten_offen(k)  # vor dem Seitenwechsel, der die Liste leert
@@ -445,33 +473,39 @@ func _verbinde_signale() -> void:
 	menue.geaendert.connect(func() -> void:
 		_wende_an()
 		_speichern = 0.5)
-	Netz.code_da.connect(func(c: String, w: bool) -> void: menue.zeige_code(c, w))
-	Netz.verbunden.connect(func(n: String) -> void:
-		_gegner = n
-		_starte(ONLINE))
+	Netz.code_da.connect(func(c: String, w: bool) -> void:
+		menue.zeige_code(c, w)
+		if Netz.groesse > 2:
+			_zeige_lobby())
+	Netz.verbunden.connect(func(_n: String) -> void: _starte(ONLINE))
 	Netz.getrennt.connect(func(g: String) -> void:
 		_menue_zeigen()
 		menue.online(g))
-	Netz.stand_da.connect(func(w: PackedFloat64Array) -> void: _gleiter.dazu(w, _jetzt()))
+	Netz.stand_da.connect(func(nr: int, w: PackedFloat64Array) -> void:
+		_fern[nr].gleiter.dazu(w, _jetzt())
+		_fern[nr].uhr = maxf(_fern[nr].uhr, w[0]))
 	Netz.schuss_da.connect(_fremder_schuss)
-	Netz.schlag_da.connect(func() -> void:
-		if modus == ONLINE and duell.spieler[1 - ich].lebt:
-			duell.spieler[1 - ich].schutz = 0.0
-			_zeige_schlag(1 - ich, false))
+	Netz.schlag_da.connect(func(nr: int) -> void:
+		if modus == ONLINE and duell.spieler[nr].lebt:
+			duell.spieler[nr].schutz = 0.0
+			_zeige_schlag(nr, false))
 	Netz.schaden_da.connect(_schaden_kommt)
-	Netz.tod_da.connect(func(r: int, art: int) -> void:
-		if modus == ONLINE and r == duell.runde and duell.phase == Duell.KAMPF:
-			duell.spieler[1].ertrunken = art == 1
-			duell.spieler[1].faust = art == 2
-			_gegner_zerspringt()
-			duell.zaehle_tod(1))
+	Netz.tod_da.connect(func(nr: int, r: int, art: int, von: int) -> void:
+		if modus == ONLINE and r == duell.runde and duell.phase == Duell.KAMPF and not duell.ist_gezaehlt(nr):
+			duell.spieler[nr].ertrunken = art == 1
+			duell.spieler[nr].faust = art == 2
+			_anderer_zerspringt(nr)
+			duell.zaehle_tod(nr, von)
+			if not duell.fuehrt:
+				_gefallen(nr))
 	Netz.phase_da.connect(_phase_kommt)
 	Netz.flagge_da.connect(func(r: int, stand: float, wer: int) -> void:
 		if modus == ONLINE:
 			duell.uebernimm_flagge(r, stand, wer))
-	Netz.revanche_da.connect(func() -> void:
-		_revanche[1 - ich] = true
-		menue.melde(_bereit_text())
+	Netz.revanche_da.connect(func(nr: int) -> void:
+		_revanche[nr] = true
+		if not _revanche[ich] or duell.zu_viert():
+			menue.melde(_bereit_text())
 		_revanche_pruefen())
 
 
@@ -522,6 +556,10 @@ func _menue_zeigen() -> void:
 	_kc_aus()
 	modus = MENUE
 	pausiert = false
+	ich = 0
+	_zuschau = -1
+	for f in figuren:
+		f.visible = false
 	anzeige.spieler = null
 	anzeige.leere()
 	effekte.raeume_auf()
@@ -581,31 +619,50 @@ func _starte(m: int) -> void:
 	_aufnahme.leere()
 	modus = m
 	pausiert = false
-	ich = 0 if m == UEBUNG or Netz.gastgeber else 1
-	if m == UEBUNG:
-		_gegner = "Bot"
-		_besetze_bot(1)
-	else:
-		_besetze(1 - ich, Netz.seine_figur[0], Netz.seine_figur[1])
-	_besetze(ich, einst.gestalt, einst.farbe)
-	duell = Duell.new(karte)
+	ich = Netz.mein_nr if m == ONLINE else 0
+	var anzahl := Netz.groesse if m == ONLINE else 4 if einst.zu_viert else 2
+	duell = Duell.new(karte, anzahl)
 	duell.laedt_selbst = false
 	duell.zu_zweit = m == ONLINE
+	duell.fuehrt = ich == 0
+	bots.clear()
+	for f in figuren:
+		f.visible = false
+	var staerke := einst.bot if einst.bot != "ziel" else "leicht" if m == UEBUNG else "mittel"
+	for nr in anzahl:
+		var mensch := nr == ich or m == ONLINE and Netz.mensch(nr)
+		_fern[nr] = Fern.new()
+		_namen[nr] = einst.name if nr == ich else Netz.sitze[nr]["name"] if mensch else "Bot"
+		if nr == ich:
+			_besetze(nr, einst.gestalt, einst.farbe)
+		elif anzahl > 2:
+			_besetze_team(nr, Netz.sitze[nr]["gestalt"] if mensch else Figur.GESTALTEN.keys()[(nr + 1) % Figur.GESTALTEN.size()])
+		elif mensch:
+			_besetze(nr, Netz.sitze[nr]["gestalt"], Netz.sitze[nr]["farbe"])
+		else:
+			_besetze_bot(nr)
+		duell.spieler[nr].fern = nr != ich and (mensch or m == ONLINE and ich > 0)
+		if not mensch and duell.fuehrt and (anzahl > 2 or einst.bot != "ziel"):
+			duell.helfer.append(nr)
+			bots.append(Bot.new(duell, nr, staerke))
+	if anzahl > 2 and _namen.count("Bot") > 1:  # sonst weiß niemand, welcher gemeint ist
+		var i := 0
+		for nr in anzahl:
+			if _namen[nr] == "Bot" and nr != ich:
+				i += 1
+				_namen[nr] = "Bot %d" % i
+	_gegner = "Die Gegner" if anzahl > 2 else _namen[1 - ich]
 	if ich == 0:
 		duell.regeln.nimm(einst.regeln.als_liste())
 		if einst.karte == "wahl":
 			duell.regeln.wechsel = Regeln.KARTENWAHL
-			duell.gespielt = _gespielt.get(_gegner, 0)
+			duell.gespielt = _gespielt.get(_runde_am_tisch(), 0)
 		else:
 			duell.neue_karte = Karte.angebot().pick_random() if einst.karte == "zufall" else einst.karte
-	duell.fuehrt = ich == 0
-	duell.spieler[1 - ich].fern = m == ONLINE
-	bots.clear()
-	if m == UEBUNG and einst.bot != "ziel":
-		bots.append(Bot.new(duell, 1, einst.bot))
 	Ton.stumm = false
-	_gleiter.leere()
-	_revanche = [false, false]
+	_zuschau = -1
+	_revanche = [false, false, false, false]
+	duell.gefallen.connect(_gefallen)
 	duell.phase_neu.connect(_phase)
 	duell.abschuss.connect(_abschuss_gungame)
 	duell.flagge_geholt.connect(_flagge_geholt)
@@ -624,7 +681,7 @@ func _starte(m: int) -> void:
 			Ton.spiele("abprall", 0.6, g.ort))
 	duell.geblockt.connect(func(nr: int, ort: Vector3, n: Vector3) -> void:
 		_block(nr, ort, n)
-		if nr != ich:
+		if not _mein_team(nr) and duell.feinde(nr).all(func(f: Spieler) -> bool: return f.nr == ich):
 			anzeige.abgewehrt_marke())
 	duell.pfanne_da.connect(func(nr: int) -> void:
 		if nr == ich:
@@ -633,8 +690,8 @@ func _starte(m: int) -> void:
 	duell.platsch.connect(func(nr: int, stark: bool) -> void: _ton(nr, "platsch", 0.9 if stark else 0.5))
 	duell.bricht.connect(func(nr: int, von: int) -> void:
 		_zeige_bruch(nr)
-		if modus == ONLINE and von == ich:
-			Netz.sende_bruch(duell.runde, nr))
+		if modus == ONLINE and not duell.spieler[von].fern:
+			Netz.sende_bruch(von, duell.runde, nr))
 	duell.haken_fest.connect(func(nr: int) -> void:
 		_ton(nr, "haken_fest", 0.7)
 		if nr == ich:
@@ -642,6 +699,7 @@ func _starte(m: int) -> void:
 	duell.tod.connect(_tod)
 	duell.laedt.connect(_lade_ton)
 	duell.leer.connect(func(nr: int) -> void: _ton(nr, "leer", 0.7))
+	duell.klettern.connect(func(nr: int) -> void: _ton(nr, "rutschen", 0.4))
 	duell.landung.connect(func(nr: int, w: float) -> void:
 		_lande_ton(nr, w)
 		if w > 5.0:
@@ -662,9 +720,40 @@ func _starte(m: int) -> void:
 	menue.hide()
 	_fange_maus()
 	if m == ONLINE:
-		anzeige.text("Verbunden", _gegner, 1.6)
+		anzeige.text("Verbunden", "Mit %s" % _name(duell.freund(ich).nr) if anzahl > 2 else _gegner, 1.6)
 	if duell.fuehrt:
 		duell.beginne()
+
+
+## Mit wem man gerade spielt, damit „Beide wählen“ weiß, welche Karten schon dran waren
+func _runde_am_tisch() -> String:
+	return ",".join(PackedStringArray(_namen.slice(0, duell.spieler.size())))
+
+
+func _zeige_lobby() -> void:
+	if modus == MENUE:
+		menue.lobby(Netz.sitze, Netz.mein_nr)
+
+
+## Zu viert ist jemand mitten in der Partie gegangen: Beim Gastgeber springt ein Bot ein, genau dort, wo der andere stand.
+func _gegangen(nr: int) -> void:
+	if modus != ONLINE:
+		return
+	anzeige.text("", "%s ist weg, ein Bot übernimmt" % _name(nr), 2.4)
+	_namen[nr] = "Bot %d" % nr
+	if not duell.fuehrt:
+		return
+	var s := duell.spieler[nr]
+	s.fern = false
+	s.verschollen = false
+	s.schuss_t = 99.0
+	_fern[nr].uhr -= _jetzt()  # ab jetzt der Unterschied der Uhren, damit die Gäste den Bot nahtlos sehen
+	duell.helfer.append(nr)
+	bots.append(Bot.new(duell, nr, einst.bot if einst.bot != "ziel" else "mittel"))
+	if duell.phase == Duell.KAMPF and not s.lebt and not duell.ist_gezaehlt(nr):
+		duell.zaehle_tod(nr)
+	duell.geladen(nr)
+	_revanche_pruefen()
 
 
 ## Beim Sprinten wirbelt etwas Staub auf
@@ -822,7 +911,6 @@ func _process(dt: float) -> void:
 		_menue_bild(dt)
 		return
 	var s := duell.spieler[ich]
-	var g := duell.spieler[1 - ich]
 	_maus = _mausfluss.nimm(dt)
 	_eingabe(s, dt)
 	var schritt := pad.schritt(dt)
@@ -835,36 +923,57 @@ func _process(dt: float) -> void:
 		_zeitlupe -= dt
 		spiel_dt = dt * _lupe
 	if modus == ONLINE:
-		_zeige_gegner(g)
+		for g in duell.spieler:
+			if g.fern:
+				_zeige_anderen(g)
+		_bots_spielen(spiel_dt)
 	elif bots.is_empty():
-		_uebungsgegner(g, dt)
+		_uebungsgegner(duell.spieler[1 - ich], dt)
 	elif not pausiert:
 		_bots_spielen(spiel_dt)
 	if not (pausiert and modus == UEBUNG):
 		duell.tick(spiel_dt)
 		if modus == ONLINE:
-			_sende(s, dt)
+			_sende(dt)
 	if not s.lebt:
 		s.pitch = lerpf(s.pitch, -0.35, minf(1.0, dt * 3.0))
 	_spielzeit += spiel_dt
 	if duell.phase == Duell.KAMPF:
-		var seile := [null, null]
-		seile[ich] = [s.haken != null and s.lebt, _haken_spitze(s)]
-		seile[1 - ich] = [_seil_gegner and g.lebt, _seil_ort] if modus == ONLINE else [g.haken != null and g.lebt, g.haken.ort if g.haken else Vector3.ZERO]
+		var seile := []
+		for x in duell.spieler:
+			seile.append(_seil_von(x))
 		_aufnahme.nimm(_spielzeit, duell, seile)
 	_zeige_flagge(dt)
 	_anzeige(s)
 	if _killcam(dt):
 		return
-	sicht.zeige(s, dt, maus)
-	figuren[ich].visible = false
-	figuren[1 - ich].visible = g.lebt
-	if g.lebt:
-		figuren[1 - ich].zeige(g, spiel_dt)
+	_schaue_zu(s, dt)
+	if _zuschau >= 0:
+		sicht.zeige(duell.spieler[_zuschau], dt, Vector2.ZERO)
+	else:
+		sicht.zeige(s, dt, maus)
+	for x in duell.spieler:
+		var da := x.lebt and x.nr != ich and x.nr != _zuschau
+		figuren[x.nr].visible = da
+		if da:
+			figuren[x.nr].zeige(x, spiel_dt)
 	effekte.zeige_geschosse(duell.geschosse)
 	effekte.zeige_wolken(duell.wolken)
 	anzeige.nebel = Effekte.im_nebel(sicht.position, duell.wolken)
-	_seile(s, g)
+	_seile()
+
+
+## Zu viert schaut man nach dem eigenen Tod dem Mitspieler über die Augen zu, bis die Runde vorbei ist.
+func _schaue_zu(s: Spieler, dt: float) -> void:
+	_tot_t = 0.0 if s.lebt else _tot_t + dt
+	var mit := duell.freund(ich)
+	var wen := mit.nr if mit and mit.lebt and _tot_t > 1.3 and duell.phase == Duell.KAMPF else -1
+	if wen == _zuschau:
+		return
+	if wen < 0 and not s.lebt and duell.phase != Duell.COUNTDOWN and _zuschau >= 0:
+		return  # bis die Killcam übernimmt, bleibt das Bild stehen
+	_zuschau = wen
+	sicht.springe(duell.spieler[wen] if wen >= 0 else s)
 
 
 # Killcam
@@ -873,7 +982,7 @@ func _process(dt: float) -> void:
 func _killcam(dt: float) -> bool:
 	if _kc_warte > 0.0:
 		_kc_warte -= dt
-		if _kc_warte <= 0.0 and _aufnahme.beginne(_kc_sieger):
+		if _kc_warte <= 0.0 and _aufnahme.beginne(_kc_sieger, duell.letzter):
 			_kc = true
 			_kc_tot = false
 			_kc_nach = 0.7
@@ -891,7 +1000,7 @@ func _killcam(dt: float) -> bool:
 	var laeuft := _aufnahme.lauf(dt)
 	_bild.film = _aufnahme.karten_zeit
 	var s := _aufnahme.koerper[k]
-	var o := _aufnahme.koerper[1 - k]
+	var o := _aufnahme.koerper[_aufnahme.opfer]
 	if not laeuft:
 		if not _kc_tot:
 			_kc_tot = true
@@ -906,15 +1015,17 @@ func _killcam(dt: float) -> bool:
 	sicht.zeige(s, film_dt, Vector2(wrapf(alt - s.yaw, -PI, PI), 0.0))
 	anzeige.fernrohr = sicht.im_rohr
 	anzeige.sichtfeld = sicht.fov
-	figuren[k].visible = false
-	figuren[1 - k].visible = not _kc_tot
-	figuren[1 - k].zeige(o, dt)
+	for x in duell.spieler:
+		var da := x.nr != k and _aufnahme.koerper[x.nr].lebt and not (_kc_tot and x.nr == o.nr)
+		figuren[x.nr].visible = da
+		if da:
+			figuren[x.nr].zeige(_aufnahme.koerper[x.nr], dt)
 	effekte.zeige_geschosse(_aufnahme.geschosse)
 	effekte.zeige_wolken(_aufnahme.wolken)
 	anzeige.nebel = Effekte.im_nebel(sicht.position, _aufnahme.wolken)
 	var l := _aufnahme.seile
-	effekte.seil(k, l[k][0], sicht.hand(), l[k][1])
-	effekte.seil(1 - k, l[1 - k][0], figuren[1 - k].hand(), l[1 - k][1])
+	for i in l.size():
+		effekte.seil(i, l[i][0], sicht.hand() if i == k else figuren[i].hand(), l[i][1])
 	return true
 
 
@@ -928,20 +1039,24 @@ func _kc_aus() -> void:
 	wahl.klein = false
 
 
-## Das eigene Seil kommt aus der Logik, das des Gegners aus seinem letzten Stand
-func _seile(s: Spieler, g: Spieler) -> void:
-	effekte.seil(ich, s.haken != null and s.lebt, sicht.hand(), _haken_spitze(s))
-	if modus == ONLINE:
-		effekte.seil(1 - ich, _seil_gegner and g.lebt, figuren[1 - ich].hand(), _seil_ort)
-	else:
-		effekte.seil(1 - ich, g.haken != null and g.lebt, figuren[1 - ich].hand(), g.haken.ort if g.haken else Vector3.ZERO)
+## [an, Ort der Spitze]. Bei anderen Rechnern aus ihrem letzten Stand, sonst aus der Logik
+func _seil_von(s: Spieler) -> Array:
+	if s.fern:
+		return [_fern[s.nr].seil and s.lebt, _fern[s.nr].seil_ort]
+	return [s.haken != null and s.lebt, _haken_spitze(s)]
+
+
+func _seile() -> void:
+	for s in duell.spieler:
+		var l := _seil_von(s)
+		effekte.seil(s.nr, l[0], sicht.hand() if s.nr in [ich, _zuschau] else figuren[s.nr].hand(), l[1])
 
 
 func _haken_spitze(s: Spieler) -> Vector3:
 	var k := s.haken
 	if k == null or k.lage == Spieler.Haken.ZIEHT:
 		return k.ort if k else Vector3.ZERO
-	var von := sicht.hand()
+	var von := sicht.hand() if s.nr == ich else figuren[s.nr].hand()
 	if k.lage == Spieler.Haken.DANEBEN:  # hin und zurück
 		return von.lerp(k.ort, sin(PI * clampf(1.0 - k.t / 0.28, 0.0, 1.0)))
 	return k.ort - (k.ort - von).normalized() * minf(von.distance_to(k.ort), maxf(0.0, k.t) * Werte.HAKEN_FLUG)
@@ -998,33 +1113,41 @@ func _menue_bild(dt: float) -> void:
 
 
 func _anzeige(s: Spieler) -> void:
-	anzeige.punkte = [duell.punkte[ich], duell.punkte[1 - ich]]
+	var wir := Duell.team(ich)
+	anzeige.punkte = [duell.punkte[wir], duell.punkte[1 - wir]]
+	anzeige.namen = _namen
+	anzeige.kamera = sicht
+	anzeige.zuschau = _name(_zuschau) if _zuschau >= 0 else ""
 	anzeige.bis = "bis %d" % duell.ziel
-	anzeige.serie = "Best of %d\n%d : %d" % [duell.regeln.serie, duell.duelle[ich], duell.duelle[1 - ich]] if duell.regeln.serie > 1 else ""
-	anzeige.fernrohr = sicht.im_rohr and s.lebt
+	anzeige.serie = "Best of %d\n%d : %d" % [duell.regeln.serie, duell.duelle[wir], duell.duelle[1 - wir]] if duell.regeln.serie > 1 else ""
+	anzeige.fernrohr = sicht.im_rohr and (s.lebt or _zuschau >= 0)
 	anzeige.selbst_geortet = duell.geortet(ich)
-	anzeige.ortung = Vector2.INF
+	anzeige.ortungen.clear()
 	anzeige.geworfen = Vector2.INF
 	if s.waffe["nahkampf"] and s.messer == 0:  # wo das eigene Messer steckt oder die Pfanne liegt
 		for g in duell.geschosse:
 			if g.nr == ich and g.art in [Werte.MESSER, Werte.PFANNE] and g.steckt and sicht.is_position_in_frustum(g.ort):
 				anzeige.geworfen = sicht.unproject_position(g.ort + Vector3(0, 0.35, 0)) * anzeige.size / Vector2(get_viewport().get_visible_rect().size)
-	if duell.geortet(1 - ich):
-		var p := duell.spieler[1 - ich].brust()
+	for f in duell.feinde(ich):
+		if not duell.geortet(f.nr):
+			continue
+		var p := f.brust()
 		var r := sicht.global_transform.affine_inverse() * p
 		var m := anzeige.size / 2.0
 		if r.z < -0.1 and sicht.is_position_in_frustum(p):
-			anzeige.ortung = sicht.unproject_position(p) * anzeige.size / Vector2(get_viewport().get_visible_rect().size)
+			anzeige.ortungen.append(sicht.unproject_position(p) * anzeige.size / Vector2(get_viewport().get_visible_rect().size))
 		else:  # außerhalb des Bildes: Pfeil am Rand
-			anzeige.ortung = m + Vector2(r.x, -r.y).normalized() * m.y * 0.85
+			anzeige.ortungen.append(m + Vector2(r.x, -r.y).normalized() * m.y * 0.85)
 	anzeige.uhr = "%d:%02d" % [int(duell.uhr) / 60, int(duell.uhr) % 60] if duell.phase == Duell.KAMPF else "Runde %d" % duell.runde
 	anzeige.streuung = duell.streuung(s)
 	anzeige.sichtfeld = sicht.fov
 	anzeige.bilder = "%d Bilder/s · längstes %d ms · Maus %d/s · %d × %d" % [Engine.get_frames_per_second(), roundi(_abstand), roundi(_mausfluss.takt()), schaerfe.groesse().x, schaerfe.groesse().y] if einst.zeig_bilder else ""
 	if modus == ONLINE and einst.zeig_bilder:
 		var p := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-		if p and Netz.gegner:
-			anzeige.bilder += "   %d ms · Lücke %d ms" % [int(p.get_peer(Netz.gegner).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)), roundi(_gleiter.luecke() * 1000.0)]
+		var id := Netz.gegenstelle()
+		if p and id:
+			var luecken := duell.spieler.filter(func(x: Spieler) -> bool: return x.fern).map(func(x: Spieler) -> float: return _fern[x.nr].gleiter.luecke())
+			anzeige.bilder += "   %d ms · Lücke %d ms" % [int(p.get_peer(id).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)), roundi(luecken.max() * 1000.0 if luecken else 0.0)]
 	if duell.phase == Duell.COUNTDOWN:
 		var n := ceili(duell.uhr)
 		if n != _countdown and n > 0:
@@ -1034,33 +1157,41 @@ func _anzeige(s: Spieler) -> void:
 
 # Online
 
-func _sende(s: Spieler, dt: float) -> void:
+## Der eigene Stand, beim Gastgeber auch der seiner Bots
+func _sende(dt: float) -> void:
 	_takt += dt
 	if _takt < SENDETAKT * 0.9:
 		return
 	_takt = 0.0
-	var fl := int(s.boden) | int(s.sprintet) << 1 | int(s.rutscht > 0.0) << 2 | int(s.laden > 0.0) << 3 | int(s.haken != null) << 4 | int(s.will_zielen) << 5 | int(s.messer > 0) << 6
+	for s in duell.spieler:
+		if not s.fern:
+			_sende_einen(s)
+
+
+func _sende_einen(s: Spieler) -> void:
+	var fl := int(s.boden) | int(s.sprintet) << 1 | int(s.rutscht > 0.0) << 2 | int(s.laden > 0.0) << 3 | int(s.haken != null) << 4 | int(s.will_zielen) << 5 | int(s.messer > 0) << 6 | int(s.klettert) << 7
 	var h := _haken_spitze(s)
-	Netz.sende_stand([_jetzt(), s.ort.x, s.ort.y, s.ort.z, s.tempo.x, s.tempo.y, s.tempo.z, s.yaw, s.pitch + s.rueck.x * 0.5,
+	Netz.sende_stand(s.nr, [_jetzt() + (_fern[s.nr].uhr if s.nr != ich else 0.0), s.ort.x, s.ort.y, s.ort.z, s.tempo.x, s.tempo.y, s.tempo.z, s.yaw, s.pitch + s.rueck.x * 0.5,
 		s.duck, s.anlegen, s.leben if s.lebt else 0.0, fl, duell.runde, h.x, h.y, h.z])
 
 
-func _zeige_gegner(g: Spieler) -> void:
-	if _gleiter.leer():
+func _zeige_anderen(g: Spieler) -> void:
+	var f := _fern[g.nr]
+	if f.gleiter.leer():
 		return
-	var w := _gleiter.lies(_jetzt())
-	g.verschollen = _gleiter.stockt(_jetzt())
+	var w := f.gleiter.lies(_jetzt())
+	g.verschollen = f.gleiter.stockt(_jetzt())
 	if g.verschollen and duell.phase == Duell.KAMPF and g.lebt:
-		_stockt += get_process_delta_time()
-		if _stockt > 0.4:
-			anzeige.text("", "Verbindung stockt", 0.3)
+		f.stockt += get_process_delta_time()
+		if f.stockt > 0.4:
+			anzeige.text("", "Verbindung zu %s stockt" % _name(g.nr) if duell.zu_viert() else "Verbindung stockt", 0.3)
 	else:
-		_stockt = 0.0
+		f.stockt = 0.0
 	if int(w[13]) != duell.runde:
 		return  # Nachricht aus der alten Runde
 	var fl := int(w[12])
 	var fiel := -g.tempo.y
-	var war := [g.boden, g.rutscht > 0.0, g.laden > 0.0, _seil_gegner]
+	var war := [g.boden, g.rutscht > 0.0, g.laden > 0.0, f.seil]
 	g.ort = Vector3(clampf(w[1], -karte.halb_x, karte.halb_x), clampf(w[2], 0.0, 12.0), clampf(w[3], -karte.halb_z, karte.halb_z))
 	g.tempo = Vector3(w[4], w[5], w[6]).limit_length(40.0)
 	g.yaw = w[7]
@@ -1078,14 +1209,17 @@ func _zeige_gegner(g: Spieler) -> void:
 		g.laden = g.laden_dauer
 	else:
 		g.laden = maxf(0.001, g.laden - get_process_delta_time())
-	_seil_gegner = fl & 16
+	f.seil = fl & 16
 	g.will_zielen = fl & 32  # für die Killcam
 	g.messer = 1 if fl & 64 else 0
-	_seil_ort = Vector3(w[14], w[15], w[16]).limit_length(120.0)
+	if fl & 128 and not g.klettert and g.lebt:
+		_ton(g.nr, "rutschen", 0.4)
+	g.klettert = fl & 128
+	f.seil_ort = Vector3(w[14], w[15], w[16]).limit_length(120.0)
 	if g.lebt and g.leben > 0.0:
-		_gegner_toene(g, war, fiel)
+		_andere_toene(g, war, fiel)
 	if g.leben <= 0.0 and duell.phase != Duell.COUNTDOWN:
-		_gegner_zerspringt()
+		_anderer_zerspringt(g.nr)
 	if g.boden and g.lebt and g.rutscht <= 0.0:
 		g.schritt += g.flach() * get_process_delta_time()
 		if g.schritt > (2.5 if g.sprintet else 1.9):
@@ -1096,14 +1230,14 @@ func _zeige_gegner(g: Spieler) -> void:
 
 
 ## Was der Gegner online tut, ist nur an seinem Stand zu erkennen: Kippt ein Zustand, gehört ein Geräusch dazu.
-func _gegner_toene(g: Spieler, war: Array, fiel: float) -> void:
+func _andere_toene(g: Spieler, war: Array, fiel: float) -> void:
 	if g.boden and not war[0] and fiel > 1.0:
 		_lande_ton(g.nr, fiel)
 	if g.rutscht > 0.0 and not war[1]:
 		_ton(g.nr, "rutschen", 0.6)
 	if g.laden > 0.0 and not war[2]:
 		_lade_ton(g.nr)
-	if _seil_gegner and not war[3]:
+	if _fern[g.nr].seil and not war[3]:
 		_ton(g.nr, "haken", 0.6)
 	var nass := karte.nass(g.ort.x, g.ort.y, g.ort.z) < 1.0
 	if nass and not g.im_wasser:
@@ -1112,35 +1246,38 @@ func _gegner_toene(g: Spieler, war: Array, fiel: float) -> void:
 
 
 ## Einmal je Runde: Tod und Stand kommen auf verschiedenen Wegen an, in beliebiger Reihenfolge.
-func _gegner_zerspringt() -> void:
-	var g := duell.spieler[1 - ich]
+func _anderer_zerspringt(nr: int) -> void:
+	var g := duell.spieler[nr]
 	g.lebt = false
-	if _zersprungen != duell.runde:
-		_zersprungen = duell.runde
+	if _fern[nr].zersprungen != duell.runde:
+		_fern[nr].zersprungen = duell.runde
 		_zerspringt(g)
 
 
-func _fremder_schuss(enden: Array) -> void:
-	if modus != ONLINE or not duell.spieler[1 - ich].lebt:
+func _fremder_schuss(nr: int, enden: Array) -> void:
+	if modus != ONLINE or not duell.spieler[nr].lebt:
 		return
-	duell.spieler[1 - ich].schutz = 0.0
+	duell.spieler[nr].schutz = 0.0
 	if enden.is_empty():
-		_zeige_stich(1 - ich, false)
+		_zeige_stich(nr, false)
 	else:
-		_zeige_schuss(1 - ich, enden)
+		_zeige_schuss(nr, enden)
 
 
-func _schaden_kommt(runde: int, sch: float, art: int) -> void:
-	if modus != ONLINE or runde != duell.runde or duell.phase != Duell.KAMPF or not duell.spieler[ich].lebt:
+## an: ich oder beim Gastgeber einer seiner Bots
+func _schaden_kommt(von: int, an: int, runde: int, sch: float, art: int) -> void:
+	if modus != ONLINE or runde != duell.runde or duell.phase != Duell.KAMPF or not duell.spieler[an].lebt or duell.spieler[an].fern:
 		return
-	sch = minf(sch, Werte.hoechstschaden(duell.spieler[1 - ich].waffe))
-	_ich_getroffen(sch)
-	duell.spieler[ich].faust = art == 2
-	duell.verletze(duell.spieler[ich], sch)
+	sch = minf(sch, Werte.hoechstschaden(duell.spieler[von].waffe))
+	if an == ich:
+		_ich_getroffen(von, sch)
+	duell.spieler[an].faust = art == 2
+	duell.spieler[an].getroffen_von = von
+	duell.verletze(duell.spieler[an], sch)
 
 
-func _ich_getroffen(sch: float) -> void:
-	anzeige.wunde(sch, duell.spieler[1 - ich].ort - duell.spieler[ich].ort)
+func _ich_getroffen(von: int, sch: float) -> void:
+	anzeige.wunde(sch, duell.spieler[von].ort - duell.spieler[ich].ort)
 	sicht.getroffen(sch)
 	Ton.spiele("schmerz", 0.9)
 	_ruettle(0.4, clampf(sch / 60.0, 0.3, 1.0), 0.2)
@@ -1171,12 +1308,12 @@ func _revanche_wunsch() -> void:
 		return
 	_revanche[ich] = true
 	Netz.sende_revanche()
-	menue.melde("Warte auf %s …" % _gegner)
+	menue.melde("Warte auf die anderen …" if duell.zu_viert() else "Warte auf %s …" % _gegner)
 	_revanche_pruefen()
 
 
 func _revanche_pruefen() -> void:
-	if modus == ONLINE and duell.fuehrt and duell.phase == Duell.ENDE and _revanche[0] and _revanche[1]:
+	if modus == ONLINE and duell.fuehrt and duell.phase == Duell.ENDE and range(duell.spieler.size()).all(func(nr: int) -> bool: return _revanche[nr] or nr in duell.helfer):
 		duell.beginne()
 
 
@@ -1185,11 +1322,13 @@ func _revanche_pruefen() -> void:
 ## Alles aus der letzten Runde verschwindet
 func _raeume_runde() -> void:
 	_stelle_flagge()
-	_revanche = [false, false]
+	_revanche = [false, false, false, false]
 	_countdown = 0
 	_zeitlupe = 0.0
-	_zersprungen = -1
-	_seil_gegner = false
+	_zuschau = -1
+	for f in _fern:
+		f.zersprungen = -1
+		f.seil = false
 	_kc_aus()
 	_flug_aus()
 	_aufnahme.leere()
@@ -1214,12 +1353,13 @@ func _phase(p: int) -> void:
 				_raeume_runde()
 				if not pausiert:
 					menue.hide()
-			kartenwahl.zeige(duell, ich, _gegner)
+			kartenwahl.zeige(duell, ich, "" if duell.zu_viert() else _gegner)
+			kartenwahl.namen = _namen
 			if not fernsteuerung.is_valid():
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		Duell.WAFFENWAHL:
 			_raeume_runde()
-			waffenwahl.zeige(duell, ich, _gegner)
+			waffenwahl.zeige(duell, ich, "" if duell.zu_viert() else _gegner)
 			if not fernsteuerung.is_valid():
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		Duell.COUNTDOWN:
@@ -1246,29 +1386,34 @@ func _phase(p: int) -> void:
 			if not pausiert:
 				_fange_maus()
 		Duell.PAUSE, Duell.ENDE, Duell.WAHL:
-			var gewonnen := duell.killer == ich
-			var nass := duell.spieler[1 - duell.killer].ertrunken
+			var ich_war_es := duell.killer == ich
+			var gewonnen := _mein_team(duell.killer)
+			var nass := duell.letzter >= 0 and duell.spieler[duell.letzter].ertrunken
 			if duell.durch_flagge:  # niemand ist gefallen: kein Kranz, keine Killcam
 				Ton.spiele("upgrade" if gewonnen else "karte", 0.8)
 			elif gewonnen:
-				anzeige.kill_marke(_letzter_kopf)
+				if ich_war_es:
+					anzeige.kill_marke(_letzter_kopf)
 				Ton.spiele("kill")
 				_zeitlupe = 0.62
 				_lupe = 0.22
 			elif p == Duell.ENDE:
 				_zeitlupe = 0.5
 				_lupe = 0.3
-			_kc_sieger = ich if gewonnen else 1 - ich
+			_kc_sieger = duell.killer
 			_kc_warte = (0.85 if gewonnen else 0.6) + (0.2 if p == Duell.ENDE else 0.0)
-			var unter := "%d : %d" % [duell.punkte[ich], duell.punkte[1 - ich]]
+			var wir := Duell.team(ich)
+			var unter := "%d : %d" % [duell.punkte[wir], duell.punkte[1 - wir]]
 			if p == Duell.WAHL and not (modus == UEBUNG and bots.is_empty()):
-				unter = "Du wählst" if duell.waehler == ich else "%s wählt" % _gegner
-			elif p == Duell.PAUSE and duell.regeln.waehlt() and duell.punkte[duell.killer] % duell.regeln.takt:
-				var n: int = duell.regeln.takt - duell.punkte[duell.killer] % duell.regeln.takt
+				unter = "Du wählst" if duell.waehler == ich else "%s wählt" % _name(duell.waehler)
+			elif p == Duell.PAUSE and duell.regeln.waehlt() and duell.punkte[Duell.team(duell.killer)] % duell.regeln.takt:
+				var n: int = duell.regeln.takt - duell.punkte[Duell.team(duell.killer)] % duell.regeln.takt
 				unter = "tribut in %d %s" % [n, "Kill" if n == 1 else "Kills"]
 			if nass or duell.durch_flagge:
 				_kc_warte = 0.0
 			var titel := "Ertrunken" if nass and not gewonnen else ("Kill" if gewonnen else "Getötet")
+			if duell.zu_viert():
+				titel = "Runde gewonnen" if gewonnen else "Runde verloren"
 			if duell.durch_flagge:
 				titel = "Flagge erobert" if gewonnen else "Flagge verloren"
 			anzeige.text(titel, unter, Wahl.VORLAUF if p == Duell.WAHL else 1.8)
@@ -1276,10 +1421,29 @@ func _phase(p: int) -> void:
 				_zeige_wahl()
 			if p == Duell.ENDE:
 				if duell.regeln.wechsel == Regeln.KARTENWAHL:
-					_gespielt[_gegner] = duell.gespielt
+					_gespielt[_runde_am_tisch()] = duell.gespielt
 				if modus == ONLINE:
-					Netz.sende_werte(duell.spieler[ich])
+					for s in duell.spieler:
+						if not s.fern:
+							Netz.sende_werte(s)
 				_zeige_ende(gewonnen, duell, 1.7 if nass or duell.durch_flagge else 3.9)
+
+
+## Zu viert: Einer ist gefallen, die Runde läuft weiter
+func _gefallen(nr: int) -> void:
+	if duell.phase != Duell.KAMPF or duell.regeln.modus == Regeln.GUNGAME or not duell.im_team(Duell.team(nr)).any(func(x: Spieler) -> bool: return x.lebt):
+		return
+	var s := duell.spieler[nr]
+	if nr == ich:
+		anzeige.text("Ertrunken" if s.ertrunken else "Getötet", "" if s.ertrunken else "von %s" % _name(duell.killer), 1.6)
+	elif s.ertrunken:
+		anzeige.text("", "%s ist ertrunken" % _name(nr), 1.6)
+	elif duell.killer == ich:
+		anzeige.kill_marke(_letzter_kopf)
+		Ton.spiele("kill")
+		anzeige.text("", "%s getötet" % _name(nr), 1.4)
+	else:
+		anzeige.text("", "%s tötet %s" % [_name(duell.killer), _name(nr)], 1.6)
 
 
 # Flagge
@@ -1302,7 +1466,7 @@ func _zeige_flagge(dt: float) -> void:
 	if not _flagge.visible:
 		return
 	_flagge_ansage -= dt
-	var stand := duell.flaggen_stand if ich == 0 else -duell.flaggen_stand
+	var stand := duell.flaggen_stand if Duell.team(ich) == 0 else -duell.flaggen_stand
 	var wem := Flagge.NIEMAND if absf(stand) < 0.001 else Flagge.ICH if stand > 0.0 else Flagge.GEGNER
 	_flagge.stelle(wem, absf(stand))
 	if duell.phase == Duell.KAMPF and duell.flagge_offen() and not _flagge_frei:
@@ -1313,7 +1477,6 @@ func _zeige_flagge(dt: float) -> void:
 		return
 	anzeige.flagge = _flagge.position
 	anzeige.flaggen_hoch = _flagge.scale.y
-	anzeige.kamera = sicht
 	anzeige.flaggen_wem = wem
 	anzeige.flaggen_anteil = absf(stand)
 	anzeige.flaggen_lage = ""
@@ -1323,10 +1486,13 @@ func _zeige_flagge(dt: float) -> void:
 			anzeige.flaggen_lage = "Frei in %d" % ceili(duell.flagge_ab - duell.uhr)
 	elif duell.flaggen_wer == Duell.BEIDE:
 		anzeige.flaggen_lage = "Umkämpft"
-	elif duell.flaggen_wer == ich:
-		anzeige.flaggen_lage = "Du eroberst die Flagge"
-	elif duell.flaggen_wer == 1 - ich:
-		anzeige.flaggen_lage = ("%s holt sie zurück" if wem == Flagge.ICH else "%s erobert die Flagge") % _gegner
+	elif duell.flaggen_wer == Duell.team(ich):
+		anzeige.flaggen_lage = "Du eroberst die Flagge" if duell.bei_flagge(duell.spieler[ich]) or not duell.zu_viert() else "%s erobert die Flagge" % _name(duell.freund(ich).nr)
+	elif duell.flaggen_wer == 1 - Duell.team(ich):
+		if duell.zu_viert():
+			anzeige.flaggen_lage = "Die Gegner holen sie zurück" if wem == Flagge.ICH else "Die Gegner erobern die Flagge"
+		else:
+			anzeige.flaggen_lage = ("%s holt sie zurück" if wem == Flagge.ICH else "%s erobert die Flagge") % _gegner
 
 
 ## Der Gastgeber meldet jeden Stand weiter. Zu hören ist nur, wenn einer anfängt.
@@ -1335,7 +1501,7 @@ func _flagge_neu(stand: float, wer: int) -> void:
 		Netz.sende_flagge(duell.runde, stand, wer)
 	if wer != _flagge_wer and wer in [0, 1] and _flagge_ansage <= 0.0:
 		_flagge_ansage = 1.5
-		Ton.spiele("aufheben" if wer == ich else "karte", 0.8)
+		Ton.spiele("aufheben" if wer == Duell.team(ich) else "karte", 0.8)
 	_flagge_wer = wer
 
 
@@ -1344,12 +1510,12 @@ func _flagge_geholt(nr: int) -> void:
 	if modus == ONLINE and duell.fuehrt:
 		Netz.sende_phase(duell.als_nachricht())
 	_stelle_flagge()
-	Ton.spiele("upgrade" if nr == ich else "karte", 0.8)
-	if nr != ich:
-		anzeige.text("", "%s hat die Flagge erobert" % _gegner, 1.6)
+	Ton.spiele("upgrade" if _mein_team(nr) else "karte", 0.8)
+	if not _mein_team(nr):
+		anzeige.text("", "%s haben die Flagge erobert" % _gegner if duell.zu_viert() else "%s hat die Flagge erobert" % _gegner, 1.6)
 		return
 	var waffe: String = Werte.waffe(duell.leiter_waffe(ich))["name"]
-	anzeige.text("Flagge erobert", ("Letzte Waffe: %s" if duell.punkte[ich] == duell.ziel - 1 else "%s") % waffe, 1.6)
+	anzeige.text("Flagge erobert", ("Letzte Waffe: %s" if duell.punkte[Duell.team(ich)] == duell.ziel - 1 else "%s") % waffe, 1.6)
 
 
 ## Gungame: Der Kampf läuft weiter, also keine Zeitlupe und keine Killcam
@@ -1359,19 +1525,24 @@ func _abschuss_gungame(nr: int) -> void:
 	var s := duell.spieler[nr]
 	var waffe: String = Werte.waffe(duell.leiter_waffe(ich))["name"]
 	var letzte: int = duell.ziel - 1
+	var wir := Duell.team(ich)
 	if nr == ich:
-		var unter := "Zurück auf %s" % waffe if s.faust or s.ertrunken else "%s hat die letzte Waffe" % _gegner if duell.punkte[1 - ich] == letzte else ""
+		var unter := "Zurück auf %s" % waffe if s.faust or s.ertrunken else ("%s haben die letzte Waffe" if duell.zu_viert() else "%s hat die letzte Waffe") % _gegner if duell.punkte[1 - wir] == letzte else ""
 		anzeige.text("Ertrunken" if s.ertrunken else "Getötet", unter, 1.8)
 		return
 	if s.ertrunken:
-		anzeige.text("", "%s ist ertrunken" % _gegner, 1.6)
+		anzeige.text("", "%s ist ertrunken" % _name(nr), 1.6)
 		return
-	anzeige.kill_marke(_letzter_kopf)
-	Ton.spiele("kill")
+	if _mein_team(nr):
+		anzeige.text("", "%s ist gefallen" % _name(nr), 1.4)
+		return
+	if duell.killer == ich:
+		anzeige.kill_marke(_letzter_kopf)
+		Ton.spiele("kill")
 	if s.faust:
-		anzeige.text("", "%s fällt eine Waffe zurück" % _gegner, 1.6)
+		anzeige.text("", "%s fällt eine Waffe zurück" % _name(nr), 1.6)
 	else:
-		anzeige.text("", ("Letzte Waffe: %s" if duell.punkte[ich] == letzte else "%s") % waffe, 1.4)
+		anzeige.text("", ("Letzte Waffe: %s" if duell.punkte[wir] == letzte else "%s") % waffe, 1.4)
 
 
 func _wieder_da(wer: Array) -> void:
@@ -1386,9 +1557,12 @@ func _wieder_da(wer: Array) -> void:
 
 func _zeige_wahl() -> void:
 	var darf := duell.waehler == ich or (modus == UEBUNG and bots.is_empty())
-	var titel := "%s wählt …" % _gegner
+	var titel := "%s wählt …" % _name(duell.waehler)
+	var fuer_uns := _mein_team(duell.opfer)
 	if duell.besser() and darf:
-		titel = "Wähle dein Upgrade" if duell.opfer == ich else "Upgrade für den Bot"
+		titel = ("Wähle euer Upgrade" if duell.zu_viert() else "Wähle dein Upgrade") if fuer_uns else "Upgrade für den Bot"
+	elif darf and duell.zu_viert():
+		titel = "Was verliert ihr beide?" if fuer_uns else "Was verlieren die Gegner?"
 	elif darf:
 		titel = "Was verlierst du?" if duell.opfer == ich else "Was verliert %s?" % ("der Bot" if modus == UEBUNG else _gegner)
 	wahl.zeige(duell, darf, titel)
@@ -1401,7 +1575,7 @@ func _ergebnis() -> String:
 	var st: int = s.stufen[duell.reihe]
 	var wert: String = ["%d %% Tempo" % roundi(Werte.TEMPO_STUFEN[st] * 100), "%d HP" % int(Werte.LEBEN_STUFEN[st]),
 		str(Werte.waffe(duell.waffe_der_stufe(st))["name"])][duell.reihe]
-	return "%s: %s" % ["Du" if duell.opfer == ich else _gegner, wert]
+	return "%s: %s" % [("Ihr beide" if duell.zu_viert() else "Du") if _mein_team(duell.opfer) else _gegner, wert]
 
 
 func _zeige_ende(gewonnen: bool, d: Duell, warte: float) -> void:
@@ -1428,22 +1602,31 @@ func _zeige_ende(gewonnen: bool, d: Duell, warte: float) -> void:
 	if lang:
 		titel = ("Serie " if duell.serie_vorbei() else "Duell ") + titel.to_lower()
 	var stand := duell.duelle if lang and duell.serie_vorbei() else duell.punkte
-	menue.ende(titel, "%d : %d" % [stand[ich], stand[1 - ich]], _werte(duell.spieler[ich]), "Revanche" if duell.serie_vorbei() else "Nächstes Duell")
-	if _revanche[1 - ich]:
+	menue.ende(titel, "%d : %d" % [stand[Duell.team(ich)], stand[1 - Duell.team(ich)]], _werte(duell.spieler[ich]), "Revanche" if duell.serie_vorbei() else "Nächstes Duell")
+	if true in _revanche:
 		menue.melde(_bereit_text())
 
 
 ## Was auf der Tafel unter dem Ergebnis steht
 func _werte(s: Spieler) -> Array:
 	var l := [["Trefferquote", "%d %%" % roundi(100.0 * s.treffer / s.schuesse if s.schuesse else 0.0)], ["Kopftreffer", str(s.koepfe)], ["Schaden", str(roundi(s.schaden))]]
-	if duell.regeln.serie > 1:
+	if duell.zu_viert():  # alle vier mit ihren Kills, das eigene Team zuerst
+		var alle := duell.im_team(Duell.team(ich)) + duell.feinde(ich)
+		alle.reverse()
+		for x in alle:
+			l.push_front([_name(x.nr), "%d %s" % [x.kills, "Kill" if x.kills == 1 else "Kills"]])
+	elif duell.regeln.serie > 1:
 		l.push_front(["Kills", str(duell.kills[s.nr])])
+	if duell.regeln.serie > 1:
 		if not duell.serie_vorbei():
-			l.push_front(["Serie", "%d : %d" % [duell.duelle[s.nr], duell.duelle[1 - s.nr]]])
+			l.push_front(["Serie", "%d : %d" % [duell.duelle[Duell.team(s.nr)], duell.duelle[1 - Duell.team(s.nr)]]])
 	return l
 
 
 func _bereit_text() -> String:
+	if duell.zu_viert():
+		var n := range(duell.spieler.size()).filter(func(nr: int) -> bool: return _revanche[nr] or nr in duell.helfer).size()
+		return "%d von 4 sind bereit." % n
 	return "%s will eine Revanche." % _gegner if duell.serie_vorbei() else "%s ist bereit." % _gegner
 
 
@@ -1490,7 +1673,7 @@ func _blende_auf(dunkel: float, dauer: float) -> void:
 
 ## Durch wessen Augen man gerade schaut: die eigenen oder in der Killcam die des Killers
 func _augen() -> int:
-	return _aufnahme.killer if _kc else (-1 if modus == MENUE else ich)
+	return _aufnahme.killer if _kc else (-1 if modus == MENUE else _zuschau if _zuschau >= 0 else ich)
 
 
 func _koerper(nr: int) -> Spieler:
@@ -1510,7 +1693,7 @@ func _ton_jetzt(nr: int, n: String, laut: float) -> void:
 
 ## Schritte klingen nach dem Boden. Der Gegner ist deutlich lauter als man selbst, damit man ihn orten kann.
 func _schritt_ton(nr: int, laut := 1.0) -> void:
-	_ton(nr, "schritt_" + karte.tritt_bei(duell.spieler[nr].ort), (0.4 if nr == ich else 0.56) * laut)
+	_ton(nr, "schritt_" + karte.tritt_bei(duell.spieler[nr].ort), (0.4 if nr == ich else 0.3 if _mein_team(nr) and modus != MENUE else 0.56) * laut)
 
 
 func _lande_ton(nr: int, wucht: float) -> void:
@@ -1533,15 +1716,15 @@ func _lade_ton(nr: int) -> void:
 ## Der Gegner wird online leicht verzögert gezeigt, also auch seine Schüsse in der Killcam.
 func _merke(nr: int, was: Callable) -> void:
 	if not _kc and duell.phase == Duell.KAMPF:
-		_aufnahme.merke(_spielzeit + (_gleiter.verzug() if modus == ONLINE and nr != ich else 0.0), was)
+		_aufnahme.merke(_spielzeit + (_fern[nr].gleiter.verzug() if modus == ONLINE and duell.spieler[nr].fern else 0.0), was)
 
 
 func _schuss(nr: int, enden: Array) -> void:
 	_zeige_schuss(nr, enden)
 	if nr == ich and enden.any(func(e: Array) -> bool: return e[2] == 3):
 		anzeige.abgewehrt_marke()
-	if nr == ich and modus == ONLINE:
-		Netz.sende_schuss(enden)
+	if modus == ONLINE:
+		Netz.sende_schuss(nr, enden)
 
 
 ## Rückstoß, Mündungsfeuer und Knall. Gibt den Ort der Mündung zurück.
@@ -1600,7 +1783,7 @@ func _zeige_schuss(nr: int, enden: Array) -> void:
 			effekte.einschlag(ende, e[1], false, "metall")
 			if toene < 1:
 				toene += 1
-				_pfanne_klingt(1 - nr, ende, 0.9)
+				_pfanne_klingt(duell.feind_bei(nr, ende).nr, ende, 0.9)
 
 
 ## Etwas prallt an der Pfanne oder dem Schild von nr ab
@@ -1615,7 +1798,8 @@ func _pfanne_klingt(nr: int, ort: Vector3, laut: float) -> void:
 
 
 func _block(nr: int, ort: Vector3, n: Vector3) -> void:
-	_merke(1 - nr, _block.bind(nr, ort, n))
+	var schuetzen := duell.feinde(nr)
+	_merke(ich if schuetzen.any(func(s: Spieler) -> bool: return s.nr == ich) else schuetzen[0].nr, _block.bind(nr, ort, n))
 	effekte.einschlag(ort, n, false, "metall")
 	_pfanne_klingt(nr, ort, 0.9)
 
@@ -1629,8 +1813,8 @@ func _zeige_klonk(nr: int, ort: Vector3, n: Vector3, laut: float) -> void:
 
 func _stich(nr: int, trifft: bool) -> void:
 	_zeige_stich(nr, trifft)
-	if nr == ich and modus == ONLINE:
-		Netz.sende_schuss([])
+	if modus == ONLINE:
+		Netz.sende_schuss(nr, [])
 
 
 func _zeige_stich(nr: int, trifft: bool) -> void:
@@ -1641,7 +1825,7 @@ func _zeige_stich(nr: int, trifft: bool) -> void:
 		figuren[nr].hieb()
 	_ton_jetzt(nr, "hieb", 0.6)
 	if trifft:
-		var g := _koerper(1 - nr)
+		var g := _koerper(duell.feind_bei(nr, _koerper(nr).ort).nr)
 		effekte.blut(g.brust(), (_koerper(nr).brust() - g.brust()).normalized())
 		if _koerper(nr).waffe["id"] in ["karpfen", "igel"]:
 			_ton_jetzt(nr, "klonk", 0.9)
@@ -1649,8 +1833,8 @@ func _zeige_stich(nr: int, trifft: bool) -> void:
 
 func _schlag(nr: int, trifft: bool) -> void:
 	_zeige_schlag(nr, trifft)
-	if nr == ich and modus == ONLINE:
-		Netz.sende_schlag()
+	if modus == ONLINE:
+		Netz.sende_schlag(nr)
 
 
 func _zeige_schlag(nr: int, trifft: bool) -> void:
@@ -1718,21 +1902,25 @@ func _zeige_einschlag(nr: int, ort: Vector3, was: int, n: Vector3, granate := fa
 			Ton.spiele("zischen", 0.8, ort)
 
 
-func _treffer(von: int, _an: int, sch: float, kopf: bool) -> void:
+func _treffer(von: int, an: int, sch: float, kopf: bool) -> void:
+	if duell.spieler[an].fern:
+		Netz.sende_schaden(von, an, duell.runde, sch, 2 if duell.spieler[an].faust else int(kopf))
+	elif an == ich:
+		_ich_getroffen(von, sch)
 	if von != ich:
-		_ich_getroffen(sch)
 		return
 	_letzter_kopf = kopf
 	anzeige.getroffen_marke(kopf)
 	Ton.spiele("kopf" if kopf else "treffer", 0.8)
-	if modus == ONLINE:
-		Netz.sende_schaden(duell.runde, sch, 2 if duell.spieler[1 - ich].faust else int(kopf))
 
 
 func _tod(nr: int) -> void:
 	_zerspringt(duell.spieler[nr])
-	if modus == ONLINE and nr == ich and not duell.fuehrt:
-		Netz.sende_tod(duell.runde, 1 if duell.spieler[ich].ertrunken else 2 if duell.spieler[ich].faust else 0)
+	var s := duell.spieler[nr]
+	if modus == ONLINE:
+		Netz.sende_tod(nr, duell.runde, 1 if s.ertrunken else 2 if s.faust else 0, s.getroffen_von)
+		if not duell.fuehrt and duell.zu_viert():  # der Gastgeber erfährt es über das Signal gefallen
+			_gefallen.call_deferred(nr)
 
 
 ## Ein Standbild zerspringt wie ein Spieler

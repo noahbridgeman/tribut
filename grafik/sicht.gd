@@ -31,6 +31,7 @@ var _zug := Vector2.ZERO
 var _wipp := 0.0
 var _sprint := 0.0
 var _wackeln := 0.0
+var _klettert := 0.0
 var _zeit := 0.0
 
 
@@ -290,12 +291,16 @@ func _kamera(s: Spieler, dt: float, e: float) -> void:
 	var faust := Figur.schlagkurve(_schlag) if s.lebt else 0.0
 	modell.position += Vector3(0.05, -0.035, 0.05) * faust  # die Waffe macht der Faust Platz
 	modell.rotation.z -= 0.18 * faust
+	_klettert += ((1.0 if s.klettert and s.lebt else 0.0) - _klettert) * minf(1.0, dt * 16.0)
+	modell.position.y -= 0.3 * _klettert
 	arme.folge(modell, 1.0 - s.laden / s.laden_dauer if s.laden > 0.0 else 0.0, ding, faust, s.lebt and s.nur_faeuste(), _faust_rechts)
+	if _klettert > 0.02 and not s.hat_schild():
+		arme.stuetze(_klettert)
 	_blitz_t -= dt
 	_blitz.visible = _blitz_t > 0.0
 	_wackeln = maxf(0.0, _wackeln - dt * 3.5)
 	var ruettel := _wackeln * _wackeln * 0.02
 	position = s.auge() - Vector3(0, s.hub, 0)
-	rotation = Vector3(clampf(s.pitch + s.rueck.x, -1.54, 1.54) + sin(_zeit * 47.0) * ruettel, s.yaw + s.rueck.y + sin(_zeit * 39.0) * ruettel, 0)
+	rotation = Vector3(clampf(s.pitch + s.rueck.x, -1.54, 1.54) + sin(_zeit * 47.0) * ruettel, s.yaw + s.rueck.y + sin(_zeit * 39.0) * ruettel, 0.07 * _klettert if s.durch else 0.0)
 	var senkrecht := 2.0 * atan(tan(deg_to_rad(sichtfeld) / 2.0) * 9.0 / 16.0)
 	fov = rad_to_deg(senkrecht) * lerpf(1.0, float(s.waffe["zoom"]), e) + _sprint * 2.0

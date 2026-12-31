@@ -33,27 +33,27 @@ func _ready() -> void:
 		gestartet = true
 		if ich == 0:
 			duell.beginne())
-	Netz.stand_da.connect(func(w: PackedFloat64Array) -> void:
+	Netz.stand_da.connect(func(_nr: int, w: PackedFloat64Array) -> void:
 		staende += 1
 		gleiter.dazu(w, Time.get_ticks_usec() / 1e6))
-	Netz.schaden_da.connect(func(r: int, s: float, _k: int) -> void:
+	Netz.schaden_da.connect(func(_von: int, _an: int, r: int, s: float, _k: int) -> void:
 		if r == duell.runde:
 			duell.verletze(duell.spieler[ich], s))
-	Netz.tod_da.connect(func(r: int, _e: int) -> void:
+	Netz.tod_da.connect(func(_nr: int, r: int, _e: int, _von: int) -> void:
 		if r == duell.runde:
 			duell.zaehle_tod(1))
 	duell.phase_neu.connect(func(_p: int) -> void:
 		if ich == 0:
 			Netz.sende_phase(duell.als_nachricht()))
 	Netz.phase_da.connect(duell.uebernimm)
-	Netz.wahl_da.connect(func(r: int, reihe: int) -> void:
+	Netz.wahl_da.connect(func(_nr: int, r: int, reihe: int) -> void:
 		if r == duell.runde:
 			duell.waehle(1, reihe))
 	duell.regeln.gemischt = 0
-	duell.treffer.connect(func(_v: int, _a: int, s: float, k: bool) -> void: Netz.sende_schaden(duell.runde, s, int(k)))
+	duell.treffer.connect(func(_v: int, _a: int, s: float, k: bool) -> void: Netz.sende_schaden(ich, 1 - ich, duell.runde, s, int(k)))
 	duell.tod.connect(func(nr: int) -> void:
 		if ich == 1 and nr == 1:
-			Netz.sende_tod(duell.runde))
+			Netz.sende_tod(nr, duell.runde))
 	if ich == 0:
 		Netz.code_da.connect(func(c: String, _w: bool) -> void:
 			print("Code ", c)
@@ -110,7 +110,7 @@ func _process(dt: float) -> void:
 	takt += dt
 	if takt > 1.0 / 60.0:
 		takt = 0.0
-		Netz.sende_stand([Time.get_ticks_usec() / 1e6, s.ort.x, s.ort.y, s.ort.z, s.tempo.x, s.tempo.y, s.tempo.z,
+		Netz.sende_stand(ich, [Time.get_ticks_usec() / 1e6, s.ort.x, s.ort.y, s.ort.z, s.tempo.x, s.tempo.y, s.tempo.z,
 			s.yaw, s.pitch, s.duck, s.anlegen, s.leben, 0.0, duell.runde, 0.0, 0.0, 0.0])
 	if duell.phase == Duell.ENDE and duell.sieger >= 0:
 		gestartet = false

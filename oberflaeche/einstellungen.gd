@@ -13,6 +13,7 @@ const TASTEN := {"vor": ["Vor", [KEY_W]], "zurueck": ["Zurück", [KEY_S]], "link
 var tasten := {}
 var karte := "rom"  # oder "zufall" oder "wahl": beide wählen vor jedem Duell
 var regeln := Regeln.new()
+var zu_viert := false  # 2 gegen 2, online und gegen Bots
 var name := "Spieler"
 var gestalt := "hoplit"
 var farbe := "blau"
@@ -98,6 +99,7 @@ func lade() -> void:
 	bot = str(c.get_value("duell", "bot", bot))
 	if not (Bot.STAERKEN.has(bot) or bot == "ziel"):
 		bot = "mittel"
+	zu_viert = bool(c.get_value("duell", "zu_viert", zu_viert))
 	karte = str(c.get_value("duell", "karte", karte))
 	if not karte in ["zufall", "wahl"] and not karte in Karte.angebot():
 		karte = "rom"
@@ -150,6 +152,7 @@ func speichere() -> void:
 	c.set_value("spieler", "farbe", farbe)
 	c.set_value("duell", "bot", bot)
 	c.set_value("duell", "karte", karte)
+	c.set_value("duell", "zu_viert", zu_viert)
 	for f: String in Regeln.FELDER:
 		c.set_value("regeln", f, regeln.get(f))
 	for a: String in tasten:

@@ -3,6 +3,8 @@ extends RefCounted
 ## Regeln, Bewegung und Waffen. Kennt weder Grafik noch Netz und läuft auch ohne Bild.
 ## Der Gastgeber führt die Partie (fuehrt = true): Phasen, Punkte, Runden.
 ## Jeder Rechner bewegt seinen eigenen Spieler und rechnet seine eigenen Treffer aus.
+## Zu viert spielen die Nummern 0 und 2 gegen 1 und 3. Punkte, Stufen, Duelle und Kills gehören dem Team (0 oder 1),
+## Waffe, Platz und Stimme jedem Spieler. Zu zweit ist beides dasselbe.
 
 signal phase_neu(phase: int)
 signal schuss(nr: int, enden: Array)
@@ -11,6 +13,7 @@ signal tod(nr: int)
 signal laedt(nr: int)
 signal leer(nr: int)
 signal sprung(nr: int)
+signal klettern(nr: int)
 signal landung(nr: int, wucht: float)
 signal schritt(nr: int)
 signal rutscht(nr: int)
@@ -28,6 +31,8 @@ signal platsch(nr: int, stark: bool)
 signal bricht(nr: int, von_nr: int)
 signal haken_los(nr: int)
 signal haken_fest(nr: int)
+## Zu viert: nr ist gefallen, sein Mitspieler kämpft weiter
+signal gefallen(nr: int)
 ## Gungame: nr ist gestorben, der Kampf läuft weiter. Danach kommen alle Toten zusammen wieder.
 signal abschuss(nr: int)
 signal wieder_da(wer: Array)
@@ -41,9 +46,12 @@ enum { NIEMAND = -1, BEIDE = 2 }
 enum { WARTEN, COUNTDOWN, KAMPF, PAUSE, ENDE, WAHL, ENTHUELLT, WAFFENWAHL, LADEN, KARTENWAHL, KARTENLOS }
 
 const SCHRITT := 1.0 / 120.0
+const MEISTE_KILLS := 250
 
 var karte: Karte
-var spieler: Array[Spieler] = [Spieler.new(0), Spieler.new(1)]
+var spieler: Array[Spieler] = []
+## Bots, die auf diesem Rechner für fehlende Mitspieler einspringen
+var helfer: Array[int] = []
 var fuehrt := true
 var phase := WARTEN
 var uhr := 0.0
@@ -71,6 +79,8 @@ var _laedt := [false, false]
 var _partien := 0
 ## Wer den letzten Kill gemacht hat
 var killer := -1
+## Wer zuletzt gefallen ist
+var letzter := -1
 var _stapel: Array = []
 ## false: main lädt die Karte samt Bild und meldet sich mit geladen()
 var laedt_selbst := true
@@ -78,7 +88,7 @@ var laedt_selbst := true
 var zu_zweit := false
 ## Je Waffen-Stufe, welche der möglichen Waffen in diesem Duell gilt
 var auswahl: Array[int] = [0, 0, 0, 0, 0, 0]
-## tribut-Wahl: wer wählt, wen es trifft und welche Reihe es wurde
+## tribut-Wahl: wer wählt, wen es trifft (jemand aus dem Team, die Stufe ändert sich für beide) und welche Reihe es wurde
 var waehler := -1
 var opfer := -1
 var reihe := -1
@@ -86,8 +96,8 @@ var geschosse: Array[Geschoss] = []
 var _geschoss_nr := 0
 ## Gungame: punkte ist hier die Stufe auf Werte.LEITER, jedes Wiederkommen beginnt eine neue Runde ohne Pause
 var _wieder := 0.0  # Zeit, bis die Toten wiederkommen
-var _wieder_orte: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
-var _gezaehlt := [false, false]
+var _wieder_orte: Array[Vector3] = []
+var _gezaehlt := []  # wessen Tod in dieser Runde schon zählt
 var _ruestet := false  # eine Stufe hat sich geändert, die Waffe wechselt am Ende des Schritts
 var _ortung_ab := 0.0
 ## Rauch- und Dampfwolken: [Ort, Alter, Radius, Dauer]
@@ -97,8 +107,8 @@ var _dampf_nr := -1
 var flaggen_platz := -1
 var flagge: Vector3:
 	get: return karte.flaggen[flaggen_platz] if flaggen_platz >= 0 and flaggen_platz < karte.flaggen.size() else Vector3.INF
-var flaggen_stand := 0.0  # 1 = Spieler 0 hat sie erobert, -1 = Spieler 1
-var flaggen_wer := NIEMAND  # wer allein bei ihr steht, BEIDE = umkämpft
+var flaggen_stand := 0.0  # 1 = Team 0 hat sie erobert, -1 = Team 1
+var flaggen_wer := NIEMAND  # welches Team allein bei ihr steht, BEIDE = umkämpft
 var flagge_ab := 0.0  # ab diesem Stand der Uhr ist sie frei
 var flagge_dauer := 1.0  # und bis sie erobert ist
 var _flagge_t := 0.0
@@ -106,9 +116,69 @@ var durch_flagge := false  # die Runde endete mit der Flagge, nicht mit einem Ki
 var zufall := RandomNumberGenerator.new()
 
 
-func _init(k: Karte) -> void:
+func _init(k: Karte, anzahl := 2) -> void:
 	karte = k
+	for nr in anzahl:
+		spieler.append(Spieler.new(nr))
+		_wieder_orte.append(Vector3.ZERO)
+	arena = _je(-1)
+	verbraucht = _je(0)
+	stimmen = _je(-1)
+	plaetze = _je(0)
+	_laedt = _je(false)
+	_gezaehlt = _je(false)
 	zufall.randomize()
+
+
+## Liste mit einem Eintrag je Spieler
+func _je(wert: Variant) -> Array:
+	var l := []
+	l.resize(spieler.size())
+	l.fill(wert)
+	return l
+
+
+static func team(nr: int) -> int:
+	return nr % 2
+
+
+func zu_viert() -> bool:
+	return spieler.size() > 2
+
+
+func im_team(t: int) -> Array[Spieler]:
+	return spieler.filter(func(s: Spieler) -> bool: return s.nr % 2 == t)
+
+
+func feinde(nr: int) -> Array[Spieler]:
+	return im_team(1 - nr % 2)
+
+
+## Der Mitspieler oder null
+func freund(nr: int) -> Spieler:
+	return spieler[(nr + 2) % 4] if zu_viert() else null
+
+
+## Der Gegner von nr, der diesem Ort am nächsten ist
+func feind_bei(nr: int, ort: Vector3) -> Spieler:
+	var best: Spieler = null
+	for f in feinde(nr):
+		if best == null or f.lebt and not best.lebt or f.lebt == best.lebt and f.brust().distance_squared_to(ort) < best.brust().distance_squared_to(ort):
+			best = f
+	return best
+
+
+## Der vorderste Gegner auf dieser Linie: { wen, t, kopf } oder leer. Mitspieler sind für Schüsse Luft.
+func _trifft_wen(s: Spieler, o: Vector3, d: Vector3, weit: float, dick := 0.0) -> Dictionary:
+	var best := {}
+	for f in spieler:
+		if f.nr % 2 == s.nr % 2 or not f.greifbar():
+			continue
+		var m := f.getroffen(o, d, float(best["t"]) if best else weit, dick)
+		if m:
+			m["wen"] = f
+			best = m
+	return best
 
 
 ## Startet eine Serie oder, wenn sie noch offen ist, ihr nächstes Duell.
@@ -119,7 +189,7 @@ func beginne() -> void:
 	punkte = [0, 0]
 	runde = 0
 	sieger = -1
-	verbraucht = [0, 0]
+	verbraucht = _je(0)
 	seite = zufall.randi() % 2
 	_lose_waffen()
 	var st := Werte.TIEFSTE if regeln.modus == Regeln.REVERSE else 0
@@ -136,6 +206,7 @@ func _neue_serie() -> void:
 		s.treffer = 0
 		s.koepfe = 0
 		s.schaden = 0.0
+		s.kills = 0
 
 
 func serie_vorbei() -> bool:
@@ -157,9 +228,11 @@ func naechste_runde() -> void:
 	waehler = -1
 	opfer = -1
 	reihe = -1
-	arena = [-1, -1]
+	arena = _je(-1)
 	seite = 1 - seite
 	plaetze = [zufall.randi() % 3, zufall.randi() % 3]
+	for nr in range(2, spieler.size()):  # Mitspieler stehen nebeneinander, nie ineinander
+		plaetze.append((plaetze[nr - 2] + 1 + zufall.randi() % 2) % 3)
 	var viel := 0
 	if regeln.modus == Regeln.RANDOM:
 		var wurf: Array[int] = [zufall.randi() % (Werte.RANDOM_TEMPO + 1), zufall.randi() % 6, zufall.randi() % 6]
@@ -185,7 +258,9 @@ func _lade_neue_karte() -> void:
 	if neue_karte == karte.id and not (zu_zweit and runde == 1):
 		_stelle_bereit()
 		return
-	_laedt = [true, zu_zweit]
+	_laedt = _je(false)
+	for s in spieler:
+		_laedt[s.nr] = s.nr == 0 or zu_zweit and not s.nr in helfer
 	_setze(LADEN, 0.0)
 	if laedt_selbst:
 		geladen(0, Karte.lade(neue_karte))
@@ -225,12 +300,12 @@ func freie_karten() -> Array:
 
 
 func _beginne_kartenwahl() -> void:
-	stimmen = [-1, -1]
+	stimmen = _je(-1)
 	if freie_karten().is_empty():  # alle waren dran, es geht von vorn los
 		gespielt = 0
 	var frei := freie_karten()
 	if frei.size() == 1:
-		stimmen = [frei[0], frei[0]]
+		stimmen = _je(frei[0])
 		_lose_karte()
 		return
 	_setze(KARTENWAHL, Werte.KARTENWAHL)
@@ -241,9 +316,10 @@ func waehle_karte(nr: int, k: int) -> bool:
 	if not fuehrt or phase != KARTENWAHL or stimmen[nr] >= 0 or not karte_frei(k):
 		return false
 	stimmen[nr] = k
-	if not zu_zweit and stimmen[1 - nr] < 0:
-		stimmen[1 - nr] = _irgendeine_karte()
-	if stimmen[0] >= 0 and stimmen[1] >= 0:
+	for i in spieler.size():
+		if stimmen[i] < 0 and (not zu_zweit or i in helfer):
+			stimmen[i] = _irgendeine_karte()
+	if stimmen.min() >= 0:
 		_lose_karte()
 	return true
 
@@ -254,12 +330,12 @@ func _irgendeine_karte() -> int:
 
 
 func _lose_karte() -> void:
-	neue_karte = Karte.alle()[stimmen[zufall.randi() % 2]]
+	neue_karte = Karte.alle()[stimmen[zufall.randi() % stimmen.size()]]
 	_setze(KARTENLOS, los_dauer())
 
 
 func los_dauer() -> float:
-	return Werte.KARTENLOS_KURZ if stimmen[0] == stimmen[1] else Werte.KARTENLOS
+	return Werte.KARTENLOS_KURZ if stimmen.min() == stimmen.max() else Werte.KARTENLOS
 
 
 ## Dieser Rechner (k gesetzt) oder der andere hat die neue Karte fertig.
@@ -269,7 +345,7 @@ func geladen(nr: int, k: Karte = null) -> void:
 	if not fuehrt or phase != LADEN:
 		return
 	_laedt[nr] = false
-	if _laedt == [false, false]:
+	if not true in _laedt:
 		_stelle_bereit()
 
 
@@ -282,8 +358,12 @@ func _waehle_flagge() -> void:
 		l = l.filter(func(i: int) -> bool: return spieler.all(func(s: Spieler) -> bool: return s.ort.distance_to(karte.flaggen[i]) > Werte.FLAGGE_FREI))
 		if l.is_empty():
 			return
-		if spieler[0].lebt and spieler[1].lebt:  # niemand startet neu, also dorthin, wo beide am ehesten gleich weit hinhaben
-			var schief := func(i: int) -> float: return absf(spieler[0].ort.distance_to(karte.flaggen[i]) - spieler[1].ort.distance_to(karte.flaggen[i]))
+		if spieler.all(func(s: Spieler) -> bool: return s.lebt):  # niemand startet neu, also dorthin, wo beide am ehesten gleich weit hinhaben
+			var schief := func(i: int) -> float:
+				var weit := [INF, INF]
+				for s in spieler:
+					weit[s.nr % 2] = minf(weit[s.nr % 2], s.ort.distance_to(karte.flaggen[i]))
+				return absf(weit[0] - weit[1])
 			l.sort_custom(func(a: int, b: int) -> bool: return schief.call(a) < schief.call(b))
 			l.resize(1)
 	flaggen_platz = l[zufall.randi() % l.size()] if l else -1
@@ -307,12 +387,12 @@ func freie_waffen(nr: int) -> Array:
 	return alle.filter(func(id: String) -> bool: return waffe_frei(nr, alle.find(id)))
 
 
-## Arena: Der Kampf beginnt, sobald beide gewählt haben. Nur der Gastgeber entscheidet.
+## Arena: Der Kampf beginnt, sobald alle gewählt haben. Nur der Gastgeber entscheidet.
 func waehle_waffe(nr: int, w: int) -> bool:
 	if not fuehrt or phase != WAFFENWAHL or arena[nr] >= 0 or not waffe_frei(nr, w):
 		return false
 	arena[nr] = w
-	if arena[0] >= 0 and arena[1] >= 0:
+	if arena.min() >= 0:
 		aufstellen()
 		_setze(COUNTDOWN, Werte.COUNTDOWN)
 	return true
@@ -328,58 +408,78 @@ func als_nachricht() -> Dictionary:
 	for v in auswahl:
 		w = w * 3 + v
 	var alle := Karte.alle()
-	return {"karte": alle.find(neue_karte if phase in [LADEN, KARTENLOS] else karte.id), "regeln": regeln.als_liste(), "d0": duelle[0], "d1": duelle[1], "g0": kills[0], "g1": kills[1],
-		"a0": arena[0], "a1": arena[1], "v0": verbraucht[0], "v1": verbraucht[1], "killer": killer, "nass": int(spieler[0].ertrunken) + 2 * int(spieler[1].ertrunken),
-		"t0": stimmen[0], "t1": stimmen[1], "weg": gespielt,
-		"faust": int(spieler[0].faust) + 2 * int(spieler[1].faust), "o0": _wieder_orte[0], "o1": _wieder_orte[1],
-		"phase": phase, "uhr": uhr, "runde": runde, "seite": seite, "p0": plaetze[0], "p1": plaetze[1], "k0": punkte[0], "k1": punkte[1],
+	var p := {"n": spieler.size(), "karte": alle.find(neue_karte if phase in [LADEN, KARTENLOS] else karte.id), "regeln": regeln.als_liste(), "d0": duelle[0], "d1": duelle[1], "g0": kills[0], "g1": kills[1],
+		"killer": killer, "letzter": letzter, "nass": 0, "faust": 0, "weg": gespielt,
+		"phase": phase, "uhr": uhr, "runde": runde, "seite": seite, "k0": punkte[0], "k1": punkte[1],
 		"sieger": sieger, "s0": st[0], "s1": st[1], "viel": spieler[0].viel_leben, "auswahl": w, "waehler": waehler, "opfer": opfer, "reihe": reihe, "flagge": flaggen_platz, "durch": int(durch_flagge)}
+	for i in spieler.size():
+		p["a%d" % i] = arena[i]
+		p["v%d" % i] = verbraucht[i]
+		p["t%d" % i] = stimmen[i]
+		p["p%d" % i] = plaetze[i]
+		p["o%d" % i] = _wieder_orte[i]
+		p["nass"] |= int(spieler[i].ertrunken) << i
+		p["faust"] |= int(spieler[i].faust) << i
+	return p
 
 
 ## Prüft eine Nachricht von als_nachricht(), bevor sie ins Spiel kommt.
 static func nachricht_gut(p: Dictionary) -> bool:
+	if not p.get("n") is int or not p["n"] in [2, 4]:
+		return false
+	var wer: int = p["n"]
 	var n := Werte.WAFFEN.size()
 	var m := Karte.alle().size()
-	var GRENZEN := {"phase": [0, KARTENLOS], "runde": [0, 9999], "seite": [0, 1], "p0": [0, 2], "p1": [0, 2], "k0": [0, 25], "k1": [0, 25], "sieger": [-1, 1],
-		"s0": [0, 215], "s1": [0, 215], "viel": [0, Werte.LEBEN_MAX], "auswahl": [0, 728], "waehler": [-1, 1], "opfer": [-1, 1], "reihe": [-1, 2], "karte": [0, m - 1], "t0": [-1, m - 1], "t1": [-1, m - 1], "weg": [0, (1 << m) - 1],
-		"d0": [0, 3], "d1": [0, 3], "g0": [0, 125], "g1": [0, 125], "a0": [-1, n - 1], "a1": [-1, n - 1], "v0": [0, (1 << n) - 1], "v1": [0, (1 << n) - 1], "nass": [0, 3], "faust": [0, 3], "killer": [-1, 1], "flagge": [-1, 9], "durch": [0, 1]}
+	var GRENZEN := {"phase": [0, KARTENLOS], "runde": [0, 9999], "seite": [0, 1], "k0": [0, 25], "k1": [0, 25], "sieger": [-1, 1],
+		"s0": [0, 215], "s1": [0, 215], "viel": [0, Werte.LEBEN_MAX], "auswahl": [0, 728], "waehler": [-1, wer - 1], "opfer": [-1, wer - 1], "reihe": [-1, 2], "karte": [0, m - 1], "weg": [0, (1 << m) - 1],
+		"d0": [0, 3], "d1": [0, 3], "g0": [0, MEISTE_KILLS], "g1": [0, MEISTE_KILLS], "nass": [0, (1 << wer) - 1], "faust": [0, (1 << wer) - 1], "killer": [-1, wer - 1], "letzter": [-1, wer - 1], "flagge": [-1, 9], "durch": [0, 1]}
+	for i in wer:
+		GRENZEN["p%d" % i] = [0, 2]
+		GRENZEN["a%d" % i] = [-1, n - 1]
+		GRENZEN["v%d" % i] = [0, (1 << n) - 1]
+		GRENZEN["t%d" % i] = [-1, m - 1]
 	for k: String in GRENZEN:
 		if not p.get(k) is int or p[k] < GRENZEN[k][0] or p[k] > GRENZEN[k][1]:
 			return false
 	if p["phase"] in [WAHL, ENTHUELLT] and p["opfer"] < 0 or p["phase"] == ENTHUELLT and p["reihe"] < 0:
 		return false
-	if p["phase"] == KARTENLOS and (p["t0"] < 0 or p["t1"] < 0):
-		return false
-	for k: String in ["o0", "o1"]:
-		if not p.get(k) is Vector3 or not (p[k] as Vector3).is_finite():
+	for i in wer:
+		if p["phase"] == KARTENLOS and p["t%d" % i] < 0:
+			return false
+		var o: Variant = p.get("o%d" % i)
+		if not o is Vector3 or not (o as Vector3).is_finite():
 			return false
 	return p.get("uhr") is float and is_finite(p["uhr"]) and p.get("regeln") is PackedInt32Array and p["regeln"].size() == Regeln.FELDER.size()
 
 
 func uebernimm(p: Dictionary) -> void:
+	if p["n"] != spieler.size():
+		return
 	var neu: bool = p["runde"] != runde
 	var alt := punkte
 	runde = p["runde"]
 	seite = p["seite"]
-	plaetze = [p["p0"], p["p1"]]
 	punkte = [p["k0"], p["k1"]]
 	regeln.nimm(p["regeln"])
 	duelle = [p["d0"], p["d1"]]
 	kills = [p["g0"], p["g1"]]
-	arena = [p["a0"], p["a1"]]
-	verbraucht = [p["v0"], p["v1"]]
+	for i in spieler.size():
+		plaetze[i] = p["p%d" % i]
+		arena[i] = p["a%d" % i]
+		verbraucht[i] = p["v%d" % i]
+		stimmen[i] = p["t%d" % i]
 	neue_karte = Karte.alle()[p["karte"]]
-	stimmen = [p["t0"], p["t1"]]
 	gespielt = p["weg"]
 	sieger = p["sieger"]
 	killer = p["killer"]
+	letzter = p["letzter"]
 	flaggen_platz = p["flagge"]
 	durch_flagge = p["durch"] == 1
 	waehler = p["waehler"]
 	opfer = p["opfer"]
 	reihe = p["reihe"]
-	for i in 2:
-		var v: int = p["s%d" % i]
+	for i in spieler.size():
+		var v: int = p["s%d" % (i % 2)]
 		spieler[i].stufen = [v / 36, v / 6 % 6, v % 6]
 		spieler[i].viel_leben = p["viel"]
 	var w: int = p["auswahl"]
@@ -399,7 +499,7 @@ func uebernimm(p: Dictionary) -> void:
 			s.faust = bool(int(p["faust"]) >> opfer & 1)
 			abschuss.emit(opfer)
 		if neu:
-			for i in 2:
+			for i in spieler.size():
 				var o: Vector3 = p["o%d" % i]
 				_wieder_orte[i] = Vector3(clampf(o.x, -karte.halb_x + 0.35, karte.halb_x - 0.35), clampf(o.y, 0.0, 12.0), clampf(o.z, -karte.halb_z + 0.35, karte.halb_z - 0.35))
 			_steht_auf()
@@ -409,7 +509,7 @@ func uebernimm(p: Dictionary) -> void:
 			_neue_serie()
 		aufstellen()
 	elif p["phase"] in [PAUSE, WAHL, ENDE]:
-		for i in 2:
+		for i in spieler.size():
 			spieler[i].ertrunken = spieler[i].ertrunken or bool(int(p["nass"]) >> i & 1)
 	_setze(p["phase"], p["uhr"])
 
@@ -426,7 +526,8 @@ func aufstellen() -> void:
 	durch_flagge = false
 	_dampf_nr = -1
 	_wieder = 0.0
-	_gezaehlt = [false, false]
+	_gezaehlt = _je(false)
+	letzter = -1
 	_ruestet = false
 	_ortung_ab = 0.0
 	for s in spieler:
@@ -435,7 +536,7 @@ func aufstellen() -> void:
 		else:
 			s.waffe = Werte.waffe(Werte.WAFFEN.keys()[arena[s.nr]] if arena[s.nr] >= 0 else waffe_der_stufe(s.stufen[Werte.WAFFE]))
 		s.haken_erlaubt = regeln.haken
-		var hier := seite if s.nr == 0 else 1 - seite
+		var hier := seite if s.nr % 2 == 0 else 1 - seite
 		var p: Array = karte.starts[hier][plaetze[s.nr]]
 		s.neu(Vector3(p[0], p[2] if p.size() > 2 else 0.0, p[1]), PI / 2 if hier else -PI / 2)
 		s.mit = karte.tempo_bei(s.ort)
@@ -455,29 +556,23 @@ func _setze(p: int, t: float) -> void:
 # Gungame
 
 func leiter_waffe(nr: int) -> String:
-	return Werte.LEITER[clampi(punkte[nr], 0, Werte.LEITER.size() - 1)]
+	return Werte.LEITER[clampi(punkte[nr % 2], 0, Werte.LEITER.size() - 1)]
 
 
 ## Ein Kill mit der Waffe bringt den Killer weiter. Ein Faustschlag tut das nicht, wirft aber den Getöteten zurück. Ertrinken auch.
 func _zaehle_abschuss(nr: int) -> void:
-	if _gezaehlt[nr]:
-		return
-	_gezaehlt[nr] = true
 	var s := spieler[nr]
-	var k := 1 - nr
-	s.lebt = false
-	killer = k
+	var hier := nr % 2
+	var dort := 1 - hier
 	opfer = nr
 	if s.ertrunken or s.faust:
-		punkte[nr] = maxi(0, punkte[nr] - 1)
-	if not s.ertrunken:
-		kills[k] = mini(kills[k] + 1, 125)
-		if not s.faust:
-			punkte[k] += 1
-	if punkte[k] >= ziel:
+		punkte[hier] = maxi(0, punkte[hier] - 1)
+	if not s.ertrunken and not s.faust:
+		punkte[dort] += 1
+	if punkte[dort] >= ziel:
 		_wieder = 0.0
-		sieger = k
-		duelle[k] += 1
+		sieger = dort
+		duelle[dort] += 1
 		_setze(ENDE, 0.0)
 		return
 	_ruestet = true
@@ -512,13 +607,12 @@ func _belebe() -> void:
 	runde += 1
 	opfer = -1
 	for s in spieler:  # für beide, falls der andere Rechner noch von einem weiteren Tod weiß
-		var f := spieler[1 - s.nr]
-		_wieder_orte[s.nr] = _wieder_ort(f.ort if f.lebt or s.nr == 0 else _wieder_orte[f.nr], f)
+		_wieder_orte[s.nr] = _wieder_ort(s)
 	_steht_auf()
 
 
 func _steht_auf() -> void:
-	_gezaehlt = [false, false]
+	_gezaehlt = _je(false)
 	_ortung_ab = uhr
 	var wer := []
 	for s in spieler:
@@ -535,8 +629,13 @@ func _steht_auf() -> void:
 	wieder_da.emit(wer)
 
 
-## Immer auf der Startseite, die weiter weg vom Gegner ist, dort möglichst außerhalb seines Blicks
-func _wieder_ort(feind_ort: Vector3, f: Spieler) -> Vector3:
+## Immer auf der Startseite, die weiter weg von den Gegnern ist, dort möglichst außerhalb ihres Blicks und nicht auf dem Mitspieler
+func _wieder_ort(s: Spieler) -> Vector3:
+	var gegner := feinde(s.nr)
+	var stehen: Array[Vector3] = []  # wo sie sind oder gleich wiederkommen
+	for f in gegner:
+		stehen.append(_wieder_orte[f.nr] if not f.lebt and f.nr < s.nr else f.ort)
+	var naechster := func(p: Vector3) -> float: return stehen.map(func(q: Vector3) -> float: return p.distance_to(q)).min()
 	var plaetze_: Array[Vector3] = []
 	if karte.einheiten:
 		plaetze_ = _flossplaetze()
@@ -547,16 +646,19 @@ func _wieder_ort(feind_ort: Vector3, f: Spieler) -> Vector3:
 			var nah := INF
 			for p: Array in seite_:
 				l.append(Vector3(p[0], p[2] if p.size() > 2 else 0.0, p[1]))
-				nah = minf(nah, l[-1].distance_to(feind_ort))
+				nah = minf(nah, naechster.call(l[-1]))
 			if nah > weit:
 				weit = nah
 				plaetze_ = l
+	var mit := freund(s.nr)
 	var best := -INF
 	var ort := plaetze_[0]
 	for p in plaetze_:
-		var wert := p.distance_to(feind_ort) + zufall.randf() * 6.0
-		if f.lebt and karte.frei(f.auge(), p + Vector3(0, 1.2, 0)):
+		var wert: float = naechster.call(p) + zufall.randf() * 6.0
+		if gegner.any(func(f: Spieler) -> bool: return f.lebt and karte.frei(f.auge(), p + Vector3(0, 1.2, 0))):
 			wert -= 8.0
+		if mit and (mit.lebt or mit.nr < s.nr) and p.distance_to(mit.ort if mit.lebt else _wieder_orte[mit.nr]) < 0.7:
+			wert -= 40.0
 		if wert > best:
 			best = wert
 			ort = p
@@ -578,39 +680,59 @@ func _flossplaetze() -> Array[Vector3]:
 	return l
 
 
-## Nur der Gastgeber zählt Kills.
-func zaehle_tod(nr: int) -> void:
-	if not fuehrt or phase != KAMPF:
+## Der Gastgeber zählt daraus Kills und Runden, ein Gast merkt sich nur, wer gefallen ist. von: der Schütze, -1 = unbekannt
+func zaehle_tod(nr: int, von := -1) -> void:
+	if phase != KAMPF or _gezaehlt[nr]:
 		return
+	_gezaehlt[nr] = true
+	spieler[nr].lebt = false
+	letzter = nr
+	if von < 0 or von >= spieler.size() or von % 2 == nr % 2:
+		von = feind_bei(nr, spieler[nr].ort).nr
+	killer = von
+	if not spieler[nr].ertrunken:
+		spieler[von].kills += 1
+	if not fuehrt:
+		return
+	if regeln.modus != Regeln.GUNGAME or not spieler[nr].ertrunken:
+		kills[von % 2] = mini(kills[von % 2] + 1, MEISTE_KILLS)
 	if regeln.modus == Regeln.GUNGAME:
 		_zaehle_abschuss(nr)
-		return
-	kills[1 - nr] += 1
-	spieler[nr].lebt = false
-	_gewinne_runde(1 - nr)
+	elif im_team(nr % 2).all(func(s: Spieler) -> bool: return _gezaehlt[s.nr]):
+		_gewinne_runde(von)
+	else:
+		gefallen.emit(nr)
 
 
-## Durch Kill oder Flagge. Für tribut, Arena und Serie zählt beides gleich.
+## Ist der Tod dieses Spielers in dieser Runde schon verbucht?
+func ist_gezaehlt(nr: int) -> bool:
+	return _gezaehlt[nr]
+
+
+## Durch Kill oder Flagge, k ist einer aus dem Team. Für tribut, Arena und Serie zählt beides gleich.
 func _gewinne_runde(k: int) -> void:
-	var nr := 1 - k
+	var nr := letzter if letzter >= 0 and letzter % 2 != k % 2 else feinde(k)[0].nr
 	killer = k
-	punkte[k] += 1
-	if arena[k] >= 0 and regeln.verbraucht:
-		verbraucht[k] |= 1 << int(arena[k])
-		if freie_waffen(k).is_empty():
-			verbraucht[k] = 0
+	var hier := k % 2
+	punkte[hier] += 1
+	if regeln.verbraucht:
+		for s in im_team(hier):
+			if arena[s.nr] >= 0:
+				verbraucht[s.nr] |= 1 << int(arena[s.nr])
+				if freie_waffen(s.nr).is_empty():
+					verbraucht[s.nr] = 0
 	waehler = -1
 	opfer = -1
 	reihe = -1
-	if punkte[k] >= regeln.ziel:
-		sieger = k
-		duelle[k] += 1
+	if punkte[hier] >= regeln.ziel:
+		sieger = hier
+		duelle[hier] += 1
 		_setze(ENDE, 0.0)
 		return
-	if regeln.waehlt() and punkte[k] % regeln.takt == 0:
+	if regeln.waehlt() and punkte[hier] % regeln.takt == 0:
 		if regeln.modus == Regeln.KLASSISCH:  # der Killer wird schwächer, der andere wählt. Unfair: umgekehrt
 			opfer = nr if regeln.unfair else k
-			waehler = 1 - opfer
+			waehler = k if regeln.unfair else nr
 		else:  # Reverse: Der Getötete wird stärker und wählt selbst. Unfair: der Killer
 			opfer = k if regeln.unfair else nr
 			waehler = opfer
@@ -637,7 +759,8 @@ func waehlbar(r: int) -> bool:
 func waehle(wer: int, r: int) -> bool:
 	if not fuehrt or phase != WAHL or wer != waehler or not waehlbar(r):
 		return false
-	spieler[opfer].stufen[r] += -1 if besser() else 1
+	for s in im_team(opfer % 2):
+		s.stufen[r] += -1 if besser() else 1
 	reihe = r
 	_setze(ENTHUELLT, Werte.ENTHUELLUNG)
 	return true
@@ -665,12 +788,12 @@ func tick(dt: float) -> void:
 				_waehle_zufall()
 		elif phase == WAFFENWAHL:
 			uhr -= dt
-			for nr in 2:
+			for nr in spieler.size():
 				if uhr <= 0.0 and phase == WAFFENWAHL and arena[nr] < 0:
 					waehle_waffe(nr, Werte.WAFFEN.keys().find(freie_waffen(nr)[zufall.randi() % freie_waffen(nr).size()]))
 		elif phase == KARTENWAHL:
 			uhr -= dt
-			for nr in 2:  # wer nicht rechtzeitig wählt, bekommt irgendeine
+			for nr in spieler.size():  # wer nicht rechtzeitig wählt, bekommt irgendeine
 				if uhr <= 0.0 and phase == KARTENWAHL and stimmen[nr] < 0:
 					waehle_karte(nr, _irgendeine_karte())
 		elif phase == KARTENLOS:
@@ -779,8 +902,8 @@ func bei_flagge(s: Spieler) -> bool:
 
 
 func _wer_erobert() -> int:
-	var a := bei_flagge(spieler[0])
-	var b := bei_flagge(spieler[1])
+	var a := im_team(0).any(bei_flagge)
+	var b := im_team(1).any(bei_flagge)
 	return BEIDE if a and b else 0 if a else 1 if b else NIEMAND
 
 
@@ -808,7 +931,8 @@ func _erobere(dt: float) -> void:
 			_hole_flagge(k)
 			return
 		durch_flagge = true
-		_gewinne_runde(k)
+		var steht := im_team(k).filter(bei_flagge)
+		_gewinne_runde(steht[0].nr if steht else k)
 	flaggen_stand = clampf(flaggen_stand, -1.0, 1.0)
 
 
@@ -888,6 +1012,9 @@ func _bewege(s: Spieler, h: float) -> void:
 			_wirf_haken(s)
 	s._haken_alt = s.will_haken
 	var zieht := _ziehe(s, h)
+	s._sprung_t = s._sprung_t + h if s.will_springen else 0.0
+	if not starr and _klettere(s, h, zieht):
+		return
 	var vorher := s.ort
 	s.rutsch_pause -= h
 	var druck := s.will_ducken and not s._duck_alt
@@ -1022,6 +1149,8 @@ func _bewege(s: Spieler, h: float) -> void:
 		platsch.emit(s.nr, true)
 		verletze(s, 9999.0)
 		return
+	if s.boden:
+		s.stand_y = s.ort.y
 	s.hub *= exp(-14.0 * h)
 	s.ort.x = clampf(s.ort.x, -karte.halb_x + 0.35, karte.halb_x - 0.35)
 	s.ort.z = clampf(s.ort.z, -karte.halb_z + 0.35, karte.halb_z - 0.35)
@@ -1038,9 +1167,79 @@ func _bewege(s: Spieler, h: float) -> void:
 			s.schritt = 0.0
 			if s.duck < 0.5:
 				schritt.emit(s.nr)
+	_heile(s, h)
+
+
+func _heile(s: Spieler, h: float) -> void:
 	s.treffer_t += h
 	if phase == KAMPF and s.treffer_t > Werte.REGEN_WARTEN:
 		s.leben = minf(s.max_leben, s.leben + Werte.REGEN * s.max_leben * h)
+
+
+## Hochziehen und Fenster: erst auf die Höhe der Kante, dann hinüber. Gibt true zurück, solange es die Bewegung übernimmt.
+func _klettere(s: Spieler, h: float, zieht: bool) -> bool:
+	if not s.klettert:
+		if zieht or not s.will_springen or s.lauf.y < 0.35 or not s.kann_springen():
+			return false
+		var vor := Vector2(-sin(s.yaw), -cos(s.yaw))
+		var bis_y := s.stand_y + Werte.KANTE_HOCH
+		s.kante = karte.fenster(s.ort, vor, bis_y)
+		s.durch = not s.kante.is_empty() and _landet(s.kante[1])
+		if s.durch:
+			s.kante_v = clampf(s.flach(), Werte.FENSTER_TEMPO[0], Werte.FENSTER_TEMPO[1])
+		else:
+			if s.boden or s._sprung_t < Werte.KANTE_HALTEN or s.will_ducken:
+				return false
+			s.kante = karte.kante(s.ort, vor, bis_y)
+			if s.kante.is_empty():
+				return false
+			var top := s.kante[1].y
+			if top - s.ort.y <= 0.56 or (s.tempo.y > 0.0 and top - s.stand_y < Werte.KANTE_TIEF):  # das schafft der Sprung allein
+				return false
+			s.kante_v = Werte.KANTE_VOR
+		s.klettert = true
+		s.sprintet = false
+		s.boden = false
+		s.rutscht = 0.0
+		s.schwung = 0.0
+		s.mit = 0.0
+		klettern.emit(s.nr)
+	elif zieht or s.kante.size() > 1 and s.lauf.y < -0.35 or s.will_ducken and not s.durch:  # losgelassen
+		return _lasse_los(s)
+	s._sprung_alt = s.will_springen
+	s._duck_alt = s.will_ducken
+	s.duck = move_toward(s.duck, 1.0 if s.durch else 0.0, h * 9.0)
+	var war := s.ort
+	var ziel := s.kante[0]
+	var flach := Vector2(s.ort.x, s.ort.z).move_toward(Vector2(ziel.x, ziel.z), s.kante_v * h)
+	s.ort = Vector3(flach.x, move_toward(s.ort.y, ziel.y, (Werte.FENSTER_HUB if s.durch else Werte.KANTE_ZUG) * h), flach.y)
+	if karte.hoechste(s.ort.x, s.ort.y + 0.002, s.ort.z, s.hoehe()) >= 0.0:  # inzwischen steht dort etwas
+		s.ort = war
+		return _lasse_los(s)
+	s.tempo = (s.ort - war) / h
+	if s.ort.is_equal_approx(ziel) and (s.duck >= 1.0 or not s.durch):
+		s.ort = ziel
+		s.kante.pop_front()
+		if s.kante.is_empty():
+			s.klettert = false
+			s.boden = not s.durch
+			s.tempo.y = 0.0
+			if s.boden:
+				s.stand_y = s.ort.y
+	s.hub *= exp(-14.0 * h)
+	_heile(s, h)
+	return true
+
+
+func _lasse_los(s: Spieler) -> bool:
+	s.klettert = false
+	s.tempo = Vector3.ZERO
+	return false
+
+
+## Kommt man hinter dem Fenster dort herunter, wo man auch hinlaufen kann? Sonst bleibt es zu.
+func _landet(p: Vector3) -> bool:
+	return _erreichbar(Vector3(p.x, maxf(0.0, karte.boden_unter(p)), p.z))
 
 
 # Enterhaken
@@ -1051,15 +1250,15 @@ func _wirf_haken(s: Spieler) -> void:
 	if kann == 0 or s.haken_t > 0.0 or (kann == 1 and s.haken_weg):
 		return
 	var o := s.auge()
-	var feind := spieler[1 - s.nr]
 	var k := Spieler.Haken.new()
 	for w: float in [0.0, 0.05, -0.05, 0.11, -0.11, 0.18, -0.18]:
 		var d := s.blick(w)
 		var wand := karte.strahl(o, d, Werte.HAKEN_WEIT, true)
 		var weit: float = wand["t"]
-		var mensch := feind.getroffen(o, d, weit, 0.12) if feind.greifbar() else {}
+		var mensch := _trifft_wen(s, o, d, weit, 0.12)
 		if mensch:
 			k.gegner = true
+			k.wen = mensch["wen"]
 			k.ort = o + d * float(mensch["t"])
 			k.t = float(mensch["t"]) / Werte.HAKEN_FLUG
 			break
@@ -1117,7 +1316,7 @@ func _ziehe(s: Spieler, h: float) -> bool:
 		k.lage = Spieler.Haken.ZIEHT
 		haken_fest.emit(s.nr)
 	if k.gegner:
-		var f := spieler[1 - s.nr]
+		var f := k.wen
 		if not f.lebt:
 			_loese(s, 0.6)
 			return false
@@ -1187,10 +1386,10 @@ func _waffe(s: Spieler, h: float) -> void:
 	if s.schuss_t > Werte.HITZE_HAELT:
 		s.streu *= exp(-5.0 * h)
 	s.rueck *= exp(-(8.0 if s.schuss_t > 0.11 else 1.6) * h)
-	s.hebt = clampf(s.hebt + (h / 0.2 if s.sprintet else -h / float(w["heben"])), 0.0, 1.0)
-	var bereit := nahkampf or s.hebt < 0.3
+	s.hebt = clampf(s.hebt + (h / 0.2 if s.sprintet or s.klettert else -h / float(w["heben"])), 0.0, 1.0)
+	var bereit := (nahkampf or s.hebt < 0.3) and not s.klettert  # beide Hände sind an der Kante
 	var schild := s.hat_pfanne() and not s.will_werfen and s.schuss_t > 0.35 and phase == KAMPF
-	var zielt := s.will_zielen and not s.sprintet and s.laden <= 0.0 and (schild or not nahkampf) and s.schlag_t > Werte.SCHLAG_SPERRE
+	var zielt := s.will_zielen and not s.sprintet and not s.klettert and s.laden <= 0.0 and (schild or not nahkampf) and s.schlag_t > Werte.SCHLAG_SPERRE
 	if gross:
 		zielt = s.schild_vor()
 	s.anlegen = clampf(s.anlegen + (h if zielt else -h * 1.25) / float(w["anlegen"]) * s.tempo_wert(), 0.0, 1.0)
@@ -1215,6 +1414,10 @@ func _waffe(s: Spieler, h: float) -> void:
 	s._rauch_alt = s.will_rauch
 	s.holt_aus = 0
 	if phase != KAMPF:
+		s.salve = 0
+		s.gemerkt = false
+		return
+	if s.klettert:  # auch nichts werfen, schlagen oder aus einer Salve weiterschießen
 		s.salve = 0
 		s.gemerkt = false
 		return
@@ -1320,27 +1523,26 @@ func _feuere(s: Spieler) -> void:
 		_schiesse_ab(s, w["flug"], 0.35)
 		_stosse(s)
 		return
-	var feind := spieler[1 - s.nr]
 	var breit := streuung(s)
 	var o := s.auge() - Vector3(0, s.hub, 0)  # von dort, wo die Kamera ist, sonst geht der Schuss auf Treppen am Fadenkreuz vorbei
 	var enden := []
 	var getroffene := []
-	var summe := 0.0
+	var summen := {}  # Gegner: Schaden aller Kugeln
 	var kopf := false
 	for i in int(w["kugeln"]):
 		var r := breit * sqrt(zufall.randf())
 		var t := zufall.randf() * TAU
 		var d := s.blick(r * sin(t), r * cos(t))
 		var wand := karte.strahl(o, d, 90.0)
-		var mensch := feind.getroffen(o, d, wand["t"]) if feind.greifbar() else {}
+		var mensch := _trifft_wen(s, o, d, wand["t"])
 		var weit: float = mensch["t"] if mensch else wand["t"]
-		if mensch and feind.schild_haelt(o + d * weit, d, mensch["kopf"]):
+		if mensch and mensch["wen"].schild_haelt(o + d * weit, d, mensch["kopf"]):
 			enden.append([o + d * weit, -d, 3])
 			continue
 		enden.append([o + d * weit, Vector3.ZERO if mensch else wand["n"], 1 if mensch else (2 if wand["i"] == -2 else 0)])
 		if mensch:
 			kopf = kopf or mensch["kopf"]
-			summe += float(w["schaden"]) * (Werte.KOPF if mensch["kopf"] else 1.0) * _abfall(w, weit)
+			summen[mensch["wen"]] = summen.get(mensch["wen"], 0.0) + float(w["schaden"]) * (Werte.KOPF if mensch["kopf"] else 1.0) * _abfall(w, weit)
 		elif karte.attrappen and karte.attrappe(wand["i"]) >= 0:
 			enden[-1][2] = 2  # kein Loch in der Luft, das Standbild zerspringt
 			getroffene.append(karte.attrappe(wand["i"]))
@@ -1348,8 +1550,8 @@ func _feuere(s: Spieler) -> void:
 	for nr in getroffene:
 		brich(nr, s.nr)
 	_stosse(s)
-	if summe > 0.0:
-		_triff(s, feind, summe, kopf and int(w["kugeln"]) == 1)
+	for f: Spieler in summen:
+		_triff(s, f, summen[f], kopf and int(w["kugeln"]) == 1)
 
 
 func _stich(s: Spieler) -> void:
@@ -1358,10 +1560,10 @@ func _stich(s: Spieler) -> void:
 	s.schutz = 0.0
 	s.schuesse += 1
 	s.schuss_t = 0.0
-	var trifft := _in_reichweite(s, w["nah"])
-	stich.emit(s.nr, trifft)
+	var wen := _in_reichweite(s, w["nah"])
+	stich.emit(s.nr, wen != null)
 	s.rueck.x += 0.01
-	_hiebfolge(s, trifft, w["schaden"], w["nah"])
+	_hiebfolge(s, wen, w["schaden"], w["nah"])
 
 
 ## Schwacher Faustschlag, mit jeder Waffe
@@ -1372,23 +1574,28 @@ func _schlage(s: Spieler) -> void:
 	s.gemerkt = false
 	s.pause = maxf(s.pause, Werte.SCHLAG_SPERRE)
 	s.schuesse += 1
-	var trifft := _in_reichweite(s, Werte.SCHLAG_WEIT)
-	schlag.emit(s.nr, trifft)
-	_hiebfolge(s, trifft, Werte.SCHLAG, Werte.SCHLAG_WEIT, true)
+	var wen := _in_reichweite(s, Werte.SCHLAG_WEIT)
+	schlag.emit(s.nr, wen != null)
+	_hiebfolge(s, wen, Werte.SCHLAG, Werte.SCHLAG_WEIT, true)
 
 
-func _in_reichweite(s: Spieler, weit: float) -> bool:
-	var feind := spieler[1 - s.nr]
-	var weg := feind.ort - s.ort
-	var flach := Vector2(weg.x, weg.z)
+## Der nächste Gegner vor s, den ein Hieb erreicht, oder null
+func _in_reichweite(s: Spieler, weit: float) -> Spieler:
+	var best: Spieler = null
 	var vor := Vector2(-sin(s.yaw), -cos(s.yaw))
-	return feind.greifbar() and flach.length() < weit and absf(weg.y) < 1.5 \
-			and (flach.length() < 0.9 or flach.normalized().dot(vor) > 0.72) and karte.frei(s.auge(), feind.brust())
+	for f in feinde(s.nr):
+		var weg := f.ort - s.ort
+		var flach := Vector2(weg.x, weg.z)
+		if f.greifbar() and flach.length() < weit and absf(weg.y) < 1.5 \
+				and (flach.length() < 0.9 or flach.normalized().dot(vor) > 0.72) and karte.frei(s.auge(), f.brust()):
+			best = f
+			weit = flach.length()
+	return best
 
 
-func _hiebfolge(s: Spieler, trifft: bool, sch: float, weit: float, faust := false) -> void:
-	if trifft:
-		_triff(s, spieler[1 - s.nr], sch, false, faust)
+func _hiebfolge(s: Spieler, wen: Spieler, sch: float, weit: float, faust := false) -> void:
+	if wen:
+		_triff(s, wen, sch, false, faust)
 	elif karte.attrappen:
 		var v := s.blick()
 		var wand := karte.strahl(s.auge() - Vector3(0, 0.3, 0), Vector3(v.x, minf(0.0, v.y), v.z).normalized(), weit)
@@ -1413,6 +1620,7 @@ func _triff(s: Spieler, feind: Spieler, sch: float, kopf: bool, faust := false) 
 	if phase != KAMPF or not feind.greifbar() or feind.schutz > 0.0:
 		return
 	feind.faust = faust
+	feind.getroffen_von = s.nr
 	s.treffer += 1
 	s.schaden += minf(sch, 100.0)
 	if kopf:
@@ -1443,13 +1651,13 @@ func _schiesse_ab(s: Spieler, art: int, vor: float) -> void:
 
 
 ## Geschoss des anderen Rechners. Hier fliegt es nur zum Ansehen, sein Ende meldet der Schütze.
-func fremdes_geschoss(kennung: int, art: int, ort: Vector3, tempo: Vector3) -> void:
-	if geschosse.size() > 24:
+func fremdes_geschoss(kennung: int, art: int, ort: Vector3, tempo: Vector3, nr := -1) -> void:
+	if geschosse.size() > 12 * spieler.size():
 		return
 	var g := Geschoss.new()
 	g.fern = true
 	g.kennung = kennung
-	g.nr = 1 if spieler[1].fern else 0
+	g.nr = nr if nr >= 0 else 1 if spieler[1].fern else 0
 	g.art = art
 	g.ort = ort
 	g.tempo = tempo.limit_length(Werte.FLUG[art]["tempo"])
@@ -1458,9 +1666,9 @@ func fremdes_geschoss(kennung: int, art: int, ort: Vector3, tempo: Vector3) -> v
 	wurf.emit(g)
 
 
-func fremdes_ende(kennung: int, was: int, ort: Vector3, n: Vector3) -> void:
+func fremdes_ende(kennung: int, was: int, ort: Vector3, n: Vector3, nr := -1) -> void:
 	for g in geschosse:
-		if g.fern and g.kennung == kennung:
+		if g.fern and g.kennung == kennung and (nr < 0 or g.nr == nr):
 			g.ort = ort
 			_beende(g, was, n)
 			return
@@ -1502,8 +1710,8 @@ func _fliege(h: float) -> void:
 		var weit := l * h
 		var wand := karte.strahl(g.ort, d, weit + 0.05, g.art != Werte.RAKETE)
 		var nah: bool = wand["t"] < weit + 0.05
-		var feind := spieler[1 - g.nr]
-		var mensch := feind.getroffen(g.ort, d, wand["t"], f["dick"]) if feind.greifbar() and not g.matt else {}
+		var mensch := {} if g.matt else _trifft_wen(s, g.ort, d, wand["t"], f["dick"])
+		var feind: Spieler = mensch.get("wen")
 		var trifft: bool = mensch and float(mensch["t"]) < weit + 0.05
 		# Abprallen rechnen beide Rechner gleich, das Ende meldet der Schütze
 		if trifft and g.art != Werte.RAKETE and feind.schild_haelt(g.ort + d * float(mensch["t"]), d, mensch["kopf"]):
@@ -1531,7 +1739,7 @@ func _fliege(h: float) -> void:
 			_beende(g, Geschoss.KNALL if g.art == Werte.RAKETE else Geschoss.FLEISCH, -d)
 			_triff(s, feind, float(f["schaden"]) * (Werte.KOPF if kopf else 1.0), kopf)
 			if g.art == Werte.RAKETE:
-				_knall(g, s, null)
+				_knall(g, s, feind)
 		elif nah and karte.ist_luft(wand["i"]):  # unsichtbare Grenze: fällt davor zu Boden
 			g.tempo.x *= -0.05
 			g.tempo.z *= -0.05
@@ -1542,7 +1750,7 @@ func _fliege(h: float) -> void:
 			if g.art == Werte.RAKETE:
 				_beende(g, Geschoss.KNALL, n)
 				_brich_um(g.ort, 3.2, g.nr)
-				_knall(g, s, feind)
+				_knall(g, s)
 			elif karte.attrappe(wand["i"]) >= 0:  # durchschlägt das Standbild und fällt dahinter
 				brich(karte.attrappe(wand["i"]), g.nr)
 				g.tempo.x *= 0.35
@@ -1587,12 +1795,14 @@ func _rolle(g: Geschoss, s: Spieler, h: float) -> void:
 		_beende(g, Geschoss.KNALL, Vector3.UP)
 		_brich_um(g.ort, 5.0, s.nr)
 		var o := g.ort + Vector3(0, 0.25, 0)
-		var feind := spieler[1 - s.nr]
-		var sch := granatenschaden(feind.brust().distance_to(g.ort)) if feind.lebt and karte.frei(o, feind.brust()) else 0.0
+		var toetet := false
 		var selbst := granatenschaden(s.brust().distance_to(g.ort)) if s.lebt and karte.frei(o, s.brust()) else 0.0
-		if sch > 0.0:
-			_triff(s, feind, sch, false)
-		if sch >= Werte.LEBEN:  # erwischt es beide, zählt der Kill des Werfers
+		for f in feinde(s.nr):
+			var sch := granatenschaden(f.brust().distance_to(g.ort)) if f.lebt and karte.frei(o, f.brust()) else 0.0
+			if sch > 0.0:
+				_triff(s, f, sch, false)
+			toetet = toetet or sch >= Werte.LEBEN
+		if toetet:  # erwischt es beide, zählt der Kill des Werfers
 			return
 		if selbst >= Werte.LEBEN:
 			verletze(s, selbst)
@@ -1610,7 +1820,7 @@ func nahe_granaten(s: Spieler) -> Array[Geschoss]:
 	if not s.lebt or phase != KAMPF:
 		return aus
 	for g in geschosse:
-		if g.art == Werte.GRANATE and (g.nr != s.nr or g.t > 0.6) and granatenschaden(s.brust().distance_to(g.ort)) > 0.0 and karte.frei(g.ort + Vector3(0, 0.25, 0), s.brust()):
+		if g.art == Werte.GRANATE and (g.nr % 2 != s.nr % 2 or g.nr == s.nr and g.t > 0.6) and granatenschaden(s.brust().distance_to(g.ort)) > 0.0 and karte.frei(g.ort + Vector3(0, 0.25, 0), s.brust()):
 			aus.append(g)
 	return aus
 
@@ -1656,18 +1866,18 @@ func _hebe_auf(s: Spieler, g: Geschoss) -> void:
 	_beende(g, Geschoss.WEG, Vector3.UP)
 
 
-## Explosion: trifft den Gegner bei freier Sicht und schleudert den Schützen (Raketensprung)
-func _knall(g: Geschoss, s: Spieler, feind: Spieler) -> void:
+## Explosion: trifft Gegner bei freier Sicht und schleudert den Schützen (Raketensprung). ohne: schon direkt getroffen
+func _knall(g: Geschoss, s: Spieler, ohne: Spieler = null) -> void:
 	var nah := func(a: Spieler) -> float:
 		var weit := maxf(0.0, a.brust().distance_to(g.ort) - 0.5)
 		var o := g.ort + Vector3(0, 0.1, 0)
 		if weit >= Werte.KNALL_WEIT or not (karte.frei(o, a.brust()) or karte.frei(o, a.auge())):
 			return 0.0
 		return 1.0 - weit / Werte.KNALL_WEIT * 0.7
-	if feind and feind.lebt:
-		var k: float = nah.call(feind)
-		if k > 0.0:
-			_triff(s, feind, Werte.KNALL_SCHADEN * k, false)
+	for f in feinde(s.nr):
+		var wucht: float = nah.call(f) if f.lebt and f != ohne else 0.0
+		if wucht > 0.0:
+			_triff(s, f, Werte.KNALL_SCHADEN * wucht, false)
 	var k: float = nah.call(s) if s.lebt else 0.0
 	if k > 0.0:
 		if phase == KAMPF:  # nie tödlich
@@ -1692,4 +1902,4 @@ func verletze(s: Spieler, sch: float) -> void:
 		s.lebt = false
 		s.tod_t = 0.0
 		tod.emit(s.nr)
-		zaehle_tod(s.nr)
+		zaehle_tod(s.nr, s.getroffen_von)
