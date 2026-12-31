@@ -2,11 +2,13 @@ class_name Ambiente
 extends Node
 ## Leise Umgebung je Karte: Schleifen aus klang/ambiente/, dazu selten ein einzelner Klang wie ferner Donner.
 ## daten/ambiente.json nennt je Karte die Klänge und ihre Lautstärke in dB. Karten ohne Eintrag bleiben still.
-## Sie liegt weit unter den Schritten der Gegner, das prüft tests/test_ambiente.gd.
+## Sobald ein Gegner zu hören ist, tritt sie zurück. So bleiben seine Schritte klar, obwohl sie sonst gut hörbar ist.
 
 const BUS := &"Ambiente"
+const WELT := &"Welt"  # alles, was räumlich aus der Welt kommt: Schritte, Schüsse, Einschläge
 const STILL := -70.0
-const REGEN := -28.0
+const REGEN := -19.0
+const WEICHT := 0.65  # so viel tritt sie höchstens zurück, 0.65 sind 9 dB
 
 var karten: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://daten/ambiente.json"))
 var _karte := ""
@@ -14,8 +16,17 @@ var _szene: Node
 
 
 func _init() -> void:
-	AudioServer.add_bus()
-	AudioServer.set_bus_name(AudioServer.bus_count - 1, BUS)
+	for n: StringName in [BUS, WELT]:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, n)
+	var weicht := AudioEffectCompressor.new()
+	weicht.sidechain = WELT
+	weicht.threshold = -50.0
+	weicht.ratio = 20.0
+	weicht.mix = WEICHT
+	weicht.attack_us = 5000.0
+	weicht.release_ms = 500.0
+	AudioServer.add_bus_effect(AudioServer.get_bus_index(BUS), weicht)
 
 
 func lautstaerke(v: float) -> void:

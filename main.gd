@@ -363,12 +363,17 @@ func _lade_fuers_duell() -> void:
 		_flug_aus()
 	if d != duell or modus == MENUE:
 		return
-	Ton.ambiente.spiele(karte.id, _bild.has_node("regen"))
+	_umgebung()
 	duell.geladen(ich, karte)
 	if modus == ONLINE and not duell.fuehrt:
 		await Netz.ruhig()
 		if d == duell and modus == ONLINE:
 			Netz.sende_geladen(duell.runde)
+
+
+## Leise Geräusche der Karte. Laufen sie schon, ändert sich nichts.
+func _umgebung() -> void:
+	Ton.ambiente.spiele(karte.id, _bild.has_node("regen"))
 
 
 ## Schriften und Formen der Karten in allen Stufen einmal zeichnen
@@ -1371,6 +1376,8 @@ func _raeume_runde() -> void:
 func _phase(p: int) -> void:
 	if modus == ONLINE and duell.fuehrt:
 		Netz.sende_phase(duell.als_nachricht())
+	if p in [Duell.WAFFENWAHL, Duell.COUNTDOWN, Duell.KAMPF]:  # LADEN entfällt, wenn die Karte schon im Menü stand
+		_umgebung()
 	match p:
 		Duell.LADEN:
 			_raeume_runde()
