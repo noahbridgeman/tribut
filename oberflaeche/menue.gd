@@ -350,7 +350,7 @@ func _auswahl(v: Container, name_: String, werte: Dictionary, wert: Variant, f: 
 func figur() -> void:
 	var v := _neu("", 860)
 	_mitte.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_mitte.offset_top = -258
+	_mitte.offset_top = -190
 	_mitte.offset_bottom = -14
 	_mitte.alignment = BoxContainer.ALIGNMENT_CENTER
 	_schleier.hide()
@@ -366,10 +366,7 @@ func figur() -> void:
 		b.button_pressed = einst.gestalt == id
 		Stil.knopf(b, false, 7.0)
 		b.clip_text = true
-	var f := HBoxContainer.new()
-	f.alignment = BoxContainer.ALIGNMENT_CENTER
-	f.add_theme_constant_override("separation", 12)
-	v.add_child(f)
+	var f := _reihe(v, 10)  # Farben links, Fertig rechts daneben: So bleibt die Tafel flach und verdeckt keine Figur
 	var farben := ButtonGroup.new()
 	for id: String in Figur.FARBEN:
 		var b := Button.new()
@@ -387,8 +384,9 @@ func figur() -> void:
 			Ton.spiele("klick", 0.7)
 			einst.farbe = id
 			geaendert.emit())
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		f.add_child(b)
-	_knopf(v, "Fertig", func() -> void:
+	_knopf(f, "Fertig", func() -> void:
 		figurenwahl.emit(false)
 		haupt(), true)
 

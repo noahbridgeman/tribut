@@ -5,10 +5,13 @@ extends RefCounted
 
 const TON := {
 	"a": Color("fdf4e1"), "b": Color("e9dcc5"), "m": Color("dccbab"), "d": Color("2b2a28"), "s": Color("cbb996"),
-	"x": Color(1, 1, 1, 0), "g": Color("6aa43f"), "k": Color("c98a3c")}
+	"h": Color("f5ecd9"), "t": Color("a3978a"), "x": Color(1, 1, 1, 0), "g": Color("6aa43f"), "k": Color("c98a3c")}
 
 var lage := Transform3D.IDENTITY
 var grob := false  # weniger Flächen für Körper, die man nur auf Abstand sieht
+var stufen := 1  # Zwischenringe je Abschnitt
+var gehauen := false  # versetzte Ringe und leicht verrückte Ecken: klare, unregelmäßige Flächen wie mit dem Meißel gehauen
+var relief := Callable()  # (Ort) -> Meter nach außen: meißelt Muskeln, Falten und Mulden in die Haut statt etwas aufzusetzen
 var _p := PackedVector3Array()
 var _n := PackedVector3Array()
 var _c := PackedColorArray()
@@ -95,9 +98,13 @@ func netz() -> ArrayMesh:
 ## Falten sind freiwillig: so viele Stofffalten laufen um den Ring, so tief im Verhältnis zum Halbmesser.
 ## Haut über alle Ringe. rund0, rund1: Kuppe am Anfang und Ende, so hoch in Metern (0 = flacher Deckel, < 0 = offen)
 func schlauch(ton: String, ringe: Array, seiten := 12, rund0 := 0.0, rund1 := 0.0) -> void:
-	if grob and ringe[0].size() < 6:  # Falten brauchen ihre Ecken
+	if gehauen:
+		ringe = _dichter(ringe)
+	elif grob and ringe[0].size() < 6:  # Falten brauchen ihre Ecken
 		seiten = maxi(6, roundi(seiten * 0.36) * 2)
 	var kuppe := [0.3, 0.8] if grob else [0.12, 0.45, 0.8]
+	if gehauen:
+		kuppe = [0.12, 0.35, 0.6, 0.82, 0.95]
 	var alle := []
 	if rund0 > 0.0:
 		var r: Array = ringe[0]
@@ -113,14 +120,23 @@ func schlauch(ton: String, ringe: Array, seiten := 12, rund0 := 0.0, rund1 := 0.
 			alle.append([r[0] + d * rund1 * sqrt(1.0 - w * w), r[1] * w, r[2] * w, r[3]])
 	var start := _p.size()
 	var p := PackedVector3Array()
+	var reihe := -1
 	for r: Array in alle:
+		reihe += 1
 		var e: float = 2.0 / r[3]
 		for k in seiten:
-			var w := TAU * k / seiten
+			var w := TAU * (k + (0.5 * (reihe % 2) if gehauen else 0.0)) / seiten
 			var c := cos(w)
 			var s := sin(w)
+			if gehauen:  # gleichmäßig um den Schnitt verteilt, sonst liegen vorn in der Mitte zu wenige Ecken
+				var weit: float = pow(pow(absf(c), r[3]) + pow(absf(s), r[3]), -1.0 / r[3])
+				var tief: float = 1.0 + r[5] * cos(w * r[4]) if r.size() > 5 else 1.0
+				p.append(lage * (r[0] + (r[1] * c + r[2] * s) * weit * tief))
+				continue
 			var f: float = 1.0 + r[5] * cos(w * r[4]) if r.size() > 5 else 1.0
 			p.append(lage * (r[0] + r[1] * f * signf(c) * pow(absf(c), e) + r[2] * f * signf(s) * pow(absf(s), e)))
+	if gehauen:
+		p = _gemeisselt(p, seiten)
 	var n := PackedVector3Array()
 	n.resize(p.size())
 	var ix := PackedInt32Array()
@@ -128,7 +144,10 @@ func schlauch(ton: String, ringe: Array, seiten := 12, rund0 := 0.0, rund1 := 0.
 	for i in alle.size() - 1:
 		for k in seiten:
 			var l := (k + 1) % seiten
-			for q: Array in [[i * seiten + k, i * seiten + l, (i + 1) * seiten + l], [i * seiten + k, (i + 1) * seiten + l, (i + 1) * seiten + k]]:
+			var ecken := [[i * seiten + k, i * seiten + l, (i + 1) * seiten + l], [i * seiten + k, (i + 1) * seiten + l, (i + 1) * seiten + k]]
+			if gehauen and i % 2 == 0:  # die Diagonale folgt dem Versatz
+				ecken = [[i * seiten + k, i * seiten + l, (i + 1) * seiten + k], [i * seiten + l, (i + 1) * seiten + l, (i + 1) * seiten + k]]
+			for q: Array in ecken:
 				ix.append_array(PackedInt32Array(q))
 	var volumen := 0.0
 	var m := p[0]
@@ -160,6 +179,46 @@ func schlauch(ton: String, ringe: Array, seiten := 12, rund0 := 0.0, rund1 := 0.
 		for k in seiten:
 			rand.append(p[z[0] * seiten + k])
 		flaeche(ton, rand, (lage.basis * nach).normalized())
+
+
+## Weiche Zwischenringe (Catmull-Rom über Mitte und beide Halbachsen)
+func _dichter(ringe: Array) -> Array:
+	var aus := []
+	for i in ringe.size() - 1:
+		var q := [ringe[maxi(i - 1, 0)], ringe[i], ringe[i + 1], ringe[mini(i + 2, ringe.size() - 1)]]
+		for k in stufen:
+			var u := float(k) / stufen
+			var r: Array = (q[1] as Array).duplicate()
+			for e in 3:
+				r[e] = (q[1][e] as Vector3).cubic_interpolate(q[2][e], q[0][e], q[3][e], u)
+			for e in range(3, r.size()):
+				r[e] = q[1][e] if e == 4 else lerpf(q[1][e], q[2][e], u)
+			aus.append(r)
+	aus.append(ringe[-1])
+	return aus
+
+
+## Schiebt jede Ecke entlang der Richtung vom Kern der Form weg
+func _gemeisselt(p: PackedVector3Array, seiten: int) -> PackedVector3Array:
+	var aus := p.duplicate()
+	for i in p.size() / seiten:
+		var m := Vector3.ZERO
+		for k in seiten:
+			m += p[i * seiten + k] / seiten
+		for k in seiten:
+			var e := i * seiten + k
+			var quer := p[i * seiten + (k + 1) % seiten] - p[i * seiten + (k + seiten - 1) % seiten]
+			var laengs := p[mini(i + 1, p.size() / seiten - 1) * seiten + k] - p[maxi(i - 1, 0) * seiten + k]
+			var n := quer.cross(laengs).normalized()
+			if n.dot(p[e] - m) < 0.0:
+				n = -n
+			var ruck := 0.09 if i > 0 and i < p.size() / seiten - 1 else 0.0
+			var h := sin(e * 12.9898 + p.size()) * 43758.5453
+			var g := sin(e * 78.233 + p.size()) * 24634.6345
+			aus[e] += quer * ruck * (h - floorf(h) - 0.5) + laengs * ruck * (g - floorf(g) - 0.5)
+			if relief.is_valid():
+				aus[e] += n * float(relief.call(p[e]))
+	return aus
 
 
 ## Ebenes Vieleck, schon in der richtigen Lage

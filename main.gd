@@ -21,7 +21,7 @@ var schaerfe := Schaerfe.new()
 var effekte := Effekte.new()
 var figuren: Array[Figur] = [null, null]  # die beiden aus _alle_figuren, die gerade spielen
 var _alle_figuren := [{}, {}]
-var _ausstellung := Node3D.new()  # die fünf Statuen der Figurenwahl
+var _ausstellung := Figurenhalle.new()  # die fünf Statuen der Figurenwahl
 var _figurenwahl := false
 var bots: Array[Bot] = []
 var anzeige := Anzeige.new()
@@ -138,37 +138,36 @@ func _besetze_bot(nr: int) -> void:
 
 
 func _baue_ausstellung() -> void:
-	var b := Bau.new()
-	b.stoff("m", Kartenbild.stein("f0e7d8", "b9ab95", Vector2(1.7, 1.7), 0.03, 0.006, 0.42, "marmor", 2.4, 0.6))
-	var i := 0
 	for id: String in Figur.GESTALTEN:
-		var x := (i - 2) * 1.25
-		b.dreh("m", [Vector2(0, 0), Vector2(0.5, 0), Vector2(0.5, 0.1), Vector2(0.42, 0.14), Vector2(0.42, 0.42), Vector2(0.48, 0.46), Vector2(0.48, 0.52), Vector2(0, 0.52)], 28, Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)))
 		var f := Figur.new(Color.WHITE, true, id, "wolf")
 		f.name = id
 		_ausstellung.add_child(f)
-		i += 1
-	b.fertig(_ausstellung)
-	_ausstellung.position = Vector3(0, 0, 2.4)
-	_ausstellung.visible = false
+	_ausstellung.position = Vector3(0, 200, 0)  # weit über jeder Karte
+	_ausstellung.zeige(false)
 	add_child(_ausstellung)
 
 
 func _zeige_ausstellung(dt: float) -> void:
 	var i := 0
+	var gewaehlt := maxi(0, Figur.GESTALTEN.keys().find(einst.gestalt))
 	for id: String in Figur.GESTALTEN:
 		var f: Figur = _ausstellung.get_node(id)
 		f.faerbe(Figur.FARBEN[einst.farbe])
 		var s := Spieler.new(0)
-		var vorn := einst.gestalt == id
-		s.neu(Vector3((i - 2) * 1.25, 0.52, 0), PI + (sin(_rundflug * 14.0) * 0.5 if vorn else 0.0))
+		var vorn := i == gewaehlt
+		s.neu(Figurenhalle.platz(i), PI + (sin(_rundflug * 14.0) * 0.5 if vorn else 0.0))
 		s.anlegen = 0.0
 		f.zeige(s, dt)
 		f.kraenze(vorn)
 		i += 1
-	sicht.position = sicht.position.lerp(_ausstellung.position + Vector3(0, 1.62, 6.2), minf(1.0, dt * 5.0))
-	sicht.look_at(_ausstellung.position + Vector3(0, 1.05, 0))
+	_ausstellung.beleuchte(gewaehlt, dt)
+	# Auf schmalen Bildschirmen weiter weg, damit alle fünf ins Bild passen
+	var bild := get_viewport().get_visible_rect().size
 	sicht.fov = 34.0
+	var weit := maxf(6.2, 3.5 / (tan(deg_to_rad(sicht.fov * 0.5)) * bild.x / bild.y))
+	var auge := Vector3((gewaehlt - 2) * 0.12, 1.75, weit)
+	sicht.position = _ausstellung.position + (sicht.position - _ausstellung.position).lerp(auge, minf(1.0, dt * 5.0))
+	sicht.look_at(_ausstellung.position + Vector3(0, 1.22, 0))
 
 
 ## Zeichnet alles einmal hinter der Ladedecke, damit im Kampf nichts zum ersten Mal erscheint.
@@ -399,13 +398,16 @@ func _verbinde_signale() -> void:
 		n.frage()
 	menue.figurenwahl.connect(func(an: bool) -> void:
 		_figurenwahl = an
-		_ausstellung.visible = an
+		_ausstellung.zeige(an)
+		_bild.visible = not an  # die Halle hat ihr eigenes Licht, die Karte ruht solange
+		sicht.environment = _ausstellung.umwelt() if an else null
 		figuren[0].visible = not an
 		figuren[1].visible = not an
-		_ausstellung.position = Vector3(0, 0, 7.0) if karte.id == "rom" else Vector3(0, 60, 2.4)
 		if an:
+			sicht.position = _ausstellung.position + Vector3(0, 1.75, 7.2)
 			effekte.raeume_auf()
 		else:
+			Guete.karte(_bild._sonne, _bild._umwelt)
 			_besetze(0, einst.gestalt, einst.farbe)
 			_besetze_bot(1))
 	menue.nochmal.connect(_revanche_wunsch)

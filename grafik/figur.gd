@@ -282,14 +282,17 @@ func zeige(s: Spieler, dt: float) -> void:
 	var am := lauf if s.boden else 0.25
 	_rutsch += ((1.0 if s.rutscht > 0.0 else 0.0) - _rutsch) * minf(1.0, dt * 14.0)
 	var cr := (maxf(s.duck, 0.2 * s.anlegen) if s.hat_schild() else s.duck) * (1.0 - _rutsch)  # hinter dem Schild leicht geduckt
-	_huefte.position.y = 0.94 - cr * 0.4 - _rutsch * 0.56 + absf(sin(_phase)) * 0.035 * lauf
+	# Der Kopf bleibt in jeder Haltung dort, wo die Trefferzone ihn hat: senkrecht über s.ort und beim Ducken so tief wie s.hoehe()
+	_huefte.position.y = 0.94 - cr * 0.65 - _rutsch * 0.66 + absf(sin(_phase)) * 0.035 * lauf * (1.0 - cr)
+	_huefte.position.z = (_neige - 0.06) * 0.72 * (1.0 - _rutsch) + cr * 0.12 - _rutsch * 0.2
 	_huefte.rotation = Vector3(_rutsch * 0.5, _dreh * 0.75, 0)
+	var knie := pow(cr, 0.65)  # so bleiben die Füße auch halb geduckt am Boden
 	for i in 2:
 		var p := _phase + i * PI
-		var w := sin(p) * am * 0.85 * ri
-		_bein[i].rotation.x = lerpf(w + cr * (1.45 if i else 0.5) + (0.0 if s.boden else (0.7 if i else 0.1)), 1.35 if i else 1.0, _rutsch)
-		_knie[i].rotation.x = lerpf(-(maxf(0.0, cos(p) * ri) * am * 1.15 + 0.08) - cr * (1.6 if i else 1.5) - (0.0 if s.boden else 0.8), -0.25 if i else -0.1, _rutsch)
-	_neige += ((0.3 if s.sprintet else 0.06) - _neige) * minf(1.0, dt * 9.0)
+		var w := sin(p) * am * 0.85 * ri * (1.0 - 0.6 * cr)
+		_bein[i].rotation.x = lerpf(w + knie * (2.05 if i else 1.25) + (0.0 if s.boden else (0.7 if i else 0.1)), 1.05 if i else 0.85, _rutsch)
+		_knie[i].rotation.x = lerpf(-(maxf(0.0, cos(p) * ri) * am * 1.15 + 0.08) - knie * (1.95 if i else 2.6) - (0.0 if s.boden else 0.8), -0.25 if i else -0.1, _rutsch)
+	_neige += ((0.26 if s.sprintet else 0.06) - _neige) * minf(1.0, dt * 9.0)
 	_brust.rotation = Vector3(-_neige - _rutsch * 0.25 - cr * 0.12 + s.pitch * 0.35, -_dreh * 0.75, 0)
 	_kopf.rotation.x = _neige * 0.8 + s.pitch * 0.4
 	_stoss *= exp(-16.0 * dt)

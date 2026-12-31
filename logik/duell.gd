@@ -1090,7 +1090,7 @@ func _feuere(s: Spieler) -> void:
 		return
 	var feind := spieler[1 - s.nr]
 	var breit := streuung(s)
-	var o := s.auge()
+	var o := s.auge() - Vector3(0, s.hub, 0)  # von dort, wo die Kamera ist, sonst geht der Schuss auf Treppen am Fadenkreuz vorbei
 	var enden := []
 	var getroffene := []
 	var summe := 0.0

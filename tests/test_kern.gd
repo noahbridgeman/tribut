@@ -384,7 +384,7 @@ func _besonderes() -> void:
 	pruefe(absf(d.spieler[0].flach() - 5.4 * 1.08) < 0.05, "mit Nahkampfwaffe 8 % schneller")
 
 
-## Angelegt: im Stehen am genauesten, Laufen, Springen und Dauerfeuer streuen mehr. Der Rückstoß folgt einem Muster.
+## Angelegt: im Stehen am genauesten, Laufen, Springen und Dauerfeuer streuen mehr. Nur Gams und Hirsch bleiben immer genau. Der Rückstoß folgt einem Muster.
 func _streuung() -> void:
 	for id: String in Werte.WAFFEN:
 		var w := Werte.waffe(id)
@@ -400,10 +400,33 @@ func _streuung() -> void:
 		var laeuft := d.streuung(s)
 		s.boden = false
 		var springt := d.streuung(s)
-		pruefe(is_equal_approx(steht, w["visier"]) and laeuft > steht and springt > laeuft, "%s: Stehen, Laufen, Sprung streuen immer mehr" % id)
+		if w["repetiert"]:
+			pruefe(is_equal_approx(steht, w["visier"]) and steht < 0.0005 and laeuft == steht and springt == steht, "%s: angelegt auch im Laufen und Springen genau" % id)
+		else:
+			pruefe(is_equal_approx(steht, w["visier"]) and laeuft > steht and springt > laeuft, "%s: Stehen, Laufen, Sprung streuen immer mehr" % id)
 		s.boden = true
 		s.anlegen = 0.0
 		pruefe(d.streuung(s) > laeuft, "%s: aus der Hüfte ungenauer als angelegt" % id)
+	# Im Gehen und im Sprung gezielt geschossen: jeder Schuss sitzt am Kopf
+	for id: String in ["gams", "hirsch"]:
+		for hoch in [false, true]:
+			var koepfe := 0
+			for n in 30:
+				var d := kampf(id, 14.0)
+				d.zufall.seed = n
+				var s := d.spieler[0]
+				s.will_zielen = true
+				laufe(d, 0.6)
+				s.lauf = Vector2(1.0 if n % 2 else -1.0, 0)
+				s.will_springen = hoch
+				laufe(d, 0.12)
+				var z := d.spieler[1].ort + Vector3(0, d.spieler[1].hoehe() - 0.17, 0) - s.auge() - s.tempo * DT + Vector3(0, s.hub, 0)
+				s.yaw = atan2(-z.x, -z.z)
+				s.pitch = atan2(z.y, Vector2(z.x, z.z).length())
+				s.will_feuern = true
+				d.tick(DT)
+				koepfe += s.koepfe if s.flach() > 1.0 and s.boden != hoch else 0
+			pruefe(koepfe == 30, "%s: %d von 30 Kopfschüssen im %s" % [id, koepfe, "Sprung" if hoch else "Gehen"])
 	# Dauerfeuer: wird breiter, beruhigt sich, zieht bei jeder Salve gleich
 	var zug := []
 	for n in 2:

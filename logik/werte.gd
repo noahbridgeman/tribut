@@ -108,6 +108,7 @@ const KNALL_SELBST := 24.0  # 60, davon trifft einen selbst nur 40 %
 ## Streuung als Halbwinkel im Bogenmaß: huefte, visier (angelegt im Stehen). 0,0155 ist auf 20 m eine halbe Körperbreite.
 ## Angelegt kommt dazu: laufen (bei Gehtempo), sprung (in der Luft), feuer (bei vollem Dauerfeuer). hitze: Anteil davon je Schuss.
 ## Rückstoß je Schuss: stoss nach oben, seite nach Werte.MUSTER.
+## Gams und Hirsch haben weder laufen noch sprung: Angelegt treffen sie auch in Bewegung genau das Fadenkreuz.
 ## repetiert: wird nach jedem Schuss durchgeladen. vorrat: Bolzen neben dem eingelegten.
 const GRUND := {
 	"auto": false, "salve": 1, "salven_pause": 0.0, "genau": false, "fernrohr": false, "repetiert": false, "leise": false,
@@ -127,9 +128,9 @@ const WAFFEN := {
 		"stoss": 0.0105, "seite": 0.0095, "anlegen": 0.16, "zoom": 0.78, "heben": 0.12, "nah": 13.0, "fern": 32.0, "rest": 0.6},
 	"falke": {"name": "Falke", "genau": true, "schaden": 36.0, "rpm": 215.0, "magazin": 12, "nachladen": 2.1, "huefte": 0.055, "visier": 0.0008, "laufen": 0.018, "sprung": 0.035, "feuer": 0.014, "hitze": 0.32,
 		"stoss": 0.034, "seite": 0.008, "anlegen": 0.24, "zoom": 0.46, "heben": 0.19, "nah": 50.0, "fern": 90.0, "rest": 0.85},
-	"gams": {"name": "Gams", "genau": true, "fernrohr": true, "repetiert": true, "schaden": 88.0, "rpm": 52.0, "magazin": 5, "nachladen": 2.5, "huefte": 0.09, "visier": 0.0003, "laufen": 0.03, "sprung": 0.05,
+	"gams": {"name": "Gams", "genau": true, "fernrohr": true, "repetiert": true, "schaden": 88.0, "rpm": 52.0, "magazin": 5, "nachladen": 2.5, "huefte": 0.09, "visier": 0.0003,
 		"stoss": 0.085, "seite": 0.012, "anlegen": 0.21, "zoom": 0.3, "heben": 0.23},
-	"hirsch": {"name": "Hirsch", "genau": true, "repetiert": true, "schaden": 88.0, "rpm": 60.0, "magazin": 5, "nachladen": 2.2, "huefte": 0.065, "visier": 0.0008, "laufen": 0.014, "sprung": 0.035,
+	"hirsch": {"name": "Hirsch", "genau": true, "repetiert": true, "schaden": 88.0, "rpm": 60.0, "magazin": 5, "nachladen": 2.2, "huefte": 0.065, "visier": 0.0003,
 		"stoss": 0.075, "seite": 0.012, "anlegen": 0.19, "zoom": 0.6, "heben": 0.2},
 	"keiler": {"name": "Keiler", "flug": RAKETE, "schaden": 150.0, "rpm": 60.0, "magazin": 1, "nachladen": 2.3, "huefte": 0.03, "visier": 0.008, "laufen": 0.012, "sprung": 0.02,
 		"stoss": 0.11, "seite": 0.025, "anlegen": 0.26, "zoom": 0.78, "heben": 0.25},

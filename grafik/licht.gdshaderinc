@@ -90,7 +90,7 @@ float glanz_gedeckt(vec4 l) {
 }
 
 
-#if LOOK == 1
+#if LOOK == 1 && !defined(EIGENES_LICHT)
 // Licht in zwei Tönen, die Grenze ist mit der Feder schraffiert
 void light() {
 	float nl = dot(NORMAL, LIGHT);
