@@ -1446,6 +1446,12 @@ func _oberwand() -> void:
 
 ## Stirnwände: hohe Bänke mit Vorsprüngen, in der Mitte das Tor zur Schleiframpe
 func _stirnwand() -> void:
+	f.lage = Transform3D.IDENTITY
+	for x: float in [-1.0, 1.0]:  # dunkler Fels hinter den Ecken, sonst klafft dort ein Spalt
+		for z: float in [-1.0, 1.0]:
+			var a := Vector3(x * 19.38, 0.0, z * 13.28)
+			var b := Vector3(x * 20.1, 7.7, z * 14.0)
+			_glatt("matt", a.min(b), a.max(b), FUGE, FUGE)
 	for s: float in [-1.0, 1.0]:
 		var hin := Transform3D(Basis(Vector3.UP, -s * PI * 0.5), Vector3(s * 19.27, 0, 0))
 		var frei := [[-1.7, 1.7, 4.3]]
