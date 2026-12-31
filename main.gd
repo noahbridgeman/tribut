@@ -1096,6 +1096,8 @@ func _raeume_runde() -> void:
 	wahl.hide()
 	anzeige.leere()
 	effekte.raeume_auf()
+	if not pausiert:
+		menue.hide()  # sonst bliebe die Tafel vom letzten Duell über der Waffenwahl stehen
 
 
 func _phase(p: int) -> void:
@@ -1114,7 +1116,6 @@ func _phase(p: int) -> void:
 			_raeume_runde()
 			waffenwahl.hide()
 			if not pausiert:
-				menue.hide()
 				_fange_maus()
 			var unter := ""
 			if duell.regeln.modus == Regeln.RANDOM:

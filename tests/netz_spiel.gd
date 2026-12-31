@@ -128,6 +128,8 @@ func _phase(p: int) -> void:
 	if p in [Duell.COUNTDOWN, Duell.KAMPF, Duell.WAHL, Duell.WAFFENWAHL]:
 		if main.anzeige.spieler != s or main.anzeige.duell != main.duell or not main.anzeige.is_visible_in_tree():
 			_schluss(1, "Runde %d, Phase %d: Anzeige fehlt" % [main.duell.runde, p])
+		if main.menue.visible and not main.pausiert:
+			_schluss(1, "Runde %d, Phase %d: Menü liegt noch über dem Spiel" % [main.duell.runde, p])
 		if main.figuren[1 - main.ich].gestalt != Netz.seine_figur[0]:
 			_schluss(1, "Runde %d, Phase %d: Gegner sieht falsch aus" % [main.duell.runde, p])
 	if p == Duell.KAMPF and geht == rolle and main.duell.runde == 2:
@@ -208,6 +210,8 @@ func _phase(p: int) -> void:
 		_knipse("ende")
 		if modi:
 			if not main.duell.serie_vorbei():
+				while not main.menue.visible:  # wie von Hand: erst wenn die Tafel steht
+					await get_tree().process_frame
 				main.menue.nochmal.emit()
 				return
 			await get_tree().create_timer(3.8).timeout  # Killcam, Blende, dann erst die Tafel
