@@ -726,7 +726,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## Alles, was man zwischen den Runden wählt
 func _auswahlen() -> Array[Control]:
-	return [wahl, waffenwahl]
+	return [wahl, waffenwahl, kartenwahl]
 
 
 ## Nur in der Übung: mit Mausrad oder Steuerkreuz alle Waffen ausprobieren

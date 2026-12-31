@@ -17,6 +17,8 @@ var duell: Duell
 var ich := 0
 var gegner := ""
 var fertig := -1
+var auswahl := -1  # mit dem Controller angesteuertes Feld, -1 = die Maus gilt
+var _pad := ""
 var _bilder := {}  # Nummer der Karte: Bild
 var _karten: Array[int] = []
 var _t := 0.0
@@ -78,12 +80,36 @@ func _feld(i: int) -> Rect2:
 
 
 func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and duell.phase == Duell.KARTENWAHL and fertig < 0 and _t > SPERRE:
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		for i in _karten.size():
-			if _feld(i).has_point(e.position) and duell.karte_frei(_karten[i]):
-				fertig = _karten[i]
-				gewaehlt.emit(fertig)
+			if _feld(i).has_point(e.position):
+				versuche(i)
 				return
+
+
+func versuche(i: int) -> void:
+	if duell.phase == Duell.KARTENWAHL and fertig < 0 and _t > SPERRE and duell.karte_frei(_karten[i]):
+		fertig = _karten[i]
+		gewaehlt.emit(fertig)
+
+
+## Einmal je Bild vom Controller, siehe Wahl.lenke
+func lenke(r: Vector2i, knopf: String) -> void:
+	_pad = knopf
+	if knopf == "" or duell.phase != Duell.KARTENWAHL or fertig >= 0 or _t <= SPERRE:
+		auswahl = -1
+	elif auswahl < 0 or r != Vector2i.ZERO:
+		var felder: Array[Rect2] = []
+		var frei: Array[bool] = []
+		for i in _karten.size():
+			felder.append(_feld(i))
+			frei.append(duell.karte_frei(_karten[i]))
+		auswahl = Controller.naechstes(felder, frei, auswahl, r)
+
+
+func bestaetige() -> void:
+	if auswahl >= 0:
+		versuche(auswahl)
 
 
 func _mitte(t: String, x: float, y: float, g: int, f: Color, rand := 0) -> void:
@@ -108,7 +134,7 @@ func _zeichne_wahl() -> void:
 		var k := _karten[i]
 		var frei := duell.karte_frei(k)
 		var f := _feld(i)
-		var drauf := frei and fertig < 0 and f.has_point(get_local_mouse_position())
+		var drauf := frei and fertig < 0 and (f.has_point(get_local_mouse_position()) if _pad == "" else i == auswahl)
 		_karte(f, k, k == fertig, drauf, 1.0 if frei and (fertig < 0 or k == fertig) else 0.4, "" if frei else " · gespielt")
 
 

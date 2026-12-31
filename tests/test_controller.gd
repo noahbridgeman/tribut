@@ -220,5 +220,12 @@ func _spiel() -> void:
 	soll(i >= 5 and i < 10, "Steuerkreuz geht in die zweite Reihe")
 	await _tippe(JOY_BUTTON_A)
 	soll(m.duell.arena[0] == i or m.duell.phase != Duell.WAFFENWAHL, "Waffe gewählt")
+	# Beide wählen eine Karte
+	m.einst.karte = "wahl"
+	m._starte(m.UEBUNG)
+	soll(await _warte(func() -> bool: return m.kartenwahl.visible and m.kartenwahl.auswahl == 0, 20.0), "erste Karte ist angesteuert")
+	await _tippe(JOY_BUTTON_DPAD_RIGHT)
+	await _tippe(JOY_BUTTON_A)
+	soll(m.kartenwahl.fertig == m.kartenwahl._karten[1], "Karte gewählt")
 	m.queue_free()
 	await _bilder(3)
