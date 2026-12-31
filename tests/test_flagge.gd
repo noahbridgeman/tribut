@@ -382,7 +382,7 @@ func _bots_gungame(id: String) -> void:
 			b.denke(DT)
 		d.tick(DT)
 		for s in d.spieler:
-			if s.lebt and d.phase == Duell.KAMPF and d.karte.hoechste(s.ort.x, s.ort.y + 0.02, s.ort.z, s.hoehe()) >= 0.0:
+			if s.lebt and d.phase == Duell.KAMPF and d.karte.hoechste(s.ort.x, s.ort.y + 0.02, s.ort.z, s.hoehe() - 0.02) >= 0.0:
 				steckt += DT
 	pruefe(d.phase == Duell.ENDE, "%s: Gungame nicht fertig, %s" % [id, d.punkte])
 	pruefe(steckt < 0.5, "%s: Gungame, steckt %.1f s in einem Kasten" % [id, steckt])

@@ -108,9 +108,10 @@ const SCHILD_AB := 0.7  # so weit muss sie oben sein
 const SCHILD_UNTEN := 0.42  # Anteil der Körperhöhe, darunter sind die Beine
 const SCHILD_WINKEL := 0.5  # Kosinus: bis 60 Grad schräg von vorn
 ## Das Gladiatorenschild deckt im Stehen und Gehen alles von vorn außer den Füßen. Im Sprint hängt es links und deckt nur dort den Rumpf.
+## Sein Tempo (lauf) bleibt unter RUECKWAERTS: Wer mit einer Schusswaffe zurückweicht, wird nicht eingeholt.
 const SCHILD_FUESSE := 0.18  # darunter ist man zu treffen
 const SCHILD_LINKS := [0.3, 0.64]  # im Sprint: Anteil der Körperhöhe, Kosinus (bis 50 Grad schräg von links)
-const SCHILD_OFFEN := 0.45  # so lange bleibt es nach dem Stoß unten, danach kommt es erst wieder hoch
+const SCHILD_OFFEN := 0.5  # so lange bleibt es nach dem Stoß unten, danach kommt es erst wieder hoch
 const PFANNE_ZURUECK := 2.0  # liegt sie unerreichbar, hat man sie nach dieser Zeit wieder
 const WURF := 14.5
 const GRANATE_ZEIT := 2.1
@@ -174,7 +175,7 @@ const WAFFEN := {
 		"stoss": 0.024, "seite": 0.004, "anlegen": 0.22, "zoom": 0.6, "heben": 0.19},
 	"marder": {"name": "Marder", "nahkampf": true, "lauf": 1.08, "auto": true, "schaden": 60.0, "rpm": 105.0, "stoss": 0.012, "seite": 0.01, "nah": 2.6},
 	"karpfen": {"name": "Karpfen", "nahkampf": true, "lauf": 1.08, "auto": true, "schaden": 80.0, "rpm": 78.0, "stoss": 0.02, "seite": 0.01, "nah": 2.7},
-	"igel": {"name": "Igel", "nahkampf": true, "schild": true, "lauf": 0.72, "auto": true, "schaden": 55.0, "rpm": 60.0, "stoss": 0.02, "seite": 0.01, "anlegen": 0.3, "nah": 2.6},
+	"igel": {"name": "Igel", "nahkampf": true, "schild": true, "lauf": 0.85, "auto": true, "schaden": 55.0, "rpm": 60.0, "stoss": 0.02, "seite": 0.01, "anlegen": 0.22, "nah": 2.6},
 }
 
 const ART := {

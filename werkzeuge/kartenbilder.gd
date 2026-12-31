@@ -12,7 +12,7 @@ const BLICKE := {
 	"segelschiff": [Vector3(46, 21, 50), Vector3(0, 14, 0), 54.0],
 	"neapolis": [Vector3(34, 13, 21), Vector3(2, 0, -1), 54.0],
 	"steinbruch": [Vector3(-15.5, 6.8, 3.8), Vector3(6, 2, -3), 64.0],
-	"werft": [Vector3(-31, 12, 9), Vector3(3, 2, -2), 50.0],
+	"werft": [Vector3(-31, 12.9, 9), Vector3(3, 2.9, -2), 50.0],
 	"pantheon": [Vector3(17, 4, -1), Vector3(-5, 4, -1), 70.0],
 	"thermen": [Vector3(-43, 17, 15), Vector3(0, 0, -2), 48.0],
 	"hafen": [Vector3(-13, 8, 14), Vector3(5, 3, -8), 62.0],

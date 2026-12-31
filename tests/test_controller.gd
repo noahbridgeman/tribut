@@ -95,6 +95,90 @@ func _rechnen() -> void:
 	alle.free()
 
 
+func _taste(k: Key, unten: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = k
+	e.pressed = unten
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	await _bilder(2)
+
+
+func _maustaste(unten: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_RIGHT
+	e.pressed = unten
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	await _bilder(2)
+
+
+## Ducken und Zielen halten oder umschalten, erst mit der Tastatur, dann am Controller
+func _umschalten(m: Node, s: Spieler) -> void:
+	s.ruesten("wolf")
+	await _taste(KEY_C, true)
+	soll(s.will_ducken, "Tastatur: Ducken gehalten")
+	await _taste(KEY_C, false)
+	soll(not s.will_ducken, "Tastatur: losgelassen steht er auf")
+	m.einst.ducken_umschalten = [true, false]
+	m.einst.zielen_umschalten = [true, true]
+	m._wende_an()
+	# Rutschen aus dem Lauf
+	s.schuss_t = 99.0
+	for i in 8:  # dorthin schauen, wo am meisten Platz ist
+		var w := i * PI / 4.0
+		if m.karte.strahl(s.auge() - Vector3(0, 1.2, 0), Vector3(-sin(w), 0, -cos(w)), 30.0)["t"] > m.karte.strahl(s.auge() - Vector3(0, 1.2, 0), Vector3(-sin(s.yaw), 0, -cos(s.yaw)), 30.0)["t"]:
+			s.yaw = w
+	await _taste(KEY_W, true)
+	await _taste(KEY_SHIFT, true)
+	var rennt := await _warte(func() -> bool: return s.boden and s.sprintet and s.flach() > s.grundtempo() * 1.3, 4.0)
+	await _taste(KEY_C, true)
+	await _taste(KEY_C, false)
+	soll(rennt and s.rutscht > 0.1, "Antippen im Sprint rutscht weiter")
+	await _warte(func() -> bool: return s.rutscht <= 0.0, 3.0)
+	await _bilder(10)
+	soll(s.will_ducken and s.duck > 0.9 and not s.sprintet, "nach dem Rutschen bleibt er geduckt, auch mit Sprinttaste")
+	await _taste(KEY_SHIFT, false)
+	await _taste(KEY_SHIFT, true)
+	soll(not s.will_ducken, "neu lossprinten richtet auf")
+	await _taste(KEY_SHIFT, false)
+	await _taste(KEY_W, false)
+	await _maustaste(true)
+	await _maustaste(false)
+	soll(s.will_zielen, "Maus: Zielen bleibt an")
+	await _maustaste(true)
+	await _maustaste(false)
+	soll(not s.will_zielen, "Maus: nochmal drücken setzt ab")
+	await _maustaste(true)
+	await _maustaste(false)
+	await _knopfdruck_wechselt(m, s)
+	m.einst.ducken_umschalten = [false, true]
+	m.einst.zielen_umschalten = [false, false]
+	m._wende_an()
+
+
+func _knopfdruck_wechselt(m: Node, s: Spieler) -> void:
+	_knopf(JOY_BUTTON_B, true)
+	await _bilder(2)
+	soll(m.pad.an and not s.will_zielen, "beim Wechsel zum Controller endet das Zielen der Maus")
+	soll(s.will_ducken, "Controller: Ducken gehalten")
+	_knopf(JOY_BUTTON_B, false)
+	await _bilder(2)
+	soll(not s.will_ducken, "Controller: losgelassen steht er auf")
+	for an in [true, false]:
+		_achse(JOY_AXIS_TRIGGER_LEFT, 1.0)
+		await _bilder(2)
+		_achse(JOY_AXIS_TRIGGER_LEFT, 0.0)
+		await _bilder(2)
+		soll(s.will_zielen == an, "Controller: Zielen schaltet %s" % ("an" if an else "aus"))
+	_achse(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	await _bilder(2)
+	_achse(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	await _tippe(JOY_BUTTON_START)
+	await _tippe(JOY_BUTTON_START)
+	soll(not s.will_zielen, "nach der Pause zielt er nicht mehr")
+
+
 func _spiel() -> void:
 	var m: Node = load("res://main.tscn").instantiate()
 	root.add_child(m)
@@ -150,6 +234,7 @@ func _spiel() -> void:
 	soll(m.pausiert, "Start hält an")
 	await _tippe(JOY_BUTTON_START)
 	soll(not m.pausiert, "Start spielt weiter")
+	await _umschalten(m, s)
 	# Umbelegen in der Pause
 	await _tippe(JOY_BUTTON_START)
 	var e: RefCounted = m.einst
@@ -172,10 +257,13 @@ func _spiel() -> void:
 	klick.call("rauch")
 	await _tippe(JOY_BUTTON_START)
 	soll(e.knoepfe["rauch"] == JOY_BUTTON_Y and m.pausiert, "Start bricht nur das Belegen ab")
+	e.zielen_umschalten = [true, false]
 	e.speichere()
 	var neu: RefCounted = load("res://oberflaeche/einstellungen.gd").new()
 	neu.lade()
 	soll(neu.knoepfe == e.knoepfe, "Belegung wird gespeichert")
+	soll(neu.zielen_umschalten == [true, false] and neu.ducken_umschalten == [false, true], "Halten oder Umschalten wird gespeichert")
+	e.zielen_umschalten = [false, false]
 	await _tippe(JOY_BUTTON_START)
 	s.munition = 5
 	_knopf(JOY_BUTTON_A, true)

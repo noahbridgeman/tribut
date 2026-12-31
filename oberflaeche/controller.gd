@@ -34,11 +34,13 @@ var belegung := STANDARD.duplicate()
 var staerke := 1.0  # Empfindlichkeit
 var umgekehrt := false
 var ruettelt := true
+var ducken_umschalten := true
+var zielen_umschalten := false
 var _schub := 0.0
 var _sprint := false
 var _sprint_alt := false
-var _duck := false
-var _duck_alt := false
+var _ducken := Umschalter.new()
+var _zielen := Umschalter.new()
 var _gezogen := {LT: false, RT: false}
 var _richtung := Vector2i.ZERO
 var _warte := 0.0
@@ -63,10 +65,11 @@ func _input(e: InputEvent) -> void:
 		gewechselt.emit()
 
 
-## Umgeschaltetes Sprinten und Ducken vergessen
+## Alles Umgeschaltete vergessen
 func loslassen() -> void:
 	_sprint = false
-	_duck = false
+	_ducken.aus()
+	_zielen.aus()
 	_schub = 0.0
 	for a: int in _gezogen:
 		_gezogen[a] = false
@@ -113,7 +116,7 @@ static func stick(roh: Vector2, ruhe: float) -> Vector2:
 	return roh / l * clampf((l - ruhe) / (VOLL - ruhe), 0.0, 1.0) if l > ruhe else Vector2.ZERO
 
 
-## Trägt ein, was der Spieler will. Sprinten und Ducken schalten um, damit die Daumen auf den Sticks bleiben.
+## Trägt ein, was der Spieler will. Sprinten schaltet um, damit der Daumen auf dem Stick bleibt, Ducken und Zielen je nach Einstellung.
 func steuere(s: Spieler) -> void:
 	if not an:
 		return
@@ -124,7 +127,7 @@ func steuere(s: Spieler) -> void:
 		l.y = 0.0
 	if l != Vector2.ZERO:
 		s.lauf = l
-	for a: String in ["springen", "laden", "haken", "schlagen", "feuern", "zielen"]:
+	for a: String in ["springen", "laden", "haken", "schlagen", "feuern"]:
 		if gedrueckt(a):
 			s.set("will_" + a, true)
 	s.will_werfen = s.will_werfen or gedrueckt("granate")
@@ -132,21 +135,23 @@ func steuere(s: Spieler) -> void:
 	var druck := gedrueckt("sprint")
 	if druck and not _sprint_alt:
 		_sprint = not _sprint
-		_duck = false
+		_ducken.aus()
+		_zielen.aus()
 	_sprint_alt = druck
-	druck = gedrueckt("ducken")
-	if druck and not _duck_alt:
-		_duck = not _duck  # im Sprint rutscht man, das erledigt Duell
-		_sprint = false
-	_duck_alt = druck
-	if gedrueckt("springen"):
-		_duck = false
-	if l.y <= 0.35 or gedrueckt("feuern") or gedrueckt("zielen"):
+	var duckt := _ducken.nimm(gedrueckt("ducken"), ducken_umschalten)  # im Sprint rutscht man, das erledigt Duell
+	if gedrueckt("springen") and ducken_umschalten:
+		_ducken.aus()
+		duckt = false
+	var zielt := _zielen.nimm(gedrueckt("zielen"), zielen_umschalten)
+	if l.y <= 0.35 or gedrueckt("feuern") or zielt or duckt:
 		_sprint = false
 	if not s.lebt:
 		loslassen()
+		duckt = false
+		zielt = false
 	s.will_sprint = s.will_sprint or _sprint
-	s.will_ducken = s.will_ducken or _duck
+	s.will_ducken = s.will_ducken or duckt
+	s.will_zielen = s.will_zielen or zielt
 
 
 ## Drehung für dieses Bild im Bogenmaß, x = links, y = hoch. zoom macht sie beim Zielen feiner.

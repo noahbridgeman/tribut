@@ -1,10 +1,13 @@
 extends "res://grafik/orte/hafen.gd"
-## Werft: kleiner Arbeitshafen in einer grünen Bucht. Zwei leere Trockenbecken, dazwischen eine steinerne Bogenbrücke, die
-## Hafenkontor (Norden) und Bootshalle (Süden) im Obergeschoss verbindet.
+## Werft: kleiner Arbeitshafen in einer grünen Bucht. Vier Gruben, unter dem Hof durch einen Gang verbunden, in den
+## beiden langen liegt je ein unfertiges Boot. Darüber führt eine steinerne Bogenbrücke vom Hafenkontor (Norden) zur Bootshalle (Süden).
 
 const HOF := 1.3
 const OBEN := 4.3
 const WASSER := -0.25
+const SOHLE := -0.9  # Boden der Gruben und des Gangs darunter
+const SAAT := 5
+const HUB := 0.9  # um so viel steht am Ende alles höher, denn tiefer als 0 kann in den Kartendaten niemand laufen
 const MAUER: Array[Color] = [Color("aba08f"), Color("d2c7b2"), Color("e9ddc6")]  # heller, grauer Stein
 const SAND_STEIN: Array[Color] = [Color("cfa27c"), Color("eccba0"), Color("fbecd0")]
 const GRAU_PLATTE := Color("b9b2a6")
@@ -36,22 +39,33 @@ func _form() -> Form:
 
 
 func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
+	a.y -= HUB
+	b.y -= HUB
 	f.lage = _b.lage
 	_ton = MAUER
 	var m := (a + b) * 0.5
 	match art:
-		"grund", "slip":  # Erde unter dem Pflaster, damit nirgends ein Loch bleibt
-			_glatt("matt", Vector3(a.x, -0.3, a.z), Vector3(b.x, b.y - 0.06, b.z), Color("8a6c48"), Color("8a6c48"))
-			if art == "grund":
-				_erde(a, b)
+		"grund":  # Erde unter dem Pflaster, damit nirgends ein Loch bleibt
+			_glatt("matt", Vector3(a.x, SOHLE - 0.3, a.z), Vector3(b.x, b.y - 0.06, b.z), Color("8a6c48"), Color("8a6c48"))
+			_erde(a, b)
+		"gangdecke":
+			_gangdecke(a, b)
+		"gangpfeiler":
+			_ton = [Color("948f7c"), Color("bdb49c"), Color("d3c9ae")]
+			_mauerwerk(Vector3(a.x + 0.03, a.y, a.z + 0.03), Vector3(b.x - 0.03, b.y - 0.2, b.z - 0.03), 2, 0.36, 0.0, 0.55)
+			f.lage = Transform3D(Basis.IDENTITY, Vector3(0, 0, 0))
+			_balken_grob(Vector3(m.x, b.y - 0.09, a.z - 0.3), Vector3(m.x, b.y - 0.09, b.z + 0.3), 0.62, 0.2)
 		"rand":
 			_ton = [Color("b5aea4"), Color("d3ccc0"), Color("f3ede0")]
 			_grubenrand(a, b)
 		"beckenwand":
 			_ton = [Color("8a9a58"), Color("c2b888"), Color("d0cc86")]  # unten veralgt
-			_mauerwerk(a + Vector3(0.01, 0, 0.01), b - Vector3(0.01, 0.05, 0.01), 0 if b.x - a.x > b.z - a.z else 2, 0.42, 0.0, 0.9)
-		"tritt":
-			f.stein("matt", a, b, Color("d2b98a"), PLATTE_HELL, 0.02, 2, 0.04)
+			_mauerwerk(a + Vector3(0.0, 0, 0.01), b - Vector3(0.0, 0.05, 0.01), 0, 0.44, 0.0, 0.95)
+			_grubenpfosten(a, b)
+		"woodstep":
+			_stiege(a, b)
+		"gitter":
+			_grubengitter(a, b)
 		"schirm":
 			_schirm(a, b, m.x < 0.0)
 		"pfeiler":
@@ -443,7 +457,7 @@ func _brettwand(x0: float, x1: float, y0: float, y1: float, loecher: Array, farb
 			var los := f.wuerfel.randf()
 			c = c.lerp(HONIG, f.z(0.5, 0.9)) if los < 0.27 else (c.lerp(TUERKIS, f.z(0.25, 0.5)) if los < 0.37 else c)
 		for t: Array in teile:
-			_block(Vector3(kanten[i] + 0.004, t[0], -0.2 + f.z(0, 0.012)), Vector3(kanten[i + 1] - 0.004, t[1], -0.1 + f.z(-0.01, 0.014)), c, c.lightened(0.12), 0.013)
+			_block(Vector3(kanten[i] + 0.0062, t[0], -0.2 + f.z(0, 0.012)), Vector3(kanten[i + 1] - 0.0077, t[1], -0.1 + f.z(-0.01, 0.014)), c, c.lightened(0.12), 0.013)
 
 
 # --- Bauten. Alles im Maß der Nordseite, die Südseite ist um die Mitte gedreht. ---
@@ -782,17 +796,13 @@ func _pflaster_lage(hin: Transform3D, a: Vector2, b: Vector2, y: float, zelle: f
 func _trockenbecken(s: float) -> void:
 	var hin := Transform3D(Basis(Vector3.UP, 0.0 if s > 0.0 else PI), Vector3.ZERO)
 	f.lage = hin
-	_glatt("matt", Vector3(4.95, -0.3, -2.45), Vector3(16.15, -0.045, 2.45), Color("4c4a3a"), Color("55543f"))
-	_pflaster_lage(hin, Vector2(5.2, -2.2), Vector2(15.9, 2.2), 0.0, 0.7, 1.6)
-	_pflaster_lage(hin, Vector2(21.3, -2.2), Vector2(25.5, 2.2), 0.85, 0.5, 1.2)
-	f.lage = hin
-	_ton = [Color("8a9a58"), Color("c2b888"), Color("d0cc86")]
-	_steinwand_bei(hin * Transform3D(Basis(Vector3.UP, PI), Vector3(10.325, 0, 2.47)))
-	f.lage = hin
-	_mauerwerk(Vector3(25.45, 0.6, -2.5), Vector3(25.75, HOF, 2.5), 2, 0.42, 0.0, 0.9)
+	_glatt("matt", Vector3(0, SOHLE - 0.3, -2.45), Vector3(25.6, SOHLE - 0.045, 2.45), Color("4c4a3a"), Color("55543f"))
+	for q: Array in [[0.0, 5.2, 0.8, 0.9], [5.2, 15.9, 0.7, 1.6], [15.9, 21.3, 0.8, 0.9], [21.3, 25.3, 0.6, 1.6]]:
+		_pflaster_lage(hin, Vector2(q[0], -2.2), Vector2(q[1], 2.2), SOHLE, q[2], q[3])
+	f.lage = hin * Transform3D(Basis.IDENTITY, Vector3(0, SOHLE, 0))
 	_gerippe()
-	for q: Array in [[13.2, -0.75, 0.9, 0.42], [23.6, 0.3, 0.8, 0.6]]:  # flache Pfützen
-		var y := 0.046 if q[0] < 20.0 else 0.896
+	for q: Array in [[13.2, -0.75, 0.9, 0.42], [23.5, 0.3, 1.25, 0.95], [19.9, -1.2, 0.6, 0.35]]:  # flache Pfützen
+		var y := 0.046
 		var rand := PackedVector3Array()
 		for k in 18:
 			var w := TAU * k / 18.0
@@ -801,22 +811,101 @@ func _trockenbecken(s: float) -> void:
 		f.platt("matt", PackedVector3Array(Array(rand).map(func(v: Vector3) -> Vector3: return Vector3(q[0] + (v.x - q[0]) * 1.12, v.y - 0.004, q[1] + (v.z - q[1]) * 1.14))), Vector3.UP, Color("6f6a4c"))
 		f.platt("matt", rand, Vector3.UP, Color("5e8f86"))
 		for k in 2:
-			var o := Vector3(q[0] + f.z(-0.4, 0.4), y + 0.008, q[1] + f.z(-0.3, 0.3))
+			var o := Vector3(q[0] + f.z(-0.4, 0.4), y + 0.008, q[1] + f.z(-0.2, 0.2))
 			f.platt("matt", PackedVector3Array([o + Vector3(-0.42, 0, 0), o + Vector3(0, 0, -0.045), o + Vector3(0.42, 0, 0), o + Vector3(0, 0, 0.045)]), Vector3.UP, Color("93b8a8"))
-	for q: Array in [[5.2, 15.9, 0.0, 150], [21.3, 25.5, 0.85, 40]]:  # Algen, Schilf und Moos vor allem an den Wänden
-		for k in q[3]:
-			var x := f.z(q[0] + 0.1, q[1] - 0.1)
+	for q: Array in [[4.6, 16.4, 170], [20.8, 25.1, 85]]:  # Algen, Schilf und Moos vor allem an den Wänden, im dunklen Gang wächst nichts
+		for k in q[2]:
+			var x := f.z(q[0], q[1])
 			var z := (2.2 - f.z(0.02, 1.0) * f.z(0.1, 1.0)) * (1.0 if f.wuerfel.randf() > 0.5 else -1.0)
-			if q[0] < 6.0 and z > 1.3 and x > 9.3 and x < 11.4:
+			if z > 1.2 and x > 9.2 and x < 12.4:
 				continue
-			f.grasbueschel("blatt", Vector3(x, q[2], z), 9, f.z(0.14, 0.36), 0.16, MOOS[0], MOOS[1])
+			f.grasbueschel("blatt", Vector3(x, 0, z), 9, f.z(0.14, 0.36), 0.16, MOOS[0], MOOS[1])
 	for z: float in [-2.18, 2.18]:  # hängendes Grün vom Rand
-		for k in 9:
-			var x := lerpf(5.6, 15.5, k / 8.0) + f.z(-0.3, 0.3)
-			if z > 0.0 and x > 9.0 and x < 11.6:
-				continue
-			f.krone("blatt", Vector3(x, 1.25 - f.z(0, 0.15), z), Vector3(f.z(0.25, 0.45), f.z(0.25, 0.45), 0.1), 18, 0.2, EFEU[0], EFEU[1], 0.9, true)
+		for x0: float in [5.7, 6.9, 8.0, 12.9, 13.9, 15.2, 21.9, 22.9, 24.4]:
+			var x := x0 + f.z(-0.3, 0.3)
+			var lang := f.z(0.25, 0.6)
+			f.krone("blatt", Vector3(x, 2.2 - lang * 0.5, z), Vector3(f.z(0.25, 0.45), lang, 0.1), 24, 0.2, EFEU[0], EFEU[1], 0.9, true)
 	f.lage = Transform3D.IDENTITY
+
+
+## Balkendecke des Gangs, der alle vier Gruben unter Hof und Brücke verbindet
+func _gangdecke(a: Vector3, b: Vector3) -> void:
+	_glatt("matt", Vector3(a.x + 0.05, a.y + 0.14, a.z), Vector3(b.x - 0.05, b.y - 0.06, b.z), TEER.darkened(0.3), Color("8a6c48"))
+	_erde(Vector3(a.x, a.y, -2.5), Vector3(b.x, b.y, 2.5))  # auch über den Grubenwänden
+	_bohlen(Vector3(a.x + 0.02, a.y + 0.04, a.z), Vector3(b.x - 0.02, a.y + 0.13, b.z), 0, 0.36, GRAUHOLZ.darkened(0.25))
+	var n := roundi((b.x - a.x) / 1.3)
+	for k in range(1, n):  # Querbalken, je auf zwei Wandpfosten
+		var x := lerpf(a.x, b.x, float(k) / n)
+		_balken_grob(Vector3(x, a.y + 0.03, a.z - 0.02), Vector3(x + f.z(-0.05, 0.05), a.y + 0.02, b.z + 0.02), 0.2, 0.15)
+	for x: float in [a.x + 0.16, b.x - 0.16]:  # Sturzbalken an den Öffnungen
+		_balken_grob(Vector3(x, a.y + 0.1, a.z - 0.05), Vector3(x, a.y + 0.1, b.z + 0.05), 0.27, 0.27)
+	_b.lage = Transform3D.IDENTITY
+	_decke(a, b)
+
+
+## Pfosten vor der Grubenwand, oben ein liegender Balken unter dem Rand
+func _grubenpfosten(a: Vector3, b: Vector3) -> void:
+	var innen := b.z if b.z < 0.0 else a.z
+	var s := -signf(innen)
+	var im_gang := absf((a.x + b.x) * 0.5) < 5.0 or (absf((a.x + b.x) * 0.5) > 16.0 and absf((a.x + b.x) * 0.5) < 21.0)
+	var n := roundi((b.x - a.x) / 1.75)
+	for k in n:
+		var x := lerpf(a.x, b.x, (k + 0.5) / n) + f.z(-0.12, 0.12)
+		var c := GRAUHOLZ.lerp(HONIG, f.z(0.0, 0.4)).darkened(f.z(0.0, 0.2))
+		_block(Vector3(x - 0.1, a.y, minf(innen - s * 0.02, innen + s * 0.07)), Vector3(x + 0.1, b.y - (0.24 if im_gang else 0.16), maxf(innen - s * 0.02, innen + s * 0.07)), c.lerp(MOOS[0], 0.25), c, 0.02)
+	if im_gang:
+		return
+	for h: Array in [[b.y - 0.16, b.y - 0.02, 0.09], [a.y, a.y + 0.14, 0.13]]:  # Holm oben, Schwelle unten
+		var x := a.x
+		while x < b.x - 0.05:
+			var e := minf(x + f.z(2.2, 3.4), b.x)
+			if b.x - e < 0.8:
+				e = b.x
+			var c := GRAUHOLZ.lerp(HONIG, f.z(0.1, 0.55)).darkened(f.z(0.0, 0.15))
+			_block(Vector3(x + 0.006, h[0], minf(innen - s * 0.02, innen + s * float(h[2]))), Vector3(e - 0.006, h[1] + f.z(-0.01, 0.01), maxf(innen - s * 0.02, innen + s * float(h[2]))), c, c.lightened(0.1), 0.02)
+			x = e
+
+
+## Eine Stufe der hölzernen Stiege: dicke Bohle auf Pfosten, darunter schräge Streben
+func _stiege(a: Vector3, b: Vector3) -> void:
+	var c := HONIG.lerp(GRAUHOLZ, f.z(0.2, 0.7))
+	_bohlen(Vector3(a.x - 0.03, b.y - 0.09, a.z - 0.03), Vector3(b.x + 0.03, b.y, b.z), 2 if b.x - a.x > 1.0 else 0, 0.3, c)
+	_glatt("matt", a + Vector3(0.07, 0, 0.09), b - Vector3(0.07, 0.1, 0.0), TEER.darkened(0.25), TEER)
+	for x: float in [a.x + 0.05, b.x - 0.05]:
+		_balken_grob(Vector3(x, a.y, a.z + 0.05), Vector3(x + f.z(-0.02, 0.02), b.y - 0.08, a.z + 0.05), 0.12, 0.12, 0.0, Vector3.RIGHT)
+	var y := a.y + 0.04
+	while y < b.y - 0.2:  # Bretter an der Schauseite
+		var h := minf(f.z(0.2, 0.3), b.y - 0.1 - y)
+		var ton := GRAUHOLZ.lerp(HONIG, f.z(0, 0.6)).darkened(f.z(0, 0.15))
+		_block(Vector3(a.x + 0.02, y, a.z + 0.03), Vector3(b.x - 0.02, y + h - 0.015, a.z + 0.075), ton, ton.lightened(0.1), 0.01)
+		y += h
+
+
+## Gitter am äußeren Ende: dahinter ein dunkler Kanal, davor Ranken und Geröll
+func _grubengitter(a: Vector3, b: Vector3) -> void:
+	var aus := signf(a.x)
+	var innen := a.x if aus > 0.0 else b.x  # Seite zur Grube
+	var x := innen + aus * 0.07
+	_glatt("matt", Vector3(minf(innen + aus * 0.24, innen + aus * 0.34), a.y - 0.2, a.z), Vector3(maxf(innen + aus * 0.24, innen + aus * 0.34), b.y, b.z), TEER.darkened(0.75), TEER.darkened(0.6))
+	for z: float in [a.z + 0.12, -0.04, b.z - 0.12]:
+		_balken_grob(Vector3(x, a.y, z), Vector3(x, b.y - 0.1, z), 0.2, 0.2, 0.0, Vector3.RIGHT)
+	_balken_grob(Vector3(x, b.y - 0.14, a.z), Vector3(x, b.y - 0.14, b.z), 0.24, 0.24)
+	var n := 25
+	for k in range(1, n):  # geschmiedete Stäbe, einige verbogen
+		var z := lerpf(a.z, b.z, float(k) / n)
+		var krumm := f.z(-0.06, 0.06) if k % 5 == 0 else f.z(-0.012, 0.012)
+		f.rohr("matt", [Vector3(x, a.y, z), Vector3(x - aus * absf(krumm), a.y + 0.9, z + krumm), Vector3(x, b.y - 0.2, z)], [0.022, 0.022, 0.022], 5, Color("5a4438"), Color("7c5a44"))
+	for y: float in [a.y + 0.35, a.y + 1.05, a.y + 1.75]:
+		_block(Vector3(x - 0.03, y, a.z), Vector3(x + 0.03, y + 0.06, b.z), Color("5a4438"), Color("7c5a44"), 0.01)
+	for k in 25:  # Efeu hängt vom Rand und wächst um die Stäbe
+		var z := lerpf(a.z + 0.15, b.z - 0.15, f.z(0, 1))
+		var tief := f.z(0.2, 0.55) + 0.5 * pow(absf(z) / 2.2, 3.0)
+		f.krone("blatt", Vector3(innen - aus * 0.05, b.y - 0.05 - tief * 0.6, z), Vector3(0.1 + 0.003 * k, tief, 0.3), 20, 0.2, EFEU[0], EFEU[1], 0.9, true)
+	for k in 14:  # Geröll
+		var g := f.z(0.07, 0.2)
+		_knolle(Vector3(innen - aus * f.z(0.05, 0.6), a.y + g * 0.3, f.z(-2.0, 2.0)), g, MAUER[0].lerp(MAUER[1], f.z(0, 1)))
+	for k in 20:
+		f.grasbueschel("blatt", Vector3(innen - aus * f.z(0.05, 0.7), a.y, f.z(-2.1, 2.1)), 9, f.z(0.2, 0.45), 0.18, MOOS[0], MOOS[1])
 
 
 func _umgebung() -> void:
@@ -828,6 +917,7 @@ func _umgebung() -> void:
 		_pflaster_in(Vector2(q[0], q[2]), Vector2(q[1], q[3]), HOF, 0.6 if q[1] - q[0] < 22.0 else 0.52, 0.4)
 	_trockenbecken(1.0)
 	_trockenbecken(-1.0)
+	f.wuerfel.seed = SAAT  # so ausgesucht, dass keine zwei Steine genau in einer Ebene liegen
 	_bruecke()
 	for nord: bool in [true, false]:
 		_bau(nord)
@@ -909,8 +999,25 @@ func _gelaende() -> void:
 			z += s
 		x += s
 	_meer(WASSER)
+	var see := ArrayMesh.new()  # mit einem Loch unter den Gruben, denn die liegen tiefer als das Wasser
+	for q: Array in [[-800, -26.6, -800, 800], [26.6, 800, -800, 800], [-26.6, 26.6, -800, -4], [-26.6, 26.6, 4, 800]]:
+		var p := []
+		p.resize(Mesh.ARRAY_MAX)
+		p[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(q[0], 0, q[2]), Vector3(q[1], 0, q[2]), Vector3(q[1], 0, q[3]), Vector3(q[0], 0, q[2]), Vector3(q[1], 0, q[3]), Vector3(q[0], 0, q[3])])
+		p[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+		p[Mesh.ARRAY_COLOR] = PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE])
+		see.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, p)
+	var meer: MeshInstance3D = get_child(-1)
+	meer.mesh = see
+	meer.position.y += HUB
 	_spare(f, true)
 	_spare(fern, false)
+	var hub := Transform3D(Basis.IDENTITY, Vector3(0, HUB, 0))
+	for w: Form in [f, fern]:
+		for id: String in w._p:
+			w._p[id] = hub * (w._p[id] as PackedVector3Array)
+	for d: Array in _decken:
+		d[0] = (d[0] as Transform3D) * hub.affine_inverse()
 
 func _anleger(a: Vector3, lang: float) -> void:
 	f.lage = Transform3D(Basis.IDENTITY, a)
@@ -952,7 +1059,7 @@ func _leer(x: float, z: float, r: float) -> bool:
 	if absf(x) > 25.5 - r or absf(z) > 15.0 - r or (absf(z) < 2.5 + r and (absf(x) > 21.0 - r or (absf(x) > 4.9 - r and absf(x) < 16.4 + r))):
 		return false
 	for i in karte.fest:
-		if karte.arten[i] in ["grund", "luft", "beckenwand", "tritt", "slip"] or karte.von[i].y > 1.7:
+		if karte.arten[i] in ["grund", "luft", "beckenwand", "gangdecke", "gangpfeiler", "gitter", "woodstep", "kiel"] or karte.von[i].y > 1.7 + HUB:
 			continue
 		if x > karte.von[i].x - r and x < karte.bis[i].x + r and z > karte.von[i].z - r and z < karte.bis[i].z + r:
 			return false
@@ -1349,13 +1456,6 @@ func _schraegdach(x0: float, x1: float, tief: float, y: float, hoch: float) -> v
 
 
 ## Steine hinter den Stufen, die aus dem Trockenbecken führen
-func _steinwand_bei(t: Transform3D) -> void:
-	f.lage = t
-	_steinwand(-0.78, 0.78, 0.0, HOF - 0.05, 0.05, [])
-	f.lage = t * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
-	f.lage = Transform3D.IDENTITY
-
-
 ## Ecksteine wie an den anderen Häusern, jede Lage im Wechsel lang und kurz und an den Kanten nie bündig
 func _eckquader(o: Vector3, aussen: Vector2, y0: float, y1: float) -> void:
 	var y := y0
@@ -1674,8 +1774,8 @@ func _einrichtung(nord: bool, hin: Transform3D) -> void:
 	_sack(Vector3(4.6, h, -14.35), 0.3)
 	_haengelampe(Vector3(4.9, HOF + 1.95, -10.8), 0.62)
 	_haengelampe(Vector3(1.0, OBEN + 0.35, -11.6), 2.4)
-	_lampe(hin * Vector3(4.9, HOF + 1.8, -10.8), "ffc27a", 5.0, 0.7)
-	_lampe(hin * Vector3(1.0, OBEN + 0.25, -11.6), "ffc27a", 8.0, 1.1)
+	_lampe(hin * Vector3(4.9, HOF + HUB + 1.8, -10.8), "ffc27a", 5.0, 0.7)
+	_lampe(hin * Vector3(1.0, OBEN + HUB + 0.25, -11.6), "ffc27a", 8.0, 1.1)
 	for k in 5:  # Truhe oben in der Ecke
 		var c := HONIG.lerp(GRAUHOLZ, f.z(0.2, 0.7)).darkened(0.12)
 		_block(Vector3(5.5, o, -9.4 + k * 0.28), Vector3(6.12, OBEN + 0.56 + 0.02 * sin(k * 2.0), -9.125 + k * 0.28), c, c.lightened(0.12), 0.02)
@@ -1750,7 +1850,7 @@ func _gerippe() -> void:
 		var x := lerpf(von, bis, (u + 1.0) * 0.5)
 		for s: float in [-1.0, 1.0]:
 			var hoch: float = [1.0, 0.86, 0.97, 0.7, 0.92][(i * 2 + int(s) + 1) % 5]
-			if s > 0.0 and x > 9.1 and x < 11.5:
+			if s > 0.0 and x > 8.9 and x < 12.7:
 				hoch = [0.2, 0.26, 0.17][i % 3]  # an der Treppe liegen erst die Bodenstücke
 			var c := HONIG.lerp(GRAUHOLZ, f.z(0.15, 0.75))
 			var alt := Vector3(x, 0.12, 0)
@@ -1762,7 +1862,7 @@ func _gerippe() -> void:
 	# Einzelne Planken, erst zum Teil angeschlagen: versetzte Enden, Lücken, zur Wand und zur Treppe hin nur Spanten
 	for q0: Array in [[-1, 0, -0.9, -0.1], [-1, 0, -0.09, 0.76], [-1, 1, -0.92, -0.42], [-1, 1, -0.41, 0.6], [-1, 2, -0.9, 0.02], [-1, 2, 0.03, 0.36],
 			[-1, 3, -0.93, -0.36], [-1, 3, -0.13, 0.27], [-1, 4, -0.9, -0.52], [-1, 5, -0.88, -0.28], [-1, 6, -0.93, -0.64],
-			[1, 0, -0.9, -0.34], [1, 0, 0.3, 0.8], [1, 1, -0.92, -0.43], [1, 1, 0.26, 0.6], [1, 2, -0.9, -0.36], [1, 2, 0.4, 0.67],
+			[1, 0, -0.9, -0.34], [1, 0, 0.5, 0.86], [1, 1, -0.92, -0.43], [1, 1, 0.5, 0.8], [1, 2, -0.9, -0.36], [1, 2, 0.52, 0.72],
 			[1, 3, -0.93, -0.57], [1, 4, -0.88, -0.44], [1, 6, -0.92, -0.6]]:
 		var s: float = q0[0]
 		var v0: float = 0.16 + q0[1] * 0.115
@@ -1804,6 +1904,8 @@ func _gerippe() -> void:
 func _grubenrand(a: Vector3, b: Vector3) -> void:
 	var laengs := 0 if b.x - a.x > b.z - a.z else 2
 	var quer := 2 - laengs
+	var kern := Vector3(0.08, 0.08, 0.08)  # hinter den Fugen, sonst scheint der Himmel durch
+	_glatt("matt", Vector3(a.x + 0.08, a.y - (0.05 if laengs == 0 else 0.033), a.z + 0.08), b - kern, _ton[0].darkened(0.4), _ton[0].darkened(0.4))
 	for lage_ in 2:
 		var von: float = a[laengs] + (0.05 if laengs == 2 else 0.0)
 		var bis: float = b[laengs] - (0.05 if laengs == 2 else 0.0)
@@ -1888,7 +1990,7 @@ func _spare(w: Form, schatten: bool) -> void:
 	var dicht := {}  # Feld -> massive Kästen, etwas geschrumpft: Was ganz darin steckt, sieht niemand
 	for i in karte.fest:
 		if karte.arten[i] in ["haus", "wand", "pfeiler", "grund", "bound"]:
-			var k := AABB(karte.von[i], karte.bis[i] - karte.von[i]).grow(-0.08)
+			var k := AABB(karte.von[i] - Vector3(0, HUB if karte.id == "werft" else 0.0, 0), karte.bis[i] - karte.von[i]).grow(-0.08)
 			if k.size.x <= 0.0 or k.size.y <= 0.0 or k.size.z <= 0.0:
 				continue
 			for x in range(floori(k.position.x / 4.0), floori(k.end.x / 4.0) + 1):

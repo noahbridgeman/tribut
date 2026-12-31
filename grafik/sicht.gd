@@ -4,6 +4,10 @@ extends Camera3D
 
 const HUEFTE := Vector3(0.175, -0.17, -0.4)
 const VISIER_Z := -0.27
+## So viel vom Schwanken der Waffe bleibt angelegt übrig: beim Laufen, beim Nachziehen zur Seite und beim Verdrehen
+const RUHE_LAUFEN := 0.05
+const RUHE_ZUG := 0.15
+const RUHE_DREHUNG := 0.2
 const IGEL := Vector3(-0.02, -0.85, -0.5)  # Griff des Gladiatorenschilds: Der Rand bleibt unter der Bildmitte
 const IGEL_SEITE := Vector3(-0.54, -0.5, -0.42)  # im Sprint und beim Werfen hängt es links
 const SCHILD := Vector3(0.05, -0.44, -0.4)  # Griff der Pfanne, wenn sie schützt
@@ -195,7 +199,9 @@ func zeige(s: Spieler, dt: float, maus: Vector2) -> void:
 	var v := clampf(s.flach() / 6.0, 0.0, 1.3) if s.boden else 0.0
 	if v > 0.05 and s.rutscht <= 0.0:
 		_wipp += dt * (5.0 + s.flach() * 1.35)
-	var b := v * (1.0 - e * 0.9)
+	var b := v * lerpf(1.0, RUHE_LAUFEN, e)
+	var zug := _zug * lerpf(1.0, RUHE_ZUG, e)
+	var dreh := _zug * lerpf(1.0, RUHE_DREHUNG, e)
 	var rp := 1.0 - s.laden / s.laden_dauer if s.laden > 0.0 else 0.0
 	var rl := pow(maxf(0.0, sin(PI * clampf(rp * 1.08, 0.0, 1.0))), 0.6) if s.laden > 0.0 else 0.0
 	# Das Raketenrohr geht zum Laden ganz nach unten aus dem Bild und kommt geladen wieder hoch
@@ -204,13 +210,13 @@ func zeige(s: Spieler, dt: float, maus: Vector2) -> void:
 		rl = 0.0
 		weg = smoothstep(0.0, 0.2, rp) * (1.0 - smoothstep(0.8, 1.0, rp))
 	modell.position = Vector3(
-		lerpf(HUEFTE.x, 0.0, e) + sin(_wipp) * 0.011 * b + _zug.x * (1.0 - e * 0.7),
-		lerpf(HUEFTE.y, -modell.visier, e) - (1.0 - _wechsel) * 0.2 - absf(cos(_wipp)) * 0.012 * b + sin(_zeit * 1.1) * 0.0016 * (1.0 - e) + _zug.y * (1.0 - e * 0.7) - rl * 0.05 - _sprint * 0.045 - wende * 0.016 - _halten * 0.13 - weg * 0.55,
+		lerpf(HUEFTE.x, 0.0, e) + sin(_wipp) * 0.011 * b + zug.x,
+		lerpf(HUEFTE.y, -modell.visier, e) - (1.0 - _wechsel) * 0.2 - absf(cos(_wipp)) * 0.012 * b + sin(_zeit * 1.1) * 0.0016 * (1.0 - e) + zug.y - rl * 0.05 - _sprint * 0.045 - wende * 0.016 - _halten * 0.13 - weg * 0.55,
 		lerpf(HUEFTE.z, VISIER_Z, e) + _stoss * lerpf(0.05, 0.026, e))
 	modell.rotation = Vector3(
-		_stoss * lerpf(0.085, 0.02, e) - _sprint * 0.22 + rl * 0.34 - weg * 0.6 + wende * 0.045 + _zug.y * 1.4 * (1.0 - e * 0.6),
-		lerpf(0.035, 0.0, e) + _sprint * 0.72 + _zug.x * 1.5 * (1.0 - e * 0.6) + _stoss * _kipp * 0.012,
-		_stoss * _kipp * 0.03 * (1.0 - e) - rl * 0.5 + _sprint * 0.2 - wende * (0.17 if ziel > 0.5 else 0.09) - _zug.x * 1.6 * (1.0 - e * 0.6))
+		_stoss * lerpf(0.085, 0.02, e) - _sprint * 0.22 + rl * 0.34 - weg * 0.6 + wende * 0.045 + dreh.y * 1.4,
+		lerpf(0.035, 0.0, e) + _sprint * 0.72 + dreh.x * 1.5 + _stoss * _kipp * 0.012,
+		_stoss * _kipp * 0.03 * (1.0 - e) - rl * 0.5 + _sprint * 0.2 - wende * (0.17 if ziel > 0.5 else 0.09) - dreh.x * 1.6)
 	modell.bewege(s, rp if s.laden > 0.0 else -1.0)
 	# Mit Zielfernrohr verschwindet die Waffe hinter dem Rohrbild
 	im_rohr = bool(s.waffe["fernrohr"]) and e > 0.86
@@ -235,7 +241,7 @@ func _zeige_wurfding(s: Spieler, dt: float) -> void:
 func _zeige_schild(s: Spieler, dt: float, maus: Vector2) -> void:
 	im_rohr = false
 	_blitz.visible = false
-	_zug += (Vector2(clampf(maus.x * -1.1, -0.05, 0.05), clampf(maus.y * 1.1, -0.05, 0.05)) - _zug) * minf(1.0, dt * 9.0)
+	_zug += (Vector2(clampf(maus.x * -1.1, -0.05, 0.05), clampf(maus.y * 1.1, -0.05, 0.05)) - _zug) * minf(1.0, dt * 14.0)
 	_sprint += (smoothstep(0.0, 1.0, s.hebt) - _sprint) * minf(1.0, dt * 30.0)
 	var v := clampf(s.flach() / 6.0, 0.0, 1.3) if s.boden else 0.0
 	if v > 0.05 and s.rutscht <= 0.0:
@@ -244,7 +250,7 @@ func _zeige_schild(s: Spieler, dt: float, maus: Vector2) -> void:
 	# anlegen fällt auch beim Stoß, dort zählt aber die Stoßbewegung
 	var e := maxf(smoothstep(0.0, 1.0, s.anlegen), 1.0 - smoothstep(0.35, 0.6, _hieb))
 	modell.position = IGEL_SEITE.lerp(IGEL, e) + Vector3(0.02, 0.16, -0.26) * stoss \
-			+ Vector3(sin(_wipp) * 0.012 * v + _zug.x, -absf(cos(_wipp)) * 0.016 * v + _zug.y - (1.0 - _wechsel) * 0.35, 0)
+			+ Vector3(sin(_wipp) * 0.008 * v + _zug.x, -absf(cos(_wipp)) * 0.01 * v + _zug.y - (1.0 - _wechsel) * 0.35, 0)
 	modell.rotation = Vector3(-0.1 * e - 0.28 * stoss, 1.05 * (1.0 - e) + _zug.x * 0.8, 0.12 * (1.0 - e) + 0.03 * e)
 	modell.visible = s.lebt
 

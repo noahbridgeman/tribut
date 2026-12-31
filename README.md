@@ -36,7 +36,7 @@ Zum Veröffentlichen die Nummer in `project.godot` erhöhen, einen Abschnitt in 
 
 Die App ist ad-hoc signiert, also ohne Entwicklerzertifikat. macOS sperrt sie deshalb nach einem Download, bis man sie in den Systemeinstellungen freigibt. Wie das geht, steht in `werkzeuge/freunde.txt`, die mit im Zip liegt.
 
-Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen.
+Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen. Dort steht auch, ob Ducken (samt Rutschen) und Zielen gehalten oder umgeschaltet werden, für den Controller ebenso auf seiner Seite. Umgeschaltet bleibt man nach dem Rutschen geduckt, bis man nochmal drückt, springt oder lossprintet.
 
 | Taste | Wirkung |
 | --- | --- |
@@ -62,7 +62,7 @@ Im Spiel geht auch ein PlayStation- oder Xbox-Controller, die Menüs bleiben bei
 | RT / R2, LT / L2 | Schießen, Zielen |
 | LB / L1 | Enterhaken |
 | RB / R1, Y / △ | Granate, Rauch: halten und loslassen |
-| A / ×, B / ○, X / □ | Springen, Ducken (schaltet um, im Sprint rutschen), Nachladen |
+| A / ×, B / ○, X / □ | Springen, Ducken (im Sprint rutschen), Nachladen |
 | Stick eindrücken | links Sprinten (schaltet um), rechts Schlagen |
 | Steuerkreuz oder linker Stick, dann A / × | tribut und Waffe wählen |
 | Steuerkreuz links, rechts | nur beim Übungsziel: Waffe wechseln |
