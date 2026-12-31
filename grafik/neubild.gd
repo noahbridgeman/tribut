@@ -29,6 +29,7 @@ var _fach := {}
 var _ton: Array[Color] = [STEIN, SAND, STEIN_OBEN]  # Mauerwerk: zwei Töne, dazwischen wechselt es, und die Oberkanten
 var _feines: Array[MeshInstance3D] = []  # Blätter, die auf niedrigen Stufen fehlen
 var _laubstufe := -1
+var _regen: Node3D  # nur auf Karten mit "regen" in der Stimmung
 var _tritte: Array[Vector4] = []  # [x, Größe, z, Höhenstufe]
 var _eckstein := -INF  # so lang ist der erste Stein einer Reihe mindestens, sonst kann er fehlen und an der Ecke klafft ein Loch
 static var _werke := {}
@@ -114,10 +115,21 @@ func stelle_laub(stufe: int) -> void:
 	_laubstufe = stufe
 	for m in _feines:
 		m.visible = stufe >= 2
+	if _regen:
+		_regen.stelle(stufe)
 	werk("blatt").set_shader_parameter("duenn", 0.0 if stufe >= 2 else 1.0)
 
 
 func _enter_tree() -> void:
+	var st := _stimmung()
+	if st.has("regen") and _regen == null:
+		_regen = load("res://grafik/regen.gd").new(karte, st["regen"])
+		add_child(_regen)
+	for id: String in ["matt", "putz", "boden"]:  # diese Stoffe teilen sich alle Karten
+		werk(id).set_shader_parameter("nass", 1.0 if _regen else 0.0)
+		if _regen:
+			werk(id).set_shader_parameter("dach", _regen.dach)
+			werk(id).set_shader_parameter("lage", _regen.lage)
 	stelle_laub(Guete.wert("flaechen"))
 	werk("tuch").set_shader_parameter("wind", _stimmung().get("wind", 1.0))
 	Lichtraum.aus()  # das Umgebungslicht ist hier überall gleich, dunkler sind nur die Farben unter Dächern

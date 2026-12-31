@@ -24,7 +24,7 @@ const FASSADEN := [Color("f3e3c0"), Color("8fc0c6"), Color("eeb08c"), Color("f6e
 var _innen: Array[AABB] = []
 
 func _stimmung() -> Dictionary:
-	return {"hoch": -33.0, "seite": -40.0, "sonne": "ffe9cc", "kraft": 1.2, "schatten": "8aa2cc", "umlicht": 0.56, "nebel": "7f9aa6", "nebel_ab": 45.0, "nebel_bis": 260.0,
+	return {"hoch": -33.0, "seite": -40.0, "sonne": "ffe9cc", "kraft": 1.2, "schatten": "93aad2", "umlicht": 0.68, "nebel": "7f9aa6", "nebel_ab": 45.0, "nebel_bis": 260.0,
 		"himmel": {"oben": "33475f", "mitte": "5c7686", "rand": "c9d3c4", "bedeckt": 0.95, "wolke_tief": "2c3b52", "wolke_hell": "8a9dac", "schauer": 0.75, "schauer_ort": 0.62},
 		"see": {"vorn": "3f9a90", "hinten": "24586b", "gischt": 0.70}}
 
