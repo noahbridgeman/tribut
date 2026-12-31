@@ -9,13 +9,14 @@ const FELDER: Array[StringName] = [&"ort", &"yaw", &"pitch", &"duck", &"anlegen"
 	&"sprintet", &"boden", &"will_zielen", &"munition", &"messer", &"holt_aus", &"waffe", &"lebt", &"schuss_t", &"stufen"]
 const GLATT := 8  # so viele der Felder gleiten zwischen zwei Bildern
 
-## Die beiden Spieler im abgespielten Moment
-var koerper: Array[Spieler] = [Spieler.new(0), Spieler.new(1)]
+## Alle Spieler im abgespielten Moment
+var koerper: Array[Spieler] = [Spieler.new(0), Spieler.new(1), Spieler.new(2), Spieler.new(3)]
 var geschosse: Array[Geschoss] = []
 var wolken: Array[Array] = []
 var karten_zeit := 0.0  # wo die Flöße in diesem Moment waren
 var seile := []
 var killer := 0
+var opfer := 1  # wer am Ende fällt
 var t := 0.0
 var bis := 0.0
 var _bilder := []
@@ -52,10 +53,11 @@ func merke(zeit: float, was: Callable) -> void:
 	_ereignisse.append([zeit, was])
 
 
-func beginne(wer: int) -> bool:
+func beginne(wer: int, wen: int) -> bool:
 	if _bilder.size() < 12:
 		return false
 	killer = wer
+	opfer = wen
 	bis = _bilder[-1][0]
 	t = maxf(_bilder[0][0], bis - LANG)
 	_i = 0
@@ -87,7 +89,7 @@ func _stelle() -> void:
 	var p: Array = _bilder[_i]
 	var q: Array = _bilder[mini(_i + 1, _bilder.size() - 1)]
 	var u := clampf((t - p[0]) / maxf(q[0] - p[0], 1e-5), 0.0, 1.0)
-	for nr in 2:
+	for nr: int in p[1].size():
 		var a: Array = p[1][nr]
 		var b: Array = q[1][nr]
 		if (a[0] as Vector3).distance_to(b[0]) > 3.0:
@@ -99,7 +101,8 @@ func _stelle() -> void:
 			elif k < GLATT:
 				w = lerp(a[k], b[k], u)
 			koerper[nr].set(FELDER[k], w)
-		koerper[nr].lebt = true
+		if nr in [killer, opfer]:
+			koerper[nr].lebt = true
 	geschosse.clear()
 	for g: Array in p[2]:
 		var n := Geschoss.new()

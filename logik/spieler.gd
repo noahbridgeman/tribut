@@ -71,6 +71,7 @@ var dach_t := 0.0  # so lange schon weit oben
 var im_wasser := false
 var ertrunken := false
 var faust := false  # der letzte Treffer war ein Faustschlag
+var getroffen_von := -1  # von wem der letzte Treffer dieser Runde kam
 var schutz := 0.0  # nach dem Wiederkommen im Gungame unverwundbar
 
 var _feuer_alt := false
@@ -95,12 +96,14 @@ class Haken:
 	var seite := Vector3.ZERO  # Schwung quer zum Seil
 	var kante := false
 	var gegner := false
+	var wen: Spieler  # an welchem Gegner er hängt
 
 # Statistik
 var schuesse := 0
 var treffer := 0
 var koepfe := 0
 var schaden := 0.0
+var kills := 0
 
 
 func _init(i: int) -> void:
@@ -138,6 +141,7 @@ func neu(p: Vector3, y: float) -> void:
 	im_wasser = false
 	ertrunken = false
 	faust = false
+	getroffen_von = -1
 	schutz = 0.0
 	messer = 1
 	pfanne_t = 0.0

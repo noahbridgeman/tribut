@@ -5,6 +5,7 @@ extends Control
 const HELL := Stil.KNOCHEN
 const ROT := Color("d8412f")
 const GOLD := Color("ffc93c")
+const FREUND := Color("9cc8ff")
 const KRANZ_ZEIT := 0.65  # so lange steht der Lorbeerkranz nach einem Kill
 const BALKEN := 150.0  # Breite von Leben und Magazin
 
@@ -20,7 +21,9 @@ var uhr := ""
 var bilder := ""
 var selbst_geortet := false
 var geworfen := Vector2.INF  # wo das eigene geworfene Messer oder die Pfanne im Bild liegt
-var ortung := Vector2.INF  # wo der geortete Gegner im Bild ist
+var ortungen: Array[Vector2] = []  # wo geortete Gegner im Bild sind
+var namen := []  # Name je Spieler, nur zu viert gezeigt
+var zuschau := ""  # wem man nach dem eigenen Tod zuschaut
 var flagge := Vector3.INF  # ihr Fuß in der Welt, INF = keine
 var flaggen_hoch := 1.0  # unter Decken ist sie kleiner
 var flaggen_wem := 0  # wie in grafik/flagge.gd
@@ -168,11 +171,16 @@ func _draw() -> void:
 	var w := spieler.waffe
 	if duell and duell.regeln.modus == Regeln.GUNGAME:  # statt der Stufen: wer gerade welche Waffe hat
 		for i in 2:
-			var nr := spieler.nr if i == 0 else 1 - spieler.nr
+			var nr := spieler.nr if i == 0 else 1 - spieler.nr % 2
 			Zeichen.schrift(self, Vector2(m.x + (i * 2 - 1) * 96.0, 28), Werte.waffe(duell.leiter_waffe(nr))["name"], 20, Stil.GEGNER if i else HELL, HORIZONTAL_ALIGNMENT_LEFT if i else HORIZONTAL_ALIGNMENT_RIGHT)
 	elif duell and duell.regeln.modus != Regeln.ARENA:
 		_stufen(m.x, duell.spieler[spieler.nr], -1.0)
-		_stufen(m.x, duell.spieler[1 - spieler.nr], 1.0)
+		_stufen(m.x, duell.spieler[1 - spieler.nr % 2], 1.0)
+	if duell and duell.zu_viert():
+		_teams(m.x)
+		_freund()
+		if zuschau:
+			Zeichen.schrift(self, Vector2(m.x, size.y - 120), "Du schaust %s zu" % zuschau, 24)
 	if duell:
 		var liegt := func(art: int) -> bool:
 			return duell.geschosse.any(func(g: Geschoss) -> bool: return g.nr == spieler.nr and g.art == art and g.steckt)
@@ -189,7 +197,7 @@ func _draw() -> void:
 		_flagge(m)
 	if geworfen.is_finite() and spieler.lebt:
 		Zeichen.bild(self, Zeichen.PFANNE if w["id"] == "karpfen" else Zeichen.MESSER, geworfen, 26.0, HELL)
-	if ortung.is_finite() and spieler.lebt:  # Raute über dem georteten Gegner, auch durch Wände
+	for ortung in ortungen if spieler.lebt else [] as Array[Vector2]:  # Raute über georteten Gegnern, auch durch Wände
 		var puls := 9.0 + 2.0 * sin(Time.get_ticks_msec() / 160.0)
 		var form := PackedVector2Array([ortung + Vector2(0, -puls), ortung + Vector2(puls, 0), ortung + Vector2(0, puls), ortung + Vector2(-puls, 0), ortung + Vector2(0, -puls)])
 		draw_polyline(form, Color(0, 0, 0, 0.5), 5.0, true)
@@ -363,13 +371,42 @@ func _tafel_oben(x: float) -> void:
 		Zeichen.schrift(self, Vector2(bx, 29 + stoss), str(punkte[i]), 32 if punkte[i] < 10 else 26, Stil.TINTE, HORIZONTAL_ALIGNMENT_CENTER, 0)
 
 
+## Zu viert: außen neben den Stufen, wer in welchem Team ist. Gefallene sind blass und durchgestrichen.
+func _teams(mitte: float) -> void:
+	for i in 2:
+		var seite := i * 2 - 1
+		var l := duell.im_team(spieler.nr % 2 if i == 0 else 1 - spieler.nr % 2)
+		for k in l.size():
+			var x := mitte + seite * 252.0
+			var y := 24.0 + k * 21.0
+			var n: String = "Du" if l[k] == spieler else str(namen[l[k].nr])
+			var f := Color(Stil.GEGNER if i else HELL, 1.0 if l[k].lebt else 0.4)
+			Zeichen.schrift(self, Vector2(x, y), n, 18, f, HORIZONTAL_ALIGNMENT_LEFT if i else HORIZONTAL_ALIGNMENT_RIGHT)
+			if not l[k].lebt:
+				draw_line(Vector2(x, y - 6), Vector2(x + seite * Zeichen.breit(n, 18), y - 6), f, 2.0, true)
+
+
+## Name und Pfeil über dem Mitspieler, auch durch Wände
+func _freund() -> void:
+	var f := duell.freund(spieler.nr)
+	if kamera == null or not f.lebt or zuschau or not spieler.lebt:
+		return
+	var p := f.ort + Vector3(0, f.hoehe() + 0.32, 0)
+	if not kamera.is_position_in_frustum(p):
+		return
+	var o := kamera.unproject_position(p) * size / Vector2(get_viewport().get_visible_rect().size)
+	var a := 0.95 if o.distance_to(size / 2.0) > 90.0 else 0.4  # beim Zielen nicht im Weg
+	Zeichen.flaeche(self, PackedVector2Array([o + Vector2(-7, -9), o + Vector2(7, -9), o]), Color(FREUND, a), 1.5)
+	Zeichen.schrift(self, o + Vector2(0, -15), str(namen[f.nr]), 17, Color(FREUND, a))
+
+
 ## Tempo, Leben und Waffe als Symbole, darunter je fünf Striche: gefüllt = noch übrig. seite -1 = links vom Stand, 1 = rechts
 func _stufen(mitte: float, s: Spieler, seite: float) -> void:
 	var farbe := Stil.GEGNER if seite > 0.0 else HELL
 	for r in 3:
 		var p := Vector2(mitte + seite * (112.0 + r * 48.0), 21)
 		var a := 1.0
-		if duell.phase == Duell.ENTHUELLT and duell.opfer == s.nr and duell.reihe == r:
+		if duell.phase == Duell.ENTHUELLT and duell.opfer % 2 == s.nr % 2 and duell.reihe == r:
 			a = 0.3 + 0.7 * absf(sin(Time.get_ticks_msec() / 90.0))
 		var tot := s.stufen[r] >= Werte.TIEFSTE
 		var was: Texture2D = {Werte.TEMPO: Zeichen.SANDALE, Werte.LEBENSPUNKTE: Zeichen.AMPHORE, Werte.WAFFE: Zeichen.GEWEHR}[r]

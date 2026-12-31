@@ -1,6 +1,6 @@
 class_name Treffpunkt
 extends Node
-## Bringt zwei Spieler über öffentliche Nachrichtenbretter zusammen und führt die Liste offener Duelle.
+## Bringt Spieler über öffentliche Nachrichtenbretter zusammen und führt die Liste offener Duelle.
 ## Mehrere Bretter laufen gleichzeitig, eines davon genügt.
 ## Adressen gehen nur verschlüsselt hinüber: bei Duellen mit Code mit einem Schlüssel aus dem Code,
 ## bei öffentlichen mit einem, den nur der Gastgeber öffnen kann.
@@ -18,7 +18,7 @@ const MAX_LISTE := 40
 const MAX_ZIELE := 8
 const MAX_INHALT := 1500
 
-var liste := {}  # Kennung: {name, karte, modus, fassung, schluessel, zeit}
+var liste := {}  # Kennung: {name, karte, modus, fassung, groesse, schluessel, zeit}
 var _bretter: Array[Brett] = []
 var _krypto := Crypto.new()
 var _kennung := ""  # eigenes offenes Duell
@@ -128,7 +128,7 @@ func oeffne_mit_code(code: String, ziele: Array) -> void:
 
 
 ## Der Schlüssel braucht einen Moment, darum rechnet ihn ein Nebenfaden.
-func oeffne_oeffentlich(name_: String, karte: String, modus: int, fassung: int, ziele: Array) -> void:
+func oeffne_oeffentlich(name_: String, karte: String, modus: int, fassung: int, ziele: Array, groesse := 2) -> void:
 	schliesse()
 	_ziele = ziele
 	var fach := []
@@ -141,7 +141,7 @@ func oeffne_oeffentlich(name_: String, karte: String, modus: int, fassung: int, 
 	_rsa = fach[0]
 	var offen_ := _rsa.save_to_string(true)
 	_kennung = _kennung_von(offen_)
-	_anzeige = JSON.stringify({"n": name_.uri_encode(), "k": karte, "m": modus, "v": fassung, "s": offen_}).to_utf8_buffer()
+	_anzeige = JSON.stringify({"n": name_.uri_encode(), "k": karte, "m": modus, "v": fassung, "g": groesse, "s": offen_}).to_utf8_buffer()
 	_verbinde(["ruf/" + _kennung, "frage"])
 
 
@@ -275,7 +275,7 @@ static func lies_eintrag(kennung: String, b: PackedByteArray) -> Dictionary:
 		return {}
 	if _kennung_von(d["s"]) != kennung:
 		return {}
-	return {"name": Netz.putze((d["n"] as String).left(120).uri_decode()), "karte": d["k"], "modus": modus, "fassung": int(d["v"]), "schluessel": d["s"]}
+	return {"name": Netz.putze((d["n"] as String).left(120).uri_decode()), "karte": d["k"], "modus": modus, "fassung": int(d["v"]), "groesse": 4 if d.get("g") is float and int(d["g"]) == 4 else 2, "schluessel": d["s"]}
 
 
 ## Nur echte Adressen und übliche Ports, höchstens acht

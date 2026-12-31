@@ -2,6 +2,13 @@
 
 Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
+## 1.2.0
+- 2 gegen 2: Zu viert auf allen 13 Karten und in allen Modi. Beim Eröffnen „2 gegen 2“ wählen und den Code verschicken
+- Der Gastgeber teilt die Teams ein. Freie Plätze übernehmen Bots, es geht also auch zu zweit oder zu dritt
+- Wer fällt, schaut dem Mitspieler zu. Die Runde gewinnt das Team, von dem am Ende noch jemand steht
+- Eigene Schüsse verletzen den Mitspieler nicht
+- Alle brauchen diese Version, mit 1.1.0 könnt ihr nicht zusammen spielen
+
 ## 1.1.0
 - Fünf neue Karten: Steinbruch, Werft, Pantheon, Neapolis und Kaiserthermen. Der Wald ist neu gebaut und wieder dabei, damit stehen 13 Karten zur Wahl
 - Flagge: In den Regeln einschaltbar. Wer sie mitten auf der Karte erobert, gewinnt die Runde

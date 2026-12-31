@@ -15,7 +15,8 @@ const SCHRITTE := 13  # so oft springt das Los
 
 var duell: Duell
 var ich := 0
-var gegner := ""
+var gegner := ""  # leer = es sind mehrere
+var namen := []
 var fertig := -1
 var auswahl := -1  # mit dem Controller angesteuertes Feld, -1 = die Maus gilt
 var _pad := ""
@@ -62,7 +63,7 @@ func _process(dt: float) -> void:
 
 ## Erst schnell, dann immer langsamer. SCHRITTE = entschieden
 func _los_schritt() -> int:
-	if duell.stimmen[0] == duell.stimmen[1]:
+	if duell.stimmen.min() == duell.stimmen.max():
 		return SCHRITTE
 	var x := clampf(_t / PENDELN, 0.0, 1.0)
 	return floori(SCHRITTE * (1.0 - (1.0 - x) * (1.0 - x)) + 0.0001)
@@ -128,7 +129,7 @@ func _draw() -> void:
 
 func _zeichne_wahl() -> void:
 	var x := size.x / 2.0
-	_mitte("Karte wählen" if fertig < 0 else "%s wählt noch …" % gegner, x, _feld(0).position.y - 34, 56, Stil.KNOCHEN)
+	_mitte("Karte wählen" if fertig < 0 else "%s wählt noch …" % gegner if gegner else "Die anderen wählen noch …", x, _feld(0).position.y - 34, 56, Stil.KNOCHEN)
 	_mitte("%d" % ceili(maxf(0.0, duell.uhr)), x, _feld(_karten.size() - 1).end.y + 58, 44, Stil.KNOCHEN)
 	for i in _karten.size():
 		var k := _karten[i]
@@ -140,23 +141,25 @@ func _zeichne_wahl() -> void:
 
 func _zeichne_los() -> void:
 	var m := size / 2.0
-	var g := FELD * GROSS
+	var n := duell.stimmen.size()
+	var g := FELD * (GROSS if n == 2 else 1.32)
 	var st: Array = duell.stimmen
 	var schritt := _los_schritt()
 	var fest := schritt == SCHRITTE
-	if st[0] == st[1]:
+	if st.min() == st.max():
 		var letzte := duell.freie_karten().size() == 1
-		_mitte("Letzte Karte" if letzte else "Beide wollen", m.x, m.y - g.y / 2.0 - 40.0, 56, Stil.KNOCHEN)
+		_mitte("Letzte Karte" if letzte else "Beide wollen" if n == 2 else "Alle wollen", m.x, m.y - g.y / 2.0 - 40.0, 56, Stil.KNOCHEN)
 		_karte(Rect2(m - g / 2.0, g), st[0], true, false, 1.0)
 		return
-	var sieger := 0 if Karte.alle()[st[0]] == duell.neue_karte else 1
-	var dran := posmod(sieger + SCHRITTE - schritt, 2)
+	var sieger := maxi(0, st.find(Karte.alle().find(duell.neue_karte)))
+	var dran := posmod(sieger + SCHRITTE - schritt, n)
 	_mitte(Karte.name_von(duell.neue_karte) if fest else "Das Los entscheidet", m.x, m.y - g.y / 2.0 - 84.0, 56, Stil.KNOCHEN)
-	for nr in 2:
-		var links := nr == ich  # die eigene Karte steht immer links
+	for i in n:
+		var nr := (ich + i) % n  # die eigene Karte steht immer links
+		var links := i == 0
 		var an := nr == dran
-		var f := Rect2(m + Vector2((-1.0 if links else 1.0) * (g.x / 2.0 + 22.0), 0.0) - g / 2.0, g)
-		_mitte("Du" if links else gegner, f.get_center().x, f.position.y - 22.0, 32, Color(Stil.KNOCHEN, 1.0 if an else 0.5))
+		var f := Rect2(m + Vector2((i - (n - 1) / 2.0) * (g.x + (44.0 if n == 2 else 24.0)), 0.0) - g / 2.0, g)
+		_mitte("Du" if links else gegner if gegner else str(namen[nr]), f.get_center().x, f.position.y - 22.0, 32, Color(Stil.KNOCHEN, 1.0 if an else 0.5))
 		_karte(f.grow(6.0) if fest and an else f, st[nr], an, false, 1.0 if an else (0.35 if fest else 0.7))
 
 

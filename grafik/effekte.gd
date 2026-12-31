@@ -31,7 +31,7 @@ var _blut_i := 0
 var _loch := MultiMeshInstance3D.new()
 var _loch_i := 0
 var _blitz: Array[OmniLight3D] = []
-var _blitz_t := [0.0, 0.0]
+var _blitz_t := [0.0, 0.0, 0.0, 0.0]
 var _huelsen := MultiMeshInstance3D.new()
 var _h := []
 var _h_i := 0
@@ -88,7 +88,7 @@ func _init() -> void:
 		_wolke.append(_ballen(5, [Color(0.86, 0.79, 0.68, 0.0), Color(0.86, 0.79, 0.68, 0.32), Color(0.9, 0.84, 0.74, 0)], 0.75, 0.9, 0.34, true, 0.08))
 	for i in 8:
 		_pulver.append(_ballen(4, [Color(0.8, 0.78, 0.75, 0.0), Color(0.82, 0.8, 0.77, 0.2), Color(0.85, 0.83, 0.8, 0)], 0.6, 0.7, 0.13, true, 0.02))
-	for i in 2:
+	for i in 4:  # eins je Spieler
 		var l := OmniLight3D.new()
 		l.light_color = Color("ffc070")
 		l.omni_range = 7.0
@@ -273,7 +273,7 @@ func _baue_geschosse() -> void:
 	var spitze := PrismMesh.new()
 	spitze.size = Vector3(0.16, 0.16, 0.05)
 	spitze.material = WaffeModell.stoffe(false)["eisen"]
-	for i in 2:
+	for i in 4:
 		for q: Array in [[seil, _seil], [spitze, _klaue]]:
 			var m := MeshInstance3D.new()
 			m.mesh = q[0]
@@ -562,8 +562,8 @@ func zerspringe(s: Spieler) -> void:
 func raeume_auf() -> void:
 	zeige_geschosse([] as Array[Geschoss])
 	zeige_wolken([] as Array[Array])
-	seil(0, false)
-	seil(1, false)
+	for i in 4:
+		seil(i, false)
 	for i in KNALLE:
 		_knall_alter[i] = 99.0
 		_knall[i].visible = false
@@ -603,7 +603,7 @@ func _process(dt: float) -> void:
 			_spur_t[i] -= dt
 			if _spur_t[i] <= 0.0:
 				_spur[i].visible = false
-	for i in 2:
+	for i in 4:
 		_blitz_t[i] = maxf(0.0, _blitz_t[i] - dt)
 		_blitz[i].light_energy = 2.6 * _blitz_t[i] / 0.05
 	for i in HUELSEN:

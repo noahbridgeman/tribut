@@ -78,13 +78,13 @@ func _ready() -> void:
 		elif partien < (1 if waffen or gungame or random or flagge else 2) and not fertig:
 			_schluss(1, g))
 	Netz.verbunden.connect(func(n: String) -> void:
-		Netz.wurf_da.connect(func(_k: int, art: int, _o: Vector3, _t: Vector3) -> void: _zaehle("Geschoss %d" % art))
-		Netz.ende_da.connect(func(_k: int, was: int, _o: Vector3, _n: Vector3) -> void: _zaehle("Ende %d" % was))
-		Netz.schuss_da.connect(func(e: Array) -> void:
+		Netz.wurf_da.connect(func(_nr: int, _k: int, art: int, _o: Vector3, _t: Vector3) -> void: _zaehle("Geschoss %d" % art))
+		Netz.ende_da.connect(func(_nr: int, _k: int, was: int, _o: Vector3, _n: Vector3) -> void: _zaehle("Ende %d" % was))
+		Netz.schuss_da.connect(func(_nr: int, e: Array) -> void:
 			_zaehle("Schuss mit %d" % e.size())
 			if e.any(func(q: Array) -> bool: return q[2] == 3):
 				_zaehle("abgewehrt"))
-		Netz.schlag_da.connect(func() -> void: _zaehle("Schlag"))
+		Netz.schlag_da.connect(func(_nr: int) -> void: _zaehle("Schlag"))
 		main.duell.phase_neu.connect(_phase)
 		main.duell.flagge_geholt.connect(func(_nr: int) -> void:
 			_geholt += 1
@@ -144,7 +144,7 @@ func _phase(p: int) -> void:
 			_schluss(1, "Runde %d, Phase %d: Anzeige fehlt" % [main.duell.runde, p])
 		if main.menue.visible and not main.pausiert:
 			_schluss(1, "Runde %d, Phase %d: Menü liegt noch über dem Spiel" % [main.duell.runde, p])
-		if main.figuren[1 - main.ich].gestalt != Netz.seine_figur[0]:
+		if main.figuren[1 - main.ich].gestalt != Netz.sitze[1 - main.ich]["gestalt"]:
 			_schluss(1, "Runde %d, Phase %d: Gegner sieht falsch aus" % [main.duell.runde, p])
 	if p == Duell.KAMPF and geht == rolle and main.duell.runde == 2:
 		await get_tree().create_timer(0.3).timeout
@@ -215,7 +215,7 @@ func _phase(p: int) -> void:
 				break
 	elif p in [Duell.WAHL, Duell.PAUSE, Duell.ENDE]:
 		get_tree().create_timer(0.4).timeout.connect(func() -> void:
-			if main._zersprungen == main.duell.runde or not s.lebt:
+			if main._fern[1 - main.ich].zersprungen == main.duell.runde or not s.lebt:
 				brueche += 1
 			_knipse("runde%d" % main.duell.runde))
 	if p == Duell.WAHL and main.duell.waehler == main.ich:
