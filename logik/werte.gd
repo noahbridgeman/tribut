@@ -52,8 +52,23 @@ const WIEDER := 2.0  # so lange ist man im Gungame tot
 const WIEDER_KURZ := 1.2  # mindestens so lange, wenn der andere schon länger tot ist
 const SCHUTZ := 1.5  # danach so lange unverwundbar, oder bis man selbst angreift
 
+## Flagge: Frei wird sie, wenn beide dort sein können und Zeit für ein erstes Gefecht war. Erobern dauert so lange, dass der andere
+## von fast überall noch hinkommt und angreifen kann. Es zählt immer das Tempo des Langsameren, siehe Duell._stelle_flaggenzeit.
+const FLAGGE_KAMPF := 4.0
+const FLAGGE_LAENGSTENS := 15.0  # sonst steht man sich bei ganz lahmen Beinen die Füße in den Bauch
+const FLAGGE_ALLES := 3.0  # so viel länger, wenn eine Runde das ganze Duell entscheidet
+const FLAGGE_WEG := 2.0  # so viel schneller holt man die Eroberung des anderen wieder zurück
+const FLAGGE_WEIT := 2.5
+const FLAGGE_FREI := 3.0  # Gungame: So weit müssen beide weg sein, wo die nächste erscheint
+const FLAGGE_STEIN := [0.55, 0.65]  # halbe Breite und Höhe des Steinhaufens
+const FLAGGE_HOCH := 4.4  # samt etwas Luft
+const FLAGGE_MAST := [0.1, 3.9]
+
 const WAHL := 12.0
 const WAFFENWAHL := 14.0
+const KARTENWAHL := 20.0
+const KARTENLOS := 3.6  # das Los pendelt zwischen beiden Karten und zeigt dann das Ergebnis
+const KARTENLOS_KURZ := 1.8  # es gibt nichts auszulosen
 const ENTHUELLUNG := 1.7
 
 const HAKEN_WEIT := 25.0
@@ -90,7 +105,9 @@ const GRANATE_TOD := 3.5  # so nah und ohne Deckung ist man sicher tot, auch der
 const GRANATE_WEIT := 8.0  # bis hierhin fällt der Schaden ab
 const GRANATE_RAND := [95.0, 15.0]  # Schaden gleich hinter dem tödlichen Bereich und ganz außen
 const RAUCH_ZEIT := 1.1  # zündet danach, sobald er liegt
-const RAUCH_WEIT := 3.1
+const RAUCH_WEIT := [3.5, 4.5]  # Radius auf kleinen und großen Karten
+const RAUCH_ANTEIL := 0.09  # Radius im Verhältnis zur Kantenlänge einer gleich großen quadratischen Karte
+const DAMPF_WEIT := 3.1
 const RAUCH_DAUER := 9.0
 const DAMPF_ALLE := 6.5
 const DACH_ZEIT := 3.0
@@ -108,6 +125,7 @@ const KNALL_SELBST := 24.0  # 60, davon trifft einen selbst nur 40 %
 ## Streuung als Halbwinkel im Bogenmaß: huefte, visier (angelegt im Stehen). 0,0155 ist auf 20 m eine halbe Körperbreite.
 ## Angelegt kommt dazu: laufen (bei Gehtempo), sprung (in der Luft), feuer (bei vollem Dauerfeuer). hitze: Anteil davon je Schuss.
 ## Rückstoß je Schuss: stoss nach oben, seite nach Werte.MUSTER.
+## Gams und Hirsch haben weder laufen noch sprung: Angelegt treffen sie auch in Bewegung genau das Fadenkreuz.
 ## repetiert: wird nach jedem Schuss durchgeladen. vorrat: Bolzen neben dem eingelegten.
 const GRUND := {
 	"auto": false, "salve": 1, "salven_pause": 0.0, "genau": false, "fernrohr": false, "repetiert": false, "leise": false,
@@ -127,9 +145,9 @@ const WAFFEN := {
 		"stoss": 0.0105, "seite": 0.0095, "anlegen": 0.16, "zoom": 0.78, "heben": 0.12, "nah": 13.0, "fern": 32.0, "rest": 0.6},
 	"falke": {"name": "Falke", "genau": true, "schaden": 36.0, "rpm": 215.0, "magazin": 12, "nachladen": 2.1, "huefte": 0.055, "visier": 0.0008, "laufen": 0.018, "sprung": 0.035, "feuer": 0.014, "hitze": 0.32,
 		"stoss": 0.034, "seite": 0.008, "anlegen": 0.24, "zoom": 0.46, "heben": 0.19, "nah": 50.0, "fern": 90.0, "rest": 0.85},
-	"gams": {"name": "Gams", "genau": true, "fernrohr": true, "repetiert": true, "schaden": 88.0, "rpm": 52.0, "magazin": 5, "nachladen": 2.5, "huefte": 0.09, "visier": 0.0003, "laufen": 0.03, "sprung": 0.05,
+	"gams": {"name": "Gams", "genau": true, "fernrohr": true, "repetiert": true, "schaden": 88.0, "rpm": 52.0, "magazin": 5, "nachladen": 2.5, "huefte": 0.09, "visier": 0.0003,
 		"stoss": 0.085, "seite": 0.012, "anlegen": 0.21, "zoom": 0.3, "heben": 0.23},
-	"hirsch": {"name": "Hirsch", "genau": true, "repetiert": true, "schaden": 88.0, "rpm": 60.0, "magazin": 5, "nachladen": 2.2, "huefte": 0.065, "visier": 0.0008, "laufen": 0.014, "sprung": 0.035,
+	"hirsch": {"name": "Hirsch", "genau": true, "repetiert": true, "schaden": 88.0, "rpm": 60.0, "magazin": 5, "nachladen": 2.2, "huefte": 0.065, "visier": 0.0003,
 		"stoss": 0.075, "seite": 0.012, "anlegen": 0.19, "zoom": 0.6, "heben": 0.2},
 	"keiler": {"name": "Keiler", "flug": RAKETE, "schaden": 150.0, "rpm": 60.0, "magazin": 1, "nachladen": 2.3, "huefte": 0.03, "visier": 0.008, "laufen": 0.012, "sprung": 0.02,
 		"stoss": 0.11, "seite": 0.025, "anlegen": 0.26, "zoom": 0.78, "heben": 0.25},

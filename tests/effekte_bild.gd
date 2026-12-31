@@ -1,5 +1,5 @@
 extends SceneTree
-## Alle Effekte zu vier Zeitpunkten nebeneinander, unsichtbar gerechnet. LOOK=<0|1>
+## Alle Effekte zu vier Zeitpunkten nebeneinander, unsichtbar gerechnet.
 ## Godot --audio-driver Dummy --resolution 320x200 --path . -s tests/effekte_bild.gd -- <Datei>
 
 
@@ -15,7 +15,7 @@ func _los() -> void:
 	v.own_world_3d = true
 	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(v)
-	Guete.stelle(Guete.VORLAGEN["hoch"][1], v, int(OS.get_environment("LOOK")))
+	Guete.stelle(Guete.VORLAGEN["hoch"][1], v)
 	v.add_child(Kartenbild.fuer(Karte.lade("kolosseum")))
 	var e := Effekte.new()
 	v.add_child(e)

@@ -38,6 +38,8 @@ func _ready() -> void:
 	await _bild("waffen", 5)
 	m.steuerung(m.haupt)
 	await _bild("steuerung", 5)
+	m.controller(m.haupt)
+	await _bild("controller", 5)
 	m.warten("")
 	m.zeige_code("K7XQ", false)
 	await _bild("code", 5)
@@ -59,6 +61,17 @@ func _ready() -> void:
 	_spiel.waffenwahl.zeige(_spiel.duell, 0, "Bot")
 	await _bild("waffenwahl", 30)
 	_spiel.waffenwahl.hide()
+	for fall in 3:  # Kartenwahl: offen, gewählt, ausgelost
+		_spiel.duell.gespielt = 5
+		_spiel.duell.stimmen = [2, 8]
+		_spiel.duell.neue_karte = Karte.alle()[8]
+		_spiel.duell.uhr = 14.0
+		_spiel.duell.phase = Duell.KARTENLOS if fall == 2 else Duell.KARTENWAHL
+		_spiel.kartenwahl.zeige(_spiel.duell, 0, "Hektor")
+		_spiel.kartenwahl.fertig = 3 if fall == 1 else -1
+		_spiel.kartenwahl._t = 3.0
+		await _bild("kartenwahl_%d" % fall, 10)
+	_spiel.kartenwahl.hide()
 	_spiel.duell.regeln.modus = Regeln.KLASSISCH
 	for fall in 3:  # tribut-Wahl: offen, aufgedeckt, fast ganz unten
 		_spiel.duell.opfer = 1

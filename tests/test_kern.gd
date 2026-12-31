@@ -384,7 +384,7 @@ func _besonderes() -> void:
 	pruefe(absf(d.spieler[0].flach() - 5.4 * 1.08) < 0.05, "mit Nahkampfwaffe 8 % schneller")
 
 
-## Angelegt: im Stehen am genauesten, Laufen, Springen und Dauerfeuer streuen mehr. Der Rückstoß folgt einem Muster.
+## Angelegt: im Stehen am genauesten, Laufen, Springen und Dauerfeuer streuen mehr. Nur Gams und Hirsch bleiben immer genau. Der Rückstoß folgt einem Muster.
 func _streuung() -> void:
 	for id: String in Werte.WAFFEN:
 		var w := Werte.waffe(id)
@@ -400,10 +400,33 @@ func _streuung() -> void:
 		var laeuft := d.streuung(s)
 		s.boden = false
 		var springt := d.streuung(s)
-		pruefe(is_equal_approx(steht, w["visier"]) and laeuft > steht and springt > laeuft, "%s: Stehen, Laufen, Sprung streuen immer mehr" % id)
+		if w["repetiert"]:
+			pruefe(is_equal_approx(steht, w["visier"]) and steht < 0.0005 and laeuft == steht and springt == steht, "%s: angelegt auch im Laufen und Springen genau" % id)
+		else:
+			pruefe(is_equal_approx(steht, w["visier"]) and laeuft > steht and springt > laeuft, "%s: Stehen, Laufen, Sprung streuen immer mehr" % id)
 		s.boden = true
 		s.anlegen = 0.0
 		pruefe(d.streuung(s) > laeuft, "%s: aus der Hüfte ungenauer als angelegt" % id)
+	# Im Gehen und im Sprung gezielt geschossen: jeder Schuss sitzt am Kopf
+	for id: String in ["gams", "hirsch"]:
+		for hoch in [false, true]:
+			var koepfe := 0
+			for n in 30:
+				var d := kampf(id, 14.0)
+				d.zufall.seed = n
+				var s := d.spieler[0]
+				s.will_zielen = true
+				laufe(d, 0.6)
+				s.lauf = Vector2(1.0 if n % 2 else -1.0, 0)
+				s.will_springen = hoch
+				laufe(d, 0.12)
+				var z := d.spieler[1].ort + Vector3(0, d.spieler[1].hoehe() - 0.17, 0) - s.auge() - s.tempo * DT + Vector3(0, s.hub, 0)
+				s.yaw = atan2(-z.x, -z.z)
+				s.pitch = atan2(z.y, Vector2(z.x, z.z).length())
+				s.will_feuern = true
+				d.tick(DT)
+				koepfe += s.koepfe if s.flach() > 1.0 and s.boden != hoch else 0
+			pruefe(koepfe == 30, "%s: %d von 30 Kopfschüssen im %s" % [id, koepfe, "Sprung" if hoch else "Gehen"])
 	# Dauerfeuer: wird breiter, beruhigt sich, zieht bei jeder Salve gleich
 	var zug := []
 	for n in 2:
@@ -517,6 +540,34 @@ func _geschosse() -> void:
 		d.geschosse.append(g)
 		laufe(d, 0.05)
 		pruefe(d.spieler[1].lebt != q[1] and (q[1] or d.spieler[1].leben < 90.0), "Granate in %.0f m: %s" % [q[0], "tot" if q[1] else "verletzt, %.0f HP" % d.spieler[1].leben])
+	# Warnung in der Anzeige: fremde Granate, Abstand, eigene erst nach dem Wurf, nie hinter einer Wand
+	for q: Array in [[1, 0.0, 4.0, true], [1, 0.0, 9.0, false], [0, 0.1, 4.0, false], [0, 1.0, 4.0, true]]:
+		d = kampf("wolf", 12.0)
+		var w := Geschoss.new()
+		w.art = Werte.GRANATE
+		w.nr = q[0]
+		w.t = q[1]
+		w.ort = d.spieler[0].ort + Vector3(0, 0.07, q[2])
+		d.geschosse.append(w)
+		pruefe(d.nahe_granaten(d.spieler[0]).size() == int(q[3]), "Warnung vor %s Granate nach %.1f s in %.0f m: %s" % ["eigener" if q[0] == 0 else "fremder", q[1], q[2], "ja" if q[3] else "nein"])
+		w.art = Werte.RAUCH
+		pruefe(d.nahe_granaten(d.spieler[0]).is_empty(), "keine Warnung vor Rauch")
+	var kolosseum := Duell.new(Karte.lade("kolosseum"))
+	kolosseum.beginne()
+	kolosseum.phase = Duell.KAMPF
+	var gedeckt := 0
+	for i in 400:
+		var w := Geschoss.new()
+		w.art = Werte.GRANATE
+		w.nr = 1
+		w.ort = kolosseum.spieler[0].ort + Vector3(kolosseum.zufall.randf_range(-7, 7), 0.07, kolosseum.zufall.randf_range(-7, 7))
+		kolosseum.geschosse.assign([w])
+		var frei := kolosseum.karte.frei(w.ort + Vector3(0, 0.25, 0), kolosseum.spieler[0].brust())
+		if not frei:
+			gedeckt += 1
+			if not kolosseum.nahe_granaten(kolosseum.spieler[0]).is_empty():
+				pruefe(false, "keine Warnung durch Wände")
+	pruefe(gedeckt > 0, "keine Warnung durch Wände (%d Orte hinter Deckung)" % gedeckt)
 	# Beide im Umkreis: Der Kill zählt für den Werfer
 	d = kampf("wolf", 2.0)
 	s = d.spieler[0]
@@ -563,7 +614,9 @@ func _geschosse() -> void:
 	laufe(d, 4.0)
 	pruefe(d.wolken.size() == 1 and s.rauch == 0, "Rauch hat gezündet")
 	var w: Vector3 = d.wolken[0][0] + Vector3(0, 1, 0)
-	pruefe(d.dicht(w - Vector3(5, 0, 0), w + Vector3(5, 0, 0)) and not d.dicht(w + Vector3(-5, 0, 5), w + Vector3(5, 0, 5)), "Rauch schluckt Sicht nur in der Wolke")
+	var rand: float = d.karte.rauch_weit + 0.5
+	pruefe(d.dicht(w - Vector3(9, 0, 0), w + Vector3(9, 0, 0)) and not d.dicht(w + Vector3(-9, 0, rand), w + Vector3(9, 0, rand)), "Rauch schluckt Sicht nur in der Wolke")
+	pruefe(Karte.lade("hafen").rauch_weit == 3.5 and Karte.lade("toskana").rauch_weit == 4.5, "Rauch wächst mit der Karte, aber nicht ohne Grenze")
 	laufe(d, 9.0)
 	pruefe(d.wolken.is_empty(), "Rauch ist verflogen")
 	# fremdes Geschoss macht hier keinen Schaden

@@ -21,16 +21,20 @@ var schaerfe := Schaerfe.new()
 var effekte := Effekte.new()
 var figuren: Array[Figur] = [null, null]  # die beiden aus _alle_figuren, die gerade spielen
 var _alle_figuren := [{}, {}]
-var _ausstellung := Node3D.new()  # die fünf Statuen der Figurenwahl
+var _ausstellung := Figurenhalle.new()  # die fünf Statuen der Figurenwahl
 var _figurenwahl := false
 var bots: Array[Bot] = []
 var anzeige := Anzeige.new()
 var wahl := Wahl.new()
 var waffenwahl := Waffenwahl.new()
+var kartenwahl := Kartenwahl.new()
+var _gespielt := {}  # Name des Gegners: die mit ihm gespielten Karten als Bits, solange das Programm läuft
 var menue: Menue
 var _gleiter := Gleiter.new()
 var _maus := Vector2.ZERO  # Bewegung der Maus für dieses Bild
 var _mausfluss := Mausfluss.new()
+var pad := Controller.new()
+var _stick := Vector2.ZERO  # Drehung durch den Controller für dieses Bild, im Bogenmaß
 var _bild_t := 0  # Beginn des letzten Bildes in µs
 var _abstand := 0.0  # längster Abstand zweier Bilder in ms, für die Anzeige der Bildrate
 var _abstand_neu := 0.0
@@ -65,6 +69,10 @@ var _blendet: Tween
 var _laedt := false  # eine Karte wird geladen, das Spiel steht hinter der Decke
 var _lauf := 0  # wächst mit jedem Laden, damit überholte Abläufe sich beenden
 var _schild := Label.new()
+var _flagge: Flagge
+var _flagge_frei := false  # schon angesagt
+var _flagge_wer := Duell.NIEMAND
+var _flagge_ansage := 0.0  # so lange schweigt die nächste, falls jemand im Kreis hin und her läuft
 
 
 func _ready() -> void:
@@ -93,6 +101,7 @@ func _ready() -> void:
 	flaeche.add_child(anzeige)
 	flaeche.add_child(wahl)
 	flaeche.add_child(waffenwahl)
+	flaeche.add_child(kartenwahl)
 	_blende.color = Color(Stil.TINTE, 1.0)
 	_blende.modulate.a = 0.0
 	_blende.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -104,11 +113,18 @@ func _ready() -> void:
 	_decke.draw.connect(func() -> void: Stil.wand(_decke, Rect2(Vector2.ZERO, _decke.size)))
 	_decke.set_anchors_preset(Control.PRESET_FULL_RECT)
 	flaeche.add_child(_decke)
+	add_child(pad)
+	pad.gewechselt.connect(_beschrifte_tasten)
+	Input.joy_connection_changed.connect(_controller_da)
+	Input.set_ignore_joypad_on_unfocused_application(true)  # sonst steuert er weiter, während man etwas anderes macht
 	Input.use_accumulated_input = false  # Mausfluss braucht jede Meldung einzeln
 	_verbinde_signale()
 	_wende_an()
 	duell = Duell.new(karte)
 	Wegenetz.von(karte)
+	_flagge = Flagge.fuers_spiel()
+	_flagge.rotation.y = PI / 2.0  # das Tuch zeigt zu beiden Seiten
+	add_child(_flagge)
 	_beschrifte_decke()
 	_laedt = true
 	await _waerme_auf(true)
@@ -138,37 +154,36 @@ func _besetze_bot(nr: int) -> void:
 
 
 func _baue_ausstellung() -> void:
-	var b := Bau.new()
-	b.stoff("m", Kartenbild.stein("f0e7d8", "b9ab95", Vector2(1.7, 1.7), 0.03, 0.006, 0.42, "marmor", 2.4, 0.6))
-	var i := 0
 	for id: String in Figur.GESTALTEN:
-		var x := (i - 2) * 1.25
-		b.dreh("m", [Vector2(0, 0), Vector2(0.5, 0), Vector2(0.5, 0.1), Vector2(0.42, 0.14), Vector2(0.42, 0.42), Vector2(0.48, 0.46), Vector2(0.48, 0.52), Vector2(0, 0.52)], 28, Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)))
 		var f := Figur.new(Color.WHITE, true, id, "wolf")
 		f.name = id
 		_ausstellung.add_child(f)
-		i += 1
-	b.fertig(_ausstellung)
-	_ausstellung.position = Vector3(0, 0, 2.4)
-	_ausstellung.visible = false
+	_ausstellung.position = Vector3(0, 200, 0)  # weit über jeder Karte
+	_ausstellung.zeige(false)
 	add_child(_ausstellung)
 
 
 func _zeige_ausstellung(dt: float) -> void:
 	var i := 0
+	var gewaehlt := maxi(0, Figur.GESTALTEN.keys().find(einst.gestalt))
 	for id: String in Figur.GESTALTEN:
 		var f: Figur = _ausstellung.get_node(id)
 		f.faerbe(Figur.FARBEN[einst.farbe])
 		var s := Spieler.new(0)
-		var vorn := einst.gestalt == id
-		s.neu(Vector3((i - 2) * 1.25, 0.52, 0), PI + (sin(_rundflug * 14.0) * 0.5 if vorn else 0.0))
+		var vorn := i == gewaehlt
+		s.neu(Figurenhalle.platz(i), PI + (sin(_rundflug * 14.0) * 0.5 if vorn else 0.0))
 		s.anlegen = 0.0
 		f.zeige(s, dt)
 		f.kraenze(vorn)
 		i += 1
-	sicht.position = sicht.position.lerp(_ausstellung.position + Vector3(0, 1.62, 6.2), minf(1.0, dt * 5.0))
-	sicht.look_at(_ausstellung.position + Vector3(0, 1.05, 0))
+	_ausstellung.beleuchte(gewaehlt, dt)
+	# Auf schmalen Bildschirmen weiter weg, damit alle fünf ins Bild passen
+	var bild := get_viewport().get_visible_rect().size
 	sicht.fov = 34.0
+	var weit := maxf(6.2, 3.5 / (tan(deg_to_rad(sicht.fov * 0.5)) * bild.x / bild.y))
+	var auge := Vector3((gewaehlt - 2) * 0.12, 1.75, weit)
+	sicht.position = _ausstellung.position + (sicht.position - _ausstellung.position).lerp(auge, minf(1.0, dt * 5.0))
+	sicht.look_at(_ausstellung.position + Vector3(0, 1.22, 0))
 
 
 ## Zeichnet alles einmal hinter der Ladedecke, damit im Kampf nichts zum ersten Mal erscheint.
@@ -238,6 +253,10 @@ func _waerme_auf(erstes: bool) -> void:
 			var t := Spieler.new(1)
 			t.neu(p - Vector3(0, 1.4, 0), 0.0)
 			effekte.zerspringe(t)
+		if erstes:  # jeden Stand der Flagge einmal zeichnen
+			_flagge.position = o + d * 6.0 - Vector3(0, 2.5, 0)
+			_flagge.show()
+			_flagge.stelle(1 + i / (Flagge.STUFEN + 1) % 2, float(i % (Flagge.STUFEN + 1)) / Flagge.STUFEN)
 		if erstes and i % 5 == 4:
 			waffenwahl.zeige(probewahl, 0, _gegner)
 		await get_tree().process_frame
@@ -249,6 +268,7 @@ func _waerme_auf(erstes: bool) -> void:
 			f.visible = false
 	effekte.raeume_auf()
 	effekte.verstecke_reste()
+	_stelle_flagge()
 	wahl.hide()
 	waffenwahl.hide()
 	anzeige.kino = ""
@@ -298,9 +318,9 @@ func _lade_karte(id: String) -> bool:
 	return true
 
 
-## Die Karte, die im Menü gewählt ist. Bei Zufall steht das Forum im Hintergrund.
+## Die Karte, die im Menü gewählt ist. Bei „Zufall“ und „Beide wählen“ steht das Forum im Hintergrund.
 func _menuekarte() -> String:
-	return "rom" if einst.karte == "zufall" else einst.karte
+	return "rom" if einst.karte in ["zufall", "wahl"] else einst.karte
 
 
 ## Der Gastgeber hat eine neue Karte gezogen
@@ -343,6 +363,16 @@ func _verbinde_signale() -> void:
 			Netz.sende_waffe(duell.runde, w)
 		if duell.phase == Duell.WAFFENWAHL and not fernsteuerung.is_valid():
 			Ton.spiele("klick", 0.7))
+	kartenwahl.gewaehlt.connect(func(k: int) -> void:
+		if not fernsteuerung.is_valid():
+			Ton.spiele("klick", 0.7)
+		if duell.fuehrt:
+			duell.waehle_karte(ich, k)
+		else:
+			Netz.sende_kartenstimme(k))
+	Netz.kartenstimme_da.connect(func(k: int) -> void:
+		if modus == ONLINE and duell.fuehrt:
+			duell.waehle_karte(1, k))
 	Netz.waffe_da.connect(func(r: int, w: int) -> void:
 		if modus == ONLINE and duell.fuehrt and r == duell.runde:
 			duell.waehle_waffe(1, w))
@@ -399,13 +429,16 @@ func _verbinde_signale() -> void:
 		n.frage()
 	menue.figurenwahl.connect(func(an: bool) -> void:
 		_figurenwahl = an
-		_ausstellung.visible = an
+		_ausstellung.zeige(an)
+		_bild.visible = not an  # die Halle hat ihr eigenes Licht, die Karte ruht solange
+		sicht.environment = _ausstellung.umwelt() if an else null
 		figuren[0].visible = not an
 		figuren[1].visible = not an
-		_ausstellung.position = Vector3(0, 0, 7.0) if karte.id == "rom" else Vector3(0, 60, 2.4)
 		if an:
+			sicht.position = _ausstellung.position + Vector3(0, 1.75, 7.2)
 			effekte.raeume_auf()
 		else:
+			Guete.karte(_bild._sonne, _bild._umwelt)
 			_besetze(0, einst.gestalt, einst.farbe)
 			_besetze_bot(1))
 	menue.nochmal.connect(_revanche_wunsch)
@@ -433,6 +466,9 @@ func _verbinde_signale() -> void:
 			_gegner_zerspringt()
 			duell.zaehle_tod(1))
 	Netz.phase_da.connect(_phase_kommt)
+	Netz.flagge_da.connect(func(r: int, stand: float, wer: int) -> void:
+		if modus == ONLINE:
+			duell.uebernimm_flagge(r, stand, wer))
 	Netz.revanche_da.connect(func() -> void:
 		_revanche[1 - ich] = true
 		menue.melde(_bereit_text())
@@ -453,9 +489,33 @@ func _wende_an() -> void:
 	sicht.sichtfeld = einst.sichtfeld
 	Ton.lautstaerke(einst.laut)
 	schaerfe.stelle(einst.zeilen, einst.fest60)
-	Guete.stelle(einst.grafik, get_viewport(), einst.look)
+	Guete.stelle(einst.grafik, get_viewport())
+	pad.belegung = einst.knoepfe
+	pad.staerke = einst.stick
+	pad.umgekehrt = einst.stick_umgekehrt
+	pad.ruettelt = einst.vibration
+	_beschrifte_tasten()
+
+
+func _beschrifte_tasten() -> void:
 	for a: String in anzeige.tasten:
-		anzeige.tasten[a] = einst.tastenname(a).left(6)
+		anzeige.tasten[a] = pad.knopfname(a) if pad.an else einst.tastenname(a).left(6)
+
+
+## Geht der Controller mitten im Kampf aus, hält das Spiel an wie beim Wechsel in ein anderes Programm.
+func _controller_da(nr: int, da: bool) -> void:
+	if da or not pad.an or nr != pad.nr:
+		return
+	pad.an = false
+	pad.loslassen()
+	_beschrifte_tasten()
+	if modus != MENUE and duell.phase != Duell.ENDE and not pausiert and not menue.visible and not fernsteuerung.is_valid():
+		_pausiere(true)
+
+
+func _ruettle(schwach: float, stark: float, dauer: float) -> void:
+	if modus != MENUE and not _kc:
+		pad.ruettle(schwach, stark, dauer)
 
 
 func _menue_zeigen() -> void:
@@ -480,8 +540,10 @@ func _menue_zeigen() -> void:
 func _menueduell() -> void:
 	bots.clear()
 	duell = Duell.new(karte)
+	_flagge.hide()
 	_flug_aus()
 	waffenwahl.hide()
+	kartenwahl.hide()
 	if karte.id != _menuekarte():
 		if not await _lade_karte(_menuekarte()) or modus != MENUE:
 			return
@@ -531,7 +593,11 @@ func _starte(m: int) -> void:
 	duell.zu_zweit = m == ONLINE
 	if ich == 0:
 		duell.regeln.nimm(einst.regeln.als_liste())
-		duell.neue_karte = Karte.angebot().pick_random() if einst.karte == "zufall" else einst.karte
+		if einst.karte == "wahl":
+			duell.regeln.wechsel = Regeln.KARTENWAHL
+			duell.gespielt = _gespielt.get(_gegner, 0)
+		else:
+			duell.neue_karte = Karte.angebot().pick_random() if einst.karte == "zufall" else einst.karte
 	duell.fuehrt = ich == 0
 	duell.spieler[1 - ich].fern = m == ONLINE
 	bots.clear()
@@ -542,7 +608,9 @@ func _starte(m: int) -> void:
 	_revanche = [false, false]
 	duell.phase_neu.connect(_phase)
 	duell.abschuss.connect(_abschuss_gungame)
+	duell.flagge_geholt.connect(_flagge_geholt)
 	duell.wieder_da.connect(_wieder_da)
+	duell.flagge_neu.connect(_flagge_neu)
 	duell.schuss.connect(_schuss)
 	duell.treffer.connect(_treffer)
 	duell.stich.connect(_stich)
@@ -567,7 +635,10 @@ func _starte(m: int) -> void:
 		_zeige_bruch(nr)
 		if modus == ONLINE and von == ich:
 			Netz.sende_bruch(duell.runde, nr))
-	duell.haken_fest.connect(func(nr: int) -> void: _ton(nr, "haken_fest", 0.7))
+	duell.haken_fest.connect(func(nr: int) -> void:
+		_ton(nr, "haken_fest", 0.7)
+		if nr == ich:
+			_ruettle(0.3, 0.35, 0.12))
 	duell.tod.connect(_tod)
 	duell.laedt.connect(_lade_ton)
 	duell.leer.connect(func(nr: int) -> void: _ton(nr, "leer", 0.7))
@@ -585,6 +656,7 @@ func _starte(m: int) -> void:
 	anzeige.duell = duell
 	wahl.hide()
 	waffenwahl.hide()
+	kartenwahl.hide()
 	anzeige.leere()
 	sicht.zeige_waffe(true)
 	menue.hide()
@@ -602,7 +674,7 @@ func _laufstaub(s: Spieler) -> void:
 
 
 func _fange_maus() -> void:
-	if fernsteuerung.is_valid() or (wahl.visible and wahl.darf) or waffenwahl.visible:
+	if fernsteuerung.is_valid() or (wahl.visible and wahl.darf) or waffenwahl.visible or kartenwahl.visible:
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_maus_neu = 2
@@ -611,7 +683,9 @@ func _fange_maus() -> void:
 
 func _pausiere(an: bool) -> void:
 	pausiert = an
+	pad.loslassen()
 	if an:
+		pad.still()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		menue.pause(modus == ONLINE)
 	else:
@@ -655,16 +729,35 @@ func _unhandled_input(e: InputEvent) -> void:
 			einst.zeig_bilder = not einst.zeig_bilder
 		elif e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_3 and not pausiert:
 			wahl.versuche(e.physical_keycode - KEY_1)
-	elif e is InputEventMouseButton and e.pressed and modus == UEBUNG and bots.is_empty() and not pausiert and duell.phase == Duell.KAMPF \
-			and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		# Nur in der Übung: mit dem Mausrad alle Waffen ausprobieren
+	elif e is InputEventJoypadButton and e.pressed:
+		if e.button_index == JOY_BUTTON_START and duell.phase != Duell.ENDE:
+			_pausiere(not pausiert)
+		elif e.button_index == JOY_BUTTON_A and not pausiert:
+			for w: Control in _auswahlen():
+				if w.visible:
+					w.bestaetige()
+		elif e.button_index in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT] and not e.button_index in einst.knoepfe.values():
+			_probiere_waffe(1 if e.button_index == JOY_BUTTON_DPAD_RIGHT else -1)
+	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_probiere_waffe(1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+
+
+## Alles, was man zwischen den Runden wählt
+func _auswahlen() -> Array[Control]:
+	return [wahl, waffenwahl, kartenwahl]
+
+
+## Nur in der Übung: mit Mausrad oder Steuerkreuz alle Waffen ausprobieren
+func _probiere_waffe(r: int) -> void:
+	if modus == UEBUNG and bots.is_empty() and not pausiert and duell.phase == Duell.KAMPF:
 		var alle: Array = Werte.WAFFEN.keys()
 		var s := duell.spieler[ich]
-		s.ruesten(alle[posmod(alle.find(s.waffe["id"]) + (1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), alle.size())])
+		s.ruesten(alle[posmod(alle.find(s.waffe["id"]) + r, alle.size())])
 		anzeige.text("", s.waffe["name"], 0.8)
 
 
-func _eingabe(s: Spieler) -> void:
+func _eingabe(s: Spieler, dt: float) -> void:
+	_stick = Vector2.ZERO
 	if pausiert or menue.visible:
 		s.lauf = Vector2.ZERO
 		s.will_sprint = false
@@ -692,10 +785,13 @@ func _eingabe(s: Spieler) -> void:
 	s.will_schlagen = einst.gedrueckt("schlagen")
 	s.will_feuern = einst.gedrueckt("feuern")
 	s.will_zielen = einst.gedrueckt("zielen")
-	var f := MAUS * einst.maus * lerpf(1.0, float(s.waffe["zoom"]), s.anlegen)
+	pad.steuere(s)
+	var zoom := lerpf(1.0, float(s.waffe["zoom"]), s.anlegen)
+	var f := MAUS * einst.maus * zoom
+	_stick = pad.blick(dt, zoom)
 	if s.lebt:
-		s.yaw = wrapf(s.yaw - _maus.x * f, -PI, PI)
-		s.pitch = clampf(s.pitch - _maus.y * f, -1.5, 1.5)
+		s.yaw = wrapf(s.yaw - _maus.x * f + _stick.x, -PI, PI)
+		s.pitch = clampf(s.pitch - _maus.y * f + _stick.y, -1.5, 1.5)
 
 
 func _miss_abstand() -> void:
@@ -728,8 +824,12 @@ func _process(dt: float) -> void:
 	var s := duell.spieler[ich]
 	var g := duell.spieler[1 - ich]
 	_maus = _mausfluss.nimm(dt)
-	_eingabe(s)
-	var maus := _maus * 0.0022
+	_eingabe(s, dt)
+	var schritt := pad.schritt(dt)
+	for w: Control in _auswahlen():
+		if w.visible:
+			w.lenke(schritt, pad.bestaetigen() if pad.an and not pausiert else "")
+	var maus := _maus * 0.0022 - _stick
 	var spiel_dt := dt
 	if _zeitlupe > 0.0:
 		_zeitlupe -= dt
@@ -752,6 +852,7 @@ func _process(dt: float) -> void:
 		seile[ich] = [s.haken != null and s.lebt, _haken_spitze(s)]
 		seile[1 - ich] = [_seil_gegner and g.lebt, _seil_ort] if modus == ONLINE else [g.haken != null and g.lebt, g.haken.ort if g.haken else Vector3.ZERO]
 		_aufnahme.nimm(_spielzeit, duell, seile)
+	_zeige_flagge(dt)
 	_anzeige(s)
 	if _killcam(dt):
 		return
@@ -903,11 +1004,11 @@ func _anzeige(s: Spieler) -> void:
 	anzeige.fernrohr = sicht.im_rohr and s.lebt
 	anzeige.selbst_geortet = duell.geortet(ich)
 	anzeige.ortung = Vector2.INF
-	anzeige.pfanne = Vector2.INF
-	if s.nur_faeuste():  # wo die eigene Pfanne liegt
+	anzeige.geworfen = Vector2.INF
+	if s.waffe["nahkampf"] and s.messer == 0:  # wo das eigene Messer steckt oder die Pfanne liegt
 		for g in duell.geschosse:
-			if g.nr == ich and g.art == Werte.PFANNE and g.steckt and sicht.is_position_in_frustum(g.ort):
-				anzeige.pfanne = sicht.unproject_position(g.ort + Vector3(0, 0.35, 0)) * anzeige.size / Vector2(get_viewport().get_visible_rect().size)
+			if g.nr == ich and g.art in [Werte.MESSER, Werte.PFANNE] and g.steckt and sicht.is_position_in_frustum(g.ort):
+				anzeige.geworfen = sicht.unproject_position(g.ort + Vector3(0, 0.35, 0)) * anzeige.size / Vector2(get_viewport().get_visible_rect().size)
 	if duell.geortet(1 - ich):
 		var p := duell.spieler[1 - ich].brust()
 		var r := sicht.global_transform.affine_inverse() * p
@@ -1042,6 +1143,7 @@ func _ich_getroffen(sch: float) -> void:
 	anzeige.wunde(sch, duell.spieler[1 - ich].ort - duell.spieler[ich].ort)
 	sicht.getroffen(sch)
 	Ton.spiele("schmerz", 0.9)
+	_ruettle(0.4, clampf(sch / 60.0, 0.3, 1.0), 0.2)
 
 
 func _phase_kommt(p: Dictionary) -> void:
@@ -1082,6 +1184,7 @@ func _revanche_pruefen() -> void:
 
 ## Alles aus der letzten Runde verschwindet
 func _raeume_runde() -> void:
+	_stelle_flagge()
 	_revanche = [false, false]
 	_countdown = 0
 	_zeitlupe = 0.0
@@ -1092,8 +1195,11 @@ func _raeume_runde() -> void:
 	_aufnahme.leere()
 	_bild.heil()
 	wahl.hide()
+	kartenwahl.hide()
 	anzeige.leere()
 	effekte.raeume_auf()
+	if not pausiert:
+		menue.hide()  # sonst bliebe die Tafel vom letzten Duell über der Waffenwahl stehen
 
 
 func _phase(p: int) -> void:
@@ -1103,6 +1209,14 @@ func _phase(p: int) -> void:
 		Duell.LADEN:
 			_raeume_runde()
 			_lade_fuers_duell()
+		Duell.KARTENWAHL, Duell.KARTENLOS:
+			if not kartenwahl.visible:
+				_raeume_runde()
+				if not pausiert:
+					menue.hide()
+			kartenwahl.zeige(duell, ich, _gegner)
+			if not fernsteuerung.is_valid():
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		Duell.WAFFENWAHL:
 			_raeume_runde()
 			waffenwahl.zeige(duell, ich, _gegner)
@@ -1112,7 +1226,6 @@ func _phase(p: int) -> void:
 			_raeume_runde()
 			waffenwahl.hide()
 			if not pausiert:
-				menue.hide()
 				_fange_maus()
 			var unter := ""
 			if duell.regeln.modus == Regeln.RANDOM:
@@ -1135,7 +1248,9 @@ func _phase(p: int) -> void:
 		Duell.PAUSE, Duell.ENDE, Duell.WAHL:
 			var gewonnen := duell.killer == ich
 			var nass := duell.spieler[1 - duell.killer].ertrunken
-			if gewonnen:
+			if duell.durch_flagge:  # niemand ist gefallen: kein Kranz, keine Killcam
+				Ton.spiele("upgrade" if gewonnen else "karte", 0.8)
+			elif gewonnen:
 				anzeige.kill_marke(_letzter_kopf)
 				Ton.spiele("kill")
 				_zeitlupe = 0.62
@@ -1151,15 +1266,90 @@ func _phase(p: int) -> void:
 			elif p == Duell.PAUSE and duell.regeln.waehlt() and duell.punkte[duell.killer] % duell.regeln.takt:
 				var n: int = duell.regeln.takt - duell.punkte[duell.killer] % duell.regeln.takt
 				unter = "tribut in %d %s" % [n, "Kill" if n == 1 else "Kills"]
-			if nass:
+			if nass or duell.durch_flagge:
 				_kc_warte = 0.0
-			anzeige.text("Ertrunken" if nass and not gewonnen else ("Kill" if gewonnen else "Getötet"), unter, Wahl.VORLAUF if p == Duell.WAHL else 1.8)
+			var titel := "Ertrunken" if nass and not gewonnen else ("Kill" if gewonnen else "Getötet")
+			if duell.durch_flagge:
+				titel = "Flagge erobert" if gewonnen else "Flagge verloren"
+			anzeige.text(titel, unter, Wahl.VORLAUF if p == Duell.WAHL else 1.8)
 			if p == Duell.WAHL:
 				_zeige_wahl()
 			if p == Duell.ENDE:
+				if duell.regeln.wechsel == Regeln.KARTENWAHL:
+					_gespielt[_gegner] = duell.gespielt
 				if modus == ONLINE:
 					Netz.sende_werte(duell.spieler[ich])
-				_zeige_ende(gewonnen, duell, 1.7 if nass else 3.9)
+				_zeige_ende(gewonnen, duell, 1.7 if nass or duell.durch_flagge else 3.9)
+
+
+# Flagge
+
+## Zu Beginn der Runde an ihren Platz. Gebaut ist sie seit dem Start des Spiels.
+func _stelle_flagge() -> void:
+	var o := duell.flagge if modus != MENUE and duell.phase != Duell.LADEN else Vector3.INF
+	_flagge.visible = o.is_finite()
+	_flagge_frei = false
+	_flagge_wer = Duell.NIEMAND
+	_flagge_ansage = 0.0
+	if _flagge.visible:
+		_flagge.position = o
+		_flagge.scale = Vector3.ONE * duell.karte.flaggen_groesse[duell.flaggen_platz]
+		_flagge.stelle(Flagge.NIEMAND, 0.0)
+
+
+func _zeige_flagge(dt: float) -> void:
+	anzeige.flagge = Vector3.INF
+	if not _flagge.visible:
+		return
+	_flagge_ansage -= dt
+	var stand := duell.flaggen_stand if ich == 0 else -duell.flaggen_stand
+	var wem := Flagge.NIEMAND if absf(stand) < 0.001 else Flagge.ICH if stand > 0.0 else Flagge.GEGNER
+	_flagge.stelle(wem, absf(stand))
+	if duell.phase == Duell.KAMPF and duell.flagge_offen() and not _flagge_frei:
+		_flagge_frei = true
+		anzeige.text("", "Flagge frei: %d Sekunden halten" % duell.flagge_dauer, 1.8)
+		Ton.spiele("los", 0.5)
+	if duell.phase != Duell.KAMPF and duell.phase != Duell.COUNTDOWN:
+		return
+	anzeige.flagge = _flagge.position
+	anzeige.flaggen_hoch = _flagge.scale.y
+	anzeige.kamera = sicht
+	anzeige.flaggen_wem = wem
+	anzeige.flaggen_anteil = absf(stand)
+	anzeige.flaggen_lage = ""
+	var hier := duell.phase == Duell.KAMPF and duell.bei_flagge(duell.spieler[ich])
+	if not duell.flagge_offen():
+		if hier:
+			anzeige.flaggen_lage = "Frei in %d" % ceili(duell.flagge_ab - duell.uhr)
+	elif duell.flaggen_wer == Duell.BEIDE:
+		anzeige.flaggen_lage = "Umkämpft"
+	elif duell.flaggen_wer == ich:
+		anzeige.flaggen_lage = "Du eroberst die Flagge"
+	elif duell.flaggen_wer == 1 - ich:
+		anzeige.flaggen_lage = ("%s holt sie zurück" if wem == Flagge.ICH else "%s erobert die Flagge") % _gegner
+
+
+## Der Gastgeber meldet jeden Stand weiter. Zu hören ist nur, wenn einer anfängt.
+func _flagge_neu(stand: float, wer: int) -> void:
+	if modus == ONLINE and duell.fuehrt:
+		Netz.sende_flagge(duell.runde, stand, wer)
+	if wer != _flagge_wer and wer in [0, 1] and _flagge_ansage <= 0.0:
+		_flagge_ansage = 1.5
+		Ton.spiele("aufheben" if wer == ich else "karte", 0.8)
+	_flagge_wer = wer
+
+
+## Gungame: Es geht ohne Pause weiter, die nächste Flagge steht schon
+func _flagge_geholt(nr: int) -> void:
+	if modus == ONLINE and duell.fuehrt:
+		Netz.sende_phase(duell.als_nachricht())
+	_stelle_flagge()
+	Ton.spiele("upgrade" if nr == ich else "karte", 0.8)
+	if nr != ich:
+		anzeige.text("", "%s hat die Flagge erobert" % _gegner, 1.6)
+		return
+	var waffe: String = Werte.waffe(duell.leiter_waffe(ich))["name"]
+	anzeige.text("Flagge erobert", ("Letzte Waffe: %s" if duell.punkte[ich] == duell.ziel - 1 else "%s") % waffe, 1.6)
 
 
 ## Gungame: Der Kampf läuft weiter, also keine Zeitlupe und keine Killcam
@@ -1357,6 +1547,8 @@ func _schuss(nr: int, enden: Array) -> void:
 ## Rückstoß, Mündungsfeuer und Knall. Gibt den Ort der Mündung zurück.
 func _abschuss(nr: int) -> Vector3:
 	var w := _koerper(nr).waffe
+	if nr == ich:  # schwere Waffen rütteln stärker und länger
+		_ruettle(0.25, clampf(float(w["stoss"]) * 7.0, 0.1, 0.85), 0.07 + float(w["stoss"]))
 	var von: Vector3
 	if nr == _augen():
 		sicht.nimm(w["id"])
@@ -1419,6 +1611,7 @@ func _pfanne_klingt(nr: int, ort: Vector3, laut: float) -> void:
 	Ton.spiele("klonk", laut, ort)
 	if nr == _augen():
 		sicht.getroffen(9.0)
+		_ruettle(0.5, 0.3, 0.12)
 
 
 func _block(nr: int, ort: Vector3, n: Vector3) -> void:
@@ -1514,6 +1707,7 @@ func _zeige_einschlag(nr: int, ort: Vector3, was: int, n: Vector3, granate := fa
 			var spuerbar := 18.0 if granate else 12.0
 			if weit < spuerbar:
 				sicht.getroffen((42.0 if granate else 30.0) * (1.0 - weit / spuerbar))
+				_ruettle(0.6, 1.0 - weit / spuerbar, 0.35)
 		Geschoss.STECKT:
 			effekte.einschlag(ort, n, false)
 			Ton.spiele("steckt", 0.7, ort)

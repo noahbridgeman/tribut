@@ -19,8 +19,14 @@ var serie := ""
 var uhr := ""
 var bilder := ""
 var selbst_geortet := false
-var pfanne := Vector2.INF  # wo die eigene, geworfene Pfanne im Bild liegt
+var geworfen := Vector2.INF  # wo das eigene geworfene Messer oder die Pfanne im Bild liegt
 var ortung := Vector2.INF  # wo der geortete Gegner im Bild ist
+var flagge := Vector3.INF  # ihr Fuß in der Welt, INF = keine
+var flaggen_hoch := 1.0  # unter Decken ist sie kleiner
+var flaggen_wem := 0  # wie in grafik/flagge.gd
+var flaggen_anteil := 0.0
+var flaggen_lage := ""  # wer sie gerade erobert
+var kamera: Camera3D
 var nebel := 0.0  # 1 = mitten im Rauch
 var _unterlage := StyleBoxFlat.new()
 var tasten := {"haken": "E", "rauch": "F", "granate": "G"}
@@ -42,6 +48,7 @@ var _punkte_alt := [0, 0]
 var _punkt_t := [0.0, 0.0]
 var _schuss := 0.0
 var _munition_alt := 0
+var _granaten := {}  # Geschoss: wie deutlich die Warnung gerade steht, 0 bis 1
 
 
 func _init() -> void:
@@ -89,6 +96,7 @@ func leere() -> void:
 	_marke = 0.0
 	_abgewehrt = 0.0
 	_kill = 0.0
+	_granaten.clear()
 
 
 func _process(dt: float) -> void:
@@ -109,6 +117,16 @@ func _process(dt: float) -> void:
 		if spieler.munition < _munition_alt:
 			_schuss = 1.0
 		_munition_alt = spieler.munition
+	var nah: Array[Geschoss] = []
+	if spieler and duell:
+		nah = duell.nahe_granaten(spieler)
+	for g in nah:
+		_granaten[g] = minf(1.0, _granaten.get(g, 0.0) + dt * 10.0)
+	for g: Geschoss in _granaten.keys():
+		if g not in nah:
+			_granaten[g] -= dt * 6.0
+			if _granaten[g] <= 0.0 or g not in duell.geschosse:
+				_granaten.erase(g)
 	for p: Array in _pfeile:
 		p[1] -= dt
 	_pfeile = _pfeile.filter(func(p: Array) -> bool: return p[1] > 0.0)
@@ -167,8 +185,10 @@ func _draw() -> void:
 			hinweis = "Bolzen aufheben"
 		Zeichen.schrift(self, Vector2(m.x, size.y - 84), hinweis, 22)
 
-	if pfanne.is_finite() and spieler.lebt:
-		Zeichen.bild(self, Zeichen.PFANNE, pfanne, 26.0, HELL)
+	if flagge.is_finite():
+		_flagge(m)
+	if geworfen.is_finite() and spieler.lebt:
+		Zeichen.bild(self, Zeichen.PFANNE if w["id"] == "karpfen" else Zeichen.MESSER, geworfen, 26.0, HELL)
 	if ortung.is_finite() and spieler.lebt:  # Raute über dem georteten Gegner, auch durch Wände
 		var puls := 9.0 + 2.0 * sin(Time.get_ticks_msec() / 160.0)
 		var form := PackedVector2Array([ortung + Vector2(0, -puls), ortung + Vector2(puls, 0), ortung + Vector2(0, puls), ortung + Vector2(-puls, 0), ortung + Vector2(0, -puls)])
@@ -195,8 +215,26 @@ func _draw() -> void:
 		var v: Vector3 = p[0]
 		var ri := atan2(v.x, -v.z) + spieler.yaw - PI / 2.0
 		draw_arc(m, 120.0, ri - 0.3, ri + 0.3, 16, Color(ROT, minf(1.0, p[1] * 1.6)), 7.0, true)
+	for g: Geschoss in _granaten:
+		_granate(m, g, _granaten[g])
 	if _text_t > 0.0:
 		_ansage(m, minf(1.0, _text_t * 5.0))
+
+
+## Warnung vor einer nahen Granate: Symbol in ihrer Richtung, rot im tödlichen Bereich. Der Ring läuft mit der Zündzeit ab.
+func _granate(m: Vector2, g: Geschoss, a: float) -> void:
+	var v := g.ort - spieler.ort
+	var r := Vector2(v.x, v.z).rotated(spieler.yaw) if Vector2(v.x, v.z).length() > 0.5 else Vector2.DOWN
+	r = r.normalized()
+	var p := m + r * 165.0
+	var weit := spieler.brust().distance_to(g.ort)
+	var farbe := HELL.lerp(Color("ff6a55"), 1.0 - smoothstep(Werte.GRANATE_TOD, Werte.GRANATE_TOD + 1.0, weit))
+	var rest := clampf(1.0 - g.t / Werte.GRANATE_ZEIT, 0.0, 1.0)
+	var puls := 1.0 + 0.1 * sin(g.t * g.t * 14.0)  # pocht immer schneller
+	draw_circle(p, 26.0, Color(Stil.TINTE, 0.5 * a), true, -1.0, true)
+	draw_arc(p, 26.0, -PI / 2.0, -PI / 2.0 + TAU * rest, 40, Color(farbe, a), 3.0, true)
+	Zeichen.bild(self, Zeichen.GRANATE, p, 34.0 * puls, Color(farbe, a))
+	Zeichen.flaeche(self, PackedVector2Array([p + r * 45.0, p + r * 33.0 + r.orthogonal() * 9.0, p + r * 33.0 - r.orthogonal() * 9.0]), Color(farbe, a), 1.5)
 
 
 ## Große Ansage auf einem Pinselstrich, der sich kurz aufzieht
@@ -283,6 +321,20 @@ func _waffe() -> void:
 		_schild(links - 42.0, tasten["granate"], spieler.messer > 0, Zeichen.PFANNE if w["id"] == "karpfen" else Zeichen.MESSER, 0.0)
 	elif duell == null or duell.regeln.modus != Regeln.GUNGAME:
 		_schild(links - 42.0, tasten["granate"], spieler.granaten > 0, Zeichen.GRANATE, 0.0)
+
+
+## Wegzeichen zur Flagge. Unter der Uhr steht, wer sie erobert und wie weit, solange sich dort etwas tut.
+func _flagge(m: Vector2) -> void:
+	Flaggenzeichen.zeichne(self, kamera, size, flagge - Vector3(0, Flaggenzeichen.HOCH * (1.0 - flaggen_hoch), 0), flaggen_wem, flaggen_anteil)
+	if flaggen_lage == "" and flaggen_anteil <= 0.0:
+		return
+	var f: Color = Flaggenzeichen.FARBE[flaggen_wem]
+	var y := 112.0
+	Zeichen.schrift(self, Vector2(m.x, y), flaggen_lage, 22)
+	var u := Vector2(m.x - BALKEN * 0.5, y + 10.0)
+	Zeichen.flaeche(self, _klinge(u, 0.0, 1.0), Color(Stil.TINTE, 0.45))
+	if flaggen_anteil > 0.0:
+		Zeichen.flaeche(self, _klinge(u, 0.0, flaggen_anteil), f)
 
 
 ## Treffer- und Killmarke

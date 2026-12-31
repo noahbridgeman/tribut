@@ -12,6 +12,8 @@ var ich := 0
 var gegner := ""
 var bilder := {}
 var fertig := -1
+var auswahl := -1  # mit dem Controller angesteuerte Waffe, -1 = die Maus gilt
+var _pad := ""
 var _t := 0.0
 
 
@@ -44,12 +46,36 @@ func _feld(i: int) -> Rect2:
 
 
 func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and fertig < 0 and _t > SPERRE:
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		for i in Werte.WAFFEN.size():
-			if _feld(i).has_point(e.position) and duell.waffe_frei(ich, i):
-				fertig = i
-				gewaehlt.emit(i)
+			if _feld(i).has_point(e.position):
+				versuche(i)
 				return
+
+
+func versuche(i: int) -> void:
+	if fertig < 0 and _t > SPERRE and duell.waffe_frei(ich, i):
+		fertig = i
+		gewaehlt.emit(i)
+
+
+## Einmal je Bild vom Controller, siehe Wahl.lenke
+func lenke(r: Vector2i, knopf: String) -> void:
+	_pad = knopf
+	if knopf == "" or fertig >= 0 or _t <= SPERRE:
+		auswahl = -1
+	elif auswahl < 0 or r != Vector2i.ZERO:
+		var felder: Array[Rect2] = []
+		var frei: Array[bool] = []
+		for i in Werte.WAFFEN.size():
+			felder.append(_feld(i))
+			frei.append(duell.waffe_frei(ich, i))
+		auswahl = Controller.naechstes(felder, frei, auswahl, r)
+
+
+func bestaetige() -> void:
+	if auswahl >= 0:
+		versuche(auswahl)
 
 
 func _mitte(t: String, x: float, y: float, g: int, f: Color, rand := 0) -> void:
@@ -67,12 +93,15 @@ func _draw() -> void:
 	for i in alle.size():
 		var frei := duell.waffe_frei(ich, i)
 		var f := _feld(i)
-		var drauf := frei and fertig < 0 and f.has_point(get_local_mouse_position())
+		var drauf := frei and fertig < 0 and (f.has_point(get_local_mouse_position()) if _pad == "" else i == auswahl)
 		if drauf or i == fertig:
 			f = f.grow(5.0)
 		var a := 1.0 if (frei and fertig < 0) or i == fertig else 0.35
 		var an := i == fertig
 		Zeichen.karte(self, f, Color(Stil.WAND if an else Stil.KNOCHEN, a), Color(Stil.KNOCHEN if an else (Stil.TON if drauf else Stil.WAND), a * 0.7))
+		if drauf and _pad:
+			draw_rect(f.grow(3.0), Stil.KNOCHEN, false, 3.0)
+			_mitte(_pad, f.end.x - 18.0, f.position.y + 26.0, 22, Color(Stil.TINTE, 0.55))
 		if bilder.has(alle[i]):
 			var b := f.size.x - 22.0
 			Zeichen.umriss(self, bilder[alle[i]], Rect2(f.position + Vector2(11, 10), Vector2(b, b * 0.5)), Color(Stil.KNOCHEN if an else Stil.TINTE, a))

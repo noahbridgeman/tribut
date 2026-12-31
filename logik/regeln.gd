@@ -3,12 +3,12 @@ extends RefCounted
 ## Einstellungen einer Partie. Online gelten die des Gastgebers.
 
 enum { KLASSISCH, REVERSE, RANDOM, ARENA, GUNGAME }
-enum { NIE, RUNDE, DUELL }
+enum { NIE, RUNDE, DUELL, KARTENWAHL }  # KARTENWAHL: vor jedem Duell wählen beide eine Karte, das Los entscheidet
 
 const MODI := {KLASSISCH: "Klassisch", REVERSE: "Reverse", RANDOM: "Random", ARENA: "Arena", GUNGAME: "Gungame"}
 ## Name: [kleinster Wert, größter Wert]. In dieser Reihenfolge gehen sie auch übers Netz.
-const FELDER := {"modus": [0, 4], "unfair": [0, 1], "ziel": [1, 25], "takt": [1, 3], "serie": [1, 5], "wechsel": [0, 2],
-	"haken": [0, 1], "gemischt": [0, 1], "verbraucht": [0, 1]}
+const FELDER := {"modus": [0, 4], "unfair": [0, 1], "ziel": [1, 25], "takt": [1, 3], "serie": [1, 5], "wechsel": [0, 3],
+	"haken": [0, 1], "gemischt": [0, 1], "verbraucht": [0, 1], "flagge": [0, 1]}
 
 var modus := KLASSISCH
 var unfair := 0  # 1 = der Führende wird gestärkt statt gebremst
@@ -19,6 +19,7 @@ var wechsel := NIE
 var haken := 1
 var gemischt := 1
 var verbraucht := 1  # Arena: Waffe nach einem Kill gesperrt
+var flagge := 0  # 1 = wer die Flagge erobert, gewinnt die Runde, im Gungame die nächste Waffe
 
 
 func als_liste() -> PackedInt32Array:
@@ -44,6 +45,10 @@ func waehlt() -> bool:
 	return modus == KLASSISCH or modus == REVERSE
 
 
+func mit_flagge() -> bool:
+	return flagge == 1
+
+
 ## So viele Duelle gewinnen die Serie
 func noetig() -> int:
 	return serie / 2 + 1
@@ -59,4 +64,4 @@ func satz() -> String:
 
 
 func kurz() -> String:
-	return ("%d Waffen" % Werte.LEITER.size() if modus == GUNGAME else "bis %d" % ziel) + (" · Bo%d" % serie if serie > 1 else "") + ("" if haken else " · ohne Haken")
+	return ("%d Waffen" % Werte.LEITER.size() if modus == GUNGAME else "bis %d" % ziel if ziel > 1 else "1 Punkt" if mit_flagge() else "1 Kill") + (" · Bo%d" % serie if serie > 1 else "") + (" · Flagge" if mit_flagge() else "") + ("" if haken else " · ohne Haken")

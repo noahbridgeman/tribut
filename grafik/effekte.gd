@@ -8,7 +8,12 @@ const LOECHER := 60
 const HUELSEN := 16
 const STUECKE := 70
 const GESCHOSSE := 10
-const ZEICHEN := 32
+const KNALLE := 3  # so viele Explosionen gleichzeitig
+const KNALL_BALLEN := 44  # Feuerball
+const KNALL_RING := 40  # Staub, der über den Boden läuft
+const QUALM_DUNKEL := Color("5c4a3d")
+const QUALM_HELL := Color("9c8268")
+const STAUB_FARBE := Color("cfa878")
 
 var _spur: Array[MeshInstance3D] = []
 var _spur_t: Array[float] = []
@@ -34,19 +39,16 @@ var _stuecke := MultiMeshInstance3D.new()
 var _s := []
 var _s_t := 99.0
 var _z := RandomNumberGenerator.new()
-var _feuer: Array[GPUParticles3D] = []
-var _qualm: Array[GPUParticles3D] = []
 var _knall_licht := OmniLight3D.new()
-var _gross: Array[GPUParticles3D] = []  # Granate: Feuer, Qualm, Staubring
 var _knall_t := 0.0
+var _knall: Array[MultiMeshInstance3D] = []  # dichte Ballen wie beim Rauch, erst Feuer, dann Qualm
+var _knall_alter: Array[float] = []
+var _knall_gross: Array[bool] = []
 var _knall_i := 0
 var _flug := {}  # Art: [Modelle]
 var _schweif: Array[GPUParticles3D] = []
 var _seil: Array[MeshInstance3D] = []
 var _klaue: Array[MeshInstance3D] = []
-var _zeichen: Array[MeshInstance3D] = []  # gezeichnete Effekte, nur in diesem Look
-var _zeichen_t: Array[Vector2] = []  # Alter, Dauer
-var _zeichen_i := 0
 var _nebel: Array[MultiMeshInstance3D] = []  # je Wolke dichte Ballen, die man nicht durchschaut
 
 
@@ -129,20 +131,9 @@ func _init() -> void:
 		_s.append({"p": Vector3.ZERO, "v": Vector3.ZERO, "d": Vector3.UP, "w": 0.0, "g": 1.0, "ruht": true})
 
 	for i in 2:
-		_feuer.append(_ballen(34, [Color(4.0, 3.0, 1.4, 1), Color(3.0, 1.1, 0.2, 0.95), Color(0.5, 0.1, 0.03, 0)], 0.5, 9.0, 0.9, true, 0.35))
-		_qualm.append(_ballen(16, [Color(0.3, 0.24, 0.2, 0.0), Color(0.42, 0.37, 0.32, 0.5), Color(0.6, 0.57, 0.52, 0)], 1.6, 3.4, 1.2, true, 0.9))
 		var sw := _ballen(28, [Color(2.0, 1.2, 0.5, 0.9), Color(0.6, 0.56, 0.5, 0.5), Color(0.65, 0.62, 0.57, 0)], 0.55, 0.5, 0.3, false)
 		sw.local_coords = false
 		_schweif.append(sw)
-	_gross = [
-		_ballen(56, [Color(4.2, 3.2, 1.5, 1), Color(3.2, 1.0, 0.12, 0.95), Color(0.5, 0.1, 0.03, 0)], 0.7, 14.0, 2.2, true, 1.0),
-		_ballen(22, [Color(0.3, 0.24, 0.2, 0.0), Color(0.42, 0.37, 0.32, 0.6), Color(0.6, 0.57, 0.52, 0)], 1.8, 5.0, 2.6, true, 1.8),
-		_ballen(44, [Color(0.9, 0.74, 0.5, 0.0), Color(0.9, 0.76, 0.54, 0.6), Color(0.92, 0.82, 0.64, 0)], 0.9, 26.0, 0.8, true, 0.5)]
-	var ring: ParticleProcessMaterial = _gross[2].process_material  # Staub läuft flach über den Boden
-	ring.direction = Vector3.RIGHT
-	ring.flatness = 1.0
-	ring.gravity = Vector3.ZERO
-	ring.initial_velocity_min = 17.0
 	_knall_licht.light_color = Color("ffb060")
 	_knall_licht.omni_range = 15.0
 	_knall_licht.light_energy = 0.0
@@ -160,25 +151,25 @@ func _init() -> void:
 	ballen.radial_segments = 14
 	ballen.rings = 7
 	ballen.material = nm
-	var bild := QuadMesh.new()
-	bild.size = Vector2(2, 2)
-	var zm := ShaderMaterial.new()
-	zm.shader = preload("res://grafik/zeichen.gdshader")
-	bild.material = zm
-	for i in ZEICHEN:
-		var m := MeshInstance3D.new()
-		m.mesh = bild
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.visible = false
-		add_child(m)
-		_zeichen.append(m)
-		_zeichen_t.append(Vector2(9, 1))
 	for i in 4:
 		var m := MultiMeshInstance3D.new()
 		_vorrat(m, ballen, 40)
-		m.custom_aabb = AABB(Vector3(-5, -5, -5), Vector3(10, 10, 10))
+		m.custom_aabb = AABB(Vector3(-7, -7, -7), Vector3(14, 14, 14))
 		m.visible = false
 		_nebel.append(m)
+	var feuer := ballen.duplicate() as SphereMesh
+	var fs := ShaderMaterial.new()
+	fs.shader = preload("res://grafik/knall.gdshader")
+	feuer.material = fs
+	for i in KNALLE:
+		var m := MultiMeshInstance3D.new()
+		_vorrat(m, feuer, KNALL_BALLEN + KNALL_RING, true)
+		m.custom_aabb = AABB(Vector3(-9, -9, -9), Vector3(18, 18, 18))
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.visible = false
+		_knall.append(m)
+		_knall_alter.append(99.0)
+		_knall_gross.append(false)
 
 
 ## Weiche Ballen aus groben Kugeln für Feuer, Rauch und Raketenschweif
@@ -376,46 +367,56 @@ func seil(nr: int, an: bool, von := Vector3.ZERO, bis := Vector3.ZERO) -> void:
 
 ## gross: Granate. Der Feuerball füllt etwa den tödlichen Bereich, der Staubring läuft bis an den Rand der Wirkung.
 func knall(p: Vector3, n: Vector3, gross := false) -> void:
+	var o := p + (Vector3(0, 0.6, 0) if gross else n * 0.25)
+	_knall[_knall_i].position = o
+	_knall_alter[_knall_i] = 0.0
+	_knall_gross[_knall_i] = gross
+	_zeige_knall(_knall_i)
+	_knall_i = (_knall_i + 1) % KNALLE
 	_knall_licht.omni_range = 24.0 if gross else 15.0
-	if gross:
-		_grosser_knall(p)
+	_knall_licht.position = o + (Vector3(0, 0.6, 0) if gross else n * 0.4)
+	_knall_t = 0.42 if gross else 0.3
+	var weit := 1.2 if gross else 0.4
+	for k in 5 if gross else 3:
+		einschlag(p + _richte(n) * Vector3(_z.randf_range(-weit, weit), 0, _z.randf_range(-weit, weit)), n, false)
+
+
+## Ein Haufen dichter Ballen wie beim Rauch: platzt auf, glüht aus, steigt als Qualm und schrumpft weg
+func _zeige_knall(i: int) -> void:
+	var gross := _knall_gross[i]
+	var dauer := 1.25 if gross else 0.85
+	var t := _knall_alter[i] / dauer
+	_knall[i].visible = t < 1.0
+	if t >= 1.0:
 		return
-	var i := _knall_i
-	_knall_i = 1 - _knall_i
-	var o := p + n * 0.25
-	_feuer[i].position = o
-	_feuer[i].restart()
-	_qualm[i].position = o + Vector3(0, 0.3, 0)
-	_qualm[i].restart()
-	_knall_licht.position = o + n * 0.4
-	_knall_t = 0.3
-	if zeichne(5, o, 4.2, 0.4, Color("fff0c0")):
-		zeichne(4, o + Vector3(0, 0.3, 0), 2.6, 0.85)
-		_feuer[i].emitting = false
-		_qualm[i].emitting = false
-	for k in 3:
-		einschlag(p + _richte(n) * Vector3(_z.randf_range(-0.4, 0.4), 0, _z.randf_range(-0.4, 0.4)), n, false)
+	var mm := _knall[i].multimesh
+	var r := Werte.GRANATE_TOD * 0.9 if gross else 1.7
+	var auf := 1.0 - pow(1.0 - minf(1.0, t / 0.3), 3.0)
+	for k in KNALL_BALLEN:
+		var y := 1.0 - 1.45 * (k + 0.5) / KNALL_BALLEN  # unten flacher, da ist meist Boden
+		var q := sqrt(1.0 - y * y)
+		var a := k * 2.39996 + i * 1.7
+		var z := fposmod(k * 0.61803, 1.0)
+		var weit := (0.68 + 0.16 * z) if k % 3 else 0.36
+		var klein := 1.0 - smoothstep(0.42 + 0.2 * z, 0.78 + 0.22 * z, t)
+		var g := r * (0.24 + 0.13 * z) * (0.35 + 0.65 * auf) * klein
+		var ort := Vector3(cos(a) * q, y * 0.95, sin(a) * q) * r * weit * auf + Vector3(0, r * 0.4 * t * t, 0)
+		var glut := (1.0 - 0.4 * fposmod(k * 0.381, 1.0)) * (1.0 - smoothstep(0.06 + 0.1 * z, 0.32 + 0.2 * z, t))
+		mm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * maxf(g, 0.001)), ort))
+		mm.set_instance_color(k, Color(QUALM_DUNKEL.lerp(QUALM_HELL, clampf(y * 0.5 + 0.3 + 0.3 * z, 0.0, 1.0)), glut))
+	for k in KNALL_RING:
+		var z := fposmod(k * 0.61803, 1.0)
+		var a := (k + z * 0.6) * TAU / KNALL_RING
+		var lauf := (1.0 - pow(1.0 - t, 2.5)) * (Werte.GRANATE_WEIT - 0.5) * (0.72 + 0.28 * fposmod(k * 0.381, 1.0))
+		var g := (0.22 + 0.24 * z) * (1.0 - smoothstep(0.15 + 0.2 * z, 0.6 + 0.3 * z, t)) if gross else 0.0
+		mm.set_instance_transform(KNALL_BALLEN + k, Transform3D(Basis.from_scale(Vector3(1.0, 0.7, 1.0) * maxf(g, 0.001)), Vector3(cos(a) * lauf, -0.5, sin(a) * lauf)))
+		mm.set_instance_color(KNALL_BALLEN + k, Color(STAUB_FARBE, 0.0))
 
 
-func _grosser_knall(p: Vector3) -> void:
-	_gross[0].position = p + Vector3(0, 0.9, 0)
-	_gross[1].position = p + Vector3(0, 1.5, 0)
-	_gross[2].position = p + Vector3(0, 0.35, 0)
-	for e in _gross:
-		e.restart()
-	_knall_licht.position = p + Vector3(0, 1.2, 0)
-	_knall_t = 0.42
-	if zeichne(5, p + Vector3(0, 0.6, 0), Werte.GRANATE_WEIT, 0.45, Color("fff0c0")):
-		zeichne(4, p + Vector3(0, 1.2, 0), 4.6, 1.0)
-		_gross[0].emitting = false
-		_gross[1].emitting = false
-	for k in 5:
-		einschlag(p + Vector3(_z.randf_range(-1.2, 1.2), 0, _z.randf_range(-1.2, 1.2)), Vector3.UP, false)
-
-
-func _vorrat(m: MultiMeshInstance3D, form: Mesh, n: int) -> void:
+func _vorrat(m: MultiMeshInstance3D, form: Mesh, n: int, farbig := false) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = farbig
 	mm.mesh = form
 	mm.instance_count = n
 	for i in n:
@@ -472,26 +473,7 @@ static func _richte(n: Vector3) -> Basis:
 	return Basis(x, n, x.cross(n))
 
 
-## Gezeichneter Effekt, art siehe zeichen.gdshader. Im realistischen Look passiert nichts.
-func zeichne(art: int, p: Vector3, groesse: float, dauer: float, farbe := Color.WHITE) -> bool:
-	if Guete.look != 1:
-		return false
-	var m := _zeichen[_zeichen_i]
-	_zeichen_t[_zeichen_i] = Vector2(0, dauer)
-	_zeichen_i = (_zeichen_i + 1) % ZEICHEN
-	m.position = p
-	m.scale = Vector3.ONE * groesse
-	m.set_instance_shader_parameter(&"art", art)
-	m.set_instance_shader_parameter(&"saat", _z.randf())
-	m.set_instance_shader_parameter(&"farbe", farbe)
-	m.set_instance_shader_parameter(&"t", 0.0)
-	m.visible = true
-	return true
-
-
 func leuchte(nr: int, wo: Vector3) -> void:
-	if nr == 1:  # die eigene Waffe hat ihr Mündungsfeuer in der Hand
-		zeichne(0, wo, 0.42, 0.07)
 	_blitz[nr].position = wo
 	_blitz_t[nr] = 0.05
 
@@ -523,11 +505,7 @@ func einschlag(p: Vector3, n: Vector3, loch := true, stoff := "stein") -> void:
 		_splitter_i[stoff] = (_splitter_i[stoff] + 1) % 8
 	e.transform = Transform3D(_richte(n), p + n * 0.02)
 	e.restart()
-	if stoff == "metall":
-		zeichne(2, p + n * 0.05, 0.45, 0.22, Color("ffc24a"))
-	else:
-		zeichne(1, p + n * 0.12, 0.3, 0.42, {"holz": Color("c08a50"), "weich": Color("9cc04a")}.get(stoff, Color("e8d9bd")))
-	if stoff == "stein" and Guete.look == 0:
+	if stoff == "stein":
 		staub(p + n * 0.1)
 	if not loch:
 		return
@@ -552,7 +530,6 @@ func blut(p: Vector3, n: Vector3) -> void:
 	var e := _blut[_blut_i]
 	_blut_i = (_blut_i + 1) % EINSCHLAEGE
 	e.transform = Transform3D(_richte(n.normalized()), p)
-	zeichne(3, p, 0.5, 0.34, Color("e01438"))
 	e.restart()
 
 
@@ -567,9 +544,6 @@ func huelse(p: Vector3, b: Basis, tempo: Vector3) -> void:
 
 func zerspringe(s: Spieler) -> void:
 	_s_t = 0.0
-	var mitte := s.ort + Vector3(0, s.hoehe() * 0.55, 0)
-	zeichne(5, mitte, 2.4, 0.5, Color("fff0c0"))
-	zeichne(1, mitte, 1.3, 0.8, Color("efe6d4"))
 	for i in STUECKE:
 		var q: Dictionary = _s[i]
 		var y := _z.randf() * s.hoehe()
@@ -590,6 +564,9 @@ func raeume_auf() -> void:
 	zeige_wolken([] as Array[Array])
 	seil(0, false)
 	seil(1, false)
+	for i in KNALLE:
+		_knall_alter[i] = 99.0
+		_knall[i].visible = false
 	for i in LOECHER:
 		_loch.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -5, 0)))
 	_s_t = 99.0
@@ -615,15 +592,12 @@ func _process(dt: float) -> void:
 		if _reste_t <= 0.0:
 			for e: Node3D in find_children("*", "GPUParticles3D", true, false):
 				e.visible = true
+	for i in KNALLE:
+		if _knall[i].visible:
+			_knall_alter[i] += dt
+			_zeige_knall(i)
 	_knall_t = maxf(0.0, _knall_t - dt)
 	_knall_licht.light_energy = 9.0 * pow(_knall_t / 0.3, 2.0)
-	for i in ZEICHEN:
-		var z := _zeichen_t[i]
-		if z.x < z.y:
-			z.x += dt
-			_zeichen_t[i] = z
-			_zeichen[i].visible = z.x < z.y
-			_zeichen[i].set_instance_shader_parameter(&"t", clampf(z.x / z.y, 0.0, 1.0))
 	for i in SPUREN:
 		if _spur_t[i] > 0.0:
 			_spur_t[i] -= dt

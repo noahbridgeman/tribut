@@ -1,5 +1,5 @@
 extends SceneTree
-## Bilder und Grafikzeit einer Karte, unsichtbar gerechnet. STUFE=<Vorlage> ZEILEN=<Höhe> LOOK=<0 realistisch, 1 gezeichnet>
+## Bilder und Grafikzeit einer Karte, unsichtbar gerechnet. STUFE=<Vorlage> ZEILEN=<Höhe>
 ## Godot --resolution 320x200 --path . -s tests/blick.gd -- <Ordner> <Karte>[:Bilder] …   Bilder: Ziffern aus 0 bis 6
 
 
@@ -18,7 +18,7 @@ func _los() -> void:
 	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(v)
 	var stufe := OS.get_environment("STUFE") if OS.has_environment("STUFE") else "hoch"
-	Guete.stelle(Guete.VORLAGEN[stufe][1], v, int(OS.get_environment("LOOK")))
+	Guete.stelle(Guete.VORLAGEN[stufe][1], v)
 	RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), true)
 	for q in arg.slice(1):
 		var id := q.get_slice(":", 0)

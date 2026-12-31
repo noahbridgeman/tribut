@@ -4,7 +4,7 @@ Duell-Shooter für zwei Spieler in antiken Arenen. Neubau mit Godot 4.8 und GDSc
 
 **[tribut herunterladen](https://noahbridgeman.github.io/tribut/)**
 
-Stand: 7 Karten (6 weitere ruhen, bis sie überarbeitet sind), 14 Waffen, fünf Modi, Bots in drei Stärken und Online-Duelle per Code. `werkzeuge/app_bauen.sh` baut daraus `build/tribut-mac.zip` zum Verschicken.
+Stand: 13 Karten (5 weitere ruhen, bis sie überarbeitet sind), 14 Waffen, fünf Modi, Bots in drei Stärken und Online-Duelle per Code. `werkzeuge/app_bauen.sh` baut daraus `build/tribut-mac.zip` zum Verschicken.
 
 Nach jedem Kill wird der Sieger schwächer: Der Getötete wählt, ob er Tempo, Leben oder Waffe eine Stufe verliert.
 
@@ -16,7 +16,7 @@ Nach jedem Kill wird der Sieger schwächer: Der Getötete wählt, ob er Tempo, L
 | Arena | Volle Stärke, beide wählen vor jeder Runde eine Waffe. |
 | Gungame | Jeder Kill bringt die nächste von 14 Waffen, vom Sturmgewehr bis zum Dolch. Der Kampf läuft ohne Pause, Tote kommen nach 2 Sekunden wieder. Ein Kill mit der Faust bringt nichts, wirft den anderen aber eine Waffe zurück, Ertrinken auch. |
 
-Mit „Unfair“ hilft die Wahl dem Führenden statt dem Verlierer. Unter „Regeln“ stehen Siegkills, Serien, Kartenwechsel, Haken und Waffen.
+Mit „Unfair“ hilft die Wahl dem Führenden statt dem Verlierer. Mit der Karte „Beide wählen“ nimmt vor jedem Duell jeder eine Karte und das Los entscheidet. Gespielte Karten fallen weg, bis alle dran waren. Unter „Regeln“ stehen Siegkills (ab 1), Serien, Kartenwechsel, Haken, Flagge und Waffen. Mit Flagge gewinnt die Runde auch, wer lange genug allein bei ihr steht. Im Gungame bringt sie die nächste Waffe und steht danach woanders. Die Zeiten folgen aus dem Weg auf der Karte und dem Tempo des langsameren Spielers.
 
 ![Die Karten in einem älteren Stand](bilder/karten.jpg)
 
@@ -54,9 +54,23 @@ Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen.
 | Mausrad | nur beim Übungsziel: Waffe wechseln |
 | Esc, F3 | Pause, Bildrate |
 
+Im Spiel geht auch ein PlayStation- oder Xbox-Controller, die Menüs bleiben bei der Maus. Es gilt immer, was zuletzt benutzt wurde. Unter Einstellungen, Controller lassen sich alle Knöpfe außer Start neu belegen, dort stehen auch Empfindlichkeit und Vibration.
+
+| Controller | Wirkung |
+| --- | --- |
+| Linker, rechter Stick | Laufen, Umsehen |
+| RT / R2, LT / L2 | Schießen, Zielen |
+| LB / L1 | Enterhaken |
+| RB / R1, Y / △ | Granate, Rauch: halten und loslassen |
+| A / ×, B / ○, X / □ | Springen, Ducken (schaltet um, im Sprint rutschen), Nachladen |
+| Stick eindrücken | links Sprinten (schaltet um), rechts Schlagen |
+| Steuerkreuz oder linker Stick, dann A / × | tribut und Waffe wählen |
+| Steuerkreuz links, rechts | nur beim Übungsziel: Waffe wechseln |
+| Start / Options | Pause |
+
 ## Grafik einstellen
 
-Unter Einstellungen, Grafik (auch in der Pause) stehen zwei Looks zur Wahl: Gezeichnet (Tuschelinien, Schraffur, kräftige Farben) und Realistisch (Fotooberflächen, echte Himmel). Für beide gibt es vier Vorlagen: Sparsam, Mittel, Hoch und Ultra. Darunter lässt sich alles einzeln stellen: Auflösung, Bildrate, Schatten, Oberflächen, Kantenglättung, 3D-Schärfe, Eckenschatten, Spiegelungen, Lichtstrahlen, Streulicht und Leuchten. Im gezeichneten Look glättet ein Filter zusätzlich die Linien, dafür ist die Kantenglättung dort eine Stufe niedriger (8× rechnet mit 4×, 4× mit 2×, 2× nur mit SMAA). Im Vollbild darf macOS den Spielmodus einschalten, der Hintergrundarbeit zurückhält und so kurze Hänger seltener macht. Beim ersten Start schlägt das Spiel eine Vorlage passend zum Mac vor, danach ändert sich nichts von selbst.
+Unter Einstellungen, Grafik (auch in der Pause) gibt es vier Vorlagen: Sparsam, Mittel, Hoch und Ultra. Darunter lässt sich alles einzeln stellen: Auflösung, Bildrate, Schatten, Oberflächen, Kantenglättung, 3D-Schärfe, Eckenschatten, Spiegelungen, Lichtstrahlen, Streulicht und Leuchten. Im Vollbild darf macOS den Spielmodus einschalten, der Hintergrundarbeit zurückhält und so kurze Hänger seltener macht. Beim ersten Start schlägt das Spiel eine Vorlage passend zum Mac vor, danach ändert sich nichts von selbst.
 
 ## Online spielen
 
@@ -77,8 +91,8 @@ Ein Spieler eröffnet, der andere gibt den Code ein. Das Duell läuft auf dem Re
 - `oberflaeche/`: Menüs, Anzeige, Einstellungen. Farben, Schriften und Muster stehen nur in `stil.gd`.
 - `schriften/`: Almendra für Titel und Hauptknöpfe, Alegreya Sans für die übrigen Menüs. Im Spiel steht alles in `tribut_spiel.ttf`, das ist Almendra mit eigenen Ziffern (`werkzeuge/ziffern_bauen.py`). `oberflaeche/zeichen.gd` zeichnet die Sinnbilder und Banner.
 - `grafik/stoffe/`: Oberflächen und Blätter als Bilder. Sie entstehen mit `werkzeuge/stoffe_packen.gd`, `stoffe_malen.gd` und `blaetter_malen.gd`. Die Statuen baut `grafik/statue.gd` beim Start.
-- `grafik/gemalt/`: dieselben Oberflächen für den gezeichneten Look (`werkzeuge/stoffe_bemalen.gd`), `grafik/himmel/`: Himmel für den realistischen (`werkzeuge/himmel_packen.gd`). `grafik/tusche.gdshaderinc` zeichnet die Linien, `grafik/zeichen.gdshader` die gezeichneten Effekte.
-- `grafik/guete.gd`: alle Grafikstufen und der Look. In den Shadern steht er als `LOOK` (0 realistisch, 1 gezeichnet). `grafik/lichtraum.gd` rechnet beim Laden das Umgebungslicht einer Karte aus.
+- `grafik/himmel/`: Himmel der Karten (`werkzeuge/himmel_packen.gd`).
+- `grafik/guete.gd`: alle Grafikstufen. `grafik/lichtraum.gd` rechnet beim Laden das Umgebungslicht einer Karte aus.
 - `main.gd`: setzt alles zusammen.
 
 ## Prüfen
@@ -87,14 +101,16 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 
 - `godot --headless --path . -s tests/test_logik.gd`: Regeln, Bewegung, Feuerrate
 - `godot --headless --path . -s tests/test_kern.gd`: Stufen, tribut-Wahl, alle Waffen, Geschosse, Haken
+- `HOME=<leerer Ordner> godot --headless --path . -s tests/test_controller.gd`: Controller im Spiel, Auswahl zwischen den Runden, Umbelegen
 - `godot --headless --path . -s tests/test_waffen.gd`: Hand am Griff, Abzug fest am Gehäuse, Raketenrohr beim Laden aus dem Bild
 - `godot --headless --path . -s tests/test_bots.gd [-- <Karte>]`: Bots kämpfen auf jeder Karte, prüft auch Wege und Startplätze
 - `godot --headless --path . -s tests/test_karten.gd`: Kartendaten, störende Kleinteile, schräge Wände
 - `godot --headless --path . -s tests/test_floesse.gd`: Floßketten, Mitfahren, Umsteigen, Ertrinken
-- `godot --headless --path . -s tests/test_modi.gd`: Modi, Serien, Kartenwechsel, Arena-Wahl, Gungame, Übertragung an den Gast
+- `godot --headless --path . -s tests/test_modi.gd`: Modi, Serien, Kartenwechsel, Kartenwahl, Arena-Wahl, Gungame, Übertragung an den Gast
 - `godot --headless --path . -s tests/test_flimmern.gd [-- <Karte>]`: sucht Flächen, die genau aufeinander liegen
+- `godot --headless --path . -s tests/test_flagge.gd [-- <Karte>]`: Flagge erobern, abnehmen, umkämpft, Übertragung an den Gast, Plätze und Bots auf jeder Karte
 - `tests/netz.sh`: Duell direkt, weitergeleitet und per Adresse
-- `tests/netz_spiel.sh`: ganze Partien samt Revanche, ein dritter Spieler wird abgewiesen. Mit `waffen`: Armbrust, Raketenrohr, Nahkampf, Haken. Mit `modi`: Arena-Serie mit neuer Karte in jeder Runde, mit `gungame` ein ganzes Gungame, mit `random` eine Partie mit sehr viel Leben
+- `tests/netz_spiel.sh`: ganze Partien samt Revanche, ein dritter Spieler wird abgewiesen. Mit `waffen`: Armbrust, Raketenrohr, Nahkampf, Haken. Mit `modi`: Arena-Serie mit neuer Karte in jeder Runde, mit `gungame` ein ganzes Gungame, mit `random` eine Partie mit sehr viel Leben, mit `flagge` gewinnen beide Seiten Runden über die Flagge
 - `godot --headless --path . -s tests/test_stau.gd`: Gegner bei schlechter Leitung: keine Sprünge, keine Treffer auf eingefrorene Gegner
 - `godot --headless --path . -s tests/test_treff.gd`: Unsinn und Angriffe von Fremden auf Liste und Verbindungsaufbau
 - `tests/netz_internet.sh`: Duell per Code und aus der Liste über die echten öffentlichen Dienste. `tests/netz_spiel.sh offen` spielt es mit allen Menüs
@@ -111,7 +127,7 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `godot --headless --path . -s tests/test_flug.gd`: Der Kameraflug am Ende stößt auf keiner Karte irgendwo an
 - `sh werkzeuge/kartenbilder.sh [Karte …]`: rechnet die Bilder der Kartenauswahl neu, nach jeder sichtbaren Änderung an einer Karte
 - `python3 werkzeuge/ohne_fenster.py <Godot> --path . …`: jeder Bildtest ganz ohne Fenster, nimmt niemandem den Fokus
-- `godot --resolution 320x200 --path . -s tests/hand.gd -- <Datei> <Waffe> …`: Waffen in der eigenen Hand. `tests/figur_nah.gd` zeigt die Figuren aus der Nähe, `tests/blick.gd` Karten auf jeder Grafikstufe, `tests/effekte_bild.gd` die Effekte. `LOOK=<0|1>` davor wählt bei allen den Look
+- `godot --resolution 320x200 --path . -s tests/hand.gd -- <Datei> <Waffe> …`: Waffen in der eigenen Hand. `tests/figur_nah.gd` zeigt die Figuren aus der Nähe, `tests/blick.gd` Karten auf jeder Grafikstufe, `tests/effekte_bild.gd` die Effekte.
 - `godot --path . res://tests/waffen_ansicht.tscn -- <Ordner>`: Bilder aller Waffen
 
 Tests, die ein Fenster öffnen, mit `--audio-driver Dummy` starten, dann bleiben sie stumm.

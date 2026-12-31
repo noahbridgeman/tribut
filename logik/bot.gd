@@ -19,6 +19,7 @@ var staerke: Dictionary
 var netz: Wegenetz
 var _z := RandomNumberGenerator.new()
 var _runde := -1
+var _karte: Karte
 
 var _gesehen := 0.0  # so lange ist der Gegner schon im Blick
 var _verloren := 9.0
@@ -57,6 +58,9 @@ var _attrappe_t := 2.0
 var _attrappe := -1
 var _attrappe_rest := 0.0
 var _denkt := 2.5
+var _stand := Vector3.INF  # hier erobert er die Flagge
+var _an_flagge := false
+var _platz := -1
 
 
 func _init(duell: Duell, nr: int, wie := "mittel") -> void:
@@ -81,7 +85,10 @@ func saat(s: int) -> void:
 
 func _neu() -> void:
 	_runde = d.runde
+	_karte = d.karte  # nach der Kartenwahl kommt eine neue, ohne dass die Runde weiterzählt
 	netz = Wegenetz.von(d.karte)
+	netz.sperre(d.flagge)
+	_waehle_stand()
 	_gesehen = 0.0
 	_verloren = 9.0
 	_sieht = false
@@ -168,7 +175,7 @@ func entscheide(h: float) -> void:
 
 ## Setzt die Tasten für dieses Bild. Danach rechnet Duell.tick.
 func denke(h: float) -> void:
-	if _runde != d.runde or (d.phase == Duell.COUNTDOWN and _alter > 0.0):
+	if _runde != d.runde or _karte != d.karte or (d.phase == Duell.COUNTDOWN and _alter > 0.0):
 		_neu()
 	var s := ich
 	var k := staerke
@@ -187,6 +194,9 @@ func denke(h: float) -> void:
 		s.will_rauch = false
 		return
 	_alter += h
+	if d.flaggen_platz != _platz:  # Gungame: Sie steht jetzt woanders
+		netz.sperre(d.flagge)
+		_waehle_stand()
 	var w := s.waffe
 	var id: String = w["id"]
 	var nahkampf: bool = w["nahkampf"]
@@ -247,6 +257,9 @@ func denke(h: float) -> void:
 		if kennt and _verloren < 4.0 and Vector2(_weiss.x - s.ort.x, _weiss.z - s.ort.z).length() < 9.0:
 			p = _weiss
 		soll.x = atan2(-(p.x - s.ort.x), -(p.z - s.ort.z))
+	elif _an_flagge:  # Wache halten: dorthin, wo er ihn vermutet, und sich dabei umsehen
+		var p := _weiss if kennt else d.flagge
+		soll.x = atan2(-(p.x - s.ort.x), -(p.z - s.ort.z)) + sin(_alter * 0.9) * (0.7 if kennt else 2.6)
 	var dy := wrapf(soll.x - s.yaw, -PI, PI)
 	s.yaw = wrapf(s.yaw + clampf(dy, -dreht * h, dreht * h) * (0.55 if absf(dy) < 0.25 else 1.0), -PI, PI)
 	s.pitch = clampf(s.pitch + clampf(soll.y - s.pitch, -dreht * h * 0.7, dreht * h * 0.7) * 0.6, -1.5, 1.5)
@@ -368,12 +381,48 @@ func _suche_deckung() -> void:
 		_geh(ort)
 
 
+## Eine Stelle im Kreis der Flagge, am liebsten eine, an der der Mast zwischen ihm und dem Gegner steht
+func _waehle_stand() -> void:
+	_platz = d.flaggen_platz
+	_stand = Vector3.INF
+	_an_flagge = false
+	var f := d.flagge
+	if not f.is_finite():
+		return
+	var gut := []
+	for p in netz.punkte:
+		var weg_ := Vector2(p.x - f.x, p.z - f.z).length()
+		if weg_ > 1.0 and weg_ < Werte.FLAGGE_WEIT - 0.5 and absf(p.y - f.y) < 0.5 and d.karte.frei(f + Vector3(0, 1.9, 0), p + Vector3(0, 1.9, 0)):
+			gut.append(p)
+	for i in mini(4, gut.size()):  # selten liegt eine Stelle hinter einer Lücke im Netz
+		var p: Vector3 = gut[_z.randi() % gut.size()]
+		if netz.verbunden(ich.ort, p):
+			_stand = p
+			return
+
+
+## Zieht es ihn zur Flagge? Kurz bevor sie frei wird. Schwache Bots brauchen länger, bis sie daran denken.
+func _will_flagge() -> bool:
+	return _stand.is_finite() and d.uhr > d.flagge_ab - 2.0 + 6.0 * (1.0 - float(staerke["klug"]))
+
+
 func _suche_ziel() -> void:
+	_an_flagge = false
 	if ich.nur_faeuste() and (not _sieht or ich.ort.distance_to(feind.ort) > 3.0):  # erst die Pfanne holen
 		for g in d.geschosse:
 			if g.nr == ich.nr and g.art == Werte.PFANNE and g.steckt:
 				_geh(g.ort)
 				return
+	if d.flaggen_wer == Duell.BEIDE:  # umkämpft: Der andere muss ganz nah sein
+		_geh(feind.ort)
+		return
+	if _will_flagge() and not (_weiss.is_finite() and _verloren < 2.0 and d.flaggen_wer != feind.nr):
+		_an_flagge = ich.ort.distance_to(_stand) < 0.6
+		if _an_flagge:
+			_weg = []
+		else:
+			_geh(_stand)
+		return
 	if _weiss.is_finite() and _verloren > 0.5 and Vector2(_weiss.x - ich.ort.x, _weiss.z - ich.ort.z).length() < 1.6:
 		_weiss = Vector3.INF
 	if _weiss.is_finite():
@@ -483,7 +532,7 @@ func _wirf(h: float, weit: float, leer: bool, verletzt: bool, klug: float, nahka
 	if _rauch_t <= 0.0:
 		_rauch_t = _z.randf_range(0.6, 1.6)
 		if s.rauch > 0 and _sieht and weit > (9.0 if nahkampf else 6.0) and s.boden and (nahkampf or verletzt or leer) and _z.randf() < klug * 0.55:
-			_hole_aus(Werte.RAUCH, hin, _wurfwinkel(weit * 0.45 if nahkampf else minf(5.0, weit * 0.5)))
+			_hole_aus(Werte.RAUCH, hin, _wurfwinkel(weit * 0.45 if nahkampf else minf(d.karte.rauch_weit + 1.9, weit * 0.5)))
 			return
 	_granate_t -= h
 	if _granate_t <= 0.0 and (not nahkampf or s.hat_schild()):

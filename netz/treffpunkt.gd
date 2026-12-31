@@ -271,7 +271,7 @@ static func lies_eintrag(kennung: String, b: PackedByteArray) -> Dictionary:
 	if not d.get("m") is float or not d.get("v") is float:
 		return {}
 	var modus := int(d["m"])
-	if not Regeln.MODI.has(modus) or not (d["k"] == "zufall" or d["k"] in Karte.alle()):
+	if not Regeln.MODI.has(modus) or not (d["k"] in ["zufall", "wahl"] or d["k"] in Karte.alle()):
 		return {}
 	if _kennung_von(d["s"]) != kennung:
 		return {}

@@ -61,6 +61,7 @@ func _neu(titel: String, breite := 420.0, spalte := 112.0, schlicht := false) ->
 		_schleier.show()
 	_code = null
 	_meldung = null
+	_belegt_knopf = ""
 	var p := Tafel.new(breite, schlicht)
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_mitte.add_child(p)
@@ -188,7 +189,7 @@ func haupt() -> void:
 	var r := einst.regeln
 	var satz := _text(v, r.satz())
 	var frisch := func() -> void: satz.text = r.satz()
-	_weiter(v, "Karte", "Zufall" if einst.karte == "zufall" else Karte.name_von(einst.karte), karten)
+	_weiter(v, "Karte", _kartenname(einst.karte), karten)
 	_auswahl(v, "Modus", Regeln.MODI, r.modus, func(x: int) -> void:
 		r.modus = x
 		haupt())
@@ -219,25 +220,36 @@ func waffen(zurueck: Callable) -> void:
 	_knopf(v, "Zurück", zurueck, true)
 
 
-## Alle Karten mit einem Bild daraus. Die Auswahl lädt die Karte gleich in den Hintergrund. „Zufall“ füllt die letzte Reihe auf.
+static func _kartenname(id: String) -> String:
+	return {"zufall": "Zufall", "wahl": "Beide wählen"}.get(id, "") if id in ["zufall", "wahl"] else Karte.name_von(id)
+
+
+## Alle Karten mit einem Bild daraus. Die Auswahl lädt die Karte gleich in den Hintergrund.
+## „Zufall“ füllt die letzte Reihe auf, „Beide wählen“ steht flach darunter. Ist die Reihe schon voll, teilen sich beide die flache.
 func karten() -> void:
 	var v := _neu("Karte", 0.0)
-	var spalten := 4
-	var alle := Karte.angebot() + ["zufall"]
+	var alle := Karte.angebot() + ["zufall", "wahl"]
+	var bilder := Karte.angebot().size()
+	var spalten := 4 if bilder <= 11 else 5
+	var flach := bilder if bilder % spalten == 0 else bilder + 1
 	var h: HBoxContainer
 	for i in alle.size():
-		if i % spalten == 0:
+		if i == flach or i < flach and i % spalten == 0:
 			h = _reihe(v)
 		var id: String = alle[i]
-		var b := Kartenfeld.new(id, "Zufall" if id == "zufall" else Karte.name_von(id), id == einst.karte)
+		var b := Kartenfeld.new(id, _kartenname(id), id == einst.karte)
 		b.pressed.connect(func() -> void:
 			Ton.spiele("klick", 0.7)
 			einst.karte = id
 			geaendert.emit()
 			karte_gewaehlt.emit()
 			haupt())
+		if i >= flach:
+			b.custom_minimum_size.y = 58
+		if i >= bilder:
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(b)
-	h.get_child(-1).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_text(v, "Beide wählen: Vor jedem Duell wählt jeder eine Karte, das Los entscheidet. Gespielte Karten fallen weg, bis alle dran waren.", 15)
 	_knopf(v, "Zurück", haupt)
 
 
@@ -246,16 +258,22 @@ func regeln() -> void:
 	var r := einst.regeln
 	var gungame := r.modus == Regeln.GUNGAME
 	if not gungame:
-		_regler(v, "Siegkills", 3, 25, 1, r.ziel, "%d", func(x: float) -> void: r.ziel = int(x))
+		_regler(v, "Siegpunkte" if r.mit_flagge() else "Siegkills", 1, 25, 1, r.ziel, "%d", func(x: float) -> void: r.ziel = int(x))
 	if r.waehlt():
 		_auswahl(v, "Kills bis tribut", {1: "1", 2: "2", 3: "3"}, r.takt, func(x: int) -> void: r.takt = x)
 	_auswahl(v, "Best of", {1: "1", 3: "3", 5: "5"}, r.serie, func(x: int) -> void: r.serie = x)
-	_auswahl(v, "Kartenwechsel", {0: "Nie", 2: "Jedes Duell"} if gungame else {0: "Nie", 1: "Jede Runde", 2: "Jedes Duell"}, Regeln.DUELL if gungame and r.wechsel else r.wechsel, func(x: int) -> void: r.wechsel = x)
+	if einst.karte != "wahl":  # sonst wählen ohnehin beide vor jedem Duell
+		_auswahl(v, "Kartenwechsel", {0: "Nie", 2: "Jedes Duell"} if gungame else {0: "Nie", 1: "Jede Runde", 2: "Jedes Duell"}, Regeln.DUELL if gungame and r.wechsel else r.wechsel, func(x: int) -> void: r.wechsel = x)
 	_auswahl(v, "Haken", {1: "An", 0: "Aus"}, r.haken, func(x: int) -> void: r.haken = x)
+	_auswahl(v, "Flagge", {1: "An", 0: "Aus"}, r.flagge, func(x: int) -> void:
+		r.flagge = x
+		regeln())
 	if r.modus == Regeln.ARENA:
 		_auswahl(v, "Waffe verbraucht", {1: "An", 0: "Aus"}, r.verbraucht, func(x: int) -> void: r.verbraucht = x)
 	elif not gungame:
 		_auswahl(v, "Waffen", {0: "Standard", 1: "Gemischt"}, r.gemischt, func(x: int) -> void: r.gemischt = x)
+	if r.mit_flagge():
+		_text(v, "Wer lange genug allein bei der Flagge steht, %s. Die Zeiten passen sich Karte und Tempo an." % ("bekommt die nächste Waffe" if gungame else "gewinnt die Runde"))
 	_knopf(v, "Fertig", haupt, true)
 
 
@@ -293,6 +311,44 @@ func steuerung(zurueck: Callable) -> void:
 	_knopf(v, "Fertig", zurueck, true)
 
 
+## Was am Controller einstellbar ist, dazu die Belegung: Knopf anklicken, dann am Controller drücken. Start oder Esc bricht ab.
+func controller(zurueck: Callable) -> void:
+	var v := _neu("Controller", 700, 168)
+	_regler(v, "Empfindlichkeit", 0.3, 2.5, 0.05, einst.stick, "%.2f", func(x: float) -> void: einst.stick = x)
+	_auswahl(v, "Vibration", {1: "An", 0: "Aus"}, int(einst.vibration), func(x: int) -> void: einst.vibration = x == 1)
+	_auswahl(v, "Hoch und runter", {0: "Normal", 1: "Umgekehrt"}, int(einst.stick_umgekehrt), func(x: int) -> void: einst.stick_umgekehrt = x == 1)
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 24)
+	g.add_theme_constant_override("v_separation", 2)
+	v.add_child(g)
+	for a: String in Controller.STANDARD:
+		var h := _reihe(g)
+		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_name(h, Einstellungen.TASTEN[a][0], 118)
+		var b := Button.new()
+		var n: Array = Controller.NAMEN[einst.knoepfe[a]]
+		var name_: String = n[0] if n[0] == n[1] else "%s / %s" % n
+		b.text = name_
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.focus_mode = Control.FOCUS_NONE
+		Stil.knopf(b, false, 3.0)
+		b.pressed.connect(func() -> void:
+			if _belegt_knopf == "":
+				_belegt_knopf = a
+				_danach = controller.bind(zurueck)
+				b.text = "Knopf drücken …")
+		h.add_child(b)
+	_text(v, "Linker Stick läuft, rechter schaut. LS / L3 und RS / R3: Stick eindrücken. Sprint und Ducken schalten um. Start ist immer Pause.", 15)
+	var unten := _reihe(v, 3)
+	_knopf(unten, "Standard", func() -> void:
+		einst.knoepfe = Controller.STANDARD.duplicate()
+		geaendert.emit()
+		controller(zurueck))
+	_knopf(unten, "Fertig", zurueck, true)
+
+
+var _belegt_knopf := ""  # wartet auf einen Knopf am Controller
 var _belegt := ""
 var _belegt_ab := 0
 var _danach: Callable
@@ -300,6 +356,16 @@ var _danach: Callable
 
 ## Fängt die nächste Taste ab, solange eine Belegung wartet. Esc bricht ab.
 func _input(e: InputEvent) -> void:
+	if _belegt_knopf:
+		var knopf := Controller.knopf_von(e)
+		if knopf >= 0:
+			einst.belege_knopf(_belegt_knopf, knopf)
+			geaendert.emit()
+		if knopf >= 0 or e is InputEventKey and e.pressed and e.physical_keycode == KEY_ESCAPE or e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START:
+			get_viewport().set_input_as_handled()
+			_belegt_knopf = ""
+			_danach.call()
+		return
 	if _belegt == "":
 		return
 	var code := 0
@@ -350,7 +416,7 @@ func _auswahl(v: Container, name_: String, werte: Dictionary, wert: Variant, f: 
 func figur() -> void:
 	var v := _neu("", 860)
 	_mitte.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_mitte.offset_top = -258
+	_mitte.offset_top = -190
 	_mitte.offset_bottom = -14
 	_mitte.alignment = BoxContainer.ALIGNMENT_CENTER
 	_schleier.hide()
@@ -366,10 +432,7 @@ func figur() -> void:
 		b.button_pressed = einst.gestalt == id
 		Stil.knopf(b, false, 7.0)
 		b.clip_text = true
-	var f := HBoxContainer.new()
-	f.alignment = BoxContainer.ALIGNMENT_CENTER
-	f.add_theme_constant_override("separation", 12)
-	v.add_child(f)
+	var f := _reihe(v, 10)  # Farben links, Fertig rechts daneben: So bleibt die Tafel flach und verdeckt keine Figur
 	var farben := ButtonGroup.new()
 	for id: String in Figur.FARBEN:
 		var b := Button.new()
@@ -387,8 +450,9 @@ func figur() -> void:
 			Ton.spiele("klick", 0.7)
 			einst.farbe = id
 			geaendert.emit())
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		f.add_child(b)
-	_knopf(v, "Fertig", func() -> void:
+	_knopf(f, "Fertig", func() -> void:
 		figurenwahl.emit(false)
 		haupt(), true)
 
@@ -435,7 +499,7 @@ func zeige_offene(liste: Array, da := true) -> void:
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 12)
 		_offene.add_child(h)
-		var karte := "Zufall" if e["karte"] == "zufall" else Karte.name_von(e["karte"])
+		var karte := _kartenname(e["karte"])
 		var l := _text(h, "%s · %s · %s" % [e["name"], karte, Regeln.MODI[e["modus"]]])
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -477,6 +541,7 @@ func pause(online_: bool) -> void:
 	var h := _reihe(v, 3)
 	_knopf(h, "Grafik", grafik.bind(pause.bind(online_)))
 	_knopf(h, "Steuerung", steuerung.bind(pause.bind(online_)))
+	_knopf(h, "Controller", controller.bind(pause.bind(online_)))
 	_knopf(h, "Waffen", waffen.bind(pause.bind(online_)))
 	_knopf(v, "Weiterspielen", func() -> void: weiter.emit(), true)
 	_knopf(v, "Zum Menü", func() -> void: zum_menue.emit())
@@ -488,6 +553,7 @@ func einstellungen(zurueck: Callable) -> void:
 	var h := _reihe(v, 3)
 	_knopf(h, "Grafik", grafik.bind(einstellungen.bind(zurueck)))
 	_knopf(h, "Steuerung", steuerung.bind(einstellungen.bind(zurueck)))
+	_knopf(h, "Controller", controller.bind(einstellungen.bind(zurueck)))
 	_text(v, "Eigener Vermittler (noray), sonst leer lassen", 15)
 	var f := _feld(v, einst.vermittler, "Adresse", 80)
 	f.text_changed.connect(func(t: String) -> void:
@@ -506,7 +572,6 @@ func _regler_alle(v: Container) -> void:
 func grafik(zurueck: Callable) -> void:
 	var v := _neu("Grafik", 860, 136)
 	v.add_theme_constant_override("separation", 6)
-	_auswahl(v, "Look", Guete.LOOKS, einst.look, func(x: int) -> void: einst.look = x)
 	var vorlagen := {}
 	for id: String in Guete.VORLAGEN:
 		vorlagen[id] = Guete.VORLAGEN[id][0]

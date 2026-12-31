@@ -22,10 +22,6 @@ static var VORLAGEN := {
 	"ultra": ["Ultra", {"schatten": 3, "flaechen": 2, "kanten": 4, "ecken": 2, "streulicht": 1, "spiegel": 1, "luft": 1, "schein": 1, "skala": 100, "hochrechnen": 2}],
 }
 
-## Zwei Looks, unabhängig von den Stufen
-const LOOKS := {0: "Realistisch", 1: "Gezeichnet"}
-
-static var look := 0  # nur über stelle() ändern
 static var _werte: Dictionary = VORLAGEN["hoch"][1].duplicate()
 static var _kopf: ShaderInclude
 static var _bild: WeakRef  # wofür zuletzt gestellt wurde
@@ -79,28 +75,21 @@ static func wert(f: String) -> int:
 	return _werte[f]
 
 
-static func stelle(w: Dictionary, v: Viewport, neuer_look := 0) -> void:
+static func stelle(w: Dictionary, v: Viewport) -> void:
 	var neu := pruefe(w, "hoch")
-	var anders := look != neuer_look
-	look = neuer_look
-	if RenderingServer.get_rendering_device() == null or (neu == _werte and not anders and _bild and _bild.get_ref() == v):
+	if RenderingServer.get_rendering_device() == null or (neu == _werte and _bild and _bild.get_ref() == v):
 		_werte = neu
 		return
 	_werte = neu
 	_bild = weakref(v)
 	if _kopf == null:
 		_kopf = load("res://grafik/guete.gdshaderinc")
-	var zeile := "#define STUFE %d\n#define LOOK %d\n" % [_werte["flaechen"], look]
+	var zeile := "#define STUFE %d\n" % _werte["flaechen"]
 	if _kopf.code != zeile:
 		_kopf.code = zeile
-	if anders:
-		Kartenbild.look_neu()
 	var k: int = _werte["kanten"]
 	v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_8X][k]
 	v.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA][k] if k < 3 else Viewport.SCREEN_SPACE_AA_DISABLED
-	if look == 1 and k >= 3:  # Tuschelinien glätten nur FXAA und SMAA. Dafür reicht bei den Kanten eine Stufe weniger
-		v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][k - 3]
-		v.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if k == 3 else Viewport.SCREEN_SPACE_AA_FXAA
 	_skaliere(v)
 	v.anisotropic_filtering_level = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X][_werte["flaechen"]]
 	v.positional_shadow_atlas_size = [1024, 2048, 2048, 4096][_werte["schatten"]]
@@ -138,9 +127,9 @@ static func karte(sonne: DirectionalLight3D, e: Environment) -> void:
 	sonne.directional_shadow_split_1 = [0.1, 0.2, 0.09, 0.09][s]
 	sonne.directional_shadow_blend_splits = s >= 2
 	sonne.light_angular_distance = 0.5 if s == 3 else 0.0  # weiche Ränder je nach Abstand kosten im Vollbild bis zu 5 ms
-	e.ssao_enabled = _werte["ecken"] > look  # gezeichnet erst ab „Hoch“, dort zeichnen die Linien die Ecken
+	e.ssao_enabled = _werte["ecken"] > 0
 	e.ssil_enabled = _werte["streulicht"] > 0
-	e.ssr_enabled = _werte["spiegel"] > 0 and look == 0  # gezeichnete Flächen spiegeln nicht
+	e.ssr_enabled = _werte["spiegel"] > 0
 	e.ssr_max_steps = 32 if _werte["spiegel"] < 2 else 64
 	e.glow_enabled = _werte["schein"] > 0
 	e.volumetric_fog_enabled = _werte["luft"] > 0

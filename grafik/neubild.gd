@@ -43,7 +43,7 @@ static func werk(id: String) -> ShaderMaterial:
 		id = "blatt"
 	if not _werke.has(id):
 		var m := ShaderMaterial.new()
-		m.shader = load({"blatt": "res://grafik/farbe_blatt.gdshader", "glut": "res://grafik/farbe_glut.gdshader", "rauch": "res://grafik/rauch.gdshader"}.get(id, "res://grafik/farbe.gdshader"))
+		m.shader = load({"blatt": "res://grafik/farbe_blatt.gdshader", "glut": "res://grafik/farbe_glut.gdshader", "rauch": "res://grafik/rauch.gdshader", "tuch": "res://grafik/farbe_tuch.gdshader", "vogel": "res://grafik/vogel.gdshader"}.get(id, "res://grafik/farbe.gdshader"))
 		if id in ["matt", "putz", "boden"]:
 			m.set_shader_parameter("fleck", 0.14 if id == "boden" else 0.1)
 			m.set_shader_parameter("putz", 1.0 if id == "putz" else 0.0)
@@ -168,11 +168,6 @@ func _licht(s: Dictionary) -> void:
 	var u := WorldEnvironment.new()
 	u.environment = e
 	add_child(u)
-
-
-## Diese Karten haben nur einen Look
-func _stil() -> void:
-	pass
 
 
 ## bucht: Halbachsen einer Bucht. Darin ist das Wasser türkis, am Ufer hell, nach vorn (+z) wird es tiefblau.

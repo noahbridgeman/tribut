@@ -11,7 +11,7 @@ const TASTEN := {"vor": ["Vor", [KEY_W]], "zurueck": ["Zurück", [KEY_S]], "link
 	"granate": ["Granate", [KEY_G, -MOUSE_BUTTON_MIDDLE]], "rauch": ["Rauch", [KEY_F]], "haken": ["Haken", [KEY_E, KEY_Q]]}
 
 var tasten := {}
-var karte := "rom"  # oder "zufall"
+var karte := "rom"  # oder "zufall" oder "wahl": beide wählen vor jedem Duell
 var regeln := Regeln.new()
 var name := "Spieler"
 var gestalt := "hoplit"
@@ -20,11 +20,14 @@ var bot := "mittel"
 var sichtfeld := 105.0
 var maus := 1.0
 var laut := 0.8
+var knoepfe: Dictionary = Controller.STANDARD.duplicate()  # Belegung am Controller
+var stick := 1.0  # Empfindlichkeit am Controller
+var stick_umgekehrt := false
+var vibration := true
 var zeig_bilder := false
 var zeilen := Schaerfe.STANDARD  # Auflösung, siehe Schaerfe.WAHL
 var fest60 := false
 var grafik: Dictionary = Guete.pruefe({}, Guete.vorschlag())  # Grafikstufen, siehe Guete.FELDER
-var look := 1  # siehe Guete.LOOKS
 var vermittler := ""  # eigener noray-Server, leer = öffentliche Nachrichtenbretter
 
 
@@ -46,6 +49,14 @@ func belege(aktion: String, code: int) -> void:
 				tasten[a] = tasten[aktion].duplicate()
 				tasten[a].erase(code)
 	tasten[aktion] = [code]
+
+
+## Dasselbe am Controller, dort hat jede Aktion genau einen Knopf
+func belege_knopf(aktion: String, knopf: int) -> void:
+	for a: String in knoepfe:
+		if a != aktion and knoepfe[a] == knopf:
+			knoepfe[a] = knoepfe[aktion]
+	knoepfe[aktion] = knopf
 
 
 func gedrueckt(aktion: String) -> bool:
@@ -88,7 +99,7 @@ func lade() -> void:
 	if not (Bot.STAERKEN.has(bot) or bot == "ziel"):
 		bot = "mittel"
 	karte = str(c.get_value("duell", "karte", karte))
-	if karte != "zufall" and not karte in Karte.angebot():
+	if not karte in ["zufall", "wahl"] and not karte in Karte.angebot():
 		karte = "rom"
 	for f: String in Regeln.FELDER:
 		regeln.set(f, int(c.get_value("regeln", f, regeln.get(f))))
@@ -116,8 +127,16 @@ func lade() -> void:
 		if c.has_section_key("grafik", f):  # ältere Dateien kennen die Grafikstufen nicht
 			g[f] = c.get_value("grafik", f)
 	grafik = Guete.pruefe(g, Guete.vorschlag())
-	look = clampi(int(c.get_value("grafik", "look", look)), 0, 1)
 	maus = clampf(float(c.get_value("maus", "empfindlichkeit", maus)), 0.1, 3.0)
+	var belegt := {}
+	for a: String in Controller.STANDARD:
+		belegt[c.get_value("controller", a, knoepfe[a])] = a
+	if belegt.size() == knoepfe.size() and belegt.keys().all(func(k: Variant) -> bool: return k is int and Controller.NAMEN.has(k)):
+		for k: int in belegt:
+			knoepfe[belegt[k]] = k
+	stick = clampf(float(c.get_value("controller", "empfindlichkeit", stick)), 0.3, 2.5)
+	stick_umgekehrt = bool(c.get_value("controller", "umgekehrt", stick_umgekehrt))
+	vibration = bool(c.get_value("controller", "vibration", vibration))
 	laut = clampf(float(c.get_value("ton", "laut", laut)), 0, 1)
 	vermittler = str(c.get_value("netz", "vermittler", vermittler))
 	if vermittler == "127.0.0.1":  # früherer Standard, dort läuft bei niemandem einer
@@ -141,8 +160,12 @@ func speichere() -> void:
 	c.set_value("bild", "fest60", fest60)
 	for f: String in Guete.FELDER:
 		c.set_value("grafik", f, grafik[f])
-	c.set_value("grafik", "look", look)
 	c.set_value("maus", "empfindlichkeit", maus)
+	for a: String in knoepfe:
+		c.set_value("controller", a, knoepfe[a])
+	c.set_value("controller", "empfindlichkeit", stick)
+	c.set_value("controller", "umgekehrt", stick_umgekehrt)
+	c.set_value("controller", "vibration", vibration)
 	c.set_value("ton", "laut", laut)
 	c.set_value("netz", "vermittler", vermittler)
 	c.save(DATEI)

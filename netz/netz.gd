@@ -22,13 +22,15 @@ signal schaden_da(runde: int, schaden: float, art: int)
 ## art: 0 = getötet, 1 = ertrunken, 2 = mit der Faust erschlagen
 signal tod_da(runde: int, art: int)
 signal phase_da(p: Dictionary)
+signal flagge_da(runde: int, stand: float, wer: int)
 signal revanche_da
 signal waffe_da(runde: int, waffe: int)
 signal geladen_da(runde: int)
+signal kartenstimme_da(karte: int)
 ## Werte des Gegners für die Siegerehrung: Schüsse, Treffer, Kopftreffer, Schaden
 signal werte_da(w: PackedInt32Array)
 
-const FASSUNG := 17
+const FASSUNG := 18
 const WLAN_PORT := 27555
 const NORAY_PORT := 8890
 const WERTE := 17
@@ -598,6 +600,12 @@ func sende_waffe(runde: int, waffe: int) -> void:
 		_waffe.rpc_id(gegner, runde, waffe)
 
 
+## Kartenwahl: Der Gast nennt dem Gastgeber seine Karte
+func sende_kartenstimme(karte: int) -> void:
+	if aktiv():
+		_kartenstimme.rpc_id(gegner, karte)
+
+
 ## Der Gast hat die Karte dieser Runde fertig geladen
 func sende_geladen(runde: int) -> void:
 	if aktiv():
@@ -612,6 +620,11 @@ func sende_werte(s: Spieler) -> void:
 func sende_phase(p: Dictionary) -> void:
 	if aktiv() and gastgeber:
 		_phase.rpc_id(gegner, p)
+
+
+func sende_flagge(runde: int, stand: float, wer: int) -> void:
+	if aktiv() and gastgeber:
+		_flagge.rpc_id(gegner, runde, stand, wer)
 
 
 func sende_revanche() -> void:
@@ -703,6 +716,12 @@ func _waffe(runde: int, waffe: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)
+func _kartenstimme(karte: int) -> void:
+	if _echt() and gastgeber:
+		kartenstimme_da.emit(karte)
+
+
+@rpc("any_peer", "call_remote", "reliable", 3)
 func _geladen(runde: int) -> void:
 	if _echt() and gastgeber:
 		geladen_da.emit(runde)
@@ -722,6 +741,12 @@ func _phase(p: Dictionary) -> void:
 		return
 	if Duell.nachricht_gut(p):
 		phase_da.emit(p)
+
+
+@rpc("authority", "call_remote", "reliable", 3)
+func _flagge(runde: int, stand: float, wer: int) -> void:
+	if _echt() and not gastgeber and is_finite(stand) and absf(stand) <= 1.0 and wer >= Duell.NIEMAND and wer <= Duell.BEIDE:
+		flagge_da.emit(runde, stand, wer)
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)

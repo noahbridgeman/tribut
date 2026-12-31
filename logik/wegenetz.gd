@@ -11,6 +11,8 @@ var punkte: PackedVector3Array = []
 var _netz: Array[AStar3D] = [AStar3D.new(), AStar3D.new(), AStar3D.new()]
 var _zelle := {}  # Vector2i: [Nummern]
 var _kaesten := {}  # Vector2i: Kästen, die eine Figur dort berühren könnte
+var _gesperrt: PackedInt32Array = []
+var _gesperrt_um := Vector3.INF
 var _gemerkt := {}  # nur beim Bauen
 var _nx: int
 var _nz: int
@@ -85,6 +87,8 @@ func _baue(k: Karte) -> void:
 			var p := _mitte(c)
 			var l := PackedInt32Array()
 			for i in k.fest:
+				if k.arten[i].begins_with("flagge"):  # steht jede Runde woanders, siehe sperre()
+					continue
 				if p.x + SCHULTER > k.von[i].x and p.x - SCHULTER < k.bis[i].x and p.y + SCHULTER > k.von[i].z and p.y - SCHULTER < k.bis[i].z and k._trifft(i, p.x, p.y, SCHULTER):
 					l.append(i)
 			_kaesten[c] = l
@@ -161,6 +165,26 @@ func wo(p: Vector3, _zeit := 0.0) -> Vector3:
 	return p
 
 
+## Wege führen um die Flagge herum statt hindurch. INF gibt alles wieder frei.
+func sperre(p: Vector3) -> void:
+	if p == _gesperrt_um:
+		return
+	_gesperrt_um = p
+	for n in _gesperrt:
+		for v in _netz:
+			v.set_point_disabled(n, false)
+	_gesperrt.clear()
+	if not p.is_finite():
+		return
+	var r: float = Werte.FLAGGE_STEIN[0] + SCHULTER
+	for n in punkte.size():
+		var q := punkte[n]
+		if absf(q.x - p.x) < r and absf(q.z - p.z) < r and q.y > p.y - 1.0 and q.y < p.y + 0.6:
+			_gesperrt.append(n)
+			for v in _netz:
+				v.set_point_disabled(n, true)
+
+
 func nah(p: Vector3, _zeit := 0.0) -> int:
 	var c := _welche(p.x, p.z)
 	var best := -1
@@ -171,6 +195,8 @@ func nah(p: Vector3, _zeit := 0.0) -> int:
 				if maxi(absi(x), absi(z)) != r:
 					continue
 				for n: int in _zelle.get(c + Vector2i(x, z), []):
+					if n in _gesperrt:
+						continue
 					var q := punkte[n]
 					var d := Vector2(q.x - p.x, q.z - p.z).length() + absf(q.y - p.y) * 2.0
 					if d < weit:

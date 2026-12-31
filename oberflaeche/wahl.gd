@@ -21,6 +21,8 @@ var ergebnis := ""
 var bilder := {}
 ## Während der Killcam rücken die Karten klein an den unteren Rand
 var klein := false
+var auswahl := -1  # mit dem Controller angesteuerte Karte, -1 = die Maus gilt
+var _pad := ""  # so heißt der Knopf zum Bestätigen, leer = Maus und Tasten
 var _k := 0.0
 
 var _t := 0.0
@@ -61,6 +63,25 @@ func offen() -> bool:
 func versuche(r: int) -> void:
 	if offen() and duell.waehlbar(r):
 		gewaehlt.emit(r)
+
+
+## Einmal je Bild vom Controller: r = Schritt zur Seite, knopf = Name des Knopfs zum Bestätigen, leer = Maus gilt
+func lenke(r: Vector2i, knopf: String) -> void:
+	_pad = knopf
+	if knopf == "" or not offen():
+		auswahl = -1
+	elif auswahl < 0 or r != Vector2i.ZERO:
+		var felder: Array[Rect2] = []
+		var frei: Array[bool] = []
+		for i in 3:
+			felder.append(_feld(i))
+			frei.append(duell.waehlbar(i))
+		auswahl = Controller.naechstes(felder, frei, auswahl, r)
+
+
+func bestaetige() -> void:
+	if auswahl >= 0:
+		versuche(auswahl)
 
 
 func _process(dt: float) -> void:
@@ -108,7 +129,7 @@ func _draw() -> void:
 			a *= 1.0 - smoothstep(0.0, 0.25, _seit) * 0.85
 		var f := _feld(r)
 		f.position.y += (1.0 - auf) * 40.0
-		var drauf := offen() and duell.waehlbar(r) and f.has_point(maus)
+		var drauf := offen() and duell.waehlbar(r) and (f.has_point(maus) if _pad == "" else r == auswahl)
 		if drauf or (ergebnis and r == duell.reihe):
 			f.position.y -= 9.0
 		_karte(r, f, a, drauf)
@@ -142,8 +163,8 @@ func _karte(r: int, f: Rect2, a: float, drauf: bool) -> void:
 		draw_rect(f.grow(6.0), PAPIER, false, 4.0)
 	var x := f.get_center().x
 	_mitte(Stil.gross(Werte.REIHEN[r]), x, f.position.y + 46, 36, Color(tinte, a))
-	if darf and not tief:
-		_mitte(str(r + 1), f.end.x - 20, f.position.y + 34, 22, Color(tinte, a * 0.55))
+	if darf and not tief and (_pad == "" or drauf):
+		_mitte(str(r + 1) if _pad == "" else _pad, f.end.x - 20, f.position.y + 34, 22, Color(tinte, a * 0.55))
 	var mitte := Vector2(x, f.position.y + 112)
 	match r:
 		Werte.TEMPO: Zeichen.bild(self, Zeichen.SANDALE, mitte, 88.0, Color(tinte, a), false)

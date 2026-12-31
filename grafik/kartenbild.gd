@@ -60,9 +60,7 @@ func _enter_tree() -> void:
 	_raum.an()
 	Guete.karte(_sonne, _umwelt)
 	var s := _stimmung()
-	RenderingServer.global_shader_parameter_set(&"schraffiert", 0.0 if s.has("innen") or s.has("nacht") else 1.0)
 	RenderingServer.global_shader_parameter_set(&"mindestlicht", s.get("mindestlicht", Vector3(0.2, 0.25, 0.4) if s.has("nacht") else Vector3(0.05, 0.055, 0.07)))
-	RenderingServer.global_shader_parameter_set(&"schattenton", Vector3(0.95, 0.85, 1.05) if s.has("innen") else Vector3(0.62, 0.66, 1.25))
 
 
 ## Jedes Floß ist ein eigener Knoten, der mit der Uhr der Karte wandert.
@@ -126,28 +124,8 @@ static func stein(farbe: String, fuge: String, groesse: Vector2, wechsel := 0.07
 	return _bild(m, bild, mass, tief)
 
 
-## Alle Stoffe mit Bildern und alle Karten, damit der Look im laufenden Spiel wechseln kann
-static var _bebildert: Array[Array] = []
-static var _karten: Array[WeakRef] = []
-
-
-## Farben sind je Look verschieden: Fotos oder daraus gemalte Flächen (werkzeuge/stoffe_bemalen.gd)
-static func _farben(bild: String) -> Texture2D:
-	return load("res://grafik/%s/%s_f.webp" % ["gemalt" if Guete.look == 1 else "stoffe", bild])
-
-
-static func look_neu() -> void:
-	_bebildert = _bebildert.filter(func(q: Array) -> bool: return q[0].get_ref() != null)
-	for q in _bebildert:
-		q[0].get_ref().set_shader_parameter("bild_f", _farben(q[1]))
-	_karten = _karten.filter(func(q: WeakRef) -> bool: return q.get_ref() != null)
-	for q in _karten:
-		q.get_ref()._stil()
-
-
 static func _bild(m: ShaderMaterial, bild: String, mass: float, tief: float) -> ShaderMaterial:
-	m.set_shader_parameter("bild_f", _farben(bild))
-	_bebildert.append([weakref(m), bild])
+	m.set_shader_parameter("bild_f", load("res://grafik/stoffe/%s_f.webp" % bild))
 	m.set_shader_parameter("bild_n", load("res://grafik/stoffe/%s_n.webp" % bild))
 	m.set_shader_parameter("mass", mass)
 	m.set_shader_parameter("tief", tief)
@@ -920,7 +898,7 @@ func _flocken(farbe: String, groesse: float, menge: int, fall: float, hoch := 7.
 	s.albedo_color = Color(farbe)
 	s.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA  # ohne Tiefe, sonst bekommt jede Flocke eine Tuschelinie
+	s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA  # ohne Tiefe
 	var g := GradientTexture2D.new()
 	g.width = 16
 	g.height = 16
@@ -989,19 +967,9 @@ func _licht(s: Dictionary) -> void:
 	sonne.directional_shadow_split_3 = 0.52
 	add_child(sonne)
 	_sonne = sonne
-	var n := FastNoiseLite.new()
-	n.seed = 4
-	n.frequency = 0.008
-	n.fractal_octaves = 4
-	var tex := NoiseTexture2D.new()
-	tex.noise = n
-	tex.seamless = true
-	tex.width = 512
-	tex.height = 512
 	var sm := ShaderMaterial.new()
 	sm.shader = preload("res://grafik/himmel.gdshader")
-	sm.set_shader_parameter("wolken", tex)
-	for k: String in ["oben", "mitte", "rand", "grund", "wolke"]:
+	for k: String in ["oben", "mitte", "rand", "grund"]:  # oben und mitte braucht der Himmel des Forums
 		if s.has(k):
 			sm.set_shader_parameter(k, Color(s[k]))
 	var foto: String = "nacht" if s.has("nacht") else w.call("himmel", "tag")
@@ -1009,7 +977,6 @@ func _licht(s: Dictionary) -> void:
 	sm.set_shader_parameter("foto_hell", 1.35 if foto != "nacht" else 1.0)
 	sm.set_shader_parameter("foto_ton", Color(w.call("himmelston", "ffffff")))
 	sm.set_shader_parameter("nacht", w.call("nacht", 0.0))
-	sm.set_shader_parameter("dicht", w.call("wolken", 0.62))
 	var himmel := Sky.new()
 	himmel.sky_material = sm
 	himmel.radiance_size = Sky.RADIANCE_SIZE_128
@@ -1024,9 +991,10 @@ func _licht(s: Dictionary) -> void:
 	if s.has("innen"):
 		e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	e.tonemap_mode = Environment.TONE_MAPPER_AGX
-	e.tonemap_exposure = w.call("belichtung", 1.02) * (1.0 if s.has("innen") or s.has("nacht") else BLENDE)
-	e.ssao_radius = 0.7  # nur die kleinen Ecken, das Große rechnet Lichtraum
-	e.ssao_intensity = 1.5
+	e.tonemap_white = 16.29
+	e.tonemap_exposure = w.call("belichtung", 1.02) * (1.0 if s.has("innen") or s.has("nacht") else BLENDE) * 0.72
+	e.ssao_radius = 1.0  # nur die kleinen Ecken, das Große rechnet Lichtraum
+	e.ssao_intensity = 2.4
 	e.ssao_power = 1.3
 	e.ssil_radius = 3.0
 	e.ssil_intensity = 0.8
@@ -1053,21 +1021,6 @@ func _licht(s: Dictionary) -> void:
 	e.adjustment_saturation = w.call("satt", 1.12) * 0.9
 	e.adjustment_contrast = 1.1
 	_umwelt = e
-	_grundwerte = [e.tonemap_exposure, e.adjustment_saturation]
-	for k in 2:  # Tuschelinien: einmal für die Welt, einmal ruhiger für die Figuren
-		var q := MeshInstance3D.new()
-		var netz := QuadMesh.new()
-		q.mesh = netz
-		q.extra_cull_margin = 16000.0
-		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		q.material_override = ShaderMaterial.new()
-		q.material_override.shader = load("res://grafik/tusche%s.gdshader" % ("_figur" if k else ""))
-		q.material_override.render_priority = -100 + k  # vor allem Durchsichtigen
-		add_child(q)
-		q.name = "Tusche%d" % k
-		_tusche.append(q)
-	_karten.append(weakref(self))
-	_stil()
 	var lin := func(k: String, sonst: String) -> Color: return Color(w.call(k, sonst)).srgb_to_linear()
 	var um: float = w.call("umlicht", 1.0)
 	_lichtwerte = {"sonne": sonne.basis.z, "sonnenfarbe": sonne.light_color.srgb_to_linear() * sonne.light_energy, "umlicht": um, "toene": _toene(),
@@ -1075,22 +1028,3 @@ func _licht(s: Dictionary) -> void:
 	var u := WorldEnvironment.new()
 	u.environment = e
 	add_child(u)
-
-
-var _grundwerte := []
-var _tusche: Array[MeshInstance3D] = []
-
-
-## Belichtung, Farben und Linien des gewählten Looks
-func _stil() -> void:
-	var e := _umwelt
-	var gez := Guete.look == 1
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC if gez else Environment.TONE_MAPPER_AGX
-	e.tonemap_white = 5.0 if gez else 16.29
-	e.tonemap_exposure = _grundwerte[0] * (0.66 if gez else 0.72)
-	e.adjustment_saturation = _grundwerte[1] * (1.3 if gez else 1.0)
-	e.adjustment_contrast = 1.12 if gez else 1.1
-	e.ssao_intensity = 1.5 if gez else 2.4
-	e.ssao_radius = 0.7 if gez else 1.0
-	for q in _tusche:
-		q.visible = gez

@@ -15,6 +15,8 @@ func _init() -> void:
 	_gungame_gast()
 	_serie()
 	_wechsel()
+	_kartenwahl()
+	_kartenwahl_gast()
 	_gast()
 	_regeln()
 	if not OS.has_environment("SCHNELL"):
@@ -322,6 +324,98 @@ func _wechsel() -> void:
 	pruefe(d.karte.id != "rom", "nächstes Duell, neue Karte")
 
 
+## Beide wählen, das Los entscheidet, Gespieltes fällt weg, bis alle Karten dran waren
+func _kartenwahl() -> void:
+	var alle := Karte.alle()
+	var n := Karte.angebot().size()
+	var d := _neu(Regeln.RANDOM, {"ziel": 1, "wechsel": Regeln.KARTENWAHL})
+	pruefe(d.phase == Duell.KARTENWAHL and d.freie_karten().size() == n, "beginnt mit der Kartenwahl")
+	var ruht: Array = range(alle.size()).filter(func(k: int) -> bool: return not alle[k] in Karte.angebot())
+	pruefe(not d.waehle_karte(0, -1) and not d.waehle_karte(0, alle.size()) and ruht.all(func(k: int) -> bool: return not d.waehle_karte(0, k)), "falsche und ruhende Karten gehen nicht")
+	var folge := []
+	for i in n:
+		if i < n - 1:
+			pruefe(d.phase == Duell.KARTENWAHL, "Duell %d: Kartenwahl" % i)
+			for id: String in folge:
+				pruefe(not d.waehle_karte(0, alle.find(id)), "gespielte Karte ist weg")
+			var frei := d.freie_karten()
+			pruefe(d.waehle_karte(0, frei[0]) and d.stimmen[1] in frei, "der Bot wählt mit")
+			pruefe(not d.waehle_karte(0, frei[0]), "nur eine Stimme")
+		pruefe(d.phase == Duell.KARTENLOS and alle.find(d.neue_karte) in d.stimmen, "das Los trifft eine der beiden")
+		if i == n - 1:
+			pruefe(d.stimmen[0] == d.stimmen[1], "letzte Karte ohne Wahl")
+		var soll := d.neue_karte
+		_kill(d, 1)
+		pruefe(d.karte.id == soll and d.phase == Duell.ENDE and not soll in folge, "gespielt wird die geloste Karte, keine doppelt")
+		folge.append(soll)
+		d.beginne()
+	pruefe(folge.size() == n and d.phase == Duell.KARTENWAHL and d.freie_karten().size() == n, "danach sind alle wieder da")
+	_bis(d, Duell.KARTENLOS)  # niemand wählt
+	pruefe(d.karte_frei(d.stimmen[0]) and d.karte_frei(d.stimmen[1]), "nach Ablauf der Zeit wird irgendeine genommen")
+	# Der Bot kennt die geloste Karte, obwohl die Runde nicht weiterzählt
+	d = _neu(Regeln.RANDOM, {"ziel": 1, "wechsel": Regeln.KARTENWAHL})
+	var bot := Bot.new(d, 1)
+	bot.denke(0.016)
+	d.waehle_karte(0, d.freie_karten()[3])
+	_bis(d, Duell.KAMPF)
+	bot.denke(0.016)
+	pruefe(bot.netz == Wegenetz.von(d.karte), "Bot nimmt die Wege der gelosten Karte")
+	d = _neu(Regeln.RANDOM, {"ziel": 1, "wechsel": Regeln.KARTENWAHL})
+	# Das Los ist fair
+	var erste := 0
+	for i in 400:
+		d.gespielt = 0
+		d._beginne_kartenwahl()
+		d.stimmen = [-1, d.freie_karten()[1]]
+		d.waehle_karte(0, d.freie_karten()[0])
+		erste += int(d.neue_karte == alle[d.stimmen[0]])
+	pruefe(erste > 150 and erste < 250, "Los ist ungleich: %d von 400" % erste)
+	# In einer Serie wird vor jedem Duell gewählt, nicht vor jeder Runde
+	d = _neu(Regeln.RANDOM, {"ziel": 2, "serie": 3, "wechsel": Regeln.KARTENWAHL})
+	d.waehle_karte(0, d.freie_karten()[0])
+	_kill(d, 1)
+	var hier := d.karte.id
+	_kill(d, 1)
+	pruefe(d.phase == Duell.ENDE and d.karte.id == hier and d.gespielt == 1 << alle.find(hier), "im Duell bleibt die Karte")
+	d.beginne()
+	pruefe(d.phase == Duell.KARTENWAHL and d.duelle == [1, 0], "nächstes Duell der Serie, neue Wahl")
+
+
+func _kartenwahl_gast() -> void:
+	var h := Duell.new(Karte.lade("rom"))
+	var g := Duell.new(Karte.lade("rom"))
+	g.fuehrt = false
+	g.laedt_selbst = false
+	h.zu_zweit = true
+	h.zufall.seed = 8
+	h.regeln.ziel = 1
+	h.regeln.wechsel = Regeln.KARTENWAHL
+	h.phase_neu.connect(func(_p: int) -> void:
+		var n := h.als_nachricht()
+		pruefe(Duell.nachricht_gut(n), "Nachricht gültig in Phase %d" % h.phase)
+		g.uebernimm(bytes_to_var(var_to_bytes(n))))
+	h.beginne()
+	for i in 2:
+		pruefe(g.phase == Duell.KARTENWAHL and g.freie_karten() == h.freie_karten() and g.freie_karten().size() == Karte.angebot().size() - i, "Gast sieht dieselbe Auswahl")
+		var frei := h.freie_karten()
+		pruefe(not g.waehle_karte(1, frei[0]), "der Gast entscheidet nichts selbst")
+		pruefe(h.waehle_karte(1, frei[1]) and h.phase == Duell.KARTENWAHL and h.waehle_karte(0, frei[2]), "beide wählen")
+		pruefe(g.phase == Duell.KARTENLOS and g.stimmen == h.stimmen and g.neue_karte == h.neue_karte, "Gast sieht dasselbe Los")
+		_bis(h, Duell.LADEN)
+		pruefe(g.phase == Duell.LADEN and g.neue_karte == h.neue_karte, "Gast lädt die geloste Karte")
+		g.geladen(1, Karte.lade(g.neue_karte))
+		h.geladen(1)
+		_kill(h, 1)
+		pruefe(h.phase == Duell.ENDE and g.gespielt == h.gespielt, "Gast weiß, was gespielt ist")
+		h.beginne()
+	var n := h.als_nachricht()
+	n["weg"] = -1
+	pruefe(not Duell.nachricht_gut(n), "falsche Bits abgelehnt")
+	n = h.als_nachricht()
+	n["phase"] = Duell.KARTENLOS
+	pruefe(not Duell.nachricht_gut(n), "Los ohne Stimmen abgelehnt")
+
+
 ## Gast auf eigenem Stand, bekommt jede Phase als Nachricht
 func _gast() -> void:
 	var h := Duell.new(Karte.lade("rom"))
@@ -329,7 +423,7 @@ func _gast() -> void:
 	g.fuehrt = false
 	h.zu_zweit = true
 	h.zufall.seed = 3
-	h.regeln.nimm(PackedInt32Array([Regeln.ARENA, 0, 2, 1, 3, Regeln.RUNDE, 0, 1, 1]))
+	h.regeln.nimm(PackedInt32Array([Regeln.ARENA, 0, 2, 1, 3, Regeln.RUNDE, 0, 1, 1, 1]))
 	h.phase_neu.connect(func(_p: int) -> void:
 		var n := h.als_nachricht()
 		pruefe(Duell.nachricht_gut(n), "Nachricht gültig in Phase %d" % h.phase)
@@ -358,8 +452,8 @@ func _gast() -> void:
 func _regeln() -> void:
 	var r := Regeln.new()
 	pruefe(not r.nimm(PackedInt32Array([1, 2])) and r.modus == 0, "falsche Länge ändert nichts")
-	pruefe(r.nimm(PackedInt32Array([99, -4, 900, 0, 4, 7, 5, 5, 5])), "Werte werden begrenzt")
-	pruefe(r.als_liste() == PackedInt32Array([4, 0, 25, 1, 5, 2, 1, 1, 1]), "begrenzt auf %s" % [r.als_liste()])
+	pruefe(r.nimm(PackedInt32Array([99, -4, 900, 0, 4, 7, 5, 5, 5, 5])), "Werte werden begrenzt")
+	pruefe(r.als_liste() == PackedInt32Array([4, 0, 25, 1, 5, 3, 1, 1, 1, 1]), "begrenzt auf %s" % [r.als_liste()])
 
 
 ## Bots spielen jeden Modus zu Ende
