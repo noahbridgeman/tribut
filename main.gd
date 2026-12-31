@@ -642,6 +642,7 @@ func _starte(m: int) -> void:
 	duell.tod.connect(_tod)
 	duell.laedt.connect(_lade_ton)
 	duell.leer.connect(func(nr: int) -> void: _ton(nr, "leer", 0.7))
+	duell.klettern.connect(func(nr: int) -> void: _ton(nr, "rutschen", 0.4))
 	duell.landung.connect(func(nr: int, w: float) -> void:
 		_lande_ton(nr, w)
 		if w > 5.0:
@@ -1039,7 +1040,7 @@ func _sende(s: Spieler, dt: float) -> void:
 	if _takt < SENDETAKT * 0.9:
 		return
 	_takt = 0.0
-	var fl := int(s.boden) | int(s.sprintet) << 1 | int(s.rutscht > 0.0) << 2 | int(s.laden > 0.0) << 3 | int(s.haken != null) << 4 | int(s.will_zielen) << 5 | int(s.messer > 0) << 6
+	var fl := int(s.boden) | int(s.sprintet) << 1 | int(s.rutscht > 0.0) << 2 | int(s.laden > 0.0) << 3 | int(s.haken != null) << 4 | int(s.will_zielen) << 5 | int(s.messer > 0) << 6 | int(s.klettert) << 7
 	var h := _haken_spitze(s)
 	Netz.sende_stand([_jetzt(), s.ort.x, s.ort.y, s.ort.z, s.tempo.x, s.tempo.y, s.tempo.z, s.yaw, s.pitch + s.rueck.x * 0.5,
 		s.duck, s.anlegen, s.leben if s.lebt else 0.0, fl, duell.runde, h.x, h.y, h.z])
@@ -1081,6 +1082,9 @@ func _zeige_gegner(g: Spieler) -> void:
 	_seil_gegner = fl & 16
 	g.will_zielen = fl & 32  # für die Killcam
 	g.messer = 1 if fl & 64 else 0
+	if fl & 128 and not g.klettert and g.lebt:
+		_ton(g.nr, "rutschen", 0.4)
+	g.klettert = fl & 128
 	_seil_ort = Vector3(w[14], w[15], w[16]).limit_length(120.0)
 	if g.lebt and g.leben > 0.0:
 		_gegner_toene(g, war, fiel)

@@ -241,14 +241,16 @@ static func stosskurve(t: float) -> float:
 	return smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(0.18, 0.5, t))
 
 
-func _zeige_schlag(dt: float) -> void:
+func _zeige_schlag(dt: float, klettert: bool) -> void:
 	_schlag += dt
 	if waffe == null:
 		return
 	var f := schlagkurve(_schlag)
 	if f > 0.0 or _schlug or waffe.daten.has("nahkampf"):  # sonst liegen die Hände schon richtig
 		_fasse_an(f)
-	_schlug = f > 0.0
+	_schlug = f > 0.0 or klettert
+	if klettert:
+		_frei(false, "locker", _schulter(false) + Vector3(0.08, 0.12, -0.42))
 	_brust.rotation.y -= 0.45 * f
 
 
@@ -302,4 +304,4 @@ func zeige(s: Spieler, dt: float) -> void:
 	_halt.rotation = Vector3(s.pitch * 0.5 - (0.35 if s.laden > 0.0 else 0.0) - schlag * 0.7, (0.5 if s.sprintet else 0.0) + schlag * 0.5, 0)
 	if waffe:
 		_zeige_schild(s)
-	_zeige_schlag(dt)
+	_zeige_schlag(dt, s.klettert and not s.hat_schild())

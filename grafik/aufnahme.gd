@@ -6,7 +6,7 @@ const LANG := 1.9
 const LUPE := 0.3  # der letzte Moment läuft halb so schnell
 const MERKT := 2.6
 const FELDER: Array[StringName] = [&"ort", &"yaw", &"pitch", &"duck", &"anlegen", &"hub", &"hebt", &"rueck", &"tempo", &"laden", &"laden_dauer", &"rutscht",
-	&"sprintet", &"boden", &"will_zielen", &"munition", &"messer", &"holt_aus", &"waffe", &"lebt", &"schuss_t", &"stufen"]
+	&"sprintet", &"boden", &"will_zielen", &"munition", &"messer", &"holt_aus", &"waffe", &"lebt", &"schuss_t", &"klettert", &"durch", &"stufen"]
 const GLATT := 8  # so viele der Felder gleiten zwischen zwei Bildern
 
 ## Die beiden Spieler im abgespielten Moment

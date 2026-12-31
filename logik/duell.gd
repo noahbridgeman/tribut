@@ -11,6 +11,7 @@ signal tod(nr: int)
 signal laedt(nr: int)
 signal leer(nr: int)
 signal sprung(nr: int)
+signal klettern(nr: int)
 signal landung(nr: int, wucht: float)
 signal schritt(nr: int)
 signal rutscht(nr: int)
@@ -888,6 +889,9 @@ func _bewege(s: Spieler, h: float) -> void:
 			_wirf_haken(s)
 	s._haken_alt = s.will_haken
 	var zieht := _ziehe(s, h)
+	s._sprung_t = s._sprung_t + h if s.will_springen else 0.0
+	if not starr and _klettere(s, h, zieht):
+		return
 	var vorher := s.ort
 	s.rutsch_pause -= h
 	var druck := s.will_ducken and not s._duck_alt
@@ -1022,6 +1026,8 @@ func _bewege(s: Spieler, h: float) -> void:
 		platsch.emit(s.nr, true)
 		verletze(s, 9999.0)
 		return
+	if s.boden:
+		s.stand_y = s.ort.y
 	s.hub *= exp(-14.0 * h)
 	s.ort.x = clampf(s.ort.x, -karte.halb_x + 0.35, karte.halb_x - 0.35)
 	s.ort.z = clampf(s.ort.z, -karte.halb_z + 0.35, karte.halb_z - 0.35)
@@ -1038,9 +1044,79 @@ func _bewege(s: Spieler, h: float) -> void:
 			s.schritt = 0.0
 			if s.duck < 0.5:
 				schritt.emit(s.nr)
+	_heile(s, h)
+
+
+func _heile(s: Spieler, h: float) -> void:
 	s.treffer_t += h
 	if phase == KAMPF and s.treffer_t > Werte.REGEN_WARTEN:
 		s.leben = minf(s.max_leben, s.leben + Werte.REGEN * s.max_leben * h)
+
+
+## Hochziehen und Fenster: erst auf die Höhe der Kante, dann hinüber. Gibt true zurück, solange es die Bewegung übernimmt.
+func _klettere(s: Spieler, h: float, zieht: bool) -> bool:
+	if not s.klettert:
+		if zieht or not s.will_springen or s.lauf.y < 0.35 or not s.kann_springen():
+			return false
+		var vor := Vector2(-sin(s.yaw), -cos(s.yaw))
+		var bis_y := s.stand_y + Werte.KANTE_HOCH
+		s.kante = karte.fenster(s.ort, vor, bis_y)
+		s.durch = not s.kante.is_empty() and _landet(s.kante[1])
+		if s.durch:
+			s.kante_v = clampf(s.flach(), Werte.FENSTER_TEMPO[0], Werte.FENSTER_TEMPO[1])
+		else:
+			if s.boden or s._sprung_t < Werte.KANTE_HALTEN or s.will_ducken:
+				return false
+			s.kante = karte.kante(s.ort, vor, bis_y)
+			if s.kante.is_empty():
+				return false
+			var top := s.kante[1].y
+			if top - s.ort.y <= 0.56 or (s.tempo.y > 0.0 and top - s.stand_y < Werte.KANTE_TIEF):  # das schafft der Sprung allein
+				return false
+			s.kante_v = Werte.KANTE_VOR
+		s.klettert = true
+		s.sprintet = false
+		s.boden = false
+		s.rutscht = 0.0
+		s.schwung = 0.0
+		s.mit = 0.0
+		klettern.emit(s.nr)
+	elif zieht or s.kante.size() > 1 and s.lauf.y < -0.35 or s.will_ducken and not s.durch:  # losgelassen
+		return _lasse_los(s)
+	s._sprung_alt = s.will_springen
+	s._duck_alt = s.will_ducken
+	s.duck = move_toward(s.duck, 1.0 if s.durch else 0.0, h * 9.0)
+	var war := s.ort
+	var ziel := s.kante[0]
+	var flach := Vector2(s.ort.x, s.ort.z).move_toward(Vector2(ziel.x, ziel.z), s.kante_v * h)
+	s.ort = Vector3(flach.x, move_toward(s.ort.y, ziel.y, (Werte.FENSTER_HUB if s.durch else Werte.KANTE_ZUG) * h), flach.y)
+	if karte.hoechste(s.ort.x, s.ort.y + 0.002, s.ort.z, s.hoehe()) >= 0.0:  # inzwischen steht dort etwas
+		s.ort = war
+		return _lasse_los(s)
+	s.tempo = (s.ort - war) / h
+	if s.ort.is_equal_approx(ziel) and (s.duck >= 1.0 or not s.durch):
+		s.ort = ziel
+		s.kante.pop_front()
+		if s.kante.is_empty():
+			s.klettert = false
+			s.boden = not s.durch
+			s.tempo.y = 0.0
+			if s.boden:
+				s.stand_y = s.ort.y
+	s.hub *= exp(-14.0 * h)
+	_heile(s, h)
+	return true
+
+
+func _lasse_los(s: Spieler) -> bool:
+	s.klettert = false
+	s.tempo = Vector3.ZERO
+	return false
+
+
+## Kommt man hinter dem Fenster dort herunter, wo man auch hinlaufen kann? Sonst bleibt es zu.
+func _landet(p: Vector3) -> bool:
+	return _erreichbar(Vector3(p.x, maxf(0.0, karte.boden_unter(p)), p.z))
 
 
 # Enterhaken
@@ -1187,10 +1263,10 @@ func _waffe(s: Spieler, h: float) -> void:
 	if s.schuss_t > Werte.HITZE_HAELT:
 		s.streu *= exp(-5.0 * h)
 	s.rueck *= exp(-(8.0 if s.schuss_t > 0.11 else 1.6) * h)
-	s.hebt = clampf(s.hebt + (h / 0.2 if s.sprintet else -h / float(w["heben"])), 0.0, 1.0)
-	var bereit := nahkampf or s.hebt < 0.3
+	s.hebt = clampf(s.hebt + (h / 0.2 if s.sprintet or s.klettert else -h / float(w["heben"])), 0.0, 1.0)
+	var bereit := (nahkampf or s.hebt < 0.3) and not s.klettert  # beide Hände sind an der Kante
 	var schild := s.hat_pfanne() and not s.will_werfen and s.schuss_t > 0.35 and phase == KAMPF
-	var zielt := s.will_zielen and not s.sprintet and s.laden <= 0.0 and (schild or not nahkampf) and s.schlag_t > Werte.SCHLAG_SPERRE
+	var zielt := s.will_zielen and not s.sprintet and not s.klettert and s.laden <= 0.0 and (schild or not nahkampf) and s.schlag_t > Werte.SCHLAG_SPERRE
 	if gross:
 		zielt = s.schild_vor()
 	s.anlegen = clampf(s.anlegen + (h if zielt else -h * 1.25) / float(w["anlegen"]) * s.tempo_wert(), 0.0, 1.0)
@@ -1215,6 +1291,10 @@ func _waffe(s: Spieler, h: float) -> void:
 	s._rauch_alt = s.will_rauch
 	s.holt_aus = 0
 	if phase != KAMPF:
+		s.salve = 0
+		s.gemerkt = false
+		return
+	if s.klettert:  # auch nichts werfen, schlagen oder aus einer Salve weiterschießen
 		s.salve = 0
 		s.gemerkt = false
 		return
