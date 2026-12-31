@@ -34,6 +34,9 @@ var _gleiter := Gleiter.new()
 var _maus := Vector2.ZERO  # Bewegung der Maus für dieses Bild
 var _mausfluss := Mausfluss.new()
 var pad := Controller.new()
+var _ducken := Umschalter.new()  # Tastatur und Maus, der Controller hat eigene
+var _zielen := Umschalter.new()
+var _sprint_alt := false
 var _stick := Vector2.ZERO  # Drehung durch den Controller für dieses Bild, im Bogenmaß
 var _bild_t := 0  # Beginn des letzten Bildes in µs
 var _abstand := 0.0  # längster Abstand zweier Bilder in ms, für die Anzeige der Bildrate
@@ -115,6 +118,7 @@ func _ready() -> void:
 	flaeche.add_child(_decke)
 	add_child(pad)
 	pad.gewechselt.connect(_beschrifte_tasten)
+	pad.gewechselt.connect(_lass_los)
 	Input.joy_connection_changed.connect(_controller_da)
 	Input.set_ignore_joypad_on_unfocused_application(true)  # sonst steuert er weiter, während man etwas anderes macht
 	Input.use_accumulated_input = false  # Mausfluss braucht jede Meldung einzeln
@@ -494,6 +498,8 @@ func _wende_an() -> void:
 	pad.staerke = einst.stick
 	pad.umgekehrt = einst.stick_umgekehrt
 	pad.ruettelt = einst.vibration
+	pad.ducken_umschalten = einst.ducken_umschalten[1]
+	pad.zielen_umschalten = einst.zielen_umschalten[1]
 	_beschrifte_tasten()
 
 
@@ -683,7 +689,7 @@ func _fange_maus() -> void:
 
 func _pausiere(an: bool) -> void:
 	pausiert = an
-	pad.loslassen()
+	_lass_los()
 	if an:
 		pad.still()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -756,6 +762,13 @@ func _probiere_waffe(r: int) -> void:
 		anzeige.text("", s.waffe["name"], 0.8)
 
 
+## Umgeschaltetes Ducken, Zielen und Sprinten endet
+func _lass_los() -> void:
+	_ducken.aus()
+	_zielen.aus()
+	pad.loslassen()
+
+
 func _eingabe(s: Spieler, dt: float) -> void:
 	_stick = Vector2.ZERO
 	if pausiert or menue.visible:
@@ -776,15 +789,22 @@ func _eingabe(s: Spieler, dt: float) -> void:
 		return
 	s.lauf = Vector2(float(einst.gedrueckt("rechts")) - float(einst.gedrueckt("links")), float(einst.gedrueckt("vor")) - float(einst.gedrueckt("zurueck")))
 	s.will_sprint = einst.gedrueckt("sprint")
-	s.will_ducken = einst.gedrueckt("ducken")
 	s.will_springen = einst.gedrueckt("springen")
+	if not s.lebt or s.will_sprint and not _sprint_alt:
+		_ducken.aus()
+		_zielen.aus()
+	_sprint_alt = s.will_sprint
+	s.will_ducken = _ducken.nimm(einst.gedrueckt("ducken"), einst.ducken_umschalten[0])
+	if s.will_springen and einst.ducken_umschalten[0]:  # aufstehen
+		_ducken.aus()
+		s.will_ducken = false
 	s.will_laden = einst.gedrueckt("laden")
 	s.will_haken = einst.gedrueckt("haken")
 	s.will_werfen = einst.gedrueckt("granate")
 	s.will_rauch = einst.gedrueckt("rauch")
 	s.will_schlagen = einst.gedrueckt("schlagen")
 	s.will_feuern = einst.gedrueckt("feuern")
-	s.will_zielen = einst.gedrueckt("zielen")
+	s.will_zielen = _zielen.nimm(einst.gedrueckt("zielen"), einst.zielen_umschalten[0])
 	pad.steuere(s)
 	var zoom := lerpf(1.0, float(s.waffe["zoom"]), s.anlegen)
 	var f := MAUS * einst.maus * zoom
@@ -1224,6 +1244,7 @@ func _phase(p: int) -> void:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		Duell.COUNTDOWN:
 			_raeume_runde()
+			_lass_los()
 			waffenwahl.hide()
 			if not pausiert:
 				_fange_maus()

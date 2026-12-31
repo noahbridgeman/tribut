@@ -9,6 +9,7 @@ const TASTEN := {"vor": ["Vor", [KEY_W]], "zurueck": ["Zurück", [KEY_S]], "link
 	"sprint": ["Sprint", [KEY_SHIFT]], "ducken": ["Ducken", [KEY_C, KEY_CTRL]], "springen": ["Springen", [KEY_SPACE]],
 	"feuern": ["Schießen", [-MOUSE_BUTTON_LEFT]], "zielen": ["Zielen", [-MOUSE_BUTTON_RIGHT]], "laden": ["Nachladen", [KEY_R]], "schlagen": ["Schlagen", [KEY_V]],
 	"granate": ["Granate", [KEY_G, -MOUSE_BUTTON_MIDDLE]], "rauch": ["Rauch", [KEY_F]], "haken": ["Haken", [KEY_E, KEY_Q]]}
+const GERAET := ["tastatur", "controller"]
 
 var tasten := {}
 var karte := "rom"  # oder "zufall" oder "wahl": beide wählen vor jedem Duell
@@ -24,6 +25,8 @@ var knoepfe: Dictionary = Controller.STANDARD.duplicate()  # Belegung am Control
 var stick := 1.0  # Empfindlichkeit am Controller
 var stick_umgekehrt := false
 var vibration := true
+var ducken_umschalten := [false, true]  # je [Tastatur, Controller], sonst gilt es nur, solange man hält
+var zielen_umschalten := [false, false]
 var zeig_bilder := false
 var zeilen := Schaerfe.STANDARD  # Auflösung, siehe Schaerfe.WAHL
 var fest60 := false
@@ -134,6 +137,9 @@ func lade() -> void:
 	if belegt.size() == knoepfe.size() and belegt.keys().all(func(k: Variant) -> bool: return k is int and Controller.NAMEN.has(k)):
 		for k: int in belegt:
 			knoepfe[belegt[k]] = k
+	for i in 2:
+		ducken_umschalten[i] = bool(c.get_value(GERAET[i], "ducken_umschalten", ducken_umschalten[i]))
+		zielen_umschalten[i] = bool(c.get_value(GERAET[i], "zielen_umschalten", zielen_umschalten[i]))
 	stick = clampf(float(c.get_value("controller", "empfindlichkeit", stick)), 0.3, 2.5)
 	stick_umgekehrt = bool(c.get_value("controller", "umgekehrt", stick_umgekehrt))
 	vibration = bool(c.get_value("controller", "vibration", vibration))
@@ -163,6 +169,9 @@ func speichere() -> void:
 	c.set_value("maus", "empfindlichkeit", maus)
 	for a: String in knoepfe:
 		c.set_value("controller", a, knoepfe[a])
+	for i in 2:
+		c.set_value(GERAET[i], "ducken_umschalten", ducken_umschalten[i])
+		c.set_value(GERAET[i], "zielen_umschalten", zielen_umschalten[i])
 	c.set_value("controller", "empfindlichkeit", stick)
 	c.set_value("controller", "umgekehrt", stick_umgekehrt)
 	c.set_value("controller", "vibration", vibration)

@@ -279,7 +279,7 @@ func regeln() -> void:
 
 ## Jede Aktion frei belegbar: Knopf drücken, dann Taste oder Mausknopf.
 func steuerung(zurueck: Callable) -> void:
-	var v := _neu("Steuerung", 700)
+	var v := _neu("Steuerung", 700, 168)
 	var g := GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 24)
@@ -304,11 +304,18 @@ func steuerung(zurueck: Callable) -> void:
 				_danach = steuerung.bind(zurueck)
 				b.text = "Taste drücken …")
 		h.add_child(b)
+	_umschalten(v, 0)
 	_knopf(v, "Standard", func() -> void:
 		einst.tasten_zurueck()
 		geaendert.emit()
 		steuerung(zurueck))
 	_knopf(v, "Fertig", zurueck, true)
+
+
+## Halten oder umschalten. geraet: 0 = Tastatur und Maus, 1 = Controller
+func _umschalten(v: Container, geraet: int) -> void:
+	_auswahl(v, "Ducken, Rutschen", {0: "Halten", 1: "Umschalten"}, int(einst.ducken_umschalten[geraet]), func(x: int) -> void: einst.ducken_umschalten[geraet] = x == 1)
+	_auswahl(v, "Zielen", {0: "Halten", 1: "Umschalten"}, int(einst.zielen_umschalten[geraet]), func(x: int) -> void: einst.zielen_umschalten[geraet] = x == 1)
 
 
 ## Was am Controller einstellbar ist, dazu die Belegung: Knopf anklicken, dann am Controller drücken. Start oder Esc bricht ab.
@@ -317,6 +324,7 @@ func controller(zurueck: Callable) -> void:
 	_regler(v, "Empfindlichkeit", 0.3, 2.5, 0.05, einst.stick, "%.2f", func(x: float) -> void: einst.stick = x)
 	_auswahl(v, "Vibration", {1: "An", 0: "Aus"}, int(einst.vibration), func(x: int) -> void: einst.vibration = x == 1)
 	_auswahl(v, "Hoch und runter", {0: "Normal", 1: "Umgekehrt"}, int(einst.stick_umgekehrt), func(x: int) -> void: einst.stick_umgekehrt = x == 1)
+	_umschalten(v, 1)
 	var g := GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 24)
@@ -339,7 +347,7 @@ func controller(zurueck: Callable) -> void:
 				_danach = controller.bind(zurueck)
 				b.text = "Knopf drücken …")
 		h.add_child(b)
-	_text(v, "Linker Stick läuft, rechter schaut. LS / L3 und RS / R3: Stick eindrücken. Sprint und Ducken schalten um. Start ist immer Pause.", 15)
+	_text(v, "Linker Stick läuft, rechter schaut. LS / L3 und RS / R3: Stick eindrücken. Sprint schaltet um. Start ist immer Pause.", 15)
 	var unten := _reihe(v, 3)
 	_knopf(unten, "Standard", func() -> void:
 		einst.knoepfe = Controller.STANDARD.duplicate()
