@@ -29,7 +29,7 @@ SCHLEIFEN = {
     "voegel": (WEIT + "birds.ogg", 52, 71, 300, 9000),
     "bach": (WEIT + "stream.ogg", 30, 31, 150, 5000),
     "grillen": (WEIT + "crickets.ogg", 225, 41, 1500, 7000),
-    "zug": (WEIT + "wind.ogg", 5, 37, 60, 320),  # Luftzug in Räumen und Gruben
+    "zug": (WEIT + "wind.ogg", 5, 37, 70, 800),  # Luftzug in Räumen und Gruben
     "aehren": (WEIT + "wind.ogg", 110, 43, 700, 6000),  # Wind in Korn und Weinlaub
     "wasser": (WEIT + "stream.ogg", 90, 29, 120, 900),  # ruhiges Wasser an Mauer und Bordwand
     "regen": (WEIT + "rain.ogg", 60, 39, 150, 5000),
