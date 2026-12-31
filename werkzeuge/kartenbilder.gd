@@ -14,7 +14,7 @@ const BLICKE := {
 	"steinbruch": [Vector3(-15.5, 6.8, 3.8), Vector3(6, 2, -3), 64.0],
 	"werft": [Vector3(-31, 12.9, 9), Vector3(3, 2.9, -2), 50.0],
 	"pantheon": [Vector3(17, 4, -1), Vector3(-5, 4, -1), 70.0],
-	"thermen": [Vector3(-43, 17, 15), Vector3(0, 0, -2), 48.0],
+	"thermen": [Vector3(-44, 16, 18), Vector3(2, 10, -6), 58.0],
 	"hafen": [Vector3(-13, 8, 14), Vector3(5, 3, -8), 62.0],
 	"zelle": [Vector3(2.5, 2.4, 0), Vector3(-12, 3, 0), 66.0],
 	"wald": [Vector3(9.14, 5.55, 5.46), Vector3(-3.66, 2.86, -1.74), 60.0],

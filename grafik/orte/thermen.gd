@@ -162,7 +162,7 @@ static func _p(x: float, z: float, y := 0.0) -> Vector3:
 
 
 func _stimmung() -> Dictionary:
-	return {"hoch": -22.0, "seite": -28.0, "sonne": "ff8e36", "kraft": 1.75, "schatten": "b98fb4", "umlicht": 0.5, "nebel": "c9682f", "nebel_ab": 30.0, "nebel_bis": 240.0}
+	return {"hoch": -22.0, "seite": -28.0, "sonne": "ff8e36", "kraft": 1.75, "schatten": "b98fb4", "umlicht": 0.5, "nebel": "c9682f", "nebel_ab": 50.0, "nebel_bis": 520.0}
 
 
 ## Sonnenuntergang. Die Sonne steht quer zu den langen Wegen, damit sie keiner der beiden Seiten in den Augen liegt
@@ -2366,11 +2366,93 @@ func _bewuchs() -> void:
 
 static func hoehe(x: float, z: float) -> float:
 	var d := Vector2(maxf(absf(x) - 43.0, 0.0), maxf(absf(z) - 24.5, 0.0)).length()
-	return smoothstep(0.0, 120.0, d) * (19.0 + 7.0 * sin(x * 0.041 + 1.0) + 6.0 * cos(z * 0.047 + x * 0.018)) + 0.7 * sin(x * 0.19) * sin(z * 0.16) * smoothstep(0.0, 14.0, d) - 0.15
+	return smoothstep(0.0, 120.0, d) * (12.0 + 5.0 * sin(x * 0.041 + 1.0) + 4.0 * cos(z * 0.047 + x * 0.018)) + 0.7 * sin(x * 0.19) * sin(z * 0.16) * smoothstep(0.0, 14.0, d) - 0.15
+
+
+## Gipfel rundum: [x, z, Höhe, Halbmesser des Fußes, Drehung der Grate]. Zur Sonne hin liegt ein tiefer Sattel, sonst stünde sie hinter dem Berg.
+static var _gipfel := []
+
+
+static func _setze_gipfel() -> void:
+	var w := RandomNumberGenerator.new()
+	w.seed = 11
+	for reihe in 2:
+		var n: int = [15, 13][reihe]
+		for i in n:
+			var a := TAU * (i + 0.5 * reihe + w.randf_range(-0.22, 0.22)) / n
+			var weit: float = [82.0, 142.0][reihe] + w.randf_range(-9.0, 9.0)
+			var o := Vector2(cos(a) * (43.0 + weit), sin(a) * (27.0 + weit))
+			var satt := smoothstep(0.16, 0.62, absf(o.angle_to(Vector2(-0.47, 0.88))))
+			var h: float = [w.randf_range(56.0, 88.0), w.randf_range(104.0, 138.0)][reihe] * lerpf(0.36, 1.0, satt)
+			_gipfel.append([o.x, o.y, h, h * w.randf_range(0.66, 0.82), w.randf() * TAU])
+
+
+## Höhe der Berge: jeder Gipfel fällt mit Graten und Rinnen ab, der höchste an einer Stelle gilt
+static func berg(x: float, z: float) -> float:
+	if _gipfel.is_empty():
+		_setze_gipfel()
+	var h := -30.0
+	for g: Array in _gipfel:
+		var v := Vector2(x - g[0], z - g[1])
+		var weit := v.length()
+		if weit > g[3] * 1.9:
+			continue
+		var a: float = v.angle() + g[4]
+		var fuss: float = g[3] * (1.0 + 0.24 * sin(a * 5.0) + 0.13 * sin(a * 9.0 + g[4] * 3.0) * minf(weit / 20.0, 1.0))
+		var t: float = weit / fuss
+		h = maxf(h, g[2] * (1.0 - t) + g[2] * 0.12 * t * (t - 1.0))
+	var ab := Vector2(maxf(absf(x) - 43.0, 0.0), maxf(absf(z) - 27.0, 0.0)).length()
+	return h - 40.0 * (1.0 - smoothstep(20.0, 46.0, ab))  # um die Thermen herum bleibt das Tal frei
+
+
+## Hohe Berge ringsum, kantig wie behauen, mit Schnee auf den Kuppen
+func _berge() -> void:
+	var w := RandomNumberGenerator.new()
+	w.seed = 5
+	const RUND := 124
+	const TIEF := 34
+	var netz := []
+	for k in TIEF:
+		var zeile := PackedVector3Array()
+		for i in RUND:
+			var a := TAU * (i + w.randf_range(-0.3, 0.3) + 0.5 * (k % 2)) / RUND
+			var d := 24.0 + 134.0 * pow(k / float(TIEF - 1), 1.25) + w.randf_range(-1.6, 1.6)
+			var x := cos(a) * (43.0 + d)
+			var z := sin(a) * (27.0 + d)
+			var h := berg(x, z)
+			zeile.append(Vector3(x, h + w.randf_range(-1.4, 1.4) * smoothstep(0.0, 14.0, h), z))
+		netz.append(zeile)
+	for k in TIEF - 1:
+		for i in RUND:
+			var j := (i + 1) % RUND
+			var p: Array = [netz[k][i], netz[k][j], netz[k + 1][j], netz[k + 1][i]]
+			for t: Array in ([[0, 1, 2], [0, 2, 3]] if k % 2 else [[0, 1, 3], [1, 2, 3]]):
+				_bergflaeche(p[t[0]], p[t[1]], p[t[2]], w.randf_range(-1.0, 1.0))
+
+
+func _bergflaeche(a: Vector3, b: Vector3, c: Vector3, zufall: float) -> void:
+	var m := (a + b + c) / 3.0
+	if m.y < hoehe(m.x, m.z) - 2.5:
+		return
+	var n := (b - a).cross(c - a).normalized()
+	if n.y < 0.0:
+		n = -n
+	if n.dot(Vector3(-signf(m.x) * 45.0, 34.0, -signf(m.z) * 27.0) - m) < 0.0 and n.dot(Vector3(signf(m.x) * 45.0, 34.0, signf(m.z) * 27.0) - m) < 0.0:
+		return  # Rückseite, vom Spielfeld aus nie zu sehen
+	var schnee := m.y + zufall * 5.0 + 7.0 * sin(m.x * 0.09) * cos(m.z * 0.08) + 22.0 * (n.y - 0.62)
+	var farbe: Color
+	if schnee > 41.0:
+		farbe = Color("ffffff").darkened(0.02 + 0.02 * zufall)
+	elif m.y + zufall * 4.0 < 13.0:
+		farbe = Color("6f7f48").lerp(Color("55683f"), 0.5 + 0.5 * zufall)
+	else:
+		farbe = Color("747694").lerp(Color("585a7c"), 0.5 + 0.5 * zufall).lerp(Color("5f7455"), 0.6 * (1.0 - smoothstep(12.0, 28.0, m.y)))
+	fern.tri("matt", a, b, c, n, n, n, farbe, farbe, farbe)
 
 
 func _landschaft_rund() -> void:
-	# Riesige Reste der großen Säle, dahinter Hügel statt Häuser
+	_berge()
+	# Riesige Reste der großen Säle, dahinter Berge
 	_ruine(Vector3(1.0, -0.5, -31.0), 0.0, 2.5, 9.0, [[-6.0, 4.4, 6.0], [0.0, 4.8, 6.6], [6.0, 4.4, 6.0]], 8.4, 1)
 	_ruine(Vector3(-52.0, 0.0, 6.0), PI * 0.5, 2.3, 6.0, [[-2.8, 3.8, 5.4], [2.8, 3.8, 5.4]], 7.2, 2)
 	_ruine(Vector3(53.0, 0.0, -2.0), -PI * 0.5, 2.3, 6.4, [[-3.0, 4.0, 5.6], [2.6, 3.6, 5.2]], 7.4, 4)
@@ -2379,7 +2461,9 @@ func _landschaft_rund() -> void:
 		var w := TAU * i / 50.0 + f.z(-0.03, 0.03)
 		var r := f.z(1.0, 2.1)
 		var o := Vector3(cos(w) * 57.0 * r, 0, sin(w) * 37.0 * r)
-		o.y = hoehe(o.x, o.z) - 0.2
+		if berg(o.x, o.z) > 14.0:  # am steilen Fels wächst nichts
+			continue
+		o.y = maxf(hoehe(o.x, o.z), berg(o.x, o.z)) - 0.4
 		if i % 2:
 			_baum_spitz(fern, o, f.z(7, 11), true)
 		else:

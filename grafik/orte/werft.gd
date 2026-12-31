@@ -1982,7 +1982,8 @@ class Sparform extends Form:
 ## Lässt Dreiecke weg, die vom ganzen Spielfeld aus nur von hinten zu sehen wären, und in der Ferne jedes zweite Blatt.
 ## Die übrigen Blätter werden dort breiter, der Umriss bleibt. Was Schatten ins Spielfeld wirft, bleibt stehen.
 func _spare(w: Form, schatten: bool) -> void:
-	var sonne := Basis.from_euler(Vector3(deg_to_rad(-48.0), deg_to_rad(-38.0), 0)).z
+	var licht := _stimmung()
+	var sonne := Basis.from_euler(Vector3(deg_to_rad(licht["hoch"]), deg_to_rad(licht["seite"]), 0)).z
 	var teile := []
 	for id: String in w._p:
 		for ab in range(0, w._p[id].size(), 24000):
