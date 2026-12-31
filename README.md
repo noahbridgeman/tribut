@@ -42,7 +42,7 @@ Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen.
 | --- | --- |
 | W A S D, Maus | Laufen, Umsehen |
 | Umschalt | Sprinten |
-| Leertaste | Springen |
+| Leertaste | Springen. Vor einer schulter- bis kopfhohen Kante vorwärts laufen und halten: hochziehen. Vor einem Fenster: hindurchschwingen |
 | C oder Strg | Ducken, im Sprint rutschen |
 | Linke, rechte Maustaste | Schießen, Zielen. Mit der Bratpfanne rechts halten: Schild für den Oberkörper. Das Gladiatorenschild hält man von selbst vor sich, links stößt es zu |
 | R | Nachladen |
