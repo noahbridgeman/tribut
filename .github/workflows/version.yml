@@ -5,6 +5,7 @@
 # Feste Links zur neuesten Version: https://github.com/noahbridgeman/tribut/releases/latest/download/tribut-mac.zip
 # und ebenso …/tribut-windows.zip
 # Auslösen: sh werkzeuge/veroeffentlichen.sh
+# Oder auf der GitHub-Seite einen neuen Release mit der Marke v<Nummer> als „pre-release“ anlegen. Der Bau füllt ihn und macht ihn zur neuesten Version.
 name: Version veröffentlichen
 on:
   push:
@@ -125,4 +126,9 @@ jobs:
       - name: Zum Herunterladen ablegen
         run: |
           sh werkzeuge/release_text.sh "${MARKE#v}" > "$RUNNER_TEMP/text.md"
-          gh release create "$MARKE" build/tribut-mac.zip build/tribut-windows.zip --verify-tag --latest --title "tribut ${MARKE#v}" --notes-file "$RUNNER_TEMP/text.md"
+          if gh release view "$MARKE" > /dev/null 2>&1; then  # Marke kam über die GitHub-Seite, dann gibt es den Eintrag schon
+            gh release upload "$MARKE" build/tribut-mac.zip build/tribut-windows.zip --clobber
+            gh release edit "$MARKE" --verify-tag --prerelease=false --latest --title "tribut ${MARKE#v}" --notes-file "$RUNNER_TEMP/text.md"
+          else
+            gh release create "$MARKE" build/tribut-mac.zip build/tribut-windows.zip --verify-tag --latest --title "tribut ${MARKE#v}" --notes-file "$RUNNER_TEMP/text.md"
+          fi
