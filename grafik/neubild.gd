@@ -119,6 +119,7 @@ func stelle_laub(stufe: int) -> void:
 
 func _enter_tree() -> void:
 	stelle_laub(Guete.wert("flaechen"))
+	werk("tuch").set_shader_parameter("wind", _stimmung().get("wind", 1.0))
 	Lichtraum.aus()  # das Umgebungslicht ist hier überall gleich, dunkler sind nur die Farben unter Dächern
 	Guete.karte(_sonne, _umwelt)
 	RenderingServer.global_shader_parameter_set(&"mindestlicht", Vector3(0.05, 0.055, 0.07))
@@ -138,7 +139,13 @@ func _licht(s: Dictionary) -> void:
 	add_child(_sonne)
 	var e := Environment.new()
 	var hm := ShaderMaterial.new()
-	hm.shader = load("res://grafik/verlauf.gdshader")
+	if s.has("himmel"):  # eigene Tageszeit
+		hm.shader = load("res://grafik/stimmung_himmel.gdshader")
+		for k: String in s["himmel"]:
+			hm.set_shader_parameter(k, Color(s["himmel"][k]) if s["himmel"][k] is String else s["himmel"][k])
+		hm.set_shader_parameter("sonne", _sonne.basis.z)
+	else:
+		hm.shader = load("res://grafik/verlauf.gdshader")
 	e.sky = Sky.new()
 	e.sky.sky_material = hm
 	e.sky.radiance_size = Sky.RADIANCE_SIZE_32
@@ -156,14 +163,14 @@ func _licht(s: Dictionary) -> void:
 	e.fog_light_color = Color(w.call("nebel", "bcd9ea"))
 	e.fog_depth_begin = w.call("nebel_ab", 45.0)
 	e.fog_depth_end = w.call("nebel_bis", 260.0)
-	e.fog_density = 0.75
+	e.fog_density = w.call("nebel_dicht", 0.75)
 	e.fog_sky_affect = 0.0
 	e.glow_intensity = 0.25
 	e.glow_hdr_threshold = 1.1
 	e.volumetric_fog_density = 0.003
 	e.volumetric_fog_sky_affect = 0.0
 	e.adjustment_enabled = true
-	e.adjustment_saturation = 1.12
+	e.adjustment_saturation = w.call("satt", 1.12)
 	_umwelt = e
 	var u := WorldEnvironment.new()
 	u.environment = e
@@ -180,6 +187,12 @@ func _meer(y: float, bucht := Vector2.ZERO) -> void:
 	m.material_override = ShaderMaterial.new()
 	m.material_override.shader = load("res://grafik/meer.gdshader")
 	m.material_override.set_shader_parameter("bucht", bucht)
+	var see: Dictionary = _stimmung().get("see", {})
+	if see.has("glanz"):
+		var zur := Basis.from_euler(Vector3(deg_to_rad(_stimmung()["hoch"]), deg_to_rad(_stimmung()["seite"]), 0)).z
+		m.material_override.set_shader_parameter("zur_sonne", Vector2(zur.x, zur.z).normalized())
+	for k: String in see:
+		m.material_override.set_shader_parameter(k, Color(see[k]) if see[k] is String else see[k])
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
 

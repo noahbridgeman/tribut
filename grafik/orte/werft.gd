@@ -25,7 +25,9 @@ const MOOS := [Color("4f8a34"), Color("b4d048")]
 
 
 func _stimmung() -> Dictionary:
-	return {"hoch": -48.0, "seite": -38.0, "sonne": "ffedc8", "kraft": 1.14, "schatten": "cec6e4", "umlicht": 0.64, "nebel": "c4e4ee", "nebel_ab": 90.0, "nebel_bis": 420.0}
+	return {"hoch": -48.0, "seite": -38.0, "sonne": "e2e8ee", "kraft": 0.42, "satt": 0.96, "wind": 1.9, "schatten": "a9b8d0", "umlicht": 0.66, "nebel": "8fa0ae", "nebel_ab": 35.0, "nebel_bis": 300.0,
+		"himmel": {"oben": "66798c", "mitte": "8fa0ae", "rand": "c3cbca", "bedeckt": 0.88, "wolke_tief": "5a6b80", "wolke_hell": "b9c3c9"},
+		"see": {"vorn": "7fa6a6", "hinten": "54788a", "gischt": 0.66}}
 
 
 func _stoffe() -> void:

@@ -24,7 +24,8 @@ func _stoffe() -> void:
 
 
 func _stimmung() -> Dictionary:
-	return {"hoch": -46.0, "seite": 118.0, "sonne": "ffe6ba", "kraft": 1.2, "schatten": "c9c2ea", "umlicht": 0.64, "nebel": "cfe3ea", "nebel_ab": 70.0, "nebel_bis": 520.0}
+	return {"hoch": -46.0, "seite": 118.0, "sonne": "a4b4ff", "kraft": 0.5, "schatten": "6c88de", "umlicht": 0.7, "nebel": "6a7ab4", "nebel_ab": 60.0, "nebel_bis": 420.0,
+		"himmel": {"oben": "1c2f6c", "mitte": "4c6cb4", "rand": "a9a4cc", "schein": "ffb488", "schein_eng": 5.0, "bedeckt": 0.3, "wolke_tief": "46558f", "wolke_hell": "d8a0b0", "sterne": 0.8}}
 
 
 func _kasten(_art: String, _a: Vector3, _b2: Vector3, _i: int) -> void:
@@ -63,8 +64,53 @@ func _glatt(id: String, a: Vector3, b: Vector3, unten: Color, oben: Color, y0 :=
 func _dunkel(l: Array) -> void:
 	var hin := f.lage
 	f.lage = hin * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.03))
-	super._dunkel(l)
+	if _bewohnt(Vector3(l[0], l[2], 0)):
+		_leuchtglas(l[0], l[1] * 0.5, l[2], l[3], 0.104)
+	else:
+		super._dunkel(l)
 	f.lage = hin
+
+
+## Ob in einem Fenster Licht brennt, hängt nur vom Ort ab. So bleibt alles, was gewürfelt wird, an seinem Platz.
+func _bewohnt(o: Vector3) -> bool:
+	var p := f.lage * o
+	return absf(fmod(sin(p.x * 12.9 + p.y * 37.7 + p.z * 78.2) * 437.58, 1.0)) < 0.62
+
+
+## Erleuchtetes Fenster: unten hell von der Lampe auf dem Tisch, oben dunkler
+func _leuchtglas(x: float, hb: float, u: float, o: float, z: float) -> void:
+	var tief := Color("c8601f", 0.0)
+	var hell := Color("ffc56a", 0.0)
+	var m := lerpf(u, o, 0.4)
+	for q: Array in [[u, m, hell.darkened(0.12), hell], [m, o, hell, tief]]:
+		var p := [Vector3(x - hb, q[0], z), Vector3(x + hb, q[0], z), Vector3(x + hb, q[1], z), Vector3(x - hb, q[1], z)]
+		f.tri("glut", p[0], p[1], p[2], Vector3.BACK, Vector3.BACK, Vector3.BACK, q[2], q[2], q[3])
+		f.tri("glut", p[0], p[2], p[3], Vector3.BACK, Vector3.BACK, Vector3.BACK, q[2], q[3], q[3])
+
+
+## Laterne aus Bronzestäben, hängt an ihrem Haken bei o
+func _laterne(o: Vector3) -> void:
+	var bronze := Color("8a6238")
+	f.lage = Transform3D(Basis.IDENTITY, o)
+	f.rohr("matt", [Vector3.ZERO, Vector3(0, -0.24, 0)], [0.014, 0.014], 5, SEIL, SEIL)
+	f.dreh("matt", [Vector2(0.2, -0.42), Vector2(0.16, -0.36), Vector2(0.07, -0.26), Vector2(0.0, -0.23)], 8, [bronze.lightened(0.15), bronze, bronze.darkened(0.1)])
+	f.dreh("matt", [Vector2(0.02, -0.86), Vector2(0.15, -0.84), Vector2(0.17, -0.78), Vector2(0.02, -0.78)], 8, [bronze.darkened(0.2), bronze, bronze.lightened(0.2)])
+	f.dreh("glut", [Vector2(0.1, -0.78), Vector2(0.14, -0.62), Vector2(0.11, -0.42)], 8, [Color("ffd27a", 0.0), Color("ff9a38", 0.0)])
+	for k in 6:
+		var w := TAU * k / 6.0
+		f.rohr("matt", [Vector3(cos(w) * 0.155, -0.8, sin(w) * 0.155), Vector3(cos(w) * 0.155, -0.4, sin(w) * 0.155)], [0.013, 0.013], 4, bronze, bronze.lightened(0.15))
+	f.lage = Transform3D.IDENTITY
+
+
+## Laternen an einem Seil hoch über den Köpfen. Nur die mittlere leuchtet wirklich, das spart Rechenzeit.
+func _laternenseil(a: Vector3, b: Vector3, zahl: int) -> void:
+	f.lage = Transform3D.IDENTITY
+	var p := func(u: float) -> Vector3: return a.lerp(b, u) - Vector3(0, a.distance_to(b) * 0.16 * u * (1.0 - u), 0)
+	for i in 12:
+		f.rohr("matt", [p.call(i / 12.0), p.call((i + 1) / 12.0)], [0.016, 0.016], 4, SEIL, SEIL)
+	for k in zahl:
+		_laterne(p.call((k + 0.5) / zahl))
+	_lampe(p.call(0.5) - Vector3(0, 1.0, 0), "ffa552", 12.0, 4.5)
 
 
 # --- Dach aus einzelnen Tonziegeln ---
@@ -1268,7 +1314,7 @@ func _einrichtung_haus() -> void:
 	f.lage = Transform3D.IDENTITY
 	for p: Array in [[339, 2.42, 219, 0.35], [361, 3.25, 222, 1.9], [387, 2.75, 225, 1.4], [408, 2.75, 225, 1.4]]:
 		_haengelampe(q(p[0], p[1], p[2]), p[3])
-		_lampe(q(p[0], p[1] - 0.15, p[2]), "ffc27a", 6.0, 0.75)
+		_lampe(q(p[0], p[1] - 0.15, p[2]), "ffb060", 7.0, 1.7)
 	# Kräuterbunde an den Bundbalken
 	for px: float in [384.0, 402.0]:
 		for k in 4:
@@ -1857,6 +1903,8 @@ func _umgebung() -> void:
 	_wimpel(q(430, 6.4, 140), q(459, 5.6, 160))
 	_leben()
 	var stand := f.wuerfel.state
+	for l: Array in LATERNEN:
+		_laternenseil(q(l[0], l[1], l[2]), q(l[3], l[4], l[5]), l[6])
 	_gruen()
 	f.wuerfel.state = stand
 	for k in 170:  # Halme in den Fugen an den Wänden
@@ -1867,6 +1915,8 @@ func _umgebung() -> void:
 	_kanal()
 
 
+## Seile mit Laternen in Grundrissmaßen: [px, y, py, px, y, py, Laternen]
+const LATERNEN := [[177, 5.4, 112, 100, 4.6, 124, 4], [251, 5.6, 150, 324, 5.6, 138, 4], [430, 5.8, 150, 398, 5.4, 190, 3], [481, 5.4, 170, 500, 5.4, 234, 3], [200, 6.0, 185, 145, 5.4, 190, 3], [286, 5.2, 210, 326, 5.4, 232, 3]]
 const KUEBEL := [[278.4, 138.6, 0], [320.4, 203, 0], [203, 184.4, 2.6], [289.4, 236.6, 0.45], [349.8, 136.8, 2.6], [62, 102.6, 0], [170, 102.6, 0], [149.6, 236.6, 1.4], [435.6, 169.4, 0], [470, 233.8, 0], [513, 218.4, 0], [401, 138, 0], [429, 206.6, 0], [89, 203, 1.4]]
 
 
@@ -2359,6 +2409,7 @@ func _kanal() -> void:
 	m.material_override = ShaderMaterial.new()
 	m.material_override.shader = load("res://grafik/kanal.gdshader")
 	m.material_override.set_shader_parameter("mauer", WAENDE)
+	m.material_override.set_shader_parameter("lichter", 0.5)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
 	_ton = MAUER
@@ -2658,10 +2709,13 @@ func _wasserfront(l: float, hoch: float, art: int, c: Color, laden: Color, nr: i
 
 ## Hintergrund einer Öffnung: dunkel, manche Stube ist erleuchtet
 func _scheibe(t: Array, z: float, hell: bool) -> void:
-	var c := Color("f0a452") if hell else Color("2c3658")
+	var c := Color("2c3658")
 	var b: float = t[1] * 0.5 + 0.1
 	var u: float = t[2] - 0.05
 	var o: float = t[3] + 0.08
+	if hell or _bewohnt(Vector3(t[0], u, 0)):
+		_leuchtglas(t[0], b, u, o, z)
+		return
 	var p := [Vector3(t[0] - b, u, z), Vector3(t[0] + b, u, z), Vector3(t[0] + b, o, z), Vector3(t[0] - b, o, z)]
 	var d := c.darkened(0.35)
 	f.tri("matt", p[0], p[1], p[2], Vector3.BACK, Vector3.BACK, Vector3.BACK, c, c, d)
@@ -3118,7 +3172,7 @@ func _grosses_haus() -> void:
 	f.lage = Transform3D.IDENTITY
 	for p: Array in [[366, STUBE + 2.05, 115, 0.6, 8.0, 0.95], [281, 2.12, 110, 0.6, 7.0, 0.9], [322, 3.75, 107.2, 0.3, 6.5, 0.8]]:
 		_haengelampe(q(p[0], p[1], p[2]), p[3])
-		_lampe(q(p[0], p[1] - 0.15, p[2]), "ffc27a", p[4], p[5])
+		_lampe(q(p[0], p[1] - 0.15, p[2]), "ffb060", p[4], p[5] * 2.2)
 	f.lage = Transform3D.IDENTITY
 
 
