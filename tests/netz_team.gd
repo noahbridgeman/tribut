@@ -22,7 +22,7 @@ func _ready() -> void:
 	geht = a.has("geht")
 	zu_viert = not a.has("duell")
 	ordner = OS.get_environment("BILDER")
-	get_tree().create_timer(110.0).timeout.connect(func() -> void: _schluss(1, "Zeit abgelaufen, Phase %d Runde %d Punkte %s" % [main.duell.phase, main.duell.runde, main.duell.punkte]))
+	get_tree().create_timer(240.0).timeout.connect(func() -> void: _schluss(1, "Zeit abgelaufen, Phase %d Runde %d Punkte %s" % [main.duell.phase, main.duell.runde, main.duell.punkte]))
 	main = load("res://main.tscn").instantiate()
 	main.fernsteuerung = _lenke
 	add_child(main)
@@ -30,9 +30,9 @@ func _ready() -> void:
 	Netz.internet = false  # im selben Netz über die Adresse
 	main.einst.name = a[2]
 	main.einst.zu_viert = zu_viert
-	main.einst.karte = "zelle"
+	main.einst.karte = OS.get_environment("KARTE") if OS.has_environment("KARTE") else "zelle"
 	main.einst.bot = "mittel"
-	main.einst.regeln.nimm(PackedInt32Array([0, 0, 2, 1, 1, 0, 1, 1, 1, 0]))
+	main.einst.regeln.nimm(PackedInt32Array([int(OS.get_environment("MODUS")), 0, 2, 1, 1, 0, 1, 1, 1, 0]))
 	Netz.verbunden.connect(func(_n: String) -> void:
 		print("Start als Nummer %d, Plätze %s" % [main.ich, Netz.namen()])
 		main.duell.phase_neu.connect(_phase))
