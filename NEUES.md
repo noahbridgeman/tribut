@@ -2,6 +2,16 @@
 
 Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
+## 1.3.0
+- Kaiserthermen: Neu gestaltet mit viel Wasser, Brunnen und Sonnenuntergang
+- Werft: Ein Gang unter Hof und Brücke verbindet alle vier Gruben. Die Gruben sind tiefer, Holzstiegen führen hinaus, unter der Brücke stehen zwei Fässer als Deckung
+- Pantheon: Die engen Gänge sind frei, dort steht nichts mehr im Weg
+- Auf den neuen Karten sind viele Stellen dicht, durch die man ungewollt hindurchsehen konnte. Im Wald bleiben Schüsse über den Wagen nicht mehr in der Luft hängen
+- Ducken, Rutschen und Zielen: In den Einstellungen wählt ihr, ob ihr die Taste haltet oder damit umschaltet
+- Waffen schwanken beim Zielen nur noch halb so stark
+- Das Gladiatorenschild ist leichter: Ihr lauft damit schneller und habt es schneller oben
+- Alle brauchen diese Version, mit 1.2.0 könnt ihr nicht zusammen spielen
+
 ## 1.2.0
 - Das Spiel heißt jetzt Tribun. Auf dem Mac liegt es als neue App neben der alten, die alte tribut.app könnt ihr löschen
 - 2 gegen 2: Zu viert auf allen 13 Karten und in allen Modi. Beim Eröffnen „2 gegen 2“ wählen und den Code verschicken
