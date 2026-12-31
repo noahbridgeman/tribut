@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode specular_disabled, cull_disabled;
 // Wasser der Thermen: gemalte Farben aus den Ecken, darüber ziehen helle Wellenlinien. An steilen Flächen fällt es in Strähnen herunter.
+uniform vec3 sonne = vec3(0.0, 0.42, 0.9); // Richtung zur Sonne
 varying vec3 w;
 varying float steil;
 varying vec3 aus;
@@ -34,6 +35,19 @@ void fragment() {
 		float b = weich(p * 2.9 - TIME * vec2(0.12, 0.2) + 7.0);
 		c *= 0.9 + 0.24 * a;
 		c = mix(c, vec3(0.62, 0.90, 0.84), (1.0 - smoothstep(0.012, 0.045, abs(a * 0.6 + b * 0.4 - 0.5))) * 0.55);
+	}
+	if (steil < 0.5 && COLOR.a > 0.5) {
+		// Der Abendhimmel spiegelt sich: flach gesehen mehr, zur Sonne hin golden, mit Funkeln auf den Wellen
+		vec3 blick = normalize(w - CAMERA_POSITION_WORLD);
+		vec2 q = w.xz * 3.2 + TIME * vec2(0.22, -0.17);
+		vec2 kipp = vec2(weich(q), weich(q + 31.0)) - 0.5;
+		vec3 r = normalize(vec3(blick.x + kipp.x * 0.16, max(-blick.y, 0.02), blick.z + kipp.y * 0.16));
+		float hin = max(dot(r, normalize(sonne)), 0.0);
+		vec3 h = mix(vec3(0.95, 0.36, 0.22), vec3(0.22, 0.14, 0.38), smoothstep(0.05, 0.7, r.y));
+		h = mix(h, vec3(1.0, 0.55, 0.20), pow(hin, 6.0));
+		float fr = 0.10 + 0.62 * pow(1.0 - max(-blick.y, 0.0), 2.5);
+		c *= 1.0 - fr;
+		EMISSION = h * fr + vec3(1.0, 0.62, 0.26) * smoothstep(0.985, 0.997, hin) * 0.6;
 	}
 	ALBEDO = c;
 	ROUGHNESS = 1.0;

@@ -31,7 +31,7 @@ var _kern := 0.0  # so viel kleiner sind die Kerne der Mauern, damit sich Nachba
 
 ## Form, die Flächen mit abgewandter Seite gleich weglässt: Rückseiten von Steinen, die an einer Wand sitzen
 class Thermenform extends Form:
-	const AUSWEICHEN := {402: 0.0025, 344: 0.0025, 4082: 0.0025, 34: 0.0025, 2174: 0.0025, 2184: -0.0025, 3713: 0.0025, 3745: 0.0025, 3714: 0.0025, 3701: 0.0025, 3585: 0.0025, 343: 0.0025, 2664: 0.0025, 3093: 0.006, 2302: 0.0025, 2177: 0.0025, 3575: 0.0025, 3083: 0.0025, 3726: 0.0025, 3727: -0.0025}  # Steine, die trotzdem auf gleicher Höhe wie ein Nachbar landen (tests/test_flimmern.gd)
+	const AUSWEICHEN := {31: 0.0025, 343: 0.0025, 344: 0.0025, 1299: -0.0025, 1554: 0.0025, 1913: -0.0025, 1917: 0.0025, 2080: 0.0025, 2083: 0.0025, 2101: 0.0025, 2169: 0.0025, 2186: 0.0025, 2311: 0.0025, 2942: -0.0025, 3087: 0.0025, 3088: 0.0025, 3094: 0.0025, 3237: -0.0025, 3586: -0.0025, 3587: 0.0025, 3602: 0.0025, 3679: 0.0025, 3707: 0.0025, 3840: -0.0025, 4601: -0.0025, 4676: 0.0025, 4714: 0.0025, 4723: 0.0025, 4744: 0.0025}  # Steine, die trotzdem auf gleicher Höhe wie ein Nachbar landen (tests/test_flimmern.gd)
 	var weg := Vector3.ZERO
 	var nr := 17
 	var relief := false  # liegt auf einer Wand oder dem Boden: eigener Stoff „wand“, der keinen Schatten wirft
@@ -162,7 +162,17 @@ static func _p(x: float, z: float, y := 0.0) -> Vector3:
 
 
 func _stimmung() -> Dictionary:
-	return {"hoch": -47.0, "seite": -40.0, "sonne": "ffe4b8", "kraft": 1.2, "schatten": "cbc2e6", "umlicht": 0.66, "nebel": "f4dfbd", "nebel_ab": 60.0, "nebel_bis": 330.0}
+	return {"hoch": -25.0, "seite": -28.0, "sonne": "ffae66", "kraft": 1.6, "schatten": "baa9de", "umlicht": 0.68, "nebel": "eda184", "nebel_ab": 45.0, "nebel_bis": 300.0}
+
+
+## Sonnenuntergang. Die Sonne steht quer zu den langen Wegen, damit sie keiner der beiden Seiten in den Augen liegt
+func _licht(s: Dictionary) -> void:
+	super(s)
+	var h := ShaderMaterial.new()
+	h.shader = load("res://grafik/orte/thermen_himmel.gdshader")
+	h.set_shader_parameter("sonne", _sonne.basis.z)
+	_umwelt.sky.sky_material = h
+	_nasser_stoff().set_shader_parameter("sonne", _sonne.basis.z)
 
 
 # --- Kästen, die genau so aussehen, wie sie sind ---
