@@ -365,7 +365,9 @@ func _lade_fuers_duell() -> void:
 		return
 	duell.geladen(ich, karte)
 	if modus == ONLINE and not duell.fuehrt:
-		Netz.sende_geladen(duell.runde)
+		await Netz.ruhig()
+		if d == duell and modus == ONLINE:
+			Netz.sende_geladen(duell.runde)
 
 
 ## Schriften und Formen der Karten in allen Stufen einmal zeichnen
@@ -405,7 +407,9 @@ func _verbinde_signale() -> void:
 		if modus == ONLINE and duell.fuehrt and r == duell.runde:
 			duell.waehle_waffe(nr, w))
 	Netz.geladen_da.connect(func(nr: int, r: int) -> void:
-		if modus == ONLINE and duell.fuehrt and r == duell.runde:
+		var d := duell
+		await Netz.ruhig()
+		if d == duell and modus == ONLINE and duell.fuehrt and r == duell.runde:
 			duell.geladen(nr))
 	Netz.werte_da.connect(func(nr: int, w: PackedInt32Array) -> void:
 		if modus == ONLINE:

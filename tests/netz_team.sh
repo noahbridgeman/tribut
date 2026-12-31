@@ -2,9 +2,10 @@
 # 2 gegen 2 mit vier Spielen auf diesem Rechner samt Revanche. Danach dürfen sich Stand und Kills nirgends unterscheiden.
 # Mit "duell": 1 gegen 1.
 # Mit "zwei": nur ein Gast, zwei Bots. Mit "geht": Ein Gast verlässt die Partie, ein Bot übernimmt.
+# MODUS=<Nummer aus regeln.gd> und KARTE=<Kennung> davor wählen Modus und Karte.
 # GODOT=<Pfad> davor, wenn Godot woanders liegt.
 cd "$(dirname "$0")/.." || exit 1
-G="perl -e alarm(shift);exec(@ARGV)||exit(127) 150 ${GODOT:-.tools/godot/Godot.app/Contents/MacOS/Godot}"
+G="perl -e alarm(shift);exec(@ARGV)||exit(127) 280 ${GODOT:-.tools/godot/Godot.app/Contents/MacOS/Godot}"
 T=$(mktemp -d)
 . tests/netz_sperre.sh
 trap 'rm -rf "$T"' EXIT

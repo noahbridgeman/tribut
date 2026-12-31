@@ -10,7 +10,13 @@ Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 - Ducken, Rutschen und Zielen: In den Einstellungen wählt ihr, ob ihr die Taste haltet oder damit umschaltet
 - Waffen schwanken beim Zielen nur noch halb so stark
 - Das Gladiatorenschild ist leichter: Ihr lauft damit schneller und habt es schneller oben
-- Alle brauchen diese Version, mit 1.2.0 könnt ihr nicht zusammen spielen
+- Alle brauchen diese Version, mit 1.2.1 und älter könnt ihr nicht zusammen spielen
+
+## 1.2.1
+- Wer beim Laden einer Karte kurz ein Paket verliert, fliegt nicht mehr aus dem Spiel
+- Die Kills im Endstand stimmen jetzt auf allen Rechnern überein
+- Wer noch eine alte Version hat, bekommt wieder die richtige Meldung
+- Wer 1.2.0 hat, kann weiter mitspielen
 
 ## 1.2.0
 - Das Spiel heißt jetzt Tribun. Auf dem Mac liegt es als neue App neben der alten, die alte tribut.app könnt ihr löschen
