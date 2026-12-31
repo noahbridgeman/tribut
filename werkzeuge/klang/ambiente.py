@@ -29,11 +29,18 @@ SCHLEIFEN = {
     "voegel": (WEIT + "birds.ogg", 52, 71, 300, 9000),
     "bach": (WEIT + "stream.ogg", 30, 31, 150, 5000),
     "grillen": (WEIT + "crickets.ogg", 225, 41, 1500, 7000),
+    "zug": (WEIT + "wind.ogg", 5, 37, 60, 320),  # Luftzug in Räumen und Gruben
+    "aehren": (WEIT + "wind.ogg", 110, 43, 700, 6000),  # Wind in Korn und Weinlaub
+    "wasser": (WEIT + "stream.ogg", 90, 29, 120, 900),  # ruhiges Wasser an Mauer und Bordwand
+    "regen": (WEIT + "rain.ogg", 60, 39, 150, 5000),
 }
-# Einzelne Klänge: (Datei, ab Sekunde, Dauer, Hochpass, Tiefpass)
+# Einzelne Klänge: (Datei, ab Sekunde, Dauer, Hochpass, Tiefpass, Einblenden, Ausblenden)
 EINZELN = {
-    "donner_0": (WEIT + "storm.ogg", 231, 22, 35, 500),
-    "donner_1": (WEIT + "storm.ogg", 273.5, 26, 35, 420),
+    "donner_0": (WEIT + "storm.ogg", 231, 22, 35, 500, 1.5, 8),
+    "donner_1": (WEIT + "storm.ogg", 273.5, 26, 35, 420, 1.5, 8),
+    "tropfen_0": (ROT + "water_drops.ogg", 0.62, 0.8, 200, 4000, 0.01, 0.5),
+    "tropfen_1": (ROT + "water_drops.ogg", 2.88, 1.6, 200, 4000, 0.01, 1),
+    "tropfen_2": (ROT + "water_drops.ogg", 7.58, 1.8, 200, 4000, 0.01, 1),
 }
 
 
@@ -107,10 +114,10 @@ for name, (datei, ab, laenge, hoch, tief) in SCHLEIFEN.items():
 if not nur or "feuer" in nur:
     x = filt(feuer(), 90, 6000)
     schreibe("feuer", x * ZIEL / rms(x))
-for name, (datei, ab, dauer, hoch, tief) in EINZELN.items():
+for name, (datei, ab, dauer, hoch, tief, ein, weg) in EINZELN.items():
     if not nur or name in nur:
         x = filt(lade(datei, ab, dauer), hoch, tief)
         t = np.arange(len(x)) / HZ
-        x *= (np.clip(t / 1.5, 0, 1) * np.clip((dauer - t) / 8, 0, 1))[:, None]  # rollt an, kein Schlag
+        x *= (np.clip(t / ein, 0, 1) * np.clip((dauer - t) / weg, 0, 1))[:, None]  # Donner rollt an, kein Schlag
         x *= ZIEL / rms(x)
         schreibe(name, x)

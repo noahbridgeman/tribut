@@ -17,12 +17,13 @@ Ebenfalls alles CC0, geschnitten von `werkzeuge/klang/ambiente.py`.
 
 | Klang | Aufnahme | Von |
 | --- | --- | --- |
+| Regen | freesound.org/s/466241 | richwise |
 | Wellen | freesound.org/s/817075 | SecureSubset |
-| Wind | freesound.org/s/711106 | felix.blume |
+| Wind, Luftzug, Ähren | freesound.org/s/711106 | felix.blume |
 | Vögel | freesound.org/s/414098 | felix.blume |
-| Bach | freesound.org/s/722875 | IceVFX |
+| Bach, ruhiges Wasser | freesound.org/s/722875 | IceVFX |
 | Grillen | freesound.org/s/476672 | felix.blume |
 | Donner | freesound.org/s/369547 | Sheyvan |
-| Feuer | github.com/orgs/redeclipse/discussions/1347 | garsipal |
+| Feuer, Wassertropfen | github.com/orgs/redeclipse/discussions/1347 | garsipal |
 
-Geladen aus github.com/funcoder/omarchy-ambient, das Feuer aus github.com/robj1925/free-sfx-library.
+Geladen aus github.com/funcoder/omarchy-ambient, Feuer und Tropfen aus github.com/robj1925/free-sfx-library.

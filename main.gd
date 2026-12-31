@@ -363,7 +363,7 @@ func _lade_fuers_duell() -> void:
 		_flug_aus()
 	if d != duell or modus == MENUE:
 		return
-	Ton.ambiente.spiele(karte.id)
+	Ton.ambiente.spiele(karte.id, _bild.has_node("regen"))
 	duell.geladen(ich, karte)
 	if modus == ONLINE and not duell.fuehrt:
 		await Netz.ruhig()

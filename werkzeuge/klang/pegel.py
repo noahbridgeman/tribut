@@ -1,12 +1,13 @@
 """Vergleicht je Karte die Umgebung (daten/ambiente.json) mit den Schritten eines Gegners in 20 m Entfernung.
 
-Aufruf: python3 werkzeuge/klang/pegel.py   (braucht numpy, scipy, ffmpeg)
+Aufruf: python3 werkzeuge/klang/pegel.py [Lautstärke des Regens in dB]   (mit Regen, siehe REGEN in grafik/ambiente.gd; braucht numpy, scipy, ffmpeg)
 Zeigt je Boden, wie viele dB der Schritt in seiner deutlichsten Oktave über der Umgebung liegt.
 Auf den Böden, die es auf der Karte gibt, sollen es mindestens 10 dB sein.
 """
 import json
 import pathlib
 import subprocess
+import sys
 
 import numpy as np
 from scipy.signal import butter, sosfilt
@@ -40,6 +41,8 @@ for boden in ["stein", "sand", "holz", "erde", "wasser"]:
 schleifen = {}
 for id_, karte in json.loads((WURZEL / "daten/ambiente.json").read_text()).items():
     summe = np.zeros(len(OKTAVEN))
+    if len(sys.argv) > 1:
+        karte["schleifen"]["regen"] = float(sys.argv[1])
     for name, db in karte["schleifen"].items():
         if name not in schleifen:
             schleifen[name] = pegel(lade(WURZEL / "klang/ambiente" / f"{name}.ogg"), 90)  # die lauteren Momente

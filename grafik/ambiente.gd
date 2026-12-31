@@ -6,6 +6,7 @@ extends Node
 
 const BUS := &"Ambiente"
 const STILL := -70.0
+const REGEN := -28.0
 
 var karten: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://daten/ambiente.json"))
 var _karte := ""
@@ -28,7 +29,8 @@ static func klang(n: String) -> AudioStream:
 
 
 ## Blendet die Umgebung der Karte ein. Läuft sie schon, bleibt alles, wie es ist.
-func spiele(karte: String) -> void:
+## regnet: ob auf der Karte Regen zu sehen ist. Nur dann klingt er auch.
+func spiele(karte: String, regnet := false) -> void:
 	if karte == _karte:
 		return
 	aus()
@@ -38,7 +40,9 @@ func spiele(karte: String) -> void:
 	_szene = Node.new()
 	add_child(_szene)
 	var t := _szene.create_tween().set_parallel()
-	var schleifen: Dictionary = karten[karte]["schleifen"]
+	var schleifen: Dictionary = karten[karte]["schleifen"].duplicate()
+	if regnet:
+		schleifen["regen"] = REGEN
 	for n: String in schleifen:
 		var a := _spieler(klang(n), STILL)
 		a.play(randf() * a.stream.get_length())

@@ -18,10 +18,12 @@ func _initialize() -> void:
 	await process_frame
 	var ton := root.get_node("Ton")
 	var um: Ambiente = ton.ambiente
+	for id: String in Karte.angebot():
+		_pruefe(um.karten.has(id), "%s hat keine Umgebung" % id)
 	for id: String in um.karten:
 		_pruefe(Karte.alle().has(id), "Karte %s gibt es nicht" % id)
 		var karte: Dictionary = um.karten[id]
-		var summe := 0.0
+		var summe := db_to_linear(2.0 * (KLANG + Ambiente.REGEN))  # mit Regen, falls er dort einmal fällt
 		for n: String in karte["schleifen"]:
 			_pruefe(ResourceLoader.exists("res://klang/ambiente/%s.ogg" % n) and Ambiente.klang(n).loop, "%s: Schleife %s" % [id, n])
 			summe += db_to_linear(2.0 * (KLANG + float(karte["schleifen"][n])))
@@ -40,6 +42,8 @@ func _initialize() -> void:
 	um.spiele("wald")
 	await create_timer(1.3).timeout
 	_pruefe(not is_instance_valid(erste) and _laufende(um) == 3, "Wechsel: %d laufen" % _laufende(um))
+	um.spiele("werft", true)
+	_pruefe(um._szene.get_child_count() == um.karten["werft"]["schleifen"].size() + 1, "Werft: kein Regen")
 	um.spiele("gibtsnicht")
 	await create_timer(1.3).timeout
 	_pruefe(um.get_child_count() == 0, "Karte ohne Eintrag bleibt nicht still")
