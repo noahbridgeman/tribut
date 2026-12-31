@@ -241,7 +241,7 @@ func _zeige_wurfding(s: Spieler, dt: float) -> void:
 func _zeige_schild(s: Spieler, dt: float, maus: Vector2) -> void:
 	im_rohr = false
 	_blitz.visible = false
-	_zug += (Vector2(clampf(maus.x * -1.1, -0.05, 0.05), clampf(maus.y * 1.1, -0.05, 0.05)) - _zug) * minf(1.0, dt * 9.0)
+	_zug += (Vector2(clampf(maus.x * -1.1, -0.05, 0.05), clampf(maus.y * 1.1, -0.05, 0.05)) - _zug) * minf(1.0, dt * 14.0)
 	_sprint += (smoothstep(0.0, 1.0, s.hebt) - _sprint) * minf(1.0, dt * 30.0)
 	var v := clampf(s.flach() / 6.0, 0.0, 1.3) if s.boden else 0.0
 	if v > 0.05 and s.rutscht <= 0.0:
@@ -250,7 +250,7 @@ func _zeige_schild(s: Spieler, dt: float, maus: Vector2) -> void:
 	# anlegen fällt auch beim Stoß, dort zählt aber die Stoßbewegung
 	var e := maxf(smoothstep(0.0, 1.0, s.anlegen), 1.0 - smoothstep(0.35, 0.6, _hieb))
 	modell.position = IGEL_SEITE.lerp(IGEL, e) + Vector3(0.02, 0.16, -0.26) * stoss \
-			+ Vector3(sin(_wipp) * 0.012 * v + _zug.x, -absf(cos(_wipp)) * 0.016 * v + _zug.y - (1.0 - _wechsel) * 0.35, 0)
+			+ Vector3(sin(_wipp) * 0.008 * v + _zug.x, -absf(cos(_wipp)) * 0.01 * v + _zug.y - (1.0 - _wechsel) * 0.35, 0)
 	modell.rotation = Vector3(-0.1 * e - 0.28 * stoss, 1.05 * (1.0 - e) + _zug.x * 0.8, 0.12 * (1.0 - e) + 0.03 * e)
 	modell.visible = s.lebt
 
