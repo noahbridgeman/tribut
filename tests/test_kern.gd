@@ -517,6 +517,34 @@ func _geschosse() -> void:
 		d.geschosse.append(g)
 		laufe(d, 0.05)
 		pruefe(d.spieler[1].lebt != q[1] and (q[1] or d.spieler[1].leben < 90.0), "Granate in %.0f m: %s" % [q[0], "tot" if q[1] else "verletzt, %.0f HP" % d.spieler[1].leben])
+	# Warnung in der Anzeige: fremde Granate, Abstand, eigene erst nach dem Wurf, nie hinter einer Wand
+	for q: Array in [[1, 0.0, 4.0, true], [1, 0.0, 9.0, false], [0, 0.1, 4.0, false], [0, 1.0, 4.0, true]]:
+		d = kampf("wolf", 12.0)
+		var w := Geschoss.new()
+		w.art = Werte.GRANATE
+		w.nr = q[0]
+		w.t = q[1]
+		w.ort = d.spieler[0].ort + Vector3(0, 0.07, q[2])
+		d.geschosse.append(w)
+		pruefe(d.nahe_granaten(d.spieler[0]).size() == int(q[3]), "Warnung vor %s Granate nach %.1f s in %.0f m: %s" % ["eigener" if q[0] == 0 else "fremder", q[1], q[2], "ja" if q[3] else "nein"])
+		w.art = Werte.RAUCH
+		pruefe(d.nahe_granaten(d.spieler[0]).is_empty(), "keine Warnung vor Rauch")
+	var kolosseum := Duell.new(Karte.lade("kolosseum"))
+	kolosseum.beginne()
+	kolosseum.phase = Duell.KAMPF
+	var gedeckt := 0
+	for i in 400:
+		var w := Geschoss.new()
+		w.art = Werte.GRANATE
+		w.nr = 1
+		w.ort = kolosseum.spieler[0].ort + Vector3(kolosseum.zufall.randf_range(-7, 7), 0.07, kolosseum.zufall.randf_range(-7, 7))
+		kolosseum.geschosse.assign([w])
+		var frei := kolosseum.karte.frei(w.ort + Vector3(0, 0.25, 0), kolosseum.spieler[0].brust())
+		if not frei:
+			gedeckt += 1
+			if not kolosseum.nahe_granaten(kolosseum.spieler[0]).is_empty():
+				pruefe(false, "keine Warnung durch Wände")
+	pruefe(gedeckt > 0, "keine Warnung durch Wände (%d Orte hinter Deckung)" % gedeckt)
 	# Beide im Umkreis: Der Kill zählt für den Werfer
 	d = kampf("wolf", 2.0)
 	s = d.spieler[0]

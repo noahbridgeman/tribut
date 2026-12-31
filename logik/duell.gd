@@ -1371,6 +1371,18 @@ func _rolle(g: Geschoss, s: Spieler, h: float) -> void:
 		_beende(g, Geschoss.NEBEL, Vector3.UP)
 
 
+## Scharfe Granaten, die s gerade verletzen würden: nah genug und keine Wand dazwischen.
+## Die eigene zählt erst, wenn sie die Hand verlassen hat und noch in der Nähe ist.
+func nahe_granaten(s: Spieler) -> Array[Geschoss]:
+	var aus: Array[Geschoss] = []
+	if not s.lebt or phase != KAMPF:
+		return aus
+	for g in geschosse:
+		if g.art == Werte.GRANATE and (g.nr != s.nr or g.t > 0.6) and granatenschaden(s.brust().distance_to(g.ort)) > 0.0 and karte.frei(g.ort + Vector3(0, 0.25, 0), s.brust()):
+			aus.append(g)
+	return aus
+
+
 static func granatenschaden(weit: float) -> float:
 	if weit <= Werte.GRANATE_TOD:
 		return Werte.FLUG[Werte.GRANATE]["schaden"]

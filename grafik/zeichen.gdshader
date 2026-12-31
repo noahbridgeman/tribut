@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
-// Gezeichnete Effekte, immer zur Kamera gedreht. art: 0 Mündungsstern, 1 Staubwolke, 2 Funken, 3 Spritzer, 4 Explosion, 5 Druckwelle
+// Gezeichnete Effekte, immer zur Kamera gedreht. art: 0 Mündungsstern, 1 Staubwolke, 2 Funken, 3 Spritzer, 5 Druckwelle
 #include "res://grafik/licht.gdshaderinc"
 
 instance uniform float t = 0.0; // 0 = Anfang, 1 = vorbei
@@ -44,7 +44,7 @@ void fragment() {
 	float d = -1.0;
 	vec3 c = farbe.rgb;
 	float linie = 0.045;
-	bool rand = true; // Staub, Funken und Explosion stehen ohne Tuscherand, wie die Karten
+	bool rand = true; // Staub, Funken und Druckwelle stehen ohne Tuscherand, wie die Karten
 	if (art == 0) {
 		float g = mix(0.75, 1.0, t);
 		d = zacken(p / g, 9.0, 0.62, saat);
@@ -81,24 +81,10 @@ void fragment() {
 			d = max(d, (0.09 + 0.05 * z.x) * (1.0 - t) - length(p - o));
 		}
 		c = farbe.rgb * (p.y + p.x * 0.4 > 0.1 ? 1.5 : 0.9);
-	} else {
-		float auf = 1.0 - pow(1.0 - t, 3.0);
-		float stern = zacken(p / (0.55 + 0.45 * auf), 14.0, 0.45, saat);
-		float rauch = max(ballen(p * 0.95, saat, auf * 0.62), ballen(p * 1.1 + 0.1, saat + 0.37, auf * 0.5));
-		float kern = zacken(p / (0.34 + 0.4 * auf), 10.0, 0.4, saat + 0.3);
-		float heiss = 1.0 - smoothstep(0.25, 0.5, t);
-		d = t < 0.34 ? max(stern, rauch) : rauch;
-		c = mix(vec3(0.1, 0.08, 0.085), vec3(3.2, 0.7, 0.08), heiss);
-		if (rauch < 0.05 && t < 0.34) c = vec3(3.6, 1.7, 0.2);
-		if (kern > 0.0 && t < 0.42) c = vec3(5.0, 4.4, 2.6);
-		if (t > 0.42 && max(ballen(p * 0.95 + vec2(0.1, -0.12), saat, auf * 0.62), ballen(p * 1.1 + vec2(0.2, -0.02), saat + 0.37, auf * 0.5)) > 0.03) c = mix(vec3(0.24, 0.2, 0.185), vec3(0.34, 0.3, 0.27), clamp(p.y + 0.4, 0.0, 1.0)); // oben heller, sonst wirkt der Qualm flach
-		d = min(d, mix(1.0, (rauschen(p * 3.5 + saat * 40.0) - t) * 0.6 + 0.15, smoothstep(0.5, 0.65, t)));
-		rand = false;
 	}
 	float px = max(fwidth(p.x), fwidth(p.y));
 	if (rand) c = mix(TINTE, c, smoothstep(linie - px, linie + px, d));
 	ALBEDO = c;
 	ALPHA = smoothstep(-px, px, d) * step(t, 0.999);
-	if (art == 4) ALPHA *= 1.0 - 0.35 * smoothstep(0.35, 0.8, t);
 	if (art == 1) ALPHA *= 0.85 * smoothstep(0.4, 1.8, length(VERTEX)); // direkt vor dem Auge verdeckt Staub nichts
 }
