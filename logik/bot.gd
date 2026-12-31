@@ -3,9 +3,9 @@ extends RefCounted
 ## Ein Gegner, der wirklich kämpft. Er benutzt dieselben Tasten wie ein Mensch und weiß nur, was er sieht und hört.
 
 const STAERKEN := {
-	"leicht": {"reagiert": 0.55, "dreht": 4.2, "fehler": 0.062, "ruhig": 0.75, "kopf": 0.05, "salve": [0.25, 0.5], "pause": [0.35, 0.7], "seite": 0.45, "granate": 0.1, "klug": 0.15},
-	"mittel": {"reagiert": 0.34, "dreht": 7.0, "fehler": 0.036, "ruhig": 0.5, "kopf": 0.18, "salve": [0.35, 0.8], "pause": [0.18, 0.4], "seite": 0.8, "granate": 0.4, "klug": 0.55},
-	"schwer": {"reagiert": 0.21, "dreht": 11.0, "fehler": 0.021, "ruhig": 0.34, "kopf": 0.34, "salve": [0.5, 1.1], "pause": [0.08, 0.22], "seite": 1.0, "granate": 0.7, "klug": 0.95},
+	"leicht": {"reagiert": 0.85, "dreht": 3.0, "fehler": 0.1, "ruhig": 1.1, "kopf": 0.0, "salve": [0.2, 0.4], "pause": [0.6, 1.1], "seite": 0.3, "granate": 0.05, "klug": 0.1},
+	"mittel": {"reagiert": 0.58, "dreht": 4.6, "fehler": 0.062, "ruhig": 0.75, "kopf": 0.06, "salve": [0.25, 0.55], "pause": [0.38, 0.72], "seite": 0.6, "granate": 0.2, "klug": 0.45},
+	"schwer": {"reagiert": 0.36, "dreht": 7.5, "fehler": 0.038, "ruhig": 0.5, "kopf": 0.17, "salve": [0.35, 0.8], "pause": [0.2, 0.42], "seite": 0.85, "granate": 0.45, "klug": 0.8},
 }
 ## Waffen, die mit einem Treffer töten können, bremsen den Bot, sonst wäre er unfair
 const BREMSE := {"gams": 1.0, "hirsch": 1.0, "keiler": 0.9, "uhu": 0.75, "baer": 0.55, "dachs": 0.25}
