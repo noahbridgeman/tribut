@@ -56,7 +56,7 @@ Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen.
 
 ## Grafik einstellen
 
-Unter Einstellungen, Grafik (auch in der Pause) stehen zwei Looks zur Wahl: Gezeichnet (Tuschelinien, Schraffur, kräftige Farben) und Realistisch (Fotooberflächen, echte Himmel). Für beide gibt es vier Vorlagen: Sparsam, Mittel, Hoch und Ultra. Darunter lässt sich alles einzeln stellen: Auflösung, Bildrate, Schatten, Oberflächen, Kantenglättung, 3D-Schärfe, Eckenschatten, Spiegelungen, Lichtstrahlen, Streulicht und Leuchten. Im gezeichneten Look glättet ein Filter zusätzlich die Linien, dafür ist die Kantenglättung dort eine Stufe niedriger (8× rechnet mit 4×, 4× mit 2×, 2× nur mit SMAA). Im Vollbild darf macOS den Spielmodus einschalten, der Hintergrundarbeit zurückhält und so kurze Hänger seltener macht. Beim ersten Start schlägt das Spiel eine Vorlage passend zum Mac vor, danach ändert sich nichts von selbst.
+Unter Einstellungen, Grafik (auch in der Pause) gibt es vier Vorlagen: Sparsam, Mittel, Hoch und Ultra. Darunter lässt sich alles einzeln stellen: Auflösung, Bildrate, Schatten, Oberflächen, Kantenglättung, 3D-Schärfe, Eckenschatten, Spiegelungen, Lichtstrahlen, Streulicht und Leuchten. Im Vollbild darf macOS den Spielmodus einschalten, der Hintergrundarbeit zurückhält und so kurze Hänger seltener macht. Beim ersten Start schlägt das Spiel eine Vorlage passend zum Mac vor, danach ändert sich nichts von selbst.
 
 ## Online spielen
 
@@ -77,8 +77,8 @@ Ein Spieler eröffnet, der andere gibt den Code ein. Das Duell läuft auf dem Re
 - `oberflaeche/`: Menüs, Anzeige, Einstellungen. Farben, Schriften und Muster stehen nur in `stil.gd`.
 - `schriften/`: Almendra für Titel und Hauptknöpfe, Alegreya Sans für die übrigen Menüs. Im Spiel steht alles in `tribut_spiel.ttf`, das ist Almendra mit eigenen Ziffern (`werkzeuge/ziffern_bauen.py`). `oberflaeche/zeichen.gd` zeichnet die Sinnbilder und Banner.
 - `grafik/stoffe/`: Oberflächen und Blätter als Bilder. Sie entstehen mit `werkzeuge/stoffe_packen.gd`, `stoffe_malen.gd` und `blaetter_malen.gd`. Die Statuen baut `grafik/statue.gd` beim Start.
-- `grafik/gemalt/`: dieselben Oberflächen für den gezeichneten Look (`werkzeuge/stoffe_bemalen.gd`), `grafik/himmel/`: Himmel für den realistischen (`werkzeuge/himmel_packen.gd`). `grafik/tusche.gdshaderinc` zeichnet die Linien, `grafik/zeichen.gdshader` die gezeichneten Effekte.
-- `grafik/guete.gd`: alle Grafikstufen und der Look. In den Shadern steht er als `LOOK` (0 realistisch, 1 gezeichnet). `grafik/lichtraum.gd` rechnet beim Laden das Umgebungslicht einer Karte aus.
+- `grafik/himmel/`: Himmel der Karten (`werkzeuge/himmel_packen.gd`).
+- `grafik/guete.gd`: alle Grafikstufen. `grafik/lichtraum.gd` rechnet beim Laden das Umgebungslicht einer Karte aus.
 - `main.gd`: setzt alles zusammen.
 
 ## Prüfen
@@ -111,7 +111,7 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `godot --headless --path . -s tests/test_flug.gd`: Der Kameraflug am Ende stößt auf keiner Karte irgendwo an
 - `sh werkzeuge/kartenbilder.sh [Karte …]`: rechnet die Bilder der Kartenauswahl neu, nach jeder sichtbaren Änderung an einer Karte
 - `python3 werkzeuge/ohne_fenster.py <Godot> --path . …`: jeder Bildtest ganz ohne Fenster, nimmt niemandem den Fokus
-- `godot --resolution 320x200 --path . -s tests/hand.gd -- <Datei> <Waffe> …`: Waffen in der eigenen Hand. `tests/figur_nah.gd` zeigt die Figuren aus der Nähe, `tests/blick.gd` Karten auf jeder Grafikstufe, `tests/effekte_bild.gd` die Effekte. `LOOK=<0|1>` davor wählt bei allen den Look
+- `godot --resolution 320x200 --path . -s tests/hand.gd -- <Datei> <Waffe> …`: Waffen in der eigenen Hand. `tests/figur_nah.gd` zeigt die Figuren aus der Nähe, `tests/blick.gd` Karten auf jeder Grafikstufe, `tests/effekte_bild.gd` die Effekte.
 - `godot --path . res://tests/waffen_ansicht.tscn -- <Ordner>`: Bilder aller Waffen
 
 Tests, die ein Fenster öffnen, mit `--audio-driver Dummy` starten, dann bleiben sie stumm.

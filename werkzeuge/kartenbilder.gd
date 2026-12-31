@@ -36,7 +36,7 @@ func _los() -> void:
 	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(v)
 	var werte: Dictionary = Guete.VORLAGEN["ultra"][1].duplicate()
-	Guete.stelle(werte, v, 1)
+	Guete.stelle(werte, v)
 	var c := Camera3D.new()
 	c.near = 0.04
 	c.far = 700.0

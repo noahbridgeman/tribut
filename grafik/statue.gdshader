@@ -1,9 +1,6 @@
 shader_type spatial;
 render_mode specular_disabled;
-#define EIGENES_LICHT
 // Statuen: klare Farbflächen ohne Bilder. Deckkraft 0 heißt Spielerfarbe, sie leuchtet leicht, damit man sie im Schatten erkennt
-#define WEICHER_SCHATTEN
-#define OHNE_SCHRAFFUR
 #include "licht.gdshaderinc"
 #include "handsicht.gdshaderinc"
 uniform vec3 farbe : source_color = vec3(0.8, 0.3, 0.2);

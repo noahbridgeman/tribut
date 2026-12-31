@@ -60,7 +60,7 @@ void fragment() {
 			kante = (r.x < r.y ? vec2(sign(f.x - g.x * 0.5), 0.0) : vec2(0.0, sign(f.y - g.y * 0.5))) * rund;
 			uv += zufall2(z + 5.0);
 		}
-#if STUFE > 1 && LOOK == 0
+#if STUFE > 1
 		vec3 blick = normalize(CAMERA_POSITION_WORLD - welt);
 		vec2 schub = blick.xz / max(blick.y, 0.3) * 0.05 * tief / mass * (art == 4 ? 0.0 : 1.0);
 		float da = textureGrad(bild_f, uv, dx / mass, dy / mass).a - 0.6;
@@ -107,9 +107,6 @@ void fragment() {
 		c *= mix(vec3(1.0), vec3(0.86, 0.82, 0.76), smoothstep(0.5, 0.8, rauschen(q * 0.55 + 3.0) * 0.7 + mittel * 0.3) * (art == 1 ? 0.0 : 0.7)); // Staub und Schmutz
 #endif
 	}
-#if LOOK == 1
-	grad *= 0.3;
-#endif
 	vec3 n = normalize(vec3(-grad.x, 1.0, -grad.y));
 	vec4 l = raumlicht(welt, vec3(0, 1, 0), n);
 	IRRADIANCE = l;

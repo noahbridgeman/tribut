@@ -170,11 +170,6 @@ func _licht(s: Dictionary) -> void:
 	add_child(u)
 
 
-## Diese Karten haben nur einen Look
-func _stil() -> void:
-	pass
-
-
 ## bucht: Halbachsen einer Bucht. Darin ist das Wasser türkis, am Ufer hell, nach vorn (+z) wird es tiefblau.
 func _meer(y: float, bucht := Vector2.ZERO) -> void:
 	var m := MeshInstance3D.new()

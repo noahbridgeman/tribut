@@ -94,7 +94,7 @@ void fragment() {
 	vec2 uv = stelle + (fugenbreite > 0.0035 ? zufall2(z + 5.0) : vec2(0.0));
 	vec2 dx = dFdx(stelle);
 	vec2 dy = dFdy(stelle);
-#if STUFE > 1 && LOOK == 0
+#if STUFE > 1
 	vec3 blick = normalize(CAMERA_POSITION_WORLD - welt);
 	vec2 schub = vec2(dot(blick, ax), -dot(blick, ay)) / max(dot(blick, nn), 0.35) * 0.045 * tief / mass;
 	float da = textureGrad(bild_f, uv, dx, dy).a - 0.6;
@@ -127,9 +127,6 @@ void fragment() {
 	}
 #endif
 	c *= 1.0 + 0.16 * (1.0 - COLOR.a) * (bretter == 0 ? 1.0 : 0.4); // ausgeblichene Kanten
-#if LOOK == 1
-	grad *= 0.3;
-#endif
 	vec3 n = normalize(nn - ax * grad.x - ay * grad.y);
 	vec4 l = raumlicht(welt, nn, n);
 	IRRADIANCE = l;

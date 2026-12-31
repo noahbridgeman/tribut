@@ -32,7 +32,7 @@ func _ready() -> void:
 		main.einst.karte = OS.get_environment("KARTE")
 	if OS.get_environment("STUFE"):
 		main.einst.grafik = Guete.VORLAGEN[OS.get_environment("STUFE")][1].duplicate()
-		Guete.stelle(main.einst.grafik, get_viewport(), main.einst.look)
+		Guete.stelle(main.einst.grafik, get_viewport())
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	main._starte(main.UEBUNG)
 	main.duell.ziel = 99

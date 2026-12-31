@@ -18,8 +18,6 @@ So startet das Spiel auf Noahs Mac: im Projektordner `build` öffnen und `tribut
 8. **Menüs:** Steuerung umbelegen, Vollbild an und aus. Ist alles gut lesbar?
 9. **Ton:** Ist etwas zu laut, zu leise oder nervig?
 
-9a. **Look:** Einstellungen, Grafik, oberste Zeile: Gezeichnet und Realistisch auf Forum, Kolosseum und Nachtmarkt vergleichen. Welcher soll der Standard sein?
-
 9b. **Spielmodus:** Erscheint im Vollbild oben in der Menüleiste ein Gamepad-Symbol? Dann hält macOS Hintergrundarbeit zurück.
 
 9c. **Grafik:** Einstellungen, Grafik: einmal alle vier Vorlagen auf Forum und Wald ansehen. Welche fühlt sich am besten an? Sieht man den Gegner überall gut genug?
