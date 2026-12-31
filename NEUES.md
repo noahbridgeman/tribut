@@ -8,6 +8,7 @@ Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 - Der Gastgeber teilt die Teams ein. Freie Plätze übernehmen Bots, es geht also auch zu zweit oder zu dritt
 - Wer fällt, schaut dem Mitspieler zu. Die Runde gewinnt das Team, von dem am Ende noch jemand steht
 - Eigene Schüsse verletzen den Mitspieler nicht
+- Bots sind in allen drei Stufen schwächer
 - Hochklettern: Gegen eine schulter- bis kopfhohe Kante springen und Springen halten
 - Fenster: Davor springen, dann schwingst du dich geduckt hindurch
 - Alle brauchen diese Version, mit 1.1.0 könnt ihr nicht zusammen spielen
