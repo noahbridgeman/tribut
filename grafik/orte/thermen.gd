@@ -1707,6 +1707,12 @@ func _hauswand(t: Transform3D, l: float, h: float, stein: float, o: Dictionary, 
 		f.lage = t * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.13))
 		_lochwand(-l + 0.05, l - 0.05, stein - 0.05, h, 0.2, [], putz.darkened(0.06), putz, putz)
 	for q: Array in offen:
+		if h > stein + 0.1:  # Unterseite der oberen Wand, sonst sähe man vom Durchgang aus hinein
+			var u := stein - 0.054
+			var x0 := maxf(-l + 0.06, q[0] - q[1] * 0.5 - 0.8)
+			var x1 := minf(l - 0.06, q[0] + q[1] * 0.5 + 0.8)
+			f.lage = t
+			f.platt("matt", PackedVector3Array([Vector3(x0, u, -0.24), Vector3(x1, u, -0.24), Vector3(x1, u, -0.03), Vector3(x0, u, -0.03)]), Vector3.DOWN, putz.darkened(0.35))
 		f.lage = t * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.13))
 		_steinbogen(q, 0.0, 0.26, 0.34)
 	var frei := func(x: float, r: float) -> bool: return not offen.any(func(q: Array) -> bool: return absf(q[0] - x) < q[1] * 0.5 + r)
