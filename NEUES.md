@@ -2,6 +2,11 @@
 
 Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
+## 1.4.1
+- Himmel, Wetter und Tageszeit sind jetzt auf allen Karten zu sehen. Bisher lag nach dem ersten Kartenwechsel überall derselbe Taghimmel
+- Umgebungsgeräusche sind jetzt auf jeder Karte zu hören und lauter. Sie werden leiser, wenn ein Gegner in der Nähe zu hören ist
+- Wer 1.3.0 oder 1.4.0 hat, kann weiter mitspielen
+
 ## 1.4.0
 - Eigene Tageszeit und eigenes Wetter: Hafen kurz vor dem Gewitter, Neapolis zur blauen Stunde, Wald am frühen Morgen, Werft an einem grauen Tag mit Regen, Segelschiff bei Sonnenaufgang, Kolosseum bei Nacht
 - Forum: Düsterer Himmel mit Gewitterwolken, die von innen aufleuchten

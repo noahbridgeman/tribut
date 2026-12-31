@@ -2,7 +2,8 @@
 
 Aufruf: python3 werkzeuge/klang/pegel.py [Lautstärke des Regens in dB]   (mit Regen, siehe REGEN in grafik/ambiente.gd; braucht numpy, scipy, ffmpeg)
 Zeigt je Boden, wie viele dB der Schritt in seiner deutlichsten Oktave über der Umgebung liegt.
-Auf den Böden, die es auf der Karte gibt, sollen es mindestens 10 dB sein.
+Mitgerechnet ist, dass die Umgebung vor den Schritten zurücktritt (Ambiente.WEICHT).
+Auf den häufigsten Böden der Karte sollen es mindestens 10 dB sein.
 """
 import json
 import pathlib
@@ -15,6 +16,7 @@ from scipy.signal import butter, sosfilt
 HZ = 44100
 WURZEL = pathlib.Path(__file__).resolve().parents[2]
 OKTAVEN = [250, 500, 1000, 2000, 4000]
+WEICHT = 7  # dB, gemessen bei Schritten in 10 bis 20 m
 WEG = 20 * np.log10(0.56 * 1.6 * 9 / 20)  # main.gd: Schritt des Gegners, Ton: unit_size 9
 
 
@@ -37,7 +39,7 @@ def pegel(x, anteil):
 schritte = {}
 for boden in ["stein", "sand", "holz", "erde", "wasser"]:
     l = [pegel(lade(d), 100) for d in sorted((WURZEL / "klang").glob(f"schritt_{boden}_*.wav"))]
-    schritte[boden] = np.mean(l, axis=0) + WEG
+    schritte[boden] = np.mean(l, axis=0) + WEG + WEICHT
 schleifen = {}
 for id_, karte in json.loads((WURZEL / "daten/ambiente.json").read_text()).items():
     summe = np.zeros(len(OKTAVEN))

@@ -37,6 +37,7 @@ func _ready() -> void:
 		b.unit_size = 9.0
 		b.max_distance = 80.0
 		b.attenuation_filter_cutoff_hz = 9000.0
+		b.bus = Ambiente.WELT
 		add_child(b)
 		_fern.append(b)
 	var daten: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://daten/klang.json"))
