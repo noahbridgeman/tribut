@@ -883,6 +883,18 @@ func _randstein() -> void:
 				_grenzmauer(hin, l)
 			"grab":
 				_grabmauer(hin, l, G + (2.4 if a.y < -8.0 else 3.4))
+	# An den Ecken stoßen zwei Mauern schräg aneinander: Dunkler Fels dahinter schließt den Spalt
+	f.lage = Transform3D.IDENTITY
+	for i in _rand.size():
+		var vor := _rand[(i + _rand.size() - 1) % _rand.size()]
+		var hier := _rand[i]
+		var nach := _rand[(i + 1) % _rand.size()]
+		var e := (hier - vor).normalized()
+		var g := (nach - hier).normalized()
+		var rein := (Vector2(-e.y, e.x) + Vector2(-g.y, g.x)).normalized()
+		var hoch := G + (3.3 if _randart(vor, hier) == "felswand" and _randart(hier, nach) == "felswand" else 2.2)
+		var fuss := _v(hier - rein * 0.5)
+		f.rohr("matt", [Vector3(fuss.x, -0.2, fuss.z), Vector3(fuss.x, hoch, fuss.z)], [0.3, 0.3], 8, FUGE, FUGE)
 
 
 func _randart(a: Vector2, b: Vector2) -> String:
@@ -1895,7 +1907,7 @@ func _rohfels(t: Transform3D, x0: float, x1: float, y0: float, y1: float, gross:
 		var ton := toene[0].lerp(toene[1], f.z(0.0, 0.9))
 		if wuerfel(7) == 0:
 			ton = ton.lerp(toene[2], f.z(0.4, 0.8))
-		_felsblock(q, ton, vor, tief, glatt)
+		_felsblock(q, ton, vor, tief, glatt, zackig)
 	f.lage = Transform3D.IDENTITY
 
 
@@ -1915,7 +1927,7 @@ func _inhalt(q: PackedVector2Array) -> float:
 
 
 ## Ein dicker Felsblock: eigener Umriss, schiefe Stirn, abgeschlagene Kanten, dazu Risse, Kratzer und Bruchstellen
-func _felsblock(q: PackedVector2Array, ton: Color, vor: float, tief: float, glatt: Array) -> void:
+func _felsblock(q: PackedVector2Array, ton: Color, vor: float, tief: float, glatt: Array, hinten := false) -> void:
 	var lo := q[0]
 	var hi := q[0]
 	var m := Vector2.ZERO
@@ -1980,7 +1992,22 @@ func _felsblock(q: PackedVector2Array, ton: Color, vor: float, tief: float, glat
 				var d: float = n.dot(stirn.call(p, ab)) - minf(kl, 1.6) * (f.z(0.07, 0.12) if wuerfel(5) == 0 else f.z(0.02, 0.055))
 				fl = f._schnitt(fl, n, d)
 		var c := ton.lerp(FRISCH[0], 0.14) if lage else ton
-		fl = fl.filter(func(e: PackedVector3Array) -> bool: return Array(e).any(func(v: Vector3) -> bool: return v.z > -tief - 0.09))  # die Rückseite sieht niemand
+		var vorn := func(e: PackedVector3Array) -> bool: return Array(e).any(func(v: Vector3) -> bool: return v.z > -tief - 0.09)
+		if hinten and lage == int(schicht):  # am Rand sieht man über Ecken von der Seite auf die Blöcke, ohne Rückseite wären sie hohl
+			for e: PackedVector3Array in fl:
+				if not vorn.call(e):
+					var tiefer := Vector3(0, 0, -0.004 - fposmod(m.x * 3.7 + m.y * 6.1, 1.0) * 0.03)  # jeder etwas anders, Nachbarn überlappen sich hier
+					e = PackedVector3Array(Array(e).map(func(v: Vector3) -> Vector3: return v + tiefer))
+					f.platt("matt", e, Vector3.FORWARD, ton.darkened(0.2))
+					var kante := Vector3(0, 0, minf(0.05, kl * 0.08) + 0.002) - tiefer
+					for k in e.size():
+						var p: Vector3 = e[k]
+						var w: Vector3 = e[(k + 1) % e.size()]
+						var aus := (w - p).cross(Vector3.BACK).normalized()
+						aus = aus if aus.dot((p + w) * 0.5 - Vector3(m.x, m.y, p.z)) > 0.0 else -aus
+						var ein := aus * -0.004
+						f.platt("matt", PackedVector3Array([p, w, w + kante + ein, p + kante + ein]), aus, ton.darkened(0.1))
+		fl = fl.filter(vorn)  # die Rückseite sieht sonst niemand
 		schnitzer.art = "" if flach or kl < 0.6 or lage else "fels"
 		f.koerper("matt", fl, minf(0.05, kl * 0.08), c, _kante_moos(c), 0.07)
 		schnitzer.art = ""

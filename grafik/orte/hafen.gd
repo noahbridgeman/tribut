@@ -508,7 +508,7 @@ func _segeltuch(t: Transform3D, breit: float, hoch: float, streif: Color) -> voi
 			var n: Vector3 = (q[1] - q[0]).cross(q[0] - q[3]).normalized()
 			var c: Color = streif if i % 4 < 1 else Color("f0dfba")
 			for r: float in [1.0, -1.0]:
-				f.platt("matt", PackedVector3Array(q.map(func(v: Vector3) -> Vector3: return v + n * 0.006 * r)), n * r, c)
+				f.platt("matt", PackedVector3Array(q.map(func(v: Vector3) -> Vector3: return v + Vector3(0, 0, signf(n.z) * 0.006 * r))), n * r, c)
 	f.lage = t * Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 0))
 	_block(Vector3(-breit * 0.5, -0.02, -1.4), Vector3(breit * 0.5, 0.025, 0.1), Color("f0dfba"), Color("f6e8c8"), 0.012)
 	f.lage = Transform3D.IDENTITY

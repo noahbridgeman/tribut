@@ -1795,6 +1795,7 @@ func _nebenraeume() -> void:
 	# Dächer über den Nebenräumen, von innen nicht zu sehen: halten die Sonne aus den Fugen
 	for q: Array in [[-23.9, 7.3, 6.75, 23.9, 14.1], [-24.0, 4.0, -14.1, -4.2, -8.3], [4.2, 4.0, -14.1, 24.0, -8.3], [-4.3, 7.12, -13.4, 4.3, -8.3]]:
 		_glatt("matt", Vector3(q[0], q[1], q[2]), Vector3(q[3], q[1] + 0.25, q[4]), MOERTEL, MOERTEL)
+	_glatt("matt", Vector3(-4.06, 2.4, -13.1), Vector3(-3.7, 7.1, -12.57), MOERTEL, MOERTEL)  # Spalt in der Ecke neben der Nische
 	_mauerecke(Vector3(4.0, 0, -13.3), Vector3(4.49, 3.4, -12.53))
 	for s: float in [-1.0, 1.0]:  # Kante der Treppenwand
 		_mauerecke(Vector3(s * 7.79 - 0.16, 0, 9.75), Vector3(s * 7.79 + 0.16, 3.1, 10.06))

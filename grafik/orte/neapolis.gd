@@ -102,6 +102,10 @@ func _ziegelflaeche(a: Vector3, b: Vector3, t: Vector3, alt_ := 0.12, unten := t
 		# Unterseite der überstehenden Ziegel, sonst sähe man von unten durch sie hindurch in den Himmel
 		for r: Array in [[-0.16, breit + 0.16, lang + 0.01, lang + 0.13], [-0.16, 0.0, 0.0, lang + 0.01], [breit, breit + 0.16, 0.0, lang + 0.01]]:
 			_blatt4(Vector3(r[0], 0.012, r[2]), Vector3(r[1], 0.012, r[2]), Vector3(r[1], 0.012, r[3]), Vector3(r[0], 0.012, r[3]), Vector3.DOWN, HOLZ.darkened(0.3))
+		# und aufrecht unter den Rändern der Ziegel, gegen den Spalt schräg von unten
+		_blatt4(Vector3(-0.07, 0.01, lang + 0.06), Vector3(breit + 0.07, 0.01, lang + 0.06), Vector3(breit + 0.07, 0.07, lang + 0.06), Vector3(-0.07, 0.07, lang + 0.06), Vector3.BACK, HOLZ.darkened(0.3))
+		for s: Array in [[-0.075, Vector3.LEFT], [breit + 0.075, Vector3.RIGHT]]:
+			_blatt4(Vector3(s[0], 0.01, 0.0), Vector3(s[0], 0.01, lang + 0.05), Vector3(s[0], 0.09, lang + 0.05), Vector3(s[0], 0.09, 0.0), s[1], LEHM_TIEF)
 	var sp := maxi(1, roundi(breit / 0.62))
 	var re := maxi(1, roundi(lang / 0.66))
 	var w0 := breit / sp
@@ -158,7 +162,10 @@ func _first(a: Vector3, b: Vector3, r := 0.17) -> void:
 	var x := Vector3.UP.cross(d).normalized()
 	var n := maxi(1, roundi(a.distance_to(b) / 0.62))
 	var alt := f.lage
-	f.rohr("matt", [a + d * 0.03 - Vector3(0, 0.05, 0), b - d * 0.03 - Vector3(0, 0.05, 0)], [r * 0.62, r * 0.62], 6, LEHM_TIEF, LEHM_TIEF)  # Mörtel unter den Firstziegeln
+	var kern := range(n + 1).map(func(i: int) -> Vector3: return a.lerp(b, float(i) / n) + d * (0.03 if i == 0 else (-0.03 if i == n else 0.0)) - Vector3(0, 0.03, 0))
+	f.rohr("matt", kern, kern.map(func(_p: Vector3) -> float: return r * 0.8), 8, LEHM_TIEF, LEHM_TIEF)  # Mörtel füllt die Firstziegel, sonst sähe man darunter hindurch. In Stücken, damit er sich mitbiegt
+	for e: Array in [[kern[0], -d], [kern[n], d]]:  # beide Enden zu
+		f.platt("matt", PackedVector3Array(range(10).map(func(k: int) -> Vector3: return e[0] + (x * cos(TAU * k / 10.0) + d.cross(x) * sin(TAU * k / 10.0)) * r * 0.82)), e[1], LEHM_TIEF)
 	for i in n:
 		f.lage = alt * Transform3D(Basis(x, d.cross(x), d) * Basis(Vector3.UP, f.z(-0.04, 0.04)), a.lerp(b, float(i) / n) + Vector3(0, f.z(0, 0.02), 0))
 		_halbrohr(r * 0.86, r * f.z(1.0, 1.14), -0.03, a.distance_to(b) / n + 0.05, TONE[wuerfel(5)].darkened(f.z(0.03, 0.14)))
@@ -523,6 +530,7 @@ func _giebelhaus() -> void:
 	_eckquader(Vector3(l + 0.034, 0, 0.031), Vector2(1, 1), 0.0, 2.6)
 	_ranke([Vector3(1.95, 0, 0), Vector3(2.0, 1.2, 0), Vector3(1.75, 2.3, 0), Vector3(0.9, 3.0, 0)], 0.27, WEISS, 9.0)
 	f.lage = Transform3D.IDENTITY
+	f.platt("putz", PackedVector3Array([q(253, 2.65, 243.9), q(281, 2.65, 243.9), q(267, 5.35, 243.9)]), Vector3.BACK, rot)  # Rückseite
 	_ziegelflaeche(q(267, 5.4, 216), q(267, 5.4, 245), q(250.6, 2.5, 216))
 	_ziegelflaeche(q(267, 5.4, 216), q(267, 5.4, 245), q(283.4, 2.5, 216))
 	_first(q(267, 5.42, 245), q(267, 5.42, 215.6))
@@ -558,6 +566,7 @@ func _mittelhaus() -> void:
 	_ziegelflaeche(q(215.5, 6.3, 206.8), q(215.5, 6.3, 241), q(195.6, 4.72, 206.8), 0.2)
 	_ziegelflaeche(q(215.5, 6.3, 206.8), q(215.5, 6.3, 241), q(235.4, 4.72, 206.8), 0.2)
 	_first(q(215.5, 6.32, 241), q(215.5, 6.32, 206.6))
+	f.platt("putz", PackedVector3Array([q(198, 4.86, 238.9), q(233, 4.86, 238.9), q(215.5, 6.2, 238.9)]), Vector3.BACK, gelb)  # Rückseite
 	_sparren(q(234.6, 4.62, 208), q(234.6, 4.62, 240), Vector3.RIGHT)
 	# gemauerter Rauchabzug mit Ziegelhut
 	_mauerwerk(q(204, 5.0, 226), q(209, 7.1, 231), 0, 0.3, 0.12, 0.5)
@@ -606,7 +615,12 @@ func _palast(px0: float, px1: float, py: float) -> void:
 	else:
 		_putzwand(l, 3.4, Color("cf7a5c"), Color("8a3f38"), 0.7, tueren)
 	for i in roundi(l * 0.9):
-		_platzer(f.z(-l + 0.8, l - 0.8), f.z(0.9, 2.4), f.z(0.35, 0.8))
+		var mitte := f.z(-l + 0.8, l - 0.8)
+		if oben and absf(mitte - oben[0][0]) < 1.9:  # nicht in die offene Tür der Stube
+			mitte += 2.8 if mitte > oben[0][0] else -2.8
+			if absf(mitte) > l - 0.8:
+				mitte = oben[0][0] + (2.8 if mitte < 0.0 else -2.8)
+		_platzer(mitte, f.z(0.9, 2.4), f.z(0.35, 0.8))
 	for i in felder + 1:
 		var x := lerpf(-l + 0.35, l - 0.35, float(i) / felder)
 		f.lage = hin
@@ -1453,6 +1467,10 @@ func _randhaus(x0: float, x1: float, y0: float, y1: float, h: float, first: Stri
 			var hh := h - boden
 			f.lage = hin * Transform3D(Basis.IDENTITY, Vector3(0, hh, 0))
 			f.tri("putz", Vector3(-l, 0, 0), Vector3(l, 0, 0), Vector3(0, hoch - 0.1, 0), Vector3.BACK, Vector3.BACK, Vector3.BACK, farbe, farbe, farbe)
+			for k in 12:  # Streifen dahinter: Das krumme Haus zieht Giebel und Wand sonst einen Spalt weit auseinander
+				var g0 := lerpf(-l + 0.3, l - 0.3, k / 12.0)
+				var g1 := lerpf(-l + 0.3, l - 0.3, (k + 1) / 12.0)
+				f.platt("putz", PackedVector3Array([Vector3(g0, -0.3, -0.04), Vector3(g1, -0.3, -0.04), Vector3(g1, minf(0.25, (l - absf(g1)) / l * (hoch - 0.1)), -0.04), Vector3(g0, minf(0.25, (l - absf(g0)) / l * (hoch - 0.1)), -0.04)]), Vector3.BACK, farbe)
 			_laden(0, 0.25, 0.7, 0.8, laden) if hoch > 1.7 else null
 	f.lage = Transform3D.IDENTITY
 	_ton = MAUER
@@ -1735,6 +1753,7 @@ func _osten() -> void:
 	_bruestung(432.8, 459, 165, 166.4, 0.0, 1.05, 1)
 	_bruestung(431.4, 433, 135, 165, 0.0, 1.05, 2)
 	_bruestung(433, 481, 238.2, 239.8, 0.0, 1.05, 0)
+	_glatt("putz", q(433.4, -9, 235), q(482, -0.065, 239.4), CREME.darkened(0.25), CREME.darkened(0.12), -9, 0)  # Boden unter der Brüstung, sonst schwebt sie über der Tiefe
 	_rauchfang(425.5, 430.5, 177, 185, 0.0, 1.95)
 	_lichtschacht(407, 417, 165, 175, 0.0)
 	_kraeuterbeet()

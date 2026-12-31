@@ -150,7 +150,7 @@ func _segeltuch_schlicht(breit: float, hoch: float, c: Color) -> void:
 			var q := [p.call(i, k), p.call(i + 1, k), p.call(i + 1, k + 1), p.call(i, k + 1)]
 			var n: Vector3 = (q[1] - q[0]).cross(q[0] - q[3]).normalized()
 			for r: float in [1.0, -1.0]:
-				f.platt("matt", PackedVector3Array(q.map(func(v: Vector3) -> Vector3: return v + n * 0.006 * r)), n * r, c.darkened(0.03 * (i % 3)))
+				f.platt("matt", PackedVector3Array(q.map(func(v: Vector3) -> Vector3: return v + Vector3(0, 0, signf(n.z) * 0.006 * r))), n * r, c.darkened(0.03 * (i % 3)))
 
 
 ## Baumstämme und Planken zwischen Pfosten
@@ -290,6 +290,7 @@ func _rumpf(w: Form, lang: float, breit: float, hoch: float, ab: int, bis: int, 
 		var bb := breit * pow(maxf(0.0, 1.0 - pow(absf(u), 2.5)), 0.62) * pow(v, 0.46) * (1.0 - 0.08 * v * v)
 		return Vector3(u * lang * (0.42 + 0.08 * v), lerpf(0.0, rand.call(u), v), s * maxf(0.0, bb - ein))
 	for s: float in [-1.0, 1.0]:
+		var raus := Vector3(0, -0.5, s).normalized()  # für alle Planken gleich, sonst klaffen sie an den Stößen
 		for i in n:
 			var u0 := 2.0 * i / n - 1.0
 			var u1 := 2.0 * (i + 1) / n - 1.0
@@ -306,13 +307,13 @@ func _rumpf(w: Form, lang: float, breit: float, hoch: float, ab: int, bis: int, 
 				if nn.z * s < 0.0:
 					nn = -nn
 				var c: Color = (toene[k] as Color).lerp(GRAUHOLZ, 0.1 + 0.16 * absf(sin(k * 7.3 + s * 2.1 + lang))).darkened(0.05 * ((k * 2 + int(lang)) % 3))
-				var vor := nn * (0.035 if k % 2 else 0.012)  # Klinkergänge, jeder zweite steht vor
+				var vor := raus * (0.035 if k % 2 else 0.012)  # Klinkergänge, jeder zweite steht vor
 				w.platt("matt", PackedVector3Array(q.map(func(p: Vector3) -> Vector3: return p + vor)), nn, c)
-				w.platt("matt", PackedVector3Array(q.map(func(p: Vector3) -> Vector3: return p - nn * 0.04)), -nn, GRAUHOLZ.darkened(0.25))
-				w.platt("matt", PackedVector3Array([q[3] + vor, q[2] + vor, q[2] - nn * 0.04, q[3] - nn * 0.04]), Vector3.UP, c.lightened(0.14))
+				w.platt("matt", PackedVector3Array(q.map(func(p: Vector3) -> Vector3: return p - raus * 0.04)), -nn, GRAUHOLZ.darkened(0.25))
+				w.platt("matt", PackedVector3Array([q[3] + vor, q[2] + vor, q[2] - raus * 0.04, q[3] - raus * 0.04]), Vector3.UP, c.lightened(0.14))
 				if weit > 20.0:
 					continue
-				w.platt("matt", PackedVector3Array([q[0] + vor, q[1] + vor, q[1] - nn * 0.04, q[0] - nn * 0.04]), Vector3.DOWN, c.darkened(0.2))
+				w.platt("matt", PackedVector3Array([q[0] + vor, q[1] + vor, q[1] - raus * 0.04, q[0] - raus * 0.04]), Vector3.DOWN, c.darkened(0.2))
 	w.balken("matt", Vector3(-lang * 0.42, -0.02, 0), Vector3(lang * 0.42, -0.02, 0), lang * 0.018 + 0.05, lang * 0.02 + 0.05, HOLZ.darkened(0.2))
 	for s: float in [-1.0, 1.0]:  # Steven
 		var g := 1.0 + lang * 0.03
@@ -993,7 +994,7 @@ func _markise(x: float, y: float, breit: float, tief: float, streif: Color) -> v
 			var nn: Vector3 = (q[1] - q[0]).cross(q[0] - q[3]).normalized()
 			nn = nn if nn.y > 0.0 else -nn
 			f.platt("matt", PackedVector3Array(q), nn, c)
-			f.platt("matt", PackedVector3Array(q.map(func(v: Vector3) -> Vector3: return v - nn * 0.015)), -nn, c.darkened(0.12))
+			f.platt("matt", PackedVector3Array(q.map(func(v: Vector3) -> Vector3: return v - Vector3(0, 0.015, 0))), -nn, c.darkened(0.12))
 		var a: Vector3 = p.call(i, 4)
 		var b: Vector3 = p.call(i + 1, 4)
 		var l0 := f.z(0.07, 0.2)
