@@ -22,6 +22,7 @@ var bot := "mittel"
 var sichtfeld := 105.0
 var maus := 1.0
 var laut := 0.8
+var umgebung := 1.0  # leise Geräusche der Karte, 0 = aus
 var knoepfe: Dictionary = Controller.STANDARD.duplicate()  # Belegung am Controller
 var stick := 1.0  # Empfindlichkeit am Controller
 var stick_umgekehrt := false
@@ -146,6 +147,7 @@ func lade() -> void:
 	stick_umgekehrt = bool(c.get_value("controller", "umgekehrt", stick_umgekehrt))
 	vibration = bool(c.get_value("controller", "vibration", vibration))
 	laut = clampf(float(c.get_value("ton", "laut", laut)), 0, 1)
+	umgebung = clampf(float(c.get_value("ton", "umgebung", umgebung)), 0, 1)
 	vermittler = str(c.get_value("netz", "vermittler", vermittler))
 	if vermittler == "127.0.0.1":  # früherer Standard, dort läuft bei niemandem einer
 		vermittler = ""
@@ -179,5 +181,6 @@ func speichere() -> void:
 	c.set_value("controller", "umgekehrt", stick_umgekehrt)
 	c.set_value("controller", "vibration", vibration)
 	c.set_value("ton", "laut", laut)
+	c.set_value("ton", "umgebung", umgebung)
 	c.set_value("netz", "vermittler", vermittler)
 	c.save(DATEI)

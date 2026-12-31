@@ -619,6 +619,7 @@ func _regler_alle(v: Container) -> void:
 	_regler(v, "Sichtfeld", 80, 120, 1, einst.sichtfeld, "%d°", func(x: float) -> void: einst.sichtfeld = x)
 	_regler(v, "Empfindlichkeit", 0.1, 3, 0.05, einst.maus, "%.2f", func(x: float) -> void: einst.maus = x)
 	_regler(v, "Lautstärke", 0, 100, 1, einst.laut * 100.0, "%d %%", func(x: float) -> void: einst.laut = x / 100.0)
+	_regler(v, "Umgebung", 0, 100, 1, einst.umgebung * 100.0, "%d %%", func(x: float) -> void: einst.umgebung = x / 100.0)
 
 
 ## Alles zur Grafik. Die Vorlage setzt alle Werte darunter, jeder lässt sich danach einzeln ändern.

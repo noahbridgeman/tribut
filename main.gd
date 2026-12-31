@@ -363,6 +363,7 @@ func _lade_fuers_duell() -> void:
 		_flug_aus()
 	if d != duell or modus == MENUE:
 		return
+	Ton.ambiente.spiele(karte.id)
 	duell.geladen(ich, karte)
 	if modus == ONLINE and not duell.fuehrt:
 		await Netz.ruhig()
@@ -530,6 +531,7 @@ func _netz_vorbereiten() -> void:
 func _wende_an() -> void:
 	sicht.sichtfeld = einst.sichtfeld
 	Ton.lautstaerke(einst.laut)
+	Ton.ambiente.lautstaerke(einst.umgebung)
 	schaerfe.stelle(einst.zeilen, einst.fest60)
 	Guete.stelle(einst.grafik, get_viewport())
 	pad.belegung = einst.knoepfe
@@ -587,6 +589,7 @@ func _menue_zeigen() -> void:
 ## Hinter dem Hauptmenü kämpfen zwei Bots, ohne Ton
 func _menueduell() -> void:
 	bots.clear()
+	Ton.ambiente.aus()
 	duell = Duell.new(karte)
 	_flagge.hide()
 	_flug_aus()

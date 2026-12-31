@@ -10,3 +10,19 @@ eine Nennung ist nicht verlangt. `werkzeuge/klang/schneiden.py` nennt für jedes
 | Schritte auf Stein und Sand | Fantozzi's Footsteps | github.com/petroulacl/fps-asset-kit |
 | Einschläge, übrige Schritte, Explosion, Kette, Wasser | Kenney (Impact Sounds, RPG Audio), rubberduck und weitere CC0-Pakete von OpenGameArt | github.com/robj1925/free-sfx-library |
 | Horn, Harfe, Oboe, Pauken, Amboss, Klanghölzer | VSCO 2 Community Edition, Versilian Studios | github.com/sgossner/vsco-2-ce |
+
+## Umgebung der Karten (`ambiente/`)
+
+Ebenfalls alles CC0, geschnitten von `werkzeuge/klang/ambiente.py`.
+
+| Klang | Aufnahme | Von |
+| --- | --- | --- |
+| Wellen | freesound.org/s/817075 | SecureSubset |
+| Wind | freesound.org/s/711106 | felix.blume |
+| Vögel | freesound.org/s/414098 | felix.blume |
+| Bach | freesound.org/s/722875 | IceVFX |
+| Grillen | freesound.org/s/476672 | felix.blume |
+| Donner | freesound.org/s/369547 | Sheyvan |
+| Feuer | github.com/orgs/redeclipse/discussions/1347 | garsipal |
+
+Geladen aus github.com/funcoder/omarchy-ambient, das Feuer aus github.com/robj1925/free-sfx-library.

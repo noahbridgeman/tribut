@@ -1,0 +1,12 @@
+{
+ "hafen": {
+  "schleifen": {"wellen": -22, "wind": -22},
+  "einzeln": {"namen": ["donner_0", "donner_1"], "pause": [25, 70], "laut": -13}
+ },
+ "wald": {
+  "schleifen": {"voegel": -27, "bach": -36, "wind": -25}
+ },
+ "kolosseum": {
+  "schleifen": {"grillen": -30, "feuer": -23, "wind": -27}
+ }
+}
