@@ -3,7 +3,7 @@
 Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
 ## 1.3.0
-- Kaiserthermen: Neu gestaltet mit viel Wasser, Brunnen und Sonnenuntergang
+- Kaiserthermen: Überall Wasser mit Brunnen und Wasserfällen, dazu Sonnenuntergang und Berge mit Schneekuppen. Neu sind eine begehbare Anhöhe und ein Weg vom Kaltbecken in die Südgasse
 - Werft: Ein Gang unter Hof und Brücke verbindet alle vier Gruben. Die Gruben sind tiefer, Holzstiegen führen hinaus, unter der Brücke stehen zwei Fässer als Deckung
 - Pantheon: Die engen Gänge sind frei, dort steht nichts mehr im Weg
 - Auf den neuen Karten sind viele Stellen dicht, durch die man ungewollt hindurchsehen konnte. Im Wald bleiben Schüsse über den Wagen nicht mehr in der Luft hängen
