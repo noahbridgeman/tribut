@@ -87,7 +87,7 @@ func _draw() -> void:
 		return
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.05, 0.04, 0.6))
 	var x := size.x / 2.0
-	_mitte("Waffe wählen" if fertig < 0 else "%s wählt noch …" % gegner, x, size.y / 2.0 - 198, 56, Anzeige.HELL, -1)
+	_mitte("Waffe wählen" if fertig < 0 else "%s wählt noch …" % gegner if gegner else "Die anderen wählen noch …", x, size.y / 2.0 - 198, 56, Anzeige.HELL, -1)
 	_mitte("%d" % ceili(maxf(0.0, duell.uhr)), x, size.y / 2.0 + 274, 44, Anzeige.HELL, -1)
 	var alle: Array = Werte.WAFFEN.keys()
 	for i in alle.size():

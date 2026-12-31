@@ -336,6 +336,135 @@ func hoechste(x: float, y: float, z: float, h: float, r := Werte.RADIUS) -> floa
 	return top
 
 
+## Worauf eine Figur fällt, die bei p frei in der Luft ist
+func boden_unter(p: Vector3) -> float:
+	var top := 0.0
+	for i in fest:
+		if bis[i].y <= p.y + 0.01 and bis[i].y > top and p.x + Werte.RADIUS > von[i].x and p.x - Werte.RADIUS < bis[i].x and p.z + Werte.RADIUS > von[i].z and p.z - Werte.RADIUS < bis[i].z \
+				and _trifft(i, p.x, p.z, Werte.RADIUS):
+			top = bis[i].y
+	return top
+
+
+## Kästen, die eine Figur im Umkreis r berühren könnte
+func _nahe(p: Vector3, r: float) -> PackedInt32Array:
+	var l := PackedInt32Array()
+	for i in fest:
+		if p.x + r > von[i].x and p.x - r < bis[i].x and p.z + r > von[i].z and p.z - r < bis[i].z and bis[i].y > p.y:
+			l.append(i)
+	return l
+
+
+## Wie hoechste, nur unter den Kästen l
+func _hoechste_von(l: PackedInt32Array, x: float, y: float, z: float, h: float, r := Werte.RADIUS) -> float:
+	var top := -1.0
+	for i in l:
+		var a := von[i]
+		var b := bis[i]
+		if x + r > a.x and x - r < b.x and z + r > a.z and z - r < b.z and y + h > a.y and y < b.y - 1e-4 and b.y > top and _trifft(i, x, z, r):
+			top = b.y
+	return top
+
+
+## Kante vor einer Figur bei p, an der sie sich in Blickrichtung hochziehen kann: [über die Kante, dort stehen die Füße danach], sonst leer.
+## bis_y: höchste erreichbare Oberkante. Oben muss man aufrecht stehen können, und der Weg dorthin muss frei sein.
+func kante(p: Vector3, vor: Vector2, bis_y: float) -> Array[Vector3]:
+	var l := _nahe(p, 1.0)
+	var top := _hoechste_von(l, p.x + vor.x * 0.3, p.y + 0.002, p.z + vor.y * 0.3, maxf(0.1, bis_y - p.y))
+	if top <= p.y or top > bis_y or _hoechste_von(l, p.x, p.y + 0.002, p.z, top - p.y + Werte.HOEHE) >= 0.0:
+		return []
+	var ziel := Vector3(p.x + vor.x * Werte.KANTE_WEIT, top, p.z + vor.y * Werte.KANTE_WEIT)
+	if absf(ziel.x) > halb_x - 0.35 or absf(ziel.z) > halb_z - 0.35 or not _traegt(l, ziel):
+		return []
+	for u: float in [0.25, 0.5, 0.75, 1.0]:
+		if _hoechste_von(l, lerpf(p.x, ziel.x, u), top + 0.002, lerpf(p.z, ziel.z, u), Werte.HOEHE) >= 0.0:
+			return []
+	return [Vector3(p.x, top, p.z), ziel]
+
+
+## Daran zieht sich niemand hoch: unsichtbare Grenzen, Baumkronen und die Schornsteine, die auf alle Dächer führen
+const ZU_GLATT := ["luft", "olive", "baum", "kamin"]
+
+
+## Liegt unter den Füßen etwas zum Festhalten, das nicht fährt?
+func _traegt(l: PackedInt32Array, p: Vector3) -> bool:
+	for i in l:
+		if absf(bis[i].y - p.y) < 0.005 and not arten[i] in ZU_GLATT and tempo_von(i) == 0.0 and p.x + Werte.RADIUS > von[i].x and p.x - Werte.RADIUS < bis[i].x \
+				and p.z + Werte.RADIUS > von[i].z and p.z - Werte.RADIUS < bis[i].z and _trifft(i, p.x, p.z, Werte.RADIUS):
+			return true
+	return false
+
+
+## Fenster vor einer Figur bei p, zu niedrig zum Aufrechtstehen: [vor der Brüstung auf ihrer Höhe, dahinter], sonst leer.
+## Wer etwas daneben oder schräg davorsteht, wird zur Öffnung geführt.
+func fenster(p: Vector3, vor: Vector2, bis_y: float) -> Array[Vector3]:
+	var geduckt := Werte.HOEHE - Werte.DUCK_TIEFE
+	var l := _nahe(p, 3.0)
+	for i in l:
+		var top := bis[i].y
+		if top - p.y < Werte.STUFE or top > bis_y or arten[i] == "luft" or tempo_von(i) != 0.0:
+			continue
+		var da := false
+		for u: float in [0.45, Werte.FENSTER_AB]:
+			var x := p.x + vor.x * u
+			var z := p.z + vor.y * u
+			if x + 0.2 > von[i].x and x - 0.2 < bis[i].x and z + 0.2 > von[i].z and z - 0.2 < bis[i].z and _trifft(i, x, z, 0.2):
+				da = true
+		if not da:
+			continue
+		# Quer durch die Wand, nicht dorthin, wohin man gerade schaut
+		var d := Vector2(cos(winkel[i]), -sin(winkel[i]))
+		if absf(d.dot(vor)) < 0.7:
+			d = d.orthogonal()
+		if d.dot(vor) < 0.0:
+			d = -d
+		var m := (von[i] + bis[i]) * 0.5 - p
+		var weit := Vector2(m.x, m.z).dot(d)
+		if d.dot(vor) < 0.76 or weit > Werte.FENSTER_AB + 0.5:  # nur dünne Brüstungen, keine Böden und Hänge
+			continue
+		for q: float in [0.0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.4, -0.4, 0.5, -0.5]:
+			var a := Vector2(p.x, p.z) + d.orthogonal() * q
+			var c := a + d * weit
+			if _hoechste_von(l, c.x, top + 0.002, c.y, geduckt) >= 0.0 or _hoechste_von(l, c.x, top + 0.002, c.y, Werte.HOEHE) < 0.0:
+				continue
+			var weg: Array[Vector3] = _durch(l, p, a, d, top, geduckt, _sturz(l, c, top) - top + 0.05)
+			if weg:
+				return weg
+	return []
+
+
+## Unterkante dessen, was bei c über der Höhe top liegt
+func _sturz(l: PackedInt32Array, c: Vector2, top: float) -> float:
+	var y := INF
+	for i in l:
+		if von[i].y > top and von[i].y < y and c.x + Werte.RADIUS > von[i].x and c.x - Werte.RADIUS < bis[i].x and c.y + Werte.RADIUS > von[i].z and c.y - Werte.RADIUS < bis[i].z and _trifft(i, c.x, c.y, Werte.RADIUS):
+			y = von[i].y
+	return y
+
+
+## Führt der Weg von a in Richtung d auf der Höhe top unter einem Sturz hindurch? hoch: Dahinter muss mehr Platz sein als im Fenster selbst
+func _durch(l: PackedInt32Array, p: Vector3, a: Vector2, d: Vector2, top: float, geduckt: float, hoch: float) -> Array[Vector3]:
+	var vorn := Vector2.INF
+	var sturz := false
+	var s := 0.0
+	while s < Werte.FENSTER_AB + Werte.FENSTER_TIEF:
+		var c := a + d * s
+		if absf(c.x) > halb_x - 0.35 or absf(c.y) > halb_z - 0.35 or _hoechste_von(l, c.x, top + 0.002, c.y, geduckt) >= 0.0:
+			return []
+		var steht := _hoechste_von(l, c.x, top + 0.002, c.y, hoch) < 0.0
+		if not sturz and _hoechste_von(l, c.x, p.y + 0.002, c.y, top - p.y) < 0.0:
+			vorn = c
+		elif vorn == Vector2.INF or not sturz and s > Werte.FENSTER_AB:
+			return []
+		sturz = sturz or not steht
+		if sturz and steht and _hoechste_von(l, c.x, top - Werte.STUFE, c.y, Werte.STUFE + geduckt) < 0.0:
+			if c.distance_to(vorn) > Werte.FENSTER_TIEF:
+				return []
+			return [Vector3(vorn.x, top, vorn.y), Vector3(c.x, top, c.y)]
+		s += 0.08
+	return []
+
+
 ## Berührt eine kleine Kugel (Granate) irgendeinen Kasten?
 func stoesst(p: Vector3, r: float) -> bool:
 	for i in fest:

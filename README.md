@@ -1,6 +1,6 @@
 # Tribun
 
-Duell-Shooter für zwei Spieler in antiken Arenen. Neubau mit Godot 4.8 und GDScript.
+Shooter für zwei oder vier Spieler (1 gegen 1, 2 gegen 2) in antiken Arenen. Neubau mit Godot 4.8 und GDScript.
 
 **[Tribun herunterladen](https://noahbridgeman.github.io/tribut/)**
 
@@ -42,7 +42,7 @@ Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen.
 | --- | --- |
 | W A S D, Maus | Laufen, Umsehen |
 | Umschalt | Sprinten |
-| Leertaste | Springen |
+| Leertaste | Springen. Vor einer schulter- bis kopfhohen Kante vorwärts laufen und halten: hochziehen. Vor einem Fenster: hindurchschwingen |
 | C oder Strg | Ducken, im Sprint rutschen |
 | Linke, rechte Maustaste | Schießen, Zielen. Mit der Bratpfanne rechts halten: Schild für den Oberkörper. Das Gladiatorenschild hält man von selbst vor sich, links stößt es zu |
 | R | Nachladen |
@@ -74,7 +74,9 @@ Unter Einstellungen, Grafik (auch in der Pause) gibt es vier Vorlagen: Sparsam, 
 
 ## Online spielen
 
-Ein Spieler eröffnet, der andere gibt den Code ein. Das Duell läuft auf dem Rechner des Gastgebers.
+Ein Spieler eröffnet, der andere gibt den Code ein. Bei 2 gegen 2 kommen bis zu drei dazu. Der Gastgeber teilt die Teams ein, freie Plätze übernehmen Bots auf seinem Rechner. Die Gäste sind nur mit ihm verbunden, er reicht alles weiter. Geht ein Gast, spielt ein Bot für ihn weiter. Gefallene schauen ihrem Mitspieler zu, die Runde gewinnt das Team mit dem letzten Überlebenden.
+
+ Das Duell läuft auf dem Rechner des Gastgebers.
 Öffentliche Duelle stehen mit Name, Karte und Modus in einer Liste, dort geht es ohne Code.
 
 - **Zusammenfinden:** über zwei kostenlose öffentliche MQTT-Bretter (`broker.hivemq.com`, `broker.emqx.io`), eines genügt. Kein Konto, kein eigener Server. Es sind Testdienste ohne Zusage, dass es sie immer gibt. Austauschen: `bretter` in `netz/treffpunkt.gd`.
@@ -110,6 +112,8 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `godot --headless --path . -s tests/test_flimmern.gd [-- <Karte>]`: sucht Flächen, die genau aufeinander liegen
 - `godot --headless --path . -s tests/test_flagge.gd [-- <Karte>]`: Flagge erobern, abnehmen, umkämpft, Übertragung an den Gast, Plätze und Bots auf jeder Karte
 - `tests/netz.sh`: Duell direkt, weitergeleitet und per Adresse
+- `godot --headless --path . -s tests/test_team.gd [-- regeln|<Karte>]`: Regeln für 2 gegen 2 und Bots auf jeder Karte
+- `tests/netz_team.sh`: 2 gegen 2 mit vier Spielen auf einem Rechner. Mit `zwei` nur ein Gast und zwei Bots, mit `geht` geht ein Gast, mit `duell` 1 gegen 1
 - `tests/netz_spiel.sh`: ganze Partien samt Revanche, ein dritter Spieler wird abgewiesen. Mit `waffen`: Armbrust, Raketenrohr, Nahkampf, Haken. Mit `modi`: Arena-Serie mit neuer Karte in jeder Runde, mit `gungame` ein ganzes Gungame, mit `random` eine Partie mit sehr viel Leben, mit `flagge` gewinnen beide Seiten Runden über die Flagge
 - `godot --headless --path . -s tests/test_stau.gd`: Gegner bei schlechter Leitung: keine Sprünge, keine Treffer auf eingefrorene Gegner
 - `godot --headless --path . -s tests/test_treff.gd`: Unsinn und Angriffe von Fremden auf Liste und Verbindungsaufbau
@@ -120,6 +124,7 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `HOME=<leerer Ordner> godot --resolution 1600x1000 --path . res://tests/klick.tscn`: Mausklicks treffen auch bei fester Auflösung
 - `tests/netz_abbruch.sh`: ein Spieler geht mitten im Duell
 - `godot --path . res://tests/messen.tscn -- 20`: Bildrate mit allen Waffen. Mit `--disable-vsync` vor der Szene ohne Bildschirmtakt
+- `godot --resolution 1280x720 --path . res://tests/team_bild.tscn -- <Ordner>`: Lobby und Anzeige bei 2 gegen 2
 - `godot --path . res://tests/menue_bild.tscn -- <Ordner>`: Bilder aller Menüs
 - `godot --path . res://tests/spiel_modi.tscn -- <Ordner> [Sekunden] [Karte]`: spielt jede Karte an, misst die Bildrate und macht Bilder
 - `godot --path . -s tests/ansicht.gd -- <Ordner> <Karte>`: Bilder einer Karte

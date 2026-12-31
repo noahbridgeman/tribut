@@ -69,8 +69,15 @@ var schritt := 0.0
 var tod_t := 0.0
 var dach_t := 0.0  # so lange schon weit oben
 var im_wasser := false
+var klettert := false  # zieht sich gerade an einer Kante hoch
+var durch := false  # und zwar geduckt durch ein Fenster
+var kante: Array[Vector3] = []  # erst hierhin, dann dorthin
+var kante_v := 0.0
+var stand_y := 0.0  # so hoch stand er zuletzt
+var _sprung_t := 0.0  # so lange wird Springen schon gehalten
 var ertrunken := false
 var faust := false  # der letzte Treffer war ein Faustschlag
+var getroffen_von := -1  # von wem der letzte Treffer dieser Runde kam
 var schutz := 0.0  # nach dem Wiederkommen im Gungame unverwundbar
 
 var _feuer_alt := false
@@ -95,12 +102,14 @@ class Haken:
 	var seite := Vector3.ZERO  # Schwung quer zum Seil
 	var kante := false
 	var gegner := false
+	var wen: Spieler  # an welchem Gegner er hängt
 
 # Statistik
 var schuesse := 0
 var treffer := 0
 var koepfe := 0
 var schaden := 0.0
+var kills := 0
 
 
 func _init(i: int) -> void:
@@ -136,8 +145,11 @@ func neu(p: Vector3, y: float) -> void:
 	tod_t = 0.0
 	dach_t = 0.0
 	im_wasser = false
+	klettert = false
+	stand_y = p.y
 	ertrunken = false
 	faust = false
+	getroffen_von = -1
 	schutz = 0.0
 	messer = 1
 	pfanne_t = 0.0
@@ -187,7 +199,7 @@ func hat_schild() -> bool:
 
 ## Will er das Gladiatorenschild vor den Körper halten? Beim Rennen, am Haken, beim Stoß und beim Werfen nicht.
 func schild_vor() -> bool:
-	return not sprintet and not haken_zieht() and holt_aus == 0 and schuss_t > Werte.SCHILD_OFFEN
+	return not sprintet and not klettert and not haken_zieht() and holt_aus == 0 and schuss_t > Werte.SCHILD_OFFEN
 
 
 ## Was gerade vor dem Körper gehalten wird: { unten (Anteil der Körperhöhe), winkel (Kosinus), kopf (schützt ihn mit), dreh (so weit links von vorn) } oder leer.

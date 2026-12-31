@@ -1,13 +1,13 @@
 # Tribun: Regeln für die Zusammenarbeit
 
-Tribun ist ein 3D-Ego-Shooter für genau zwei Spieler. Er wird mit Godot 4.8 und GDScript als
-Programm zum Herunterladen für Mac und Windows gebaut. Beide spielen zusammen, jede Version erscheint für beide. Vorläufer war ein Browserspiel in einer HTML-Datei.
+Tribun ist ein 3D-Ego-Shooter für zwei Spieler oder vier (2 gegen 2, freie Plätze übernehmen Bots). Er wird mit Godot 4.8 und GDScript als
+Programm zum Herunterladen für Mac und Windows gebaut. Mac und Windows spielen zusammen, jede Version erscheint für beide. Vorläufer war ein Browserspiel in einer HTML-Datei.
 
 ## Was zählt
 
 1. Gute Optik und rucklerfreies Spiel gehen vor.
 2. Installierbar ohne Entwicklerzertifikat.
-3. Ein Spieler hostet das Duell selbst, der andere tritt per Code bei.
+3. Ein Spieler hostet das Duell selbst, die anderen treten per Code bei.
 
 ## Arbeiten mit Git
 

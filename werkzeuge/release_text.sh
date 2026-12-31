@@ -7,7 +7,7 @@ neu=$(awk -v n="## $1" '$0 == n {an = 1; next} /^## / {an = 0} an' NEUES.md)
 cat <<T
 **[Tribun für den Mac herunterladen](https://github.com/noahbridgeman/tribut/releases/latest/download/tribut-mac.zip)** · **[für Windows herunterladen](https://github.com/noahbridgeman/tribut/releases/latest/download/tribut-windows.zip)**
 
-Beide Spieler brauchen dieselbe Version. Mac und Windows können zusammen spielen.
+Alle Spieler brauchen dieselbe Version. Mac und Windows können zusammen spielen.
 
 ## Neu
 $neu
