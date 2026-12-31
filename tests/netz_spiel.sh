@@ -7,7 +7,7 @@
 # Mit "gungame": Bots spielen ein ganzes Gungame, dauert einige Minuten.
 # Mit "random": ab Runde 2 sehr viel Leben, beide Seiten müssen dieselben Werte haben.
 # Mit "offen": Beitritt über die öffentliche Liste wie von Hand, braucht Internet, ohne dritten Spieler.
-# KARTE=<Kennung> davor wählt die Karte. LAUFEN=1 lässt Bots spielen, nötig auf Karten ohne Sicht zwischen den Starts.
+# KARTE=<Kennung> davor wählt die Karte, KARTE=wahl lässt vor jedem Duell beide wählen (mit LAUFEN=1). LAUFEN=1 lässt Bots spielen, nötig auf Karten ohne Sicht zwischen den Starts.
 # LANGSAM=1: Der Gastgeber lädt die erste Karte 10 Sekunden länger, die Verbindung muss das überstehen.
 # BEHALTE=<Ordner>: legt dort die vollen Protokolle ab.
 # ZOOM=1: alle spielen mit dem Zielfernrohr, die Killcam muss mitzoomen.

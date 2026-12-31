@@ -54,6 +54,9 @@ const SCHUTZ := 1.5  # danach so lange unverwundbar, oder bis man selbst angreif
 
 const WAHL := 12.0
 const WAFFENWAHL := 14.0
+const KARTENWAHL := 20.0
+const KARTENLOS := 3.6  # das Los pendelt zwischen beiden Karten und zeigt dann das Ergebnis
+const KARTENLOS_KURZ := 1.8  # es gibt nichts auszulosen
 const ENTHUELLUNG := 1.7
 
 const HAKEN_WEIT := 25.0

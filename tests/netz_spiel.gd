@@ -146,6 +146,19 @@ func _phase(p: int) -> void:
 				main.waffenwahl.gewaehlt.emit(Werte.WAFFEN.keys().find(id))
 				break
 		return
+	if p == Duell.KARTENWAHL:  # KARTE=wahl: jeder nimmt eine andere, Gespieltes muss weg sein
+		var frei: Array = main.duell.freie_karten()
+		if frei.size() != Karte.angebot().size() - partien or not main.kartenwahl.visible or main.menue.visible:
+			_schluss(1, "Kartenwahl falsch: %d Karten frei" % frei.size())
+		await get_tree().create_timer(0.3 + 0.4 * main.ich).timeout
+		main.kartenwahl.gewaehlt.emit(frei[main.ich])
+		return
+	if p == Duell.KARTENLOS:
+		print("Los: ", main.duell.stimmen, " wird ", main.duell.neue_karte)
+	if p == Duell.COUNTDOWN and main.einst.karte == "wahl" and rolle == "host":
+		karten[main.karte.id] = true
+		if karten.size() != partien + 1 or main.kartenwahl.visible:
+			_schluss(1, "Karte doppelt oder Wahl noch offen")
 	if p == Duell.COUNTDOWN and modi:
 		karten[main.duell.karte.id] = true
 		if main.karte.id != main.duell.karte.id or main._bild.karte.id != main.karte.id or not main._bild.is_inside_tree():

@@ -25,6 +25,7 @@ signal phase_da(p: Dictionary)
 signal revanche_da
 signal waffe_da(runde: int, waffe: int)
 signal geladen_da(runde: int)
+signal kartenstimme_da(karte: int)
 ## Werte des Gegners für die Siegerehrung: Schüsse, Treffer, Kopftreffer, Schaden
 signal werte_da(w: PackedInt32Array)
 
@@ -598,6 +599,12 @@ func sende_waffe(runde: int, waffe: int) -> void:
 		_waffe.rpc_id(gegner, runde, waffe)
 
 
+## Kartenwahl: Der Gast nennt dem Gastgeber seine Karte
+func sende_kartenstimme(karte: int) -> void:
+	if aktiv():
+		_kartenstimme.rpc_id(gegner, karte)
+
+
 ## Der Gast hat die Karte dieser Runde fertig geladen
 func sende_geladen(runde: int) -> void:
 	if aktiv():
@@ -700,6 +707,12 @@ func _tod(runde: int, art: int) -> void:
 func _waffe(runde: int, waffe: int) -> void:
 	if _echt() and gastgeber:
 		waffe_da.emit(runde, waffe)
+
+
+@rpc("any_peer", "call_remote", "reliable", 3)
+func _kartenstimme(karte: int) -> void:
+	if _echt() and gastgeber:
+		kartenstimme_da.emit(karte)
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)

@@ -27,6 +27,8 @@ var bots: Array[Bot] = []
 var anzeige := Anzeige.new()
 var wahl := Wahl.new()
 var waffenwahl := Waffenwahl.new()
+var kartenwahl := Kartenwahl.new()
+var _gespielt := {}  # Name des Gegners: die mit ihm gespielten Karten als Bits, solange das Programm läuft
 var menue: Menue
 var _gleiter := Gleiter.new()
 var _maus := Vector2.ZERO  # Bewegung der Maus für dieses Bild
@@ -93,6 +95,7 @@ func _ready() -> void:
 	flaeche.add_child(anzeige)
 	flaeche.add_child(wahl)
 	flaeche.add_child(waffenwahl)
+	flaeche.add_child(kartenwahl)
 	_blende.color = Color(Stil.TINTE, 1.0)
 	_blende.modulate.a = 0.0
 	_blende.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -297,9 +300,9 @@ func _lade_karte(id: String) -> bool:
 	return true
 
 
-## Die Karte, die im Menü gewählt ist. Bei Zufall steht das Forum im Hintergrund.
+## Die Karte, die im Menü gewählt ist. Bei „Zufall“ und „Beide wählen“ steht das Forum im Hintergrund.
 func _menuekarte() -> String:
-	return "rom" if einst.karte == "zufall" else einst.karte
+	return "rom" if einst.karte in ["zufall", "wahl"] else einst.karte
 
 
 ## Der Gastgeber hat eine neue Karte gezogen
@@ -342,6 +345,16 @@ func _verbinde_signale() -> void:
 			Netz.sende_waffe(duell.runde, w)
 		if duell.phase == Duell.WAFFENWAHL and not fernsteuerung.is_valid():
 			Ton.spiele("klick", 0.7))
+	kartenwahl.gewaehlt.connect(func(k: int) -> void:
+		if not fernsteuerung.is_valid():
+			Ton.spiele("klick", 0.7)
+		if duell.fuehrt:
+			duell.waehle_karte(ich, k)
+		else:
+			Netz.sende_kartenstimme(k))
+	Netz.kartenstimme_da.connect(func(k: int) -> void:
+		if modus == ONLINE and duell.fuehrt:
+			duell.waehle_karte(1, k))
 	Netz.waffe_da.connect(func(r: int, w: int) -> void:
 		if modus == ONLINE and duell.fuehrt and r == duell.runde:
 			duell.waehle_waffe(1, w))
@@ -484,6 +497,7 @@ func _menueduell() -> void:
 	duell = Duell.new(karte)
 	_flug_aus()
 	waffenwahl.hide()
+	kartenwahl.hide()
 	if karte.id != _menuekarte():
 		if not await _lade_karte(_menuekarte()) or modus != MENUE:
 			return
@@ -533,7 +547,11 @@ func _starte(m: int) -> void:
 	duell.zu_zweit = m == ONLINE
 	if ich == 0:
 		duell.regeln.nimm(einst.regeln.als_liste())
-		duell.neue_karte = Karte.angebot().pick_random() if einst.karte == "zufall" else einst.karte
+		if einst.karte == "wahl":
+			duell.regeln.wechsel = Regeln.KARTENWAHL
+			duell.gespielt = _gespielt.get(_gegner, 0)
+		else:
+			duell.neue_karte = Karte.angebot().pick_random() if einst.karte == "zufall" else einst.karte
 	duell.fuehrt = ich == 0
 	duell.spieler[1 - ich].fern = m == ONLINE
 	bots.clear()
@@ -587,6 +605,7 @@ func _starte(m: int) -> void:
 	anzeige.duell = duell
 	wahl.hide()
 	waffenwahl.hide()
+	kartenwahl.hide()
 	anzeige.leere()
 	sicht.zeige_waffe(true)
 	menue.hide()
@@ -604,7 +623,7 @@ func _laufstaub(s: Spieler) -> void:
 
 
 func _fange_maus() -> void:
-	if fernsteuerung.is_valid() or (wahl.visible and wahl.darf) or waffenwahl.visible:
+	if fernsteuerung.is_valid() or (wahl.visible and wahl.darf) or waffenwahl.visible or kartenwahl.visible:
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_maus_neu = 2
@@ -1094,6 +1113,7 @@ func _raeume_runde() -> void:
 	_aufnahme.leere()
 	_bild.heil()
 	wahl.hide()
+	kartenwahl.hide()
 	anzeige.leere()
 	effekte.raeume_auf()
 	if not pausiert:
@@ -1107,6 +1127,14 @@ func _phase(p: int) -> void:
 		Duell.LADEN:
 			_raeume_runde()
 			_lade_fuers_duell()
+		Duell.KARTENWAHL, Duell.KARTENLOS:
+			if not kartenwahl.visible:
+				_raeume_runde()
+				if not pausiert:
+					menue.hide()
+			kartenwahl.zeige(duell, ich, _gegner)
+			if not fernsteuerung.is_valid():
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		Duell.WAFFENWAHL:
 			_raeume_runde()
 			waffenwahl.zeige(duell, ich, _gegner)
@@ -1160,6 +1188,8 @@ func _phase(p: int) -> void:
 			if p == Duell.WAHL:
 				_zeige_wahl()
 			if p == Duell.ENDE:
+				if duell.regeln.wechsel == Regeln.KARTENWAHL:
+					_gespielt[_gegner] = duell.gespielt
 				if modus == ONLINE:
 					Netz.sende_werte(duell.spieler[ich])
 				_zeige_ende(gewonnen, duell, 1.7 if nass else 3.9)

@@ -16,7 +16,7 @@ Nach jedem Kill wird der Sieger schwächer: Der Getötete wählt, ob er Tempo, L
 | Arena | Volle Stärke, beide wählen vor jeder Runde eine Waffe. |
 | Gungame | Jeder Kill bringt die nächste von 14 Waffen, vom Sturmgewehr bis zum Dolch. Der Kampf läuft ohne Pause, Tote kommen nach 2 Sekunden wieder. Ein Kill mit der Faust bringt nichts, wirft den anderen aber eine Waffe zurück, Ertrinken auch. |
 
-Mit „Unfair“ hilft die Wahl dem Führenden statt dem Verlierer. Unter „Regeln“ stehen Siegkills, Serien, Kartenwechsel, Haken und Waffen.
+Mit „Unfair“ hilft die Wahl dem Führenden statt dem Verlierer. Mit der Karte „Beide wählen“ nimmt vor jedem Duell jeder eine Karte und das Los entscheidet. Gespielte Karten fallen weg, bis alle dran waren. Unter „Regeln“ stehen Siegkills, Serien, Kartenwechsel, Haken und Waffen.
 
 ![Die Karten in einem älteren Stand](bilder/karten.jpg)
 
@@ -91,7 +91,7 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `godot --headless --path . -s tests/test_bots.gd [-- <Karte>]`: Bots kämpfen auf jeder Karte, prüft auch Wege und Startplätze
 - `godot --headless --path . -s tests/test_karten.gd`: Kartendaten, störende Kleinteile, schräge Wände
 - `godot --headless --path . -s tests/test_floesse.gd`: Floßketten, Mitfahren, Umsteigen, Ertrinken
-- `godot --headless --path . -s tests/test_modi.gd`: Modi, Serien, Kartenwechsel, Arena-Wahl, Gungame, Übertragung an den Gast
+- `godot --headless --path . -s tests/test_modi.gd`: Modi, Serien, Kartenwechsel, Kartenwahl, Arena-Wahl, Gungame, Übertragung an den Gast
 - `godot --headless --path . -s tests/test_flimmern.gd [-- <Karte>]`: sucht Flächen, die genau aufeinander liegen
 - `tests/netz.sh`: Duell direkt, weitergeleitet und per Adresse
 - `tests/netz_spiel.sh`: ganze Partien samt Revanche, ein dritter Spieler wird abgewiesen. Mit `waffen`: Armbrust, Raketenrohr, Nahkampf, Haken. Mit `modi`: Arena-Serie mit neuer Karte in jeder Runde, mit `gungame` ein ganzes Gungame, mit `random` eine Partie mit sehr viel Leben

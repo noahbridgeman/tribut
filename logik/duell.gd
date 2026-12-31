@@ -32,7 +32,7 @@ signal haken_fest(nr: int)
 signal abschuss(nr: int)
 signal wieder_da(wer: Array)
 
-enum { WARTEN, COUNTDOWN, KAMPF, PAUSE, ENDE, WAHL, ENTHUELLT, WAFFENWAHL, LADEN }
+enum { WARTEN, COUNTDOWN, KAMPF, PAUSE, ENDE, WAHL, ENTHUELLT, WAFFENWAHL, LADEN, KARTENWAHL, KARTENLOS }
 
 const SCHRITT := 1.0 / 120.0
 
@@ -58,6 +58,9 @@ var arena := [-1, -1]
 var verbraucht := [0, 0]
 ## Karte der nächsten Runde. Solange sie lädt, steht das Spiel in der Phase LADEN.
 var neue_karte := ""
+## Kartenwahl: Stimme je Spieler (Nummer in Karte.alle(), -1 = noch keine) und die schon gespielten Karten als Bits
+var stimmen := [-1, -1]
+var gespielt := 0
 var _laedt := [false, false]
 var _partien := 0
 ## Wer den letzten Kill gemacht hat
@@ -152,8 +155,15 @@ func naechste_runde() -> void:
 			s.stufen = wurf.duplicate()
 	for s in spieler:
 		s.viel_leben = viel
+	if regeln.wechsel == Regeln.KARTENWAHL and runde == 1:
+		_beginne_kartenwahl()
+		return
 	if (regeln.wechsel == Regeln.RUNDE and runde > 1) or (regeln.wechsel != Regeln.NIE and runde == 1 and _partien > 1):
 		neue_karte = ziehe_karte()
+	_lade_neue_karte()
+
+
+func _lade_neue_karte() -> void:
 	if neue_karte == "":
 		neue_karte = karte.id
 	if neue_karte == karte.id and not (zu_zweit and runde == 1):
@@ -185,6 +195,55 @@ func ziehe_karte() -> String:
 			_stapel[i] = _stapel[j]
 			_stapel[j] = x
 	return _stapel.pop_back()
+
+
+# Kartenwahl
+
+func karte_frei(k: int) -> bool:
+	var alle := Karte.alle()
+	return k >= 0 and k < alle.size() and alle[k] in Karte.angebot() and not (gespielt >> k & 1)
+
+
+func freie_karten() -> Array:
+	return range(Karte.alle().size()).filter(karte_frei)
+
+
+func _beginne_kartenwahl() -> void:
+	stimmen = [-1, -1]
+	if freie_karten().is_empty():  # alle waren dran, es geht von vorn los
+		gespielt = 0
+	var frei := freie_karten()
+	if frei.size() == 1:
+		stimmen = [frei[0], frei[0]]
+		_lose_karte()
+		return
+	_setze(KARTENWAHL, Werte.KARTENWAHL)
+
+
+## Jeder wählt einmal. Nur der Gastgeber entscheidet. Ein Bot wählt, sobald sein Gegner gewählt hat.
+func waehle_karte(nr: int, k: int) -> bool:
+	if not fuehrt or phase != KARTENWAHL or stimmen[nr] >= 0 or not karte_frei(k):
+		return false
+	stimmen[nr] = k
+	if not zu_zweit and stimmen[1 - nr] < 0:
+		stimmen[1 - nr] = _irgendeine_karte()
+	if stimmen[0] >= 0 and stimmen[1] >= 0:
+		_lose_karte()
+	return true
+
+
+func _irgendeine_karte() -> int:
+	var frei := freie_karten()
+	return frei[zufall.randi() % frei.size()]
+
+
+func _lose_karte() -> void:
+	neue_karte = Karte.alle()[stimmen[zufall.randi() % 2]]
+	_setze(KARTENLOS, los_dauer())
+
+
+func los_dauer() -> float:
+	return Werte.KARTENLOS_KURZ if stimmen[0] == stimmen[1] else Werte.KARTENLOS
 
 
 ## Dieser Rechner (k gesetzt) oder der andere hat die neue Karte fertig.
@@ -236,8 +295,9 @@ func als_nachricht() -> Dictionary:
 	for v in auswahl:
 		w = w * 3 + v
 	var alle := Karte.alle()
-	return {"karte": alle.find(neue_karte if phase == LADEN else karte.id), "regeln": regeln.als_liste(), "d0": duelle[0], "d1": duelle[1], "g0": kills[0], "g1": kills[1],
+	return {"karte": alle.find(neue_karte if phase in [LADEN, KARTENLOS] else karte.id), "regeln": regeln.als_liste(), "d0": duelle[0], "d1": duelle[1], "g0": kills[0], "g1": kills[1],
 		"a0": arena[0], "a1": arena[1], "v0": verbraucht[0], "v1": verbraucht[1], "killer": killer, "nass": int(spieler[0].ertrunken) + 2 * int(spieler[1].ertrunken),
+		"t0": stimmen[0], "t1": stimmen[1], "weg": gespielt,
 		"faust": int(spieler[0].faust) + 2 * int(spieler[1].faust), "o0": _wieder_orte[0], "o1": _wieder_orte[1],
 		"phase": phase, "uhr": uhr, "runde": runde, "seite": seite, "p0": plaetze[0], "p1": plaetze[1], "k0": punkte[0], "k1": punkte[1],
 		"sieger": sieger, "s0": st[0], "s1": st[1], "viel": spieler[0].viel_leben, "auswahl": w, "waehler": waehler, "opfer": opfer, "reihe": reihe}
@@ -246,13 +306,16 @@ func als_nachricht() -> Dictionary:
 ## Prüft eine Nachricht von als_nachricht(), bevor sie ins Spiel kommt.
 static func nachricht_gut(p: Dictionary) -> bool:
 	var n := Werte.WAFFEN.size()
-	var GRENZEN := {"phase": [0, 8], "runde": [0, 9999], "seite": [0, 1], "p0": [0, 2], "p1": [0, 2], "k0": [0, 25], "k1": [0, 25], "sieger": [-1, 1],
-		"s0": [0, 215], "s1": [0, 215], "viel": [0, Werte.LEBEN_MAX], "auswahl": [0, 728], "waehler": [-1, 1], "opfer": [-1, 1], "reihe": [-1, 2], "karte": [0, Karte.alle().size() - 1],
+	var m := Karte.alle().size()
+	var GRENZEN := {"phase": [0, KARTENLOS], "runde": [0, 9999], "seite": [0, 1], "p0": [0, 2], "p1": [0, 2], "k0": [0, 25], "k1": [0, 25], "sieger": [-1, 1],
+		"s0": [0, 215], "s1": [0, 215], "viel": [0, Werte.LEBEN_MAX], "auswahl": [0, 728], "waehler": [-1, 1], "opfer": [-1, 1], "reihe": [-1, 2], "karte": [0, m - 1], "t0": [-1, m - 1], "t1": [-1, m - 1], "weg": [0, (1 << m) - 1],
 		"d0": [0, 3], "d1": [0, 3], "g0": [0, 125], "g1": [0, 125], "a0": [-1, n - 1], "a1": [-1, n - 1], "v0": [0, (1 << n) - 1], "v1": [0, (1 << n) - 1], "nass": [0, 3], "faust": [0, 3], "killer": [-1, 1]}
 	for k: String in GRENZEN:
 		if not p.get(k) is int or p[k] < GRENZEN[k][0] or p[k] > GRENZEN[k][1]:
 			return false
 	if p["phase"] in [WAHL, ENTHUELLT] and p["opfer"] < 0 or p["phase"] == ENTHUELLT and p["reihe"] < 0:
+		return false
+	if p["phase"] == KARTENLOS and (p["t0"] < 0 or p["t1"] < 0):
 		return false
 	for k: String in ["o0", "o1"]:
 		if not p.get(k) is Vector3 or not (p[k] as Vector3).is_finite():
@@ -272,6 +335,8 @@ func uebernimm(p: Dictionary) -> void:
 	arena = [p["a0"], p["a1"]]
 	verbraucht = [p["v0"], p["v1"]]
 	neue_karte = Karte.alle()[p["karte"]]
+	stimmen = [p["t0"], p["t1"]]
+	gespielt = p["weg"]
 	sieger = p["sieger"]
 	killer = p["killer"]
 	waehler = p["waehler"]
@@ -333,6 +398,8 @@ func aufstellen() -> void:
 
 
 func _setze(p: int, t: float) -> void:
+	if p == ENDE and fuehrt and regeln.wechsel == Regeln.KARTENWAHL:
+		gespielt |= 1 << Karte.alle().find(karte.id)
 	phase = p
 	uhr = t
 	phase_neu.emit(p)
@@ -549,6 +616,15 @@ func tick(dt: float) -> void:
 			for nr in 2:
 				if uhr <= 0.0 and phase == WAFFENWAHL and arena[nr] < 0:
 					waehle_waffe(nr, Werte.WAFFEN.keys().find(freie_waffen(nr)[zufall.randi() % freie_waffen(nr).size()]))
+		elif phase == KARTENWAHL:
+			uhr -= dt
+			for nr in 2:  # wer nicht rechtzeitig wählt, bekommt irgendeine
+				if uhr <= 0.0 and phase == KARTENWAHL and stimmen[nr] < 0:
+					waehle_karte(nr, _irgendeine_karte())
+		elif phase == KARTENLOS:
+			uhr -= dt
+			if uhr <= 0.0:
+				_lade_neue_karte()
 	elif phase != KAMPF:
 		uhr = maxf(0.0, uhr - dt)
 	if phase == KAMPF:
@@ -639,7 +715,7 @@ func _fahre_mit(s: Spieler, h: float) -> bool:
 func _bewege(s: Spieler, h: float) -> void:
 	if karte.einheiten and phase == KAMPF and _fahre_mit(s, h):
 		return
-	var starr := phase in [COUNTDOWN, WARTEN, ENDE, WAFFENWAHL, LADEN]
+	var starr := phase in [COUNTDOWN, WARTEN, ENDE, WAFFENWAHL, LADEN, KARTENWAHL, KARTENLOS]
 	var lauf := Vector2.ZERO if starr else s.lauf.limit_length(1.0)
 	var nass := karte.nass(s.ort.x, s.ort.y, s.ort.z)
 	var basis := s.grundtempo() * nass

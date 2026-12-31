@@ -188,7 +188,7 @@ func haupt() -> void:
 	var r := einst.regeln
 	var satz := _text(v, r.satz())
 	var frisch := func() -> void: satz.text = r.satz()
-	_weiter(v, "Karte", "Zufall" if einst.karte == "zufall" else Karte.name_von(einst.karte), karten)
+	_weiter(v, "Karte", _kartenname(einst.karte), karten)
 	_auswahl(v, "Modus", Regeln.MODI, r.modus, func(x: int) -> void:
 		r.modus = x
 		haupt())
@@ -219,25 +219,36 @@ func waffen(zurueck: Callable) -> void:
 	_knopf(v, "Zurück", zurueck, true)
 
 
-## Alle Karten mit einem Bild daraus. Die Auswahl lädt die Karte gleich in den Hintergrund. „Zufall“ füllt die letzte Reihe auf.
+static func _kartenname(id: String) -> String:
+	return {"zufall": "Zufall", "wahl": "Beide wählen"}.get(id, "") if id in ["zufall", "wahl"] else Karte.name_von(id)
+
+
+## Alle Karten mit einem Bild daraus. Die Auswahl lädt die Karte gleich in den Hintergrund.
+## „Zufall“ füllt die letzte Reihe auf, „Beide wählen“ steht flach darunter. Ist die Reihe schon voll, teilen sich beide die flache.
 func karten() -> void:
 	var v := _neu("Karte", 0.0)
 	var spalten := 4
-	var alle := Karte.angebot() + ["zufall"]
+	var alle := Karte.angebot() + ["zufall", "wahl"]
+	var bilder := Karte.angebot().size()
+	var flach := bilder if bilder % spalten == 0 else bilder + 1
 	var h: HBoxContainer
 	for i in alle.size():
-		if i % spalten == 0:
+		if i == flach or i < flach and i % spalten == 0:
 			h = _reihe(v)
 		var id: String = alle[i]
-		var b := Kartenfeld.new(id, "Zufall" if id == "zufall" else Karte.name_von(id), id == einst.karte)
+		var b := Kartenfeld.new(id, _kartenname(id), id == einst.karte)
 		b.pressed.connect(func() -> void:
 			Ton.spiele("klick", 0.7)
 			einst.karte = id
 			geaendert.emit()
 			karte_gewaehlt.emit()
 			haupt())
+		if i >= flach:
+			b.custom_minimum_size.y = 58
+		if i >= bilder:
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(b)
-	h.get_child(-1).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_text(v, "Beide wählen: Vor jedem Duell wählt jeder eine Karte, das Los entscheidet. Gespielte Karten fallen weg, bis alle dran waren.", 15)
 	_knopf(v, "Zurück", haupt)
 
 
@@ -250,7 +261,8 @@ func regeln() -> void:
 	if r.waehlt():
 		_auswahl(v, "Kills bis tribut", {1: "1", 2: "2", 3: "3"}, r.takt, func(x: int) -> void: r.takt = x)
 	_auswahl(v, "Best of", {1: "1", 3: "3", 5: "5"}, r.serie, func(x: int) -> void: r.serie = x)
-	_auswahl(v, "Kartenwechsel", {0: "Nie", 2: "Jedes Duell"} if gungame else {0: "Nie", 1: "Jede Runde", 2: "Jedes Duell"}, Regeln.DUELL if gungame and r.wechsel else r.wechsel, func(x: int) -> void: r.wechsel = x)
+	if einst.karte != "wahl":  # sonst wählen ohnehin beide vor jedem Duell
+		_auswahl(v, "Kartenwechsel", {0: "Nie", 2: "Jedes Duell"} if gungame else {0: "Nie", 1: "Jede Runde", 2: "Jedes Duell"}, Regeln.DUELL if gungame and r.wechsel else r.wechsel, func(x: int) -> void: r.wechsel = x)
 	_auswahl(v, "Haken", {1: "An", 0: "Aus"}, r.haken, func(x: int) -> void: r.haken = x)
 	if r.modus == Regeln.ARENA:
 		_auswahl(v, "Waffe verbraucht", {1: "An", 0: "Aus"}, r.verbraucht, func(x: int) -> void: r.verbraucht = x)
@@ -433,7 +445,7 @@ func zeige_offene(liste: Array, da := true) -> void:
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 12)
 		_offene.add_child(h)
-		var karte := "Zufall" if e["karte"] == "zufall" else Karte.name_von(e["karte"])
+		var karte := _kartenname(e["karte"])
 		var l := _text(h, "%s · %s · %s" % [e["name"], karte, Regeln.MODI[e["modus"]]])
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL

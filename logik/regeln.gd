@@ -3,11 +3,11 @@ extends RefCounted
 ## Einstellungen einer Partie. Online gelten die des Gastgebers.
 
 enum { KLASSISCH, REVERSE, RANDOM, ARENA, GUNGAME }
-enum { NIE, RUNDE, DUELL }
+enum { NIE, RUNDE, DUELL, KARTENWAHL }  # KARTENWAHL: vor jedem Duell wählen beide eine Karte, das Los entscheidet
 
 const MODI := {KLASSISCH: "Klassisch", REVERSE: "Reverse", RANDOM: "Random", ARENA: "Arena", GUNGAME: "Gungame"}
 ## Name: [kleinster Wert, größter Wert]. In dieser Reihenfolge gehen sie auch übers Netz.
-const FELDER := {"modus": [0, 4], "unfair": [0, 1], "ziel": [1, 25], "takt": [1, 3], "serie": [1, 5], "wechsel": [0, 2],
+const FELDER := {"modus": [0, 4], "unfair": [0, 1], "ziel": [1, 25], "takt": [1, 3], "serie": [1, 5], "wechsel": [0, 3],
 	"haken": [0, 1], "gemischt": [0, 1], "verbraucht": [0, 1]}
 
 var modus := KLASSISCH
