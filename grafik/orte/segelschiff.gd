@@ -48,7 +48,9 @@ var _qualm := 0  # so viele Schornsteine rauchen schon
 
 
 func _stimmung() -> Dictionary:
-	return {"hoch": -42.0, "seite": 28.0, "nebel_ab": 110.0, "nebel_bis": 700.0}
+	return {"hoch": -20.0, "seite": 207.0, "sonne": "ffb890", "kraft": 1.55, "schatten": "b0b0e4", "umlicht": 0.72, "nebel": "f2c3b8", "nebel_ab": 85.0, "nebel_bis": 480.0,
+		"himmel": {"oben": "7da4dc", "mitte": "e6bccb", "rand": "ffc9ae", "schein": "ffb07a", "bedeckt": 0.32, "wolke_tief": "b59ac4", "wolke_hell": "ffd9c4", "scheibe": 0.045, "scheibenfarbe": "fff0d0"},
+		"see": {"ton": "e8c4d0", "glanz": "ffa878"}}
 
 
 ## Höhe der Bordwand: in der Mitte niedrig, zu den Enden steigt sie gleichmäßig an

@@ -27,14 +27,8 @@ var _belegt := {}  # Felder von PFLASTER Metern, auf denen eine Platte liegt
 
 
 func _stimmung() -> Dictionary:
-	return {"hoch": -47.0, "seite": -52.0, "sonne": "ffdca0", "kraft": 1.12, "schatten": "a893e2", "umlicht": 0.56, "nebel": "f0cfa0", "nebel_ab": 40.0, "nebel_bis": 260.0}
-
-
-func _licht(s: Dictionary) -> void:
-	super(s)
-	var h := ShaderMaterial.new()
-	h.shader = load("res://grafik/orte/kolosseum_himmel.gdshader")
-	_umwelt.sky.sky_material = h
+	return {"hoch": -47.0, "seite": -52.0, "sonne": "a9bcff", "kraft": 0.55, "schatten": "7078cc", "umlicht": 0.56, "nebel": "333a72", "nebel_ab": 40.0, "nebel_bis": 260.0,
+		"himmel": {"oben": "121a42", "mitte": "28346e", "rand": "5a5590", "bedeckt": 0.25, "wolke_tief": "28305c", "wolke_hell": "6470a8", "sterne": 1.0, "scheibe": 0.05, "scheibenfarbe": "fff2d8"}}
 
 
 func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
@@ -892,10 +886,14 @@ func _umgebung() -> void:
 		f.lage = Transform3D.IDENTITY
 		for x: float in [-7.0, 7.0]:
 			_fahne(Vector3(x, OBEN - 0.2, s * 26.7), Vector3(0, 0, -s), 1.5, 3.0)
-		for x: float in [-14.5, 14.5]:
+		for x: float in [-22.0, -14.5, -5.0, 5.0, 14.5, 22.0]:
 			_feuerschale(Vector3(x, MAUER, s * 17.95))
 		for z: float in [-3.0, 3.0]:
 			_feuerschale(Vector3(s * 29.35, MAUER, z))
+		# Acht Lichter reichen für alle Schalen. Sie hängen etwas vor der Mauer und werfen keine Schatten.
+		for x: float in [-18.0, 0.0, 18.0]:
+			_lampe(Vector3(x, MAUER + 1.4, s * 15.6), "ff9440", 17.0, 7.0)
+		_lampe(Vector3(s * 27.0, MAUER + 1.4, 0), "ff9440", 17.0, 7.0)
 		for q: Array in [[19.0, 1.0, 0.1], [13.8, -6.6, 0.5], [13.2, 7.4, -0.3], [23.0, 12.0, 0.8], [0.0, 8.6, 0.0], [23.5, -8.0, 1.2]]:
 			if q[1] != 1.0:
 				_klappe(Vector3(q[0] * s, 0, q[1] * s), q[2])

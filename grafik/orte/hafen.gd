@@ -24,7 +24,9 @@ const FASSADEN := [Color("f3e3c0"), Color("8fc0c6"), Color("eeb08c"), Color("f6e
 var _innen: Array[AABB] = []
 
 func _stimmung() -> Dictionary:
-	return {"hoch": -44.0, "seite": 30.0, "sonne": "fff0cf", "kraft": 1.08, "schatten": "9db8f4", "umlicht": 0.56, "nebel": "b4dcea", "nebel_ab": 60.0, "nebel_bis": 300.0}
+	return {"hoch": -33.0, "seite": -40.0, "sonne": "ffe9cc", "kraft": 1.2, "schatten": "93aad2", "umlicht": 0.68, "nebel": "7f9aa6", "nebel_ab": 45.0, "nebel_bis": 260.0,
+		"himmel": {"oben": "33475f", "mitte": "5c7686", "rand": "c9d3c4", "bedeckt": 0.95, "wolke_tief": "2c3b52", "wolke_hell": "8a9dac", "schauer": 0.75, "schauer_ort": 0.62},
+		"see": {"vorn": "3f9a90", "hinten": "24586b", "gischt": 0.70}}
 
 
 func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
@@ -846,7 +848,8 @@ func _leuchtturm(o: Vector3) -> void:
 		var v := Vector3(cos(TAU * k / 6.0), 0, sin(TAU * k / 6.0)) * 1.35
 		fern.rohr("matt", [v + Vector3(0, 21.3, 0), v + Vector3(0, 23.6, 0)], [0.16, 0.14], 6, KREIDE, KREIDE)
 	fern.dreh("matt", [Vector2(1.9, 23.5), Vector2(1.9, 23.8), Vector2(0.55, 24.3), Vector2(0.5, 25.0), Vector2(0.0, 25.0)], 10, [KALK[2], KALK[1], KALK[2]])
-	fern.dreh("glut", [Vector2(0.3, 21.4), Vector2(0.7, 22.0), Vector2(0.0, 23.4)], 7, [Color("ffcf52", 0.0), Color("ff8a1e", 0.0)])
+	fern.dreh("glut", [Vector2(0.4, 21.4), Vector2(1.0, 22.1), Vector2(0.0, 23.5)], 7, [Color("ffcf52", 0.0), Color("ff8a1e", 0.0)])
+	_lichthof(o + Vector3(0, 26.3, 0), 11.0, Color("ffb45a"), 0.75)
 	fern.rohr("matt", [Vector3(0, 25.0, 0), Vector3(0, 26.2, 0), Vector3(0, 27.0, 0), Vector3(0, 27.5, 0)], [0.42, 0.34, 0.4, 0.05], 7, Color("b98a3c"), Color("d9ae5a"))  # Poseidon mit Dreizack
 	fern.rohr("matt", [Vector3(0.65, 25.0, 0), Vector3(0.65, 28.6, 0)], [0.07, 0.07], 4, Color("b98a3c"), Color("d9ae5a"))
 	for k in 14:  # Steinlagen
@@ -859,6 +862,33 @@ func _leuchtturm(o: Vector3) -> void:
 			var z := lerpf(4.6, 3.9, (y - 1.0) / 11.0) * 0.7071 + 0.07
 			fern.platt("matt", PackedVector3Array([Vector3(-0.45, y, z), Vector3(0.45, y, z), Vector3(0.45, y + 1.6, z - 0.06), Vector3(-0.45, y + 1.6, z - 0.06)]), Vector3.BACK, Color("2c3658"))
 	fern.lage = Transform3D.IDENTITY
+
+
+## Weicher Schein um ein fernes Licht. Eine einzige Fläche, die immer zur Kamera zeigt
+func _lichthof(o: Vector3, r: float, c: Color, stark: float) -> void:
+	var v := Gradient.new()
+	v.offsets = PackedFloat32Array([0.0, 0.16, 0.45, 1.0])
+	v.colors = PackedColorArray([Color(c, stark), Color(c, stark * 0.42), Color(c, stark * 0.1), Color(c, 0.0)])
+	var t := GradientTexture2D.new()
+	t.gradient = v
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	var s := StandardMaterial3D.new()
+	s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	s.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	s.disable_fog = true
+	s.albedo_texture = t
+	var m := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(r, r) * 2.0
+	m.mesh = q
+	m.material_override = s
+	m.position = o
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
 
 
 ## Land im Westen und Süden, sonst Meer

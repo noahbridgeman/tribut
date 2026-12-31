@@ -33,12 +33,15 @@ var _halbe: Array[float] = []  # und ihre halbe Länge
 
 
 func _stimmung() -> Dictionary:
-	return {"hoch": -56.0, "seite": 30.0, "sonne": "ffe2ae", "kraft": 1.25, "schatten": "ccbbd6", "umlicht": 0.66, "nebel": "f6dcc0", "nebel_ab": 40.0, "nebel_bis": 250.0}
+	return {"hoch": -36.0, "seite": 40.0, "sonne": "b9c8ee", "kraft": 0.60, "satt": 1.08, "schatten": "7c8cc8", "umlicht": 0.44, "nebel": "4a5876", "nebel_ab": 40.0, "nebel_bis": 220.0,
+		"leuchten": {},
+		"himmel": {"oben": "26334f", "mitte": "3f5272", "rand": "8d9db4", "bedeckt": 0.95, "getuermt": 1.0, "wolke_tief": "232e49", "wolke_hell": "62738f"}}
 
 
 func _licht(s: Dictionary) -> void:
 	super(s)
-	(_umwelt.sky.sky_material as ShaderMaterial).shader = load("res://grafik/orte/rom_himmel.gdshader")
+	if not s.has("himmel"):  # das Pantheon baut hierauf auf und behält den klaren Himmel
+		(_umwelt.sky.sky_material as ShaderMaterial).shader = load("res://grafik/orte/rom_himmel.gdshader")
 
 
 func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:

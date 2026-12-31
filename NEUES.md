@@ -2,6 +2,13 @@
 
 Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
+## 1.4.0
+- Eigene Tageszeit und eigenes Wetter: Hafen kurz vor dem Gewitter, Neapolis zur blauen Stunde, Wald am frühen Morgen, Werft an einem grauen Tag mit Regen, Segelschiff bei Sonnenaufgang, Kolosseum bei Nacht
+- Forum: Düsterer Himmel mit Gewitterwolken, die von innen aufleuchten
+- Leise Umgebungsgeräusche auf allen 13 Karten, zum Beispiel Wellen, Vögel, Grillen und fernes Grollen. Den Regler „Umgebung“ findet ihr in den Einstellungen
+- An Karten, Waffen und Bewegung ist nichts geändert
+- Wer 1.3.0 hat, kann weiter mitspielen
+
 ## 1.3.0
 - Kaiserthermen: Überall Wasser mit Brunnen und Wasserfällen, dazu Sonnenuntergang und Berge mit Schneekuppen. Neu sind eine begehbare Anhöhe und ein Weg vom Kaltbecken in die Südgasse
 - Werft: Ein Gang unter Hof und Brücke verbindet alle vier Gruben. Die Gruben sind tiefer, Holzstiegen führen hinaus, unter der Brücke stehen zwei Fässer als Deckung

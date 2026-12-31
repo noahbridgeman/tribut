@@ -48,7 +48,8 @@ func _init(k: Karte) -> void:
 
 
 func _stimmung() -> Dictionary:
-	return {"hoch": -47.0, "seite": 38.0, "sonne": "ffe6b4", "kraft": 1.42, "schatten": "b9c4ec", "umlicht": 0.66, "nebel": "cfe2cf", "nebel_ab": 16.0, "nebel_bis": 150.0}
+	return {"hoch": -27.0, "seite": 150.0, "sonne": "ffd2a0", "kraft": 1.7, "schatten": "9fb6e2", "umlicht": 0.64, "nebel": "c9dce4", "nebel_ab": 12.0, "nebel_bis": 75.0, "nebel_dicht": 0.8,
+		"himmel": {"oben": "7fa8cf", "mitte": "c6dce6", "rand": "f4e2cf", "schein": "ffdcae", "bedeckt": 0.2, "wolke_tief": "b4c4d6", "wolke_hell": "fff0e0"}}
 
 
 static func _v(p: Vector2, y := 0.0) -> Vector3:
@@ -1116,6 +1117,7 @@ func _umgebung() -> void:
 	_waldstreu()
 	_kronenrand()
 	_wald_rundum()
+	_morgenstrahlen()
 
 
 func _farbe_boden(p: Vector2, d: float) -> Color:
@@ -1587,6 +1589,44 @@ func _fernbaum(o: Vector3, g: float, nr: int) -> void:
 		var w := nr * 2.0 + k * 2.2
 		var r := (2.3 if k == 0 else 1.6 + 0.3 * sin(nr + k)) * g
 		fern.krone("blatt", m + (Vector3.UP * 0.7 if k == 0 else Vector3(cos(w) * 1.8, 0.1 * k, sin(w) * 1.8)) * g, Vector3(r, r * 0.5, r), 26 if k == 0 else 16, 1.45 * g, tief, farben[1], 0.55, true)
+
+
+## Schräge Sonnenstrahlen zwischen den Bäumen: ein paar durchsichtige Bahnen, zum Rand hin weich. Dünn genug, dass
+## man jeden Gegner dahinter sieht.
+func _morgenstrahlen() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var zur := Basis.from_euler(Vector3(deg_to_rad(_stimmung()["hoch"]), deg_to_rad(_stimmung()["seite"]), 0)).z
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	for k in 22:
+		var fuss := Vector3(-25.0 + (k % 11) * 5.0 + r.randf_range(-1.5, 1.5), 0.3, (-6.5 if k < 11 else 5.5) + r.randf_range(-3.5, 3.5))
+		var breit := r.randf_range(0.35, 0.95)
+		var stark := r.randf_range(0.07, 0.14)
+		var kopf := fuss + zur * r.randf_range(12.0, 16.0)
+		var quer := zur.cross(Vector3.UP).normalized()
+		for d: Vector3 in [quer, zur.cross(quer).normalized()]:
+			for s: float in [-1.0, 1.0]:
+				var ecken := [[fuss, 0.0], [kopf, stark], [kopf + d * s * breit * 0.7, 0.0], [fuss, 0.0], [kopf + d * s * breit * 0.7, 0.0], [fuss + d * s * breit * 1.4, 0.0]]
+				var m := fuss.lerp(kopf, 0.35)
+				ecken = [[fuss, 0.0], [m, stark], [m + d * s * breit * 1.2, 0.0], [fuss, 0.0], [m + d * s * breit * 1.2, 0.0], [fuss + d * s * breit * 1.4, 0.0],
+					[m, stark], [kopf, 0.0], [m + d * s * breit * 1.2, 0.0]]
+				for e: Array in ecken:
+					st.set_color(Color(1.0, 0.86, 0.62, e[1]))
+					st.add_vertex(e[0])
+	var n := MeshInstance3D.new()
+	n.name = "strahlen"
+	n.mesh = st.commit()
+	var stoff := StandardMaterial3D.new()
+	stoff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	stoff.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	stoff.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	stoff.cull_mode = BaseMaterial3D.CULL_DISABLED
+	stoff.vertex_color_use_as_albedo = true
+	stoff.disable_fog = true
+	n.material_override = stoff
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
 
 
 func _wald_rundum() -> void:

@@ -3,6 +3,7 @@ render_mode specular_disabled;
 // Kanal: das Wasser zieht nach +x, an den Mauern bricht es sich. mauer = z der beiden Ufer
 uniform vec2 mauer = vec2(12.0, 25.0);
 uniform sampler2D ufer : filter_nearest, repeat_disable;  // z der Hauswände drüben, von x = -64 bis 64
+uniform float lichter = 0.0;  // Spiegelbild erleuchteter Fenster vor den Häusern drüben
 varying vec3 w;
 float z(vec2 p) { return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); }
 float weich(vec2 p) {
@@ -27,6 +28,13 @@ void fragment() {
 	c = mix(c, vec3(0.80, 0.93, 0.90), smoothstep(0.80, 0.84, a * 0.55 + b * 0.45) * 0.85);
 	float saum = min(w.z - mauer.x, texture(ufer, vec2(w.x / 128.0 + 0.5, 0.5)).r - w.z) + 0.16 * sin(w.x * 1.3 + TIME * 0.9) + 0.14 * sin(w.x * 3.1 - TIME * 1.3);
 	c = mix(c, vec3(0.72, 0.88, 0.85), smoothstep(0.42, 0.30, saum) * smoothstep(0.08, 0.2, saum) * 0.7);
+	if (lichter > 0.0) {
+		float spalte = w.x * 0.42 + 0.10 * (weich(vec2(w.x * 1.1, w.z * 5.0 - TIME * 0.9)) - 0.5) * (4.0 + w.z - mauer.x) * 0.5;
+		float an = step(0.45, z(vec2(floor(spalte), 3.0)));
+		float streif = smoothstep(0.26, 0.04, abs(fract(spalte) - 0.5)) * an;
+		float zittern = 0.35 + 0.65 * smoothstep(0.38, 0.60, weich(vec2(w.x * 0.5, w.z * 2.6 - TIME * 0.5)));
+		EMISSION = vec3(1.0, 0.44, 0.11) * streif * zittern * smoothstep(0.35, 1.0, (w.z - mauer.x) / (mauer.y - mauer.x)) * lichter;
+	}
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 }
