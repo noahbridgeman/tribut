@@ -4,7 +4,7 @@ Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
 ## 1.4.1
 - Himmel, Wetter und Tageszeit sind jetzt auf allen Karten zu sehen. Bisher lag nach dem ersten Kartenwechsel überall derselbe Taghimmel
-- Die Umgebungsgeräusche sind jetzt zu hören
+- Umgebungsgeräusche sind jetzt auf jeder Karte zu hören und lauter. Sie werden leiser, wenn ein Gegner in der Nähe zu hören ist
 - Wer 1.3.0 oder 1.4.0 hat, kann weiter mitspielen
 
 ## 1.4.0
