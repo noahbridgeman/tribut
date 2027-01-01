@@ -68,16 +68,23 @@ func zeige(neu: Control, breite: float, wie := Art.WAND) -> void:
 	show()
 	if _fahrt:
 		_fahrt.kill()
+	var stand := _rand
 	_passe()
+	_rand = stand  # dort geht die Fahrt los
 	if war and (not is_equal_approx(_rand, _soll()) or not is_equal_approx(_quer, float(art == Art.QUER))):
 		var weit := vorher != art
 		_fahrt = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT if weit else Tween.EASE_OUT)
 		_fahrt.tween_method(_schiebe, _rand, _soll(), DAUER if weit else 0.16)
 		_fahrt.tween_method(_hebe, _quer, float(art == Art.QUER), DAUER if weit else 0.16)
-		if weit and art != Art.FREI:
+		if weit and (art != Art.FREI or vorher == Art.QUER):
 			neu.modulate.a = 0.0
-			_fahrt.tween_property(neu, "modulate:a", 1.0, 0.2).set_delay(DAUER * 0.6)
-		_fahrt.chain().tween_callback(_wirf_alt_weg)
+			_fahrt.tween_property(neu, "modulate:a", 1.0, 0.18).set_delay(DAUER * 0.7)
+		if _alt and art == Art.QUER:  # dieses Band fährt nicht über die alte Seite
+			_fahrt.tween_property(_alt, "modulate:a", 0.0, 0.15)
+		_fahrt.chain().tween_callback(func() -> void:
+			_wirf_alt_weg()
+			_fahrt = null
+			_passe())
 	else:
 		_schiebe(_soll())
 		_hebe(float(art == Art.QUER))
