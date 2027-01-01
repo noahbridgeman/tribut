@@ -29,20 +29,22 @@ func _ziele() -> void:
 	s.ort = Vector3(-3, 0, 6.5)
 	s.yaw = -PI / 2.0
 	s.pitch = -0.1
+	for g in d.spieler.slice(1):
+		g.ort = Vector3(-18, 0, 0)
+	var frei := d.zeigt_auf(s)
+	pruefe(frei.is_finite() and frei.distance_to(s.ort) > 5.0, "eine Stelle der Karte: %s" % frei)
 	d.spieler[2].ort = s.ort + Vector3(2, 0, 0)
 	d.spieler[1].ort = s.ort + Vector3(4, 0, 0)
-	d.spieler[3].ort = Vector3(-18, 0, 0)
-	var z := d.zeigt_auf(s)
-	pruefe(z.get("gegner", false) and (z["ort"] as Vector3).distance_to(d.spieler[1].ort) < 2.0, "durch den Mitspieler hindurch auf den Gegner")
-	d.wolken.append([s.ort + Vector3(2.5, 1, 0), 2.0, 1.0, 9.0])
-	pruefe(not d.zeigt_auf(s).get("gegner", false), "im Rauch wird niemand markiert")
-	d.wolken.clear()
-	d.spieler[1].lebt = false
+	pruefe(d.zeigt_auf(s) == frei, "Mitspieler und Gegner zählen nicht, es geht durch sie hindurch")
 	s.pitch = -0.6
-	z = d.zeigt_auf(s)
-	pruefe(z and not z["gegner"] and absf(z["ort"].y) < 0.6, "sonst die Stelle am Boden: %s" % z)
+	pruefe(absf(d.zeigt_auf(s).y) < 0.6, "eine Stelle am Boden")
 	s.pitch = 1.5
-	pruefe(d.zeigt_auf(s).is_empty(), "am Himmel nichts")
+	pruefe(not d.zeigt_auf(s).is_finite(), "am Himmel nichts")
+	var anzeige: Control = (load("res://oberflaeche/anzeige.gd") as GDScript).new()
+	anzeige.markiere(Vector3.ONE)
+	anzeige.markiere(Vector3.ZERO)
+	pruefe(anzeige.zeichen == [Vector3.ZERO, Werte.ZEICHEN_DAUER], "immer nur ein Zeichen, das neue löst das alte ab")
+	anzeige.free()
 
 
 func _belegung() -> void:

@@ -449,7 +449,7 @@ func _verbinde_signale() -> void:
 			duell.waehle_karte(nr, k))
 	Netz.zeichen_da.connect(func(nr: int, r: int, ort: Vector3) -> void:
 		if modus == ONLINE and r == duell.runde and duell.phase == Duell.KAMPF:
-			anzeige.markiere(nr, ort)
+			anzeige.markiere(ort)
 			Ton.spiele("tick", 0.8))
 	Netz.dazu_da.connect(func(nr: int, r: int, ort: Vector3, noch: int) -> void:
 		if modus == ONLINE and not duell.fuehrt and duell.belagerung() and r == duell.runde and duell.phase == Duell.KAMPF:
@@ -960,14 +960,14 @@ func _markiere(s: Spieler, drueckt: bool) -> void:
 	_markiert_alt = drueckt
 	if not neu or _markiert_t > 0.0 or duell.phase != Duell.KAMPF or not s.lebt:
 		return
-	var z := duell.zeigt_auf(s)
-	if z.is_empty():
+	var ort := duell.zeigt_auf(s)
+	if not ort.is_finite():
 		return
 	_markiert_t = Werte.ZEICHEN_PAUSE
-	anzeige.markiere(s.nr, z["ort"])
+	anzeige.markiere(ort)
 	Ton.spiele("tick", 0.6)
 	if modus == ONLINE:
-		Netz.sende_zeichen(s.nr, duell.runde, z["ort"])
+		Netz.sende_zeichen(s.nr, duell.runde, ort)
 
 
 func _miss_abstand() -> void:

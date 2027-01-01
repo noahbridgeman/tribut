@@ -35,7 +35,7 @@ signal geladen_da(nr: int, runde: int)
 signal kartenstimme_da(nr: int, karte: int)
 ## Belagerung: Ein Bot kommt dazu
 signal dazu_da(nr: int, runde: int, ort: Vector3, rest: int)
-## Jemand hat eine Stelle oder einen Gegner markiert
+## Jemand hat eine Stelle der Karte markiert
 signal zeichen_da(nr: int, runde: int, ort: Vector3)
 ## Werte eines anderen für die Siegerehrung: Schüsse, Treffer, Kopftreffer, Schaden
 signal werte_da(nr: int, w: PackedInt32Array)

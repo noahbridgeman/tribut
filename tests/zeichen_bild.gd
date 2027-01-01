@@ -1,5 +1,5 @@
 extends Node
-## Bild der Markierungen vor einer echten Karte.
+## Bild der Markierung vor einer echten Karte.
 ## Godot --resolution 1280x720 --path . res://tests/zeichen_bild.tscn -- <Ordner> [Karte]
 
 
@@ -34,11 +34,9 @@ func _ready() -> void:
 	main.sicht.zeige(s, 0.016, Vector2.ZERO)
 	main.anzeige.text("")
 	main._markiere(s, true)
-	main.anzeige.markiere(1, s.auge() + Vector3(s.blick().x, -0.1, s.blick().z).rotated(Vector3.UP, 0.45) * 8.0)
 	s.yaw += 0.2
 	main.sicht.zeige(s, 0.016, Vector2.ZERO)
-	for nr: int in main.anzeige.zeichen:  # eingeblendet und noch lange da
-		main.anzeige.zeichen[nr][1] = Werte.ZEICHEN_DAUER - 0.7
+	main.anzeige.zeichen[1] = Werte.ZEICHEN_DAUER - 0.7  # eingeblendet und noch lange da
 	main.anzeige.set_process(false)
 	main.anzeige.queue_redraw()
 	for i in 4:

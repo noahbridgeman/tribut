@@ -1,5 +1,5 @@
 class_name Wegzeichen
-## Was ein Spieler mit „Markieren“ gezeigt hat: eine kleine, hohle Raute, nur rot, ohne Rand und Text, für Stellen und Gegner gleich.
+## Was ein Spieler mit „Markieren“ gezeigt hat: eine kleine, hohle Raute, nur rot, ohne Rand und Text.
 ## Auch durch Wände zu sehen. Liegt die Stelle außerhalb des Bildes, sitzt sie am Rand in ihrer Richtung.
 
 const HALB := Vector2(8.3, 10.0)  # halbe Breite und Höhe

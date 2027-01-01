@@ -49,7 +49,7 @@ Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen. Dort steht a
 | R | Nachladen |
 | V | Schlagen: schwach, geht mit jeder Waffe und beim Nachladen |
 | E oder Q | nur mit der Regel „Haken“: Enterhaken, nochmal drücken löst ihn. Links, rechts und Umsehen lenken den Schwung |
-| X | Markieren: setzt eine rote Raute auf eine Stelle oder einen Gegner, 5 Sekunden lang. Bei 2 gegen 2 sieht es der Mitspieler, bei 1 gegen 1 auch der Gegner |
+| X | Markieren: setzt eine rote Raute auf eine Stelle der Karte, 5 Sekunden lang. Gegner lassen sich nicht markieren, und es gibt immer nur eine Raute: Die neue löst die alte ab. Bei 2 gegen 2 sieht es der Mitspieler, bei 1 gegen 1 auch der Gegner |
 | G oder mittlere Maustaste | Granate, mit Dolch das Messer, mit Bratpfanne die Pfanne selbst: halten und loslassen |
 | F | Rauch: halten und loslassen |
 | 1, 2, 3 oder Klick | tribut wählen |
