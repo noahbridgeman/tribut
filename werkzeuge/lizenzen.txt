@@ -2284,12 +2284,11 @@ misrepresented as being the original software.
 3. This notice may not be removed or altered from any source distribution.
 
 
-== Almendra, Alegreya Sans, Cinzel ==
+== Almendra, Alegreya Sans ==
 
 Copyright (c) 2011-2012, Ana Sanfelippo (anasanfe@gmail.com), with Reserved Font Name 'Almendra'
 tribut_spiel.ttf ist daraus abgeleitet, mit geänderten Ziffern (werkzeuge/ziffern_bauen.py), und steht unter derselben Lizenz.
 Copyright 2013 The Alegreya Sans Project Authors (https://github.com/huertatipografica/Alegreya-Sans)
-Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
 
 These fonts are licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
