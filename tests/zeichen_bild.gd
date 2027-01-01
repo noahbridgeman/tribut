@@ -33,8 +33,9 @@ func _ready() -> void:
 	main.figuren[1].zeige(g, 0.016)
 	main.sicht.zeige(s, 0.016, Vector2.ZERO)
 	main.anzeige.text("")
+	s.yaw += 0.12  # neben den Gegner, damit man sie gut sieht
 	main._markiere(s, true)
-	s.yaw += 0.2
+	s.yaw += 0.1
 	main.sicht.zeige(s, 0.016, Vector2.ZERO)
 	main.anzeige.zeichen[s.nr][1] = Werte.ZEICHEN_DAUER - 0.7  # eingeblendet und noch lange da
 	main.anzeige.set_process(false)
