@@ -12,23 +12,28 @@ float da(vec2 uv, vec2 weg) {
 	return textureLod(screen_texture, uv + weg, 0.0).a;
 }
 
-// Gefälle der Kerbe in Richtung des Lichts, gemittelt über einen Ring. Positiv = Wand im Schatten.
+// Gefälle der Kerbe in Richtung des Lichts, aus Punktpaaren auf einer Spirale. Positiv = Wand im Schatten.
 float wand(vec2 uv, vec2 s) {
 	float g = 0.0;
-	for (int i = 0; i < 8; i++) {
-		vec2 d = vec2(cos(float(i) * 0.7854), sin(float(i) * 0.7854));
-		g -= da(uv, d * s) * dot(d, LICHT);
+	for (int i = 0; i < 24; i++) {
+		float w = float(i) * 2.39996;
+		vec2 d = vec2(cos(w), sin(w));
+		vec2 weg = d * s * (float(i) + 0.7) * 0.29;
+		g += (da(uv, -weg) - da(uv, weg)) * dot(d, LICHT);
 	}
-	return g / 4.0;
+	return g / 11.5;
 }
 
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	vec2 s = punkt * SCREEN_PIXEL_SIZE;
 	vec4 t = textureLod(screen_texture, uv, 0.0);
-	float w = wand(uv, s * 1.1) * 0.45 + wand(uv, s * 2.4) * 0.6 + wand(uv, s * 4.2) * 0.6 + wand(uv, s * 6.5) * 0.45;
+	float w = wand(uv, s);
 	// Schlagschatten der oberen Kante in die Kerbe hinein
-	float kante = 1.0 - (da(uv, LICHT * s * 1.2) + da(uv, LICHT * s * 2.4) + da(uv, LICHT * s * 3.6)) / 3.0;
+	float kante = 1.0;
+	for (int i = 1; i <= 8; i++) {
+		kante -= da(uv, LICHT * s * float(i) * 0.46) / 8.0;
+	}
 	vec3 farbe = t.a > 0.0001 ? t.rgb / t.a : vec3(0.0);
 	farbe = mix(farbe, stein, 0.04); // die Farbe ist dünn
 	farbe = mix(farbe, farbe * 0.12, clamp(max(w, 0.0) * 0.75 + kante * 0.8, 0.0, 0.95));
