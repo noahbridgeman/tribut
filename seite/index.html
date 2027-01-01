@@ -15,16 +15,9 @@
 html { font-size: clamp(16px, 1.1vw, 24px); }
 * { box-sizing: border-box; margin: 0; }
 body { background: #171a26; color: var(--schrift); font: 700 1.19rem/1.4 Alegreya, system-ui, sans-serif; }
-/* Forum mit Wetterleuchten: Die beiden Blitzbilder enthalten nur das Licht in den Wolken und werden dazugerechnet.
-   Je Folge drei kurze Zucker, dann Pause: nie mehr als drei in einer Sekunde, wegen lichtempfindlicher Augen. */
-.himmel, .himmel i { position: absolute; inset: 0; background: url(forum.webp) 56% 50% / cover; }
-.himmel { position: fixed; left: var(--platte); z-index: -1; overflow: hidden; }
-.himmel i { opacity: 0; mix-blend-mode: screen; will-change: opacity; }
-.himmel .links { background-image: url(blitz_links.webp); animation: links 11s linear 1s infinite; }
-.himmel .rechts { background-image: url(blitz_rechts.webp); animation: rechts 11s linear 1s infinite; }
-@keyframes links { 0.00% { opacity: 0; } 2.73% { opacity: 0; } 3.09% { opacity: 0.68; } 4.00% { opacity: 0.23; } 4.36% { opacity: 0.9; } 5.82% { opacity: 0.25; } 6.18% { opacity: 0.68; } 7.73% { opacity: 0.23; } 10.91% { opacity: 0.07; } 14.55% { opacity: 0; } 49.09% { opacity: 0; } 49.45% { opacity: 0.52; } 50.36% { opacity: 0.17; } 50.73% { opacity: 0.7; } 52.18% { opacity: 0.2; } 52.55% { opacity: 0.52; } 54.09% { opacity: 0.17; } 57.27% { opacity: 0.06; } 60.91% { opacity: 0; } 100.00% { opacity: 0; } }
-@keyframes rechts { 0.00% { opacity: 0; } 23.64% { opacity: 0; } 24.00% { opacity: 0.75; } 24.91% { opacity: 0.25; } 25.27% { opacity: 1; } 26.73% { opacity: 0.28; } 27.09% { opacity: 0.75; } 28.64% { opacity: 0.25; } 31.82% { opacity: 0.08; } 35.45% { opacity: 0; } 75.45% { opacity: 0; } 75.82% { opacity: 0.64; } 76.73% { opacity: 0.21; } 77.09% { opacity: 0.85; } 78.55% { opacity: 0.24; } 78.91% { opacity: 0.64; } 80.45% { opacity: 0.21; } 83.64% { opacity: 0.07; } 87.27% { opacity: 0; } 100.00% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .himmel i { display: none; } }
+/* Weingut: kurze Schleife ohne Ton, in der Weizen und Bäume im Wind schwanken. Davor und ohne Bewegung steht das Bild. */
+.blick { position: fixed; inset: 0 0 0 var(--platte); z-index: -1; overflow: hidden; background: url(weingut.webp) 40% 50% / cover; }
+.blick video { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 40% 50%; }
 /* Die Platte liegt wie im Menü flach am linken Rand, zu sehen ist nur ihre gebrochene Kante (kante_*.webp).
    Die Wörter aus Stein und die Kanten rechnet werkzeuge/seite_schrift.gd. */
 main {
@@ -56,7 +49,7 @@ li::before { content: counter(n); position: absolute; left: 0; color: var(--rot)
 /* Am Handy liegt die Platte unter dem Bild, gebrochen ist dann ihre obere Kante */
 @media (max-width: 800px) {
 	:root { --platte: 100%; --innen: max(1.4rem, calc(50% - 15rem)); }
-	.himmel { left: 0; bottom: auto; height: 42vh; height: 42svh; }
+	.blick { left: 0; bottom: auto; height: 42vh; height: 42svh; }
 	main { margin-top: 36vh; margin-top: 36svh; min-height: 64vh; min-height: 64svh; padding-top: 2.4rem; }
 	main::after { top: -10px; bottom: auto; left: 0; right: 0; width: auto; height: 26.5px; background: url(kante_oben.webp) 0 0 / 900px 26.5px; }
 	.knopf { max-width: 100%; }
@@ -65,7 +58,7 @@ li::before { content: counter(n); position: absolute; left: 0; color: var(--rot)
 </style>
 </head>
 <body>
-<div class="himmel" aria-hidden="true"><i class="links"></i><i class="rechts"></i></div>
+<div class="blick" aria-hidden="true"><video id="film" src="weingut.mp4" poster="weingut.webp" muted loop playsinline preload="none"></video></div>
 <main>
 	<header>
 		<h1><img src="tribun.webp" width="1178" height="232" alt="Tribun"></h1>
@@ -105,6 +98,11 @@ $("handy").hidden = !(/iPhone|iPad|Android/.test(navigator.userAgent) || (/Macin
 // Das eigene Gerät steht vorn, beide Anleitungen bleiben immer sichtbar
 const pc = /Windows/.test(navigator.userAgent);
 if (pc) { $("mac").classList.remove("haupt"); $("windows").classList.add("haupt"); $("knoepfe").prepend($("windows")); $("schritte").prepend($("windows-schritte")); }
+// Das Bild bewegt sich nur, wenn der Rechner das nicht ausdrücklich abstellt. Darf es nicht spielen, bleibt das Standbild.
+const film = $("film"), ruhig = matchMedia("(prefers-reduced-motion: reduce)");
+const spiele = () => { if (ruhig.matches) film.pause(); else film.play().then(() => film.hidden = false, () => film.hidden = true); };
+ruhig.addEventListener("change", spiele);
+spiele();
 // Die Nummer kommt von der neuesten abgelegten Version, von Hand ist hier nichts zu pflegen
 fetch("https://api.github.com/repos/noahbridgeman/tribut/releases/latest")
 	.then(r => r.ok ? r.json() : {})
