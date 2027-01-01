@@ -25,7 +25,6 @@ func _ready() -> void:
 			weit = w
 			s.yaw = i * TAU / 32
 	s.pitch = -0.04
-	main._namen[1] = "Noah"
 	var g := d.spieler[1]
 	g.ort = s.ort + s.blick() * minf(9.0, weit - 1.0)
 	g.ort.y = s.ort.y
@@ -35,11 +34,11 @@ func _ready() -> void:
 	main.sicht.zeige(s, 0.016, Vector2.ZERO)
 	main.anzeige.text("")
 	main._markiere(s, true)
-	main.anzeige.markiere(1, s.auge() + Vector3(s.blick().x, -0.1, s.blick().z).rotated(Vector3.UP, 0.45) * 8.0, false, "Noah")
+	main.anzeige.markiere(1, s.auge() + Vector3(s.blick().x, -0.1, s.blick().z).rotated(Vector3.UP, 0.45) * 8.0)
 	s.yaw += 0.2
 	main.sicht.zeige(s, 0.016, Vector2.ZERO)
 	for nr: int in main.anzeige.zeichen:  # eingeblendet und noch lange da
-		main.anzeige.zeichen[nr][2] = Werte.ZEICHEN_DAUER - 0.7
+		main.anzeige.zeichen[nr][1] = Werte.ZEICHEN_DAUER - 0.7
 	main.anzeige.set_process(false)
 	main.anzeige.queue_redraw()
 	for i in 4:

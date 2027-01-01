@@ -39,6 +39,8 @@ signal wieder_da(wer: Array)
 
 ## Gungame: nr hat die Flagge erobert, die nächste steht schon woanders. Der Kampf läuft weiter.
 signal flagge_geholt(nr: int)
+## Belagerung: Ein Bot kommt dazu, rest = so viele stehen danach noch aus
+signal kommt(nr: int, ort: Vector3, rest: int)
 ## Flagge: Der Gastgeber meldet, wer sie gerade erobert und wie weit. Siehe flaggen_stand und flaggen_wer.
 signal flagge_neu(stand: float, wer: int)
 
@@ -97,6 +99,9 @@ var opfer := -1
 var reihe := -1
 var geschosse: Array[Geschoss] = []
 var _geschoss_nr := 0
+## Belagerung: runde ist die Welle, rest sind die Bots, die noch kommen
+var rest := 0
+var _naechster := 0.0
 ## Gungame: punkte ist hier die Stufe auf Werte.LEITER, jedes Wiederkommen beginnt eine neue Runde ohne Pause
 var _wieder := 0.0  # Zeit, bis die Toten wiederkommen
 var _wieder_orte: Array[Vector3] = []
@@ -124,6 +129,10 @@ func _init(k: Karte, anzahl := 2) -> void:
 	for nr in anzahl:
 		spieler.append(Spieler.new(nr))
 		_wieder_orte.append(Vector3.ZERO)
+		if anzahl == Belagerung.PLAETZE:
+			spieler[nr].dabei = nr % 2 == 1 or nr == 0  # den zweiten Verteidiger meldet main
+			if nr != 0:
+				helfer.append(nr)
 	arena = _je(-1)
 	verbraucht = _je(0)
 	stimmen = _je(-1)
@@ -149,8 +158,12 @@ func zu_viert() -> bool:
 	return spieler.size() > 2
 
 
+func belagerung() -> bool:
+	return spieler.size() == Belagerung.PLAETZE
+
+
 func im_team(t: int) -> Array[Spieler]:
-	return spieler.filter(func(s: Spieler) -> bool: return s.nr % 2 == t)
+	return spieler.filter(func(s: Spieler) -> bool: return s.nr % 2 == t and s.dabei)
 
 
 func feinde(nr: int) -> Array[Spieler]:
@@ -159,6 +172,8 @@ func feinde(nr: int) -> Array[Spieler]:
 
 ## Der Mitspieler oder null
 func freund(nr: int) -> Spieler:
+	if belagerung():
+		return spieler[2 - nr] if nr in [0, 2] and spieler[2].dabei else null
 	return spieler[(nr + 2) % 4] if zu_viert() else null
 
 
@@ -212,6 +227,8 @@ func beginne() -> void:
 	var st := Werte.TIEFSTE if regeln.modus == Regeln.REVERSE else 0
 	for s in spieler:
 		s.stufen = [st, st, st]
+		if belagerung():
+			s.stufen = Belagerung.START.duplicate()
 	naechste_runde()
 
 
@@ -234,6 +251,9 @@ func serie_vorbei() -> bool:
 func _lose_waffen() -> void:
 	for i in 6:
 		auswahl[i] = zufall.randi() % (Werte.WAFFEN_STUFEN[i] as Array).size() if regeln.gemischt else 0
+	if belagerung():  # kein Schild am Anfang, und die erste Schusswaffe ist die Pistole statt der Armbrust
+		auswahl[5] = zufall.randi() % 2
+		auswahl[4] = 0
 
 
 func waffe_der_stufe(stufe: int) -> String:
@@ -430,7 +450,7 @@ func als_nachricht() -> Dictionary:
 	var p := {"n": spieler.size(), "karte": alle.find(neue_karte if phase in [LADEN, KARTENLOS] else karte.id), "regeln": regeln.als_liste(), "d0": duelle[0], "d1": duelle[1], "g0": kills[0], "g1": kills[1],
 		"killer": killer, "letzter": letzter, "nass": 0, "faust": 0, "weg": gespielt,
 		"phase": phase, "uhr": uhr, "runde": runde, "seite": seite, "k0": punkte[0], "k1": punkte[1],
-		"sieger": sieger, "s0": st[0], "s1": st[1], "viel": spieler[0].viel_leben, "auswahl": w, "waehler": waehler, "opfer": opfer, "reihe": reihe, "flagge": flaggen_platz, "durch": int(durch_flagge)}
+		"sieger": sieger, "s0": st[0], "s1": st[1], "viel": spieler[0].viel_leben, "auswahl": w, "waehler": waehler, "opfer": opfer, "reihe": reihe, "flagge": flaggen_platz, "durch": int(durch_flagge), "rest": rest}
 	for i in spieler.size():
 		p["a%d" % i] = arena[i]
 		p["v%d" % i] = verbraucht[i]
@@ -444,14 +464,14 @@ func als_nachricht() -> Dictionary:
 
 ## Prüft eine Nachricht von als_nachricht(), bevor sie ins Spiel kommt.
 static func nachricht_gut(p: Dictionary) -> bool:
-	if not p.get("n") is int or not p["n"] in [2, 4]:
+	if not p.get("n") is int or not p["n"] in [2, 4, Belagerung.PLAETZE]:
 		return false
 	var wer: int = p["n"]
 	var n := Werte.WAFFEN.size()
 	var m := Karte.alle().size()
 	var GRENZEN := {"phase": [0, KARTENLOS], "runde": [0, 9999], "seite": [0, 1], "k0": [0, 25], "k1": [0, 25], "sieger": [-1, 1],
 		"s0": [0, 215], "s1": [0, 215], "viel": [0, Werte.LEBEN_MAX], "auswahl": [0, 728], "waehler": [-1, wer - 1], "opfer": [-1, wer - 1], "reihe": [-1, 2], "karte": [0, m - 1], "weg": [0, (1 << m) - 1],
-		"d0": [0, 3], "d1": [0, 3], "g0": [0, MEISTE_KILLS], "g1": [0, MEISTE_KILLS], "nass": [0, (1 << wer) - 1], "faust": [0, (1 << wer) - 1], "killer": [-1, wer - 1], "letzter": [-1, wer - 1], "flagge": [-1, 9], "durch": [0, 1]}
+		"d0": [0, 3], "d1": [0, 3], "g0": [0, MEISTE_KILLS], "g1": [0, MEISTE_KILLS], "nass": [0, (1 << wer) - 1], "faust": [0, (1 << wer) - 1], "killer": [-1, wer - 1], "letzter": [-1, wer - 1], "flagge": [-1, 9], "durch": [0, 1], "rest": [0, 99]}
 	for i in wer:
 		GRENZEN["p%d" % i] = [0, 2]
 		GRENZEN["a%d" % i] = [-1, n - 1]
@@ -468,7 +488,7 @@ static func nachricht_gut(p: Dictionary) -> bool:
 		var o: Variant = p.get("o%d" % i)
 		if not o is Vector3 or not (o as Vector3).is_finite():
 			return false
-	return p.get("uhr") is float and is_finite(p["uhr"]) and p.get("regeln") is PackedInt32Array and p["regeln"].size() == Regeln.FELDER.size()
+	return p.get("uhr") is float and is_finite(p["uhr"]) and p.get("regeln") is PackedInt32Array and p["regeln"].size() == Regeln.FELDER.size() and (p["regeln"][0] == Regeln.BELAGERUNG) == (wer == Belagerung.PLAETZE)
 
 
 func uebernimm(p: Dictionary) -> void:
@@ -503,6 +523,7 @@ func uebernimm(p: Dictionary) -> void:
 		var v: int = p["s%d" % (i % 2)]
 		spieler[i].stufen = [v / 36, v / 6 % 6, v % 6]
 		spieler[i].viel_leben = p["viel"]
+	rest = p["rest"]
 	var w: int = p["auswahl"]
 	for i in range(5, -1, -1):
 		auswahl[i] = w % 3
@@ -563,6 +584,8 @@ func aufstellen() -> void:
 		s.mit = karte.tempo_bei(s.ort)
 		if regeln.modus == Regeln.GUNGAME:
 			s.granaten = 0  # es zählt nur die eigene Waffe
+	if belagerung():
+		_stelle_horde()
 	_stelle_flaggenzeit()
 
 
@@ -572,6 +595,122 @@ func _setze(p: int, t: float) -> void:
 	phase = p
 	uhr = t
 	phase_neu.emit(p)
+
+
+# Belagerung
+
+## Am Anfang der Welle ist noch kein Bot da, leere Plätze bleiben es
+func _stelle_horde() -> void:
+	rest = Belagerung.anzahl(runde, spieler[2].dabei)
+	_naechster = Belagerung.ERSTE
+	for s in spieler:
+		if s.nr % 2 == 1:
+			_ruestet_horde(s)
+		if s.nr % 2 == 1 or not s.dabei:
+			s.lebt = false
+			s.tod_t = 99.0
+
+
+func _ruestet_horde(s: Spieler) -> void:
+	s.stufen = Belagerung.stufen(runde)
+	s.viel_leben = Belagerung.leben(runde)
+	s.wucht = Belagerung.wucht(runde)
+	s.waffe = Werte.waffe(Belagerung.waffe(runde, s.nr))
+	s.haken_erlaubt = false
+
+
+## Ein Bot steht auf diesem Platz neu auf. Beim Gast, sobald der Gastgeber es meldet.
+func kommt_dazu(nr: int, ort: Vector3, noch: int) -> void:
+	var s := spieler[nr]
+	_ruestet_horde(s)
+	s.neu(ort, atan2(ort.x, ort.z))  # zur Mitte hin
+	s.mit = karte.tempo_bei(ort)
+	s.granaten = int(runde >= 9)
+	s.rauch = 0
+	s.auftritt += 1
+	s.verschollen = false
+	_gezaehlt[nr] = false
+	rest = noch
+	_ortung_ab = uhr
+	kommt.emit(nr, ort, noch)
+
+
+## So viele Bots sind in dieser Welle noch zu schlagen
+func uebrig() -> int:
+	return rest + im_team(1).filter(func(s: Spieler) -> bool: return s.lebt).size()
+
+
+func _schicke_nach(dt: float) -> void:
+	_naechster -= dt
+	if _naechster > 0.0 or rest <= 0:
+		return
+	var da := uebrig() - rest
+	if da >= Belagerung.zugleich(runde, spieler[2].dabei):
+		return
+	for s in im_team(1):
+		if not s.lebt and s.tod_t > Belagerung.LIEGT:
+			_naechster = Belagerung.abstand(runde)
+			kommt_dazu(s.nr, _horden_ort(), rest - 1)
+			return
+
+
+## Außer Sicht und nicht zu nah, aber auch nicht am anderen Ende der Karte
+func _horden_ort() -> Vector3:
+	var wir := im_team(0).filter(func(s: Spieler) -> bool: return s.lebt)
+	var netz := Wegenetz.von(karte)
+	var l := []
+	for i in 40:
+		var p := netz.wo(netz.punkte[zufall.randi() % netz.punkte.size()], karte.zeit)
+		if p.y > karte.dach_ab or karte.abgrund(p.x, p.y, p.z, 0.6) or spieler.any(func(s: Spieler) -> bool: return s.lebt and s.ort.distance_to(p) < 1.0):
+			continue
+		var weit := INF
+		var wert := 0.0
+		for s: Spieler in wir:
+			weit = minf(weit, s.ort.distance_to(p))
+			if karte.frei(s.auge(), p + Vector3(0, 1.4, 0)):
+				wert -= 30.0
+		wert -= maxf(0.0, Belagerung.WEIT - weit) * 4.0 + maxf(0.0, weit - 2.0 * Belagerung.WEIT)
+		l.append([wert, p])
+	l.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for q: Array in l.slice(0, 6):  # selten liegt eine Stelle hinter einer Lücke im Netz
+		if wir and netz.verbunden(q[1], wir[0].ort):
+			return q[1]
+	var start: Array = karte.starts[1 - seite][zufall.randi() % 3]
+	return Vector3(start[0], start[2] if start.size() > 2 else 0.0, start[1])
+
+
+func _zaehle_horde(nr: int) -> void:
+	if nr % 2 == 1:
+		if uebrig() == 0:
+			_schaffe_welle()
+			return
+	elif im_team(0).all(func(s: Spieler) -> bool: return _gezaehlt[s.nr]):
+		sieger = 1
+		duelle[1] += 1
+		_setze(ENDE, 0.0)
+		return
+	gefallen.emit(nr)
+
+
+## Nach jeder Welle steigen alle Verteidiger eine Stufe auf. Zu zweit wählen sie abwechselnd.
+func _schaffe_welle() -> void:
+	punkte[0] = runde
+	waehler = -1
+	opfer = -1
+	reihe = -1
+	if runde >= ziel:
+		sieger = 0
+		duelle[0] += 1
+		_setze(ENDE, 0.0)
+		return
+	opfer = 2 if spieler[2].dabei and runde % 2 == 0 else 0
+	waehler = opfer
+	if range(3).any(waehlbar):
+		_setze(WAHL, Werte.WAHL)
+		return
+	waehler = -1
+	opfer = -1
+	_setze(PAUSE, Werte.PAUSE)
 
 
 # Gungame
@@ -718,7 +857,9 @@ func zaehle_tod(nr: int, von := -1) -> void:
 		return
 	if regeln.modus != Regeln.GUNGAME or not spieler[nr].ertrunken:
 		kills[von % 2] = mini(kills[von % 2] + 1, MEISTE_KILLS)
-	if regeln.modus == Regeln.GUNGAME:
+	if belagerung():
+		_zaehle_horde(nr)
+	elif regeln.modus == Regeln.GUNGAME:
 		_zaehle_abschuss(nr)
 	elif im_team(nr % 2).all(func(s: Spieler) -> bool: return _gezaehlt[s.nr]):
 		_gewinne_runde(von)
@@ -779,7 +920,7 @@ func _gewinne_runde(k: int) -> void:
 
 ## Steigt bei der Wahl eine Reihe, statt zu sinken?
 func besser() -> bool:
-	return regeln.modus == Regeln.REVERSE
+	return regeln.modus == Regeln.REVERSE or belagerung()
 
 
 func waehlbar(r: int) -> bool:
@@ -844,6 +985,8 @@ func tick(dt: float) -> void:
 		if karte.dampf and int(uhr / Werte.DAMPF_ALLE) != _dampf_nr:  # Badehaus: abwechselnd aus den Quellen
 			_dampf_nr = int(uhr / Werte.DAMPF_ALLE)
 			wolken.append([karte.dampf[_dampf_nr % karte.dampf.size()], 0.0, Werte.DAMPF_WEIT, Werte.RAUCH_DAUER])
+	if phase == KAMPF and fuehrt and belagerung():
+		_schicke_nach(dt)
 	if phase == KAMPF and flaggen_platz >= 0:
 		_erobere(dt)
 	var n := maxi(1, ceili(dt / SCHRITT - 0.01))
@@ -874,6 +1017,8 @@ func tick(dt: float) -> void:
 
 ## Weiß der Gegner, wo dieser Spieler steckt? Nach langer Runde oder wenn er zu lange auf dem Dach steht.
 func geortet(nr: int) -> bool:
+	if belagerung():  # nur die letzten Bots, damit man sie nicht suchen muss
+		return phase == KAMPF and nr % 2 == 1 and spieler[nr].lebt and rest == 0 and uebrig() <= 2 and uhr - _ortung_ab > Belagerung.VERRAET
 	return phase == KAMPF and spieler[nr].lebt and (uhr - _ortung_ab > karte.ortung or spieler[nr].dach_t > Werte.DACH_ZEIT)
 
 
@@ -1660,6 +1805,7 @@ func _brich_um(p: Vector3, weit: float, von_nr: int) -> void:
 func _triff(s: Spieler, feind: Spieler, sch: float, kopf: bool, faust := false) -> void:
 	if phase != KAMPF or not feind.greifbar() or feind.schutz > 0.0:
 		return
+	sch *= s.wucht
 	feind.faust = faust
 	feind.getroffen_von = s.nr
 	s.treffer += 1
