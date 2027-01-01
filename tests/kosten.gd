@@ -44,15 +44,15 @@ func _ready() -> void:
 			var schlimm := 0.0
 			var summe := 0.0
 			for i in 8:  # rundherum auf Augenhöhe von beiden Startseiten
-				kamera.position = main.duell.spieler[i % 2].ort + Vector3(0, 1.6, 0)
+				kamera.position = _platz(i)
 				kamera.rotation = Vector3(-0.05, TAU * i / 8.0, 0)
 				var g := _miss(8)
 				schlimm = maxf(schlimm, g)
 				summe += g / 8.0
 			teile.append("%s: %4.1f / %4.1f" % [Schaerfe.WAHL[z], summe, schlimm])
 			if OS.has_environment("BILD"):  # gleiche Stelle, für Vergleiche
-				kamera.position = main.duell.spieler[0].ort + Vector3(0, 1.6, 0)
-				kamera.rotation = Vector3(-0.05, main.duell.spieler[0].yaw, 0)
+				kamera.position = _platz(0)
+				kamera.rotation = Vector3(-0.05, -PI / 2.0, 0)
 				_miss(4)
 				v.get_texture().get_image().save_png("%s/%s_%d.png" % [OS.get_environment("BILD"), id, z])
 		print("%-10s Grafik in ms, Mittel / schlimmste Richtung   %s" % [id, "   ".join(teile)])
@@ -60,6 +60,12 @@ func _ready() -> void:
 			_groesse(Schaerfe.STANDARD)
 			_zerlege()
 	main.beende()
+
+
+## Augenhöhe an den Startplätzen dieser Karte, der Reihe nach und nicht gelost. Seite A schaut nach +x.
+func _platz(i: int) -> Vector3:
+	var p: Array = main.karte.starts[i % 2][(i / 2) % 3]
+	return Vector3(p[0], (p[2] if p.size() > 2 else 0.0) + 1.6, p[1])
 
 
 func _miss(n: int) -> float:
@@ -83,8 +89,8 @@ func _groesse(z: int) -> void:
 
 ## Schaltet je eine Sache ab und danach wieder an. Die Zahl dahinter ist, was sie kostet.
 func _zerlege() -> void:
-	kamera.position = main.duell.spieler[0].ort + Vector3(0, 1.6, 0)
-	kamera.rotation = Vector3(-0.05, main.duell.spieler[0].yaw, 0)
+	kamera.position = _platz(0)
+	kamera.rotation = Vector3(-0.05, -PI / 2.0, 0)
 	var u: Environment = v.world_3d.environment
 	var sonnen: Array = main._bild.find_children("*", "DirectionalLight3D", true, false).filter(func(x: Light3D) -> bool: return x.shadow_enabled)
 	var lampen: Array = main._bild.find_children("*", "OmniLight3D", true, false)
@@ -93,6 +99,8 @@ func _zerlege() -> void:
 	var fern: Array = main._bild.find_children("fern_*", "MeshInstance3D", true, false)
 	var wetter: Array = main._bild.find_children("wetterleuchten", "", true, false) + main._bild.find_children("regen", "", true, false)
 	var msaa := v.msaa_3d
+	var s := Guete.wert("schatten")
+	var groesse: int = [2048, 2048, 4096, 8192][s]
 	var sichtbar := func(l: Array) -> Callable: return func(an: bool) -> void:
 		for x: Node3D in l:
 			x.visible = an
@@ -106,12 +114,20 @@ func _zerlege() -> void:
 			for x in sonnen: x.directional_shadow_blend_splits = an],
 		["weiche Sonne", func(an: bool) -> void:
 			for x in sonnen: x.light_angular_distance = 0.5 if an else 0.0],
+		["Filter der Schatten eine Stufe tiefer", func(an: bool) -> void: RenderingServer.directional_soft_shadow_filter_set_quality(mini(s, 2) + (1 if an else 0))],
+		["Schattenbild halb so groß", func(an: bool) -> void: RenderingServer.directional_shadow_atlas_set_size(groesse if an else groesse / 2, s < 3)],
+		["Lampen 30 % kürzer", func(an: bool) -> void:
+			for x in lampen: x.omni_range *= 1.0 / 0.7 if an else 0.7],
+		["jede zweite Lampe", func(an: bool) -> void:
+			for i in range(0, lampen.size(), 2): lampen[i].visible = an],
+		["Lampen winzig statt weg", func(an: bool) -> void:
+			for x in lampen: x.omni_range *= 50.0 if an else 0.02],
 		["Kanten (MSAA)", func(an: bool) -> void: v.msaa_3d = msaa if an else Viewport.MSAA_DISABLED],
-		["Ecken (SSAO)", feld.call("ssao_enabled")], ["Streulicht (SSIL)", feld.call("ssil_enabled")], ["Spiegel (SSR)", feld.call("ssr_enabled")],
+		["Ecken (SSAO)", feld.call("ssao_enabled")], ["Streulicht (SSIL)", feld.call("ssil_enabled")],
 		["Luft (Nebel im Raum)", feld.call("volumetric_fog_enabled")], ["Schein (Glow)", feld.call("glow_enabled")], ["Farbe angleichen", feld.call("adjustment_enabled")],
 		["Oberflächen und Licht", func(an: bool) -> void: v.debug_draw = Viewport.DEBUG_DRAW_DISABLED if an else Viewport.DEBUG_DRAW_UNSHADED],
 		["alle Bildpunkte (25 %)", func(an: bool) -> void: v.scaling_3d_scale = 1.0 if an else 0.25]]
-	var an_war := {"Ecken (SSAO)": u.ssao_enabled, "Streulicht (SSIL)": u.ssil_enabled, "Spiegel (SSR)": u.ssr_enabled, "Luft (Nebel im Raum)": u.volumetric_fog_enabled, "Schein (Glow)": u.glow_enabled, "weiche Sonne": sonnen and sonnen[0].light_angular_distance > 0.0, "Überblenden der Schatten": sonnen and sonnen[0].directional_shadow_blend_splits}
+	var an_war := {"Ecken (SSAO)": u.ssao_enabled, "Streulicht (SSIL)": u.ssil_enabled, "Luft (Nebel im Raum)": u.volumetric_fog_enabled, "Schein (Glow)": u.glow_enabled, "weiche Sonne": sonnen and sonnen[0].light_angular_distance > 0.0, "Überblenden der Schatten": sonnen and sonnen[0].directional_shadow_blend_splits}
 	print("  alles an %.2f ms" % _miss(24))
 	for p: Array in proben:
 		if not an_war.get(p[0], true):

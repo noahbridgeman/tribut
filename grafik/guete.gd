@@ -9,17 +9,16 @@ static var FELDER := {
 	"kanten": ["Kantenglättung", {0: "Aus", 1: "FXAA", 2: "SMAA", 3: "2×", 4: "4×", 5: "8×"}],
 	"ecken": ["Eckenschatten", {0: "Aus", 1: "Mittel", 2: "Hoch"}],
 	"streulicht": ["Streulicht", {0: "Aus", 1: "An"}],
-	"spiegel": ["Spiegelungen", {0: "Aus", 1: "Mittel", 2: "Hoch"}],
 	"luft": ["Lichtstrahlen", {0: "Aus", 1: "Mittel", 2: "Hoch"}],
 	"schein": ["Leuchten", {0: "Aus", 1: "An"}],
 	"skala": ["3D-Schärfe", {50: "50 %", 67: "67 %", 77: "77 %", 100: "100 %"}],
 	"hochrechnen": ["Hochrechnen", {0: "Einfach", 1: "FSR", 2: "MetalFX"}],
 }
 static var VORLAGEN := {
-	"sparsam": ["Sparsam", {"schatten": 0, "flaechen": 0, "kanten": 1, "ecken": 0, "streulicht": 0, "spiegel": 0, "luft": 0, "schein": 0, "skala": 77, "hochrechnen": 2}],
-	"mittel": ["Mittel", {"schatten": 1, "flaechen": 1, "kanten": 3, "ecken": 0, "streulicht": 0, "spiegel": 0, "luft": 0, "schein": 1, "skala": 100, "hochrechnen": 2}],
-	"hoch": ["Hoch", {"schatten": 2, "flaechen": 2, "kanten": 4, "ecken": 1, "streulicht": 0, "spiegel": 0, "luft": 0, "schein": 1, "skala": 100, "hochrechnen": 2}],
-	"ultra": ["Ultra", {"schatten": 3, "flaechen": 2, "kanten": 4, "ecken": 2, "streulicht": 1, "spiegel": 1, "luft": 1, "schein": 1, "skala": 100, "hochrechnen": 2}],
+	"sparsam": ["Sparsam", {"schatten": 0, "flaechen": 0, "kanten": 1, "ecken": 0, "streulicht": 0, "luft": 0, "schein": 0, "skala": 77, "hochrechnen": 2}],
+	"mittel": ["Mittel", {"schatten": 1, "flaechen": 1, "kanten": 3, "ecken": 0, "streulicht": 0, "luft": 0, "schein": 1, "skala": 100, "hochrechnen": 2}],
+	"hoch": ["Hoch", {"schatten": 2, "flaechen": 2, "kanten": 4, "ecken": 1, "streulicht": 0, "luft": 0, "schein": 1, "skala": 100, "hochrechnen": 2}],
+	"ultra": ["Ultra", {"schatten": 3, "flaechen": 2, "kanten": 4, "ecken": 2, "streulicht": 1, "luft": 1, "schein": 1, "skala": 100, "hochrechnen": 2}],
 }
 
 static var _werte: Dictionary = VORLAGEN["hoch"][1].duplicate()
@@ -95,10 +94,9 @@ static func stelle(w: Dictionary, v: Viewport) -> void:
 	v.positional_shadow_atlas_size = [1024, 2048, 2048, 4096][_werte["schatten"]]
 	var s: int = _werte["schatten"]
 	RenderingServer.directional_shadow_atlas_set_size([2048, 2048, 4096, 8192][s], s < 3)
-	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][s])
+	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][s])
 	RenderingServer.environment_set_ssao_quality([RenderingServer.ENV_SSAO_QUALITY_LOW, RenderingServer.ENV_SSAO_QUALITY_MEDIUM, RenderingServer.ENV_SSAO_QUALITY_HIGH][_werte["ecken"]], _werte["ecken"] < 2, 0.5, 2, 50, 300)
 	RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_MEDIUM, true, 0.5, 4, 50, 300)
-	RenderingServer.environment_set_ssr_half_size(_werte["spiegel"] < 2)
 	RenderingServer.environment_set_volumetric_fog_volume_size(96 if _werte["luft"] < 2 else 160, 64 if _werte["luft"] < 2 else 96)
 	if _sonne and _sonne.get_ref():
 		karte(_sonne.get_ref(), _umwelt.get_ref())
@@ -126,10 +124,8 @@ static func karte(sonne: DirectionalLight3D, e: Environment) -> void:
 	sonne.directional_shadow_max_distance = [48.0, 55.0, 75.0, 90.0][s]
 	sonne.directional_shadow_split_1 = [0.1, 0.2, 0.09, 0.09][s]
 	sonne.directional_shadow_blend_splits = s >= 2
-	sonne.light_angular_distance = 0.5 if s == 3 else 0.0  # weiche Ränder je nach Abstand kosten im Vollbild bis zu 5 ms
+	sonne.light_angular_distance = 0.0  # weiche Ränder je nach Abstand kosten bis zu 3 ms und lassen Schatten von Gras und Blumen krümeln
 	e.ssao_enabled = _werte["ecken"] > 0
 	e.ssil_enabled = _werte["streulicht"] > 0
-	e.ssr_enabled = _werte["spiegel"] > 0
-	e.ssr_max_steps = 32 if _werte["spiegel"] < 2 else 64
 	e.glow_enabled = _werte["schein"] > 0
 	e.volumetric_fog_enabled = _werte["luft"] > 0

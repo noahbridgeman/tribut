@@ -33,6 +33,7 @@ var _regen: Node3D  # nur auf Karten mit "regen" in der Stimmung
 var _tritte: Array[Vector4] = []  # [x, Größe, z, Höhenstufe]
 var _eckstein := -INF  # so lang ist der erste Stein einer Reihe mindestens, sonst kann er fehlen und an der Ecke klafft ein Loch
 static var _werke := {}
+static var _farbrauschen: ImageTexture3D
 
 
 func _stoffe() -> void:
@@ -45,6 +46,8 @@ static func werk(id: String) -> ShaderMaterial:
 	if not _werke.has(id):
 		var m := ShaderMaterial.new()
 		m.shader = load({"blatt": "res://grafik/farbe_blatt.gdshader", "glut": "res://grafik/farbe_glut.gdshader", "rauch": "res://grafik/rauch.gdshader", "tuch": "res://grafik/farbe_tuch.gdshader", "vogel": "res://grafik/vogel.gdshader"}.get(id, "res://grafik/farbe.gdshader"))
+		if m.shader.resource_path.ends_with("farbe.gdshader"):
+			m.set_shader_parameter("rausch", farbrauschen())
 		if id in ["matt", "putz", "boden"]:
 			m.set_shader_parameter("fleck", 0.14 if id == "boden" else 0.1)
 			m.set_shader_parameter("putz", 1.0 if id == "putz" else 0.0)
@@ -52,6 +55,24 @@ static func werk(id: String) -> ShaderMaterial:
 			m.set_shader_parameter("boden", 1.0 if id == "boden" else 0.0)
 		_werke[id] = m
 	return _werke[id]
+
+
+## Würfel aus Zufallswerten für die Farbflecken, immer derselbe
+static func farbrauschen() -> ImageTexture3D:
+	if _farbrauschen == null:
+		var r := RandomNumberGenerator.new()
+		r.seed = 7
+		var zahlen := PackedInt32Array()
+		zahlen.resize(64 * 64 * 16)
+		for i in zahlen.size():
+			zahlen[i] = r.randi()
+		var b := zahlen.to_byte_array()
+		var lagen: Array[Image] = []
+		for k in 64:
+			lagen.append(Image.create_from_data(64, 64, false, Image.FORMAT_R8, b.slice(k * 4096, (k + 1) * 4096)))
+		_farbrauschen = ImageTexture3D.new()
+		_farbrauschen.create(Image.FORMAT_R8, 64, 64, 64, false, lagen)
+	return _farbrauschen
 
 
 ## Der Boden kommt zuletzt: Danach werden alle Formen zu Netzen.

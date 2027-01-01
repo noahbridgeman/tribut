@@ -9,13 +9,13 @@ uniform float nass = 0.0; // 1 = Regen: was nach oben zeigt und frei liegt, wird
 uniform sampler2D dach : filter_nearest, repeat_disable; // siehe regen.gd
 uniform vec4 lage = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec3 pfuetze : source_color = vec3(0.60, 0.67, 0.72);
+uniform sampler3D rausch : filter_linear, repeat_enable; // siehe Neubild.farbrauschen
 varying vec3 w;
 varying float hinauf;
-float z(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 43758.5); }
+// Rauschen kommt aus einem Würfel mit 64 Zufallswerten je Kante, ein Zugriff statt acht gerechneter Zufallszahlen
 float weich(vec3 p) {
 	vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(mix(z(i), z(i + vec3(1,0,0)), f.x), mix(z(i + vec3(0,1,0)), z(i + vec3(1,1,0)), f.x), f.y),
-		mix(mix(z(i + vec3(0,0,1)), z(i + vec3(1,0,1)), f.x), mix(z(i + vec3(0,1,1)), z(i + vec3(1,1,1)), f.x), f.y), f.z);
+	return textureLod(rausch, (i + f + 0.5) / 64.0, 0.0).r;
 }
 void vertex() {
 	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
