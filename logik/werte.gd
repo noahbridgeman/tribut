@@ -79,6 +79,11 @@ const FLAGGE_STEIN := [0.55, 0.65]  # halbe Breite und Höhe des Steinhaufens
 const FLAGGE_HOCH := 4.4  # samt etwas Luft
 const FLAGGE_MAST := [0.1, 3.9]
 
+## Markieren: So weit reicht es, so lange steht ein Zeichen und so bald geht das nächste
+const ZEICHEN_WEIT := 120.0
+const ZEICHEN_DAUER := 5.0
+const ZEICHEN_PAUSE := 0.6
+
 const WAHL := 12.0
 const WAFFENWAHL := 14.0
 const KARTENWAHL := 20.0

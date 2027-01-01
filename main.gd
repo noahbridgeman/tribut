@@ -50,6 +50,8 @@ var pad := Controller.new()
 var _ducken := Umschalter.new()  # Tastatur und Maus, der Controller hat eigene
 var _zielen := Umschalter.new()
 var _sprint_alt := false
+var _markiert_alt := false
+var _markiert_t := 0.0  # bis zum nächsten Markieren
 var _stick := Vector2.ZERO  # Drehung durch den Controller für dieses Bild, im Bogenmaß
 var _bild_t := 0  # Beginn des letzten Bildes in µs
 var _abstand := 0.0  # längster Abstand zweier Bilder in ms, für die Anzeige der Bildrate
@@ -420,6 +422,10 @@ func _verbinde_signale() -> void:
 	Netz.kartenstimme_da.connect(func(nr: int, k: int) -> void:
 		if modus == ONLINE and duell.fuehrt:
 			duell.waehle_karte(nr, k))
+	Netz.zeichen_da.connect(func(nr: int, r: int, ort: Vector3, gegner: bool) -> void:
+		if modus == ONLINE and r == duell.runde and duell.phase == Duell.KAMPF:
+			anzeige.markiere(nr, ort, gegner, _name(nr))
+			Ton.spiele("tick", 0.8))
 	Netz.waffe_da.connect(func(nr: int, r: int, w: int) -> void:
 		if modus == ONLINE and duell.fuehrt and r == duell.runde:
 			duell.waehle_waffe(nr, w))
@@ -785,6 +791,7 @@ func _fange_maus() -> void:
 func _pausiere(an: bool) -> void:
 	pausiert = an
 	_lass_los()
+	_markiert_alt = true  # was beim Weiterspielen noch gedrückt ist, zählt nicht
 	if an:
 		pad.still()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -911,6 +918,22 @@ func _eingabe(s: Spieler, dt: float) -> void:
 		s.pitch = clampf(s.pitch - _maus.y * f + _stick.y, -1.5, 1.5)
 
 
+## Markieren: Zu viert sieht es der Mitspieler, zu zweit auch der Gegner. drueckt: die Taste ist unten
+func _markiere(s: Spieler, drueckt: bool) -> void:
+	var neu := drueckt and not _markiert_alt
+	_markiert_alt = drueckt
+	if not neu or _markiert_t > 0.0 or duell.phase != Duell.KAMPF or not s.lebt:
+		return
+	var z := duell.zeigt_auf(s)
+	if z.is_empty():
+		return
+	_markiert_t = Werte.ZEICHEN_PAUSE
+	anzeige.markiere(s.nr, z["ort"], z["gegner"])
+	Ton.spiele("tick", 0.6)
+	if modus == ONLINE:
+		Netz.sende_zeichen(s.nr, duell.runde, z["ort"], z["gegner"])
+
+
 func _miss_abstand() -> void:
 	var t := Time.get_ticks_usec()
 	var ms := (t - _bild_t) / 1000.0
@@ -941,6 +964,9 @@ func _process(dt: float) -> void:
 	var s := duell.spieler[ich]
 	_maus = _mausfluss.nimm(dt)
 	_eingabe(s, dt)
+	_markiert_t -= dt
+	if not pausiert and not fernsteuerung.is_valid():
+		_markiere(s, einst.gedrueckt("markieren") or pad.gedrueckt("markieren"))
 	var schritt := pad.schritt(dt)
 	for w: Control in _auswahlen():
 		if w.visible:

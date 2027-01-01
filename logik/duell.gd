@@ -184,6 +184,20 @@ func _trifft_wen(s: Spieler, o: Vector3, d: Vector3, weit: float, dick := 0.0) -
 	return best
 
 
+## Worauf zeigt dieser Spieler gerade? { ort, gegner } oder leer, wenn er in den Himmel schaut.
+## Ein Gegner wird nur dort markiert, wo er gerade steht, das Zeichen läuft nicht mit. Im Rauch sieht man keinen.
+func zeigt_auf(s: Spieler) -> Dictionary:
+	var o := s.auge()
+	var d := s.blick()
+	var w := karte.strahl(o, d, Werte.ZEICHEN_WEIT)
+	var wen := _trifft_wen(s, o, d, w["t"])
+	if wen and not dicht(o, (wen["wen"] as Spieler).brust()):
+		return {"ort": (wen["wen"] as Spieler).ort + Vector3(0, (wen["wen"] as Spieler).hoehe(), 0), "gegner": true}
+	if w["t"] >= Werte.ZEICHEN_WEIT:
+		return {}
+	return {"ort": o + d * float(w["t"]), "gegner": false}
+
+
 ## Startet eine Serie oder, wenn sie noch offen ist, ihr nächstes Duell.
 func beginne() -> void:
 	if sieger < 0 or serie_vorbei():

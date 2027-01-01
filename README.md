@@ -48,6 +48,7 @@ Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen. Dort steht a
 | R | Nachladen |
 | V | Schlagen: schwach, geht mit jeder Waffe und beim Nachladen |
 | E oder Q | nur mit der Regel „Haken“: Enterhaken, nochmal drücken löst ihn. Links, rechts und Umsehen lenken den Schwung |
+| X | Markieren: setzt eine rote Raute auf eine Stelle oder einen Gegner, 5 Sekunden lang. Bei 2 gegen 2 sieht es der Mitspieler, bei 1 gegen 1 auch der Gegner |
 | G oder mittlere Maustaste | Granate, mit Dolch das Messer, mit Bratpfanne die Pfanne selbst: halten und loslassen |
 | F | Rauch: halten und loslassen |
 | 1, 2, 3 oder Klick | tribut wählen |
@@ -65,6 +66,7 @@ Im Spiel geht auch ein PlayStation- oder Xbox-Controller, die Menüs bleiben bei
 | A / ×, B / ○, X / □ | Springen, Ducken (im Sprint rutschen), Nachladen |
 | Stick eindrücken | links Sprinten (schaltet um), rechts Schlagen |
 | Steuerkreuz oder linker Stick, dann A / × | tribut und Waffe wählen |
+| Steuerkreuz hoch | Markieren |
 | Steuerkreuz links, rechts | nur beim Übungsziel: Waffe wechseln |
 | Start / Options | Pause |
 
@@ -113,6 +115,7 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `godot --headless --path . -s tests/test_flagge.gd [-- <Karte>]`: Flagge erobern, abnehmen, umkämpft, Übertragung an den Gast, Plätze und Bots auf jeder Karte
 - `tests/netz.sh`: Duell direkt, weitergeleitet und per Adresse
 - `godot --headless --path . -s tests/test_team.gd [-- regeln|<Karte>]`: Regeln für 2 gegen 2 und Bots auf jeder Karte
+- `HOME=<leerer Ordner> godot --headless --path . -s tests/test_zeichen.gd`: Markieren und die Belegung dafür
 - `tests/netz_team.sh`: 2 gegen 2 mit vier Spielen auf einem Rechner. Mit `zwei` nur ein Gast und zwei Bots, mit `geht` geht ein Gast, mit `duell` 1 gegen 1. Mit MODUS und KARTE davor wählt man beides
 - `tests/netz_spiel.sh`: ganze Partien samt Revanche, ein dritter Spieler wird abgewiesen. Mit `waffen`: Armbrust, Raketenrohr, Nahkampf, Haken. Mit `modi`: Arena-Serie mit neuer Karte in jeder Runde, mit `gungame` ein ganzes Gungame, mit `random` eine Partie mit sehr viel Leben, mit `flagge` gewinnen beide Seiten Runden über die Flagge
 - `godot --headless --path . -s tests/test_stau.gd`: Gegner bei schlechter Leitung: keine Sprünge, keine Treffer auf eingefrorene Gegner

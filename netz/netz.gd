@@ -33,10 +33,12 @@ signal revanche_da(nr: int)
 signal waffe_da(nr: int, runde: int, waffe: int)
 signal geladen_da(nr: int, runde: int)
 signal kartenstimme_da(nr: int, karte: int)
+## Jemand hat eine Stelle oder einen Gegner markiert
+signal zeichen_da(nr: int, runde: int, ort: Vector3, gegner: bool)
 ## Werte eines anderen für die Siegerehrung: Schüsse, Treffer, Kopftreffer, Schaden
 signal werte_da(nr: int, w: PackedInt32Array)
 
-const FASSUNG := 22
+const FASSUNG := 23
 const WLAN_PORT := 27555
 const NORAY_PORT := 8890
 const WERTE := 17
@@ -812,6 +814,17 @@ func sende_flagge(runde: int, stand: float, wer: int) -> void:
 		_an_alle(&"_flagge", 0, [runde, stand, wer])
 
 
+## Zu viert nur an den Mitspieler, zu zweit sieht es auch der Gegner
+func sende_zeichen(nr: int, runde: int, ort: Vector3, gegner: bool) -> void:
+	if not gastgeber:
+		_an_alle(&"_zeichen", nr, [runde, ort, gegner])
+		return
+	for i in sitze.size():
+		var id: int = sitze[i].get("peer", 0)
+		if laeuft and i != nr and id > 1 and (groesse == 2 or i % 2 == nr % 2) and id in multiplayer.get_peers():
+			_zeichen.rpc_id(id, nr, runde, ort, gegner)
+
+
 func sende_revanche() -> void:
 	_an_alle(&"_revanche", mein_nr, [])
 
@@ -948,6 +961,22 @@ func _phase(_nr: int, p: Dictionary) -> void:
 func _flagge(_nr: int, runde: int, stand: float, wer: int) -> void:
 	if laeuft and not gastgeber and is_finite(stand) and absf(stand) <= 1.0 and wer >= Duell.NIEMAND and wer <= Duell.BEIDE:
 		flagge_da.emit(runde, stand, wer)
+
+
+var _zeichen_zeit := {}
+
+
+@rpc("any_peer", "call_remote", "reliable", 3)
+func _zeichen(nr: int, runde: int, ort: Vector3, gegner: bool) -> void:
+	nr = _von(nr)
+	var jetzt := Time.get_ticks_msec()
+	if nr < 0 or not _ort_gut(ort) or jetzt - _zeichen_zeit.get(nr, -1000) < Werte.ZEICHEN_PAUSE * 500.0:  # öfter kann niemand, die Leitung darf etwas schwanken
+		return
+	_zeichen_zeit[nr] = jetzt
+	if gastgeber and groesse > 2:
+		sende_zeichen(nr, runde, ort, gegner)
+	if groesse == 2 or nr % 2 == mein_nr % 2:
+		zeichen_da.emit(nr, runde, ort, gegner)
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)
