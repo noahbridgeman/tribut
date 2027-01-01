@@ -11,9 +11,10 @@ case "$1" in
 start)
 	# So packt auch der Explorer aus
 	powershell -NoProfile -Command "Expand-Archive -Force build/tribut-windows.zip $T/zip"; E=$T/zip/Tribun/Tribun.exe
-	timeout 120 $E --headless --audio-driver Dummy --quit-after 200 > $T/ohne_bild 2>&1; c=$?
+	# Bis ins Menü und ordentlich wieder zu. --quit-after bräche mitten in den Geräuschen ab, das meldet Godot als Fehler.
+	timeout 120 $E --headless --audio-driver Dummy -- --pruefung > $T/ohne_bild 2>&1; c=$?
 	{ echo "Ende mit $c"; cat $T/ohne_bild; } | sag notice "Start ohne Bild"
-	[ $c = 0 ] && grep -q Godot $T/ohne_bild && ! grep -qE "$S" $T/ohne_bild || gut=1;;
+	[ $c = 0 ] && grep -q "steht" $T/ohne_bild && ! grep -qE "$S" $T/ohne_bild || gut=1;;
 fenster)  # nach start
 	E=$T/zip/Tribun/Tribun.exe
 	# Mit Bild: Der Rechner hat keine Grafikkarte, Windows rechnet das Bild selbst. Es geht nur darum, dass das Menü erscheint.
