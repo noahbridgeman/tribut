@@ -34,6 +34,7 @@ func _ready() -> void:
 			main.effekte.knall(Vector3(-11, 0.02, 3), Vector3.UP)
 		await _warte(0.07 if i < 4 else 0.25, s, g)
 		_knipse("x_%d" % i)
+	s.haken_erlaubt = true
 	s.will_haken = true
 	await _warte(0.06, s, g)
 	_knipse("y_haken1")

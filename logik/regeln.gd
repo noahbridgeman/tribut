@@ -16,7 +16,7 @@ var ziel := Werte.SIEGKILLS
 var takt := 1  # erst jeder wievielte Kill eines Spielers löst eine Wahl aus
 var serie := 1  # Best of
 var wechsel := NIE
-var haken := 1
+var haken := 0  # der Enterhaken, nur auf Wunsch
 var gemischt := 1
 var verbraucht := 1  # Arena: Waffe nach einem Kill gesperrt
 var flagge := 0  # 1 = wer die Flagge erobert, gewinnt die Runde, im Gungame die nächste Waffe
@@ -64,4 +64,4 @@ func satz() -> String:
 
 
 func kurz() -> String:
-	return ("%d Waffen" % Werte.LEITER.size() if modus == GUNGAME else "bis %d" % ziel if ziel > 1 else "1 Punkt" if mit_flagge() else "1 Kill") + (" · Bo%d" % serie if serie > 1 else "") + (" · Flagge" if mit_flagge() else "") + ("" if haken else " · ohne Haken")
+	return ("%d Waffen" % Werte.LEITER.size() if modus == GUNGAME else "bis %d" % ziel if ziel > 1 else "1 Punkt" if mit_flagge() else "1 Kill") + (" · Bo%d" % serie if serie > 1 else "") + (" · Flagge" if mit_flagge() else "") + (" · mit Haken" if haken else "")

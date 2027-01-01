@@ -2,12 +2,13 @@ class_name Werte
 ## Alle Zahlen der Balance an einer Stelle. Werte aus der Anforderungsanalyse.
 
 const GEHEN := 5.4
-const SPRINT := 1.5
+const SPRINT := 1.4
 const DUCKEN := 0.54
 const ZIELEN := 0.7
 const RUECKWAERTS := 0.88
 const SPRUNG := 5.7
-const SPRUNG_REST := 0.85  # wer schneller als im Sprint abspringt, etwa aus dem Rutschen, behält so viel Tempo
+const SPRUNG_FOLGE := 1.15  # wer so bald nach einem Sprung wieder abspringt, wird langsamer: Dauerhüpfen bringt kein Tempo
+const SPRUNG_REST := 0.85  # so viel bleibt ihm dann
 const SCHWERKRAFT := 15.5
 const RADIUS := 0.34
 const STUFE := 0.46
@@ -30,7 +31,7 @@ const FENSTER_TEMPO := [4.6, 7.5]  # wer schneller ankommt, kommt auch schneller
 
 const RUTSCH_DAUER := 0.62
 const RUTSCH_PAUSE := 1.1
-const RUTSCH_SCHUB := 1.18
+const RUTSCH_SCHUB := 1.05
 
 const LEBEN := 100.0
 const REGEN_WARTEN := 4.0

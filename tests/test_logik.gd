@@ -102,11 +102,19 @@ func _bewegung(k: Karte) -> void:
 	s.neu(Vector3(-11, 0, -4), PI)
 	s.will_sprint = true
 	laufe(d, 0.8)
-	pruefe(nah(s.flach(), 8.1, 0.05), "Sprint 8,1 m/s (%.2f)" % s.flach())
+	pruefe(nah(s.flach(), 7.56, 0.05), "Sprint 7,56 m/s (%.2f)" % s.flach())
 	s.will_ducken = true
 	d.tick(1.0 / 120.0)
-	pruefe(s.rutscht > 0.0 and nah(s.flach(), 8.1 * Werte.RUTSCH_SCHUB, 0.2), "Rutschen startet mit Schub (%.2f)" % s.flach())
+	pruefe(s.rutscht > 0.0 and nah(s.flach(), 7.56 * Werte.RUTSCH_SCHUB, 0.2), "Rutschen startet mit Schub (%.2f)" % s.flach())
 	s.will_ducken = false
+	for rennt: bool in [false, true]:  # Dauerhüpfen ist langsamer als Laufen
+		s.neu(Vector3(-11, 0, -4), PI)
+		s.will_sprint = rennt
+		laufe(d, 0.3)
+		s.will_springen = true
+		laufe(d, 1.0)
+		pruefe(s.flach() < (7.56 if rennt else 5.4) * 0.9, "Hüpfen macht langsamer (%.2f)" % s.flach())
+		s.will_springen = false
 	s.will_sprint = false
 	s.lauf = Vector2.ZERO
 	s.neu(Vector3(-11, 0, -4), 0.0)

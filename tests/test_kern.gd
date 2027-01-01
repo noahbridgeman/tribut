@@ -35,6 +35,7 @@ func pruefe(gut: bool, was: String) -> void:
 func kampf(id := "wolf", abstand := 6.0) -> Duell:
 	var d := Duell.new(k)
 	d.zufall.seed = 11
+	d.regeln.haken = 1
 	d.beginne()
 	d.phase = Duell.KAMPF
 	d.spieler[0].neu(Vector3(-11, 0, -4), PI)
@@ -268,7 +269,7 @@ func _wahl() -> void:
 
 
 func _stufen() -> void:
-	var erwartet := [[5.4, 8.1], [5.02, 7.53], [4.64, 6.97], [4.21, 6.32], [3.78, 5.67], [3.24, 3.24]]
+	var erwartet := [[5.4, 7.56], [5.02, 7.03], [4.64, 6.5], [4.21, 5.9], [3.78, 5.29], [3.24, 3.24]]
 	for st in 6:
 		var d := kampf()
 		var s := d.spieler[0]
