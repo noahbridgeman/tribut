@@ -15,7 +15,7 @@ static var _liste: Array
 static var _offen := false  # bleibt, wenn sich das Menü neu aufbaut
 static var _stelle := 0
 
-var _blatt := CanvasGroup.new()
+var _kerben := Kerben.new()
 var _inhalt: VBoxContainer
 var _kopf := Button.new()
 var _mehr := VBoxContainer.new()
@@ -38,18 +38,17 @@ static func pfad(version: String) -> String:
 func _init() -> void:
 	custom_minimum_size.x = BREIT
 	theme = Stil.steinthema()
-	add_child(_blatt)
-	_blatt.material = Stele.meissel()
+	add_child(_kerben)
 	_inhalt = VBoxContainer.new()
 	var v := _inhalt
 	v.theme = theme
 	v.position = Vector2(INNEN, INNEN)
 	v.custom_minimum_size.x = BREIT - 2.0 * INNEN
 	v.add_theme_constant_override("separation", 10)
-	_blatt.add_child(v)
+	_kerben.gruppe.add_child(v)
 	item_rect_changed.connect(func() -> void:
 		if is_inside_tree():
-			Stele.lege_an(self, _blatt, global_position - AUSSCHNITT, Vector2(1280, 720)))
+			_kerben.lege_an(Rect2(Vector2.ZERO, size), global_position - AUSSCHNITT, Vector2(1280, 720)))
 	_kopf.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_kopf.add_theme_font_override("font", Stil.stein)
 	_kopf.add_theme_font_size_override("font_size", 20)

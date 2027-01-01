@@ -8,7 +8,7 @@ const RECHTS := 52.0  # von der Schrift bis zur Kante
 const OBEN := 44.0
 const UNTEN := 16.0
 const KANTE := 15.0  # so viel sieht man von der Seite der Platte
-const STEIN: Texture2D = preload("res://oberflaeche/stein.webp")
+const STEIN := Kerben.STEIN
 ## Der Stein nimmt ein wenig vom Licht der Karte an. In der Pause und auf allen anderen gilt „sonst“.
 const LICHT := {
 	"toskana": Color("fffaf0"),
@@ -18,7 +18,7 @@ const LICHT := {
 }
 
 var inhalt: Control  # die Seite
-var _blatt := CanvasGroup.new()
+var _kerben := Kerben.new()
 var _breite := 0.0
 var _rand := 0.0  # wo die Platte endet
 var _gleiten: Tween
@@ -26,27 +26,9 @@ var _gleiten: Tween
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	_blatt.material = meissel()
-	add_child(_blatt)
+	add_child(_kerben)
 	licht("sonst")
 	resized.connect(_passe)
-
-
-## Der Meißel: für eine CanvasGroup, auf der Schrift liegt
-static func meissel() -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://oberflaeche/schrift.gdshader")
-	m.set_shader_parameter("stein", STEIN)
-	return m
-
-
-## Sagt dem Meißel, welches Stück Stein unter der Schrift liegt. ab: wo auf dem Bildschirm der Stein beginnt, bild: wie in platte()
-static func lege_an(c: Control, gruppe: CanvasGroup, ab: Vector2, bild: Vector2) -> void:
-	var m := gruppe.material as ShaderMaterial
-	var je := Vector2.ONE * ausschnitt(bild) / STEIN.get_size()
-	m.set_shader_parameter("flaeche", c.get_viewport_rect().size)
-	m.set_shader_parameter("stein_je", je)
-	m.set_shader_parameter("stein_ab", -ab * je)
 
 
 func _ready() -> void:
@@ -55,7 +37,7 @@ func _ready() -> void:
 
 func licht(karte: String) -> void:
 	self_modulate = LICHT.get(karte, LICHT["sonst"])
-	(_blatt.material as ShaderMaterial).set_shader_parameter("licht_farbe", Vector3(self_modulate.r, self_modulate.g, self_modulate.b))
+	_kerben.licht(self_modulate)
 
 
 ## Legt eine neue Seite auf die Platte, mindestens breite Einheiten breit
@@ -66,7 +48,7 @@ func zeige(neu: Control, breite: float) -> void:
 		inhalt.queue_free()
 	inhalt = neu
 	_breite = breite
-	_blatt.add_child(neu)
+	_kerben.gruppe.add_child(neu)
 	neu.custom_minimum_size.x = breite
 	neu.minimum_size_changed.connect(_passe)
 	var von := _rand
@@ -95,8 +77,9 @@ func _passe() -> void:
 	var f := minf(1.0, minf((size.y - OBEN - UNTEN) / g.y, (size.x - LINKS - RECHTS - KANTE) / g.x))
 	inhalt.scale = Vector2(f, f)
 	inhalt.position = Vector2(LINKS, OBEN + maxf(0.0, size.y - 720.0) * 0.3)
-	_schiebe(roundf(g.x * f + LINKS + RECHTS))
-	lege_an(self, _blatt, global_position, size)
+	var breit := roundf(g.x * f + LINKS + RECHTS)
+	_schiebe(breit)
+	_kerben.lege_an(Rect2(0, 0, breit, size.y), global_position, size)
 
 
 func _draw() -> void:

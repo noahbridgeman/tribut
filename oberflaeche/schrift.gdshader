@@ -5,7 +5,8 @@ shader_type canvas_item;
 
 uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_linear;
 uniform sampler2D stein : source_color, filter_linear_mipmap;
-uniform vec2 flaeche = vec2(1280.0, 720.0); // Bildschirm in Einheiten der Seite
+uniform vec2 ecke = vec2(0.0); // gerechneter Teil des Bildschirms in Einheiten: wo er beginnt ...
+uniform vec2 flaeche = vec2(1280.0, 720.0); // ... und wie groß er ist
 uniform vec2 stein_ab = vec2(0.0); // Bildschirm zu Stein: Anfang ...
 uniform vec2 stein_je = vec2(0.00078); // ... und Anteil des Steins je Einheit
 uniform vec3 licht_farbe = vec3(1.0);
@@ -47,7 +48,7 @@ float gedeckt(vec2 uv, vec2 je, float halb) {
 }
 
 void fragment() {
-	vec2 ort = SCREEN_UV * flaeche;
+	vec2 ort = ecke + SCREEN_UV * flaeche;
 	vec2 je = 1.0 / flaeche;
 	// Die Hand ist nicht ganz ruhig
 	vec2 uv = SCREEN_UV + (vec2(rauschen(ort * 0.33), rauschen(ort * 0.33 + 40.0)) - 0.5) * 0.32 * je + (vec2(rauschen(ort * 1.1 + 9.0), rauschen(ort * 1.1 + 70.0)) - 0.5) * 0.14 * je;
