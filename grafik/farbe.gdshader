@@ -23,6 +23,7 @@ float weich(vec3 p) {
 	return mix(mix(mix(z(i), z(i + vec3(1,0,0)), f.x), mix(z(i + vec3(0,1,0)), z(i + vec3(1,1,0)), f.x), f.y),
 		mix(mix(z(i + vec3(0,0,1)), z(i + vec3(1,0,1)), f.x), mix(z(i + vec3(0,1,1)), z(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
+#include "res://grafik/lampen.gdshaderinc"
 void vertex() {
 	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
 	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -55,6 +56,9 @@ void fragment() {
 	}
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
+	if (lampen_fach > 0) {
+		EMISSION = c * lampenlicht(w, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), vec3(0.0), true);
+	}
 }
 // Nah an einer Lampe würde das Licht überlaufen und aus Orange wird Gelb. Darum läuft seine Helligkeit weich aus, der Farbton bleibt.
 void light() {

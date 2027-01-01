@@ -29,6 +29,7 @@ var _fach := {}
 var _ton: Array[Color] = [STEIN, SAND, STEIN_OBEN]  # Mauerwerk: zwei Töne, dazwischen wechselt es, und die Oberkanten
 var _feines: Array[MeshInstance3D] = []  # Blätter, die auf niedrigen Stufen fehlen
 var _laubstufe := -1
+var _lampennetz: Lampennetz  # die festen Lampen, siehe lampennetz.gd
 var _regen: Node3D  # nur auf Karten mit "regen" in der Stimmung
 var _tritte: Array[Vector4] = []  # [x, Größe, z, Höhenstufe]
 var _eckstein := -INF  # so lang ist der erste Stein einer Reihe mindestens, sonst kann er fehlen und an der Ecke klafft ein Loch
@@ -174,6 +175,9 @@ func _enter_tree() -> void:
 		if _regen:
 			werk(id).set_shader_parameter("dach", _regen.dach)
 			werk(id).set_shader_parameter("lage", _regen.lage)
+	if _lampennetz == null:
+		_lampennetz = Lampennetz.new(self, _feuer)
+	_lampennetz.an()
 	stelle_laub(Guete.wert("flaechen"))
 	werk("tuch").set_shader_parameter("wind", _stimmung().get("wind", 1.0))
 	Lichtraum.aus()  # das Umgebungslicht ist hier überall gleich, dunkler sind nur die Farben unter Dächern
