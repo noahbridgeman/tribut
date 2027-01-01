@@ -131,7 +131,7 @@ func _umschalten(m: Node, s: Spieler) -> void:
 			s.yaw = w
 	await _taste(KEY_W, true)
 	await _taste(KEY_SHIFT, true)
-	var rennt := await _warte(func() -> bool: return s.boden and s.sprintet and s.flach() > s.grundtempo() * 1.3, 4.0)
+	var rennt := await _warte(func() -> bool: return s.boden and s.sprintet and s.flach() > s.grundtempo() * Werte.SPRINT * 0.95, 4.0)
 	await _taste(KEY_C, true)
 	await _taste(KEY_C, false)
 	soll(rennt and s.rutscht > 0.1, "Antippen im Sprint rutscht weiter")
