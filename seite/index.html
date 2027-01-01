@@ -10,65 +10,75 @@
 <meta property="og:image" content="https://noahbridgeman.github.io/tribut/vorschau.jpg">
 <link rel="icon" href="symbol.png">
 <style>
-@font-face { font-family: Almendra; font-weight: 700; src: url(almendra_700.ttf); }
 @font-face { font-family: Alegreya; font-weight: 700; src: url(alegreya_sans_700.ttf); }
-@font-face { font-family: Alegreya; font-weight: 800; src: url(alegreya_sans_800.ttf); }
-:root { --knochen: #f6efe1; --tinte: #1c1411; --wand: #a63a28; --tief: #74241a; --mulde: rgba(32, 8, 3, .52); }
+:root { --schrift: #3b2f27; --rot: #a01506; --platte: 37rem; --innen: 4rem; }
+html { font-size: clamp(16px, 1.1vw, 24px); }
 * { box-sizing: border-box; margin: 0; }
-body {
-	min-height: 100vh; min-height: 100svh; padding: 24px 16px; display: flex; align-items: center;
-	background: var(--tinte); color: var(--knochen);
-	font: 700 19px/1.45 Alegreya, system-ui, sans-serif;
-}
+body { background: #171a26; color: var(--schrift); font: 700 1.19rem/1.4 Alegreya, system-ui, sans-serif; }
 /* Forum mit Wetterleuchten: Die beiden Blitzbilder enthalten nur das Licht in den Wolken und werden dazugerechnet.
    Je Folge drei kurze Zucker, dann Pause: nie mehr als drei in einer Sekunde, wegen lichtempfindlicher Augen. */
-.himmel, .himmel i { position: absolute; inset: 0; background: url(forum.webp) 50% 0 / cover; }
-.himmel { position: fixed; z-index: -1; overflow: hidden; }
+.himmel, .himmel i { position: absolute; inset: 0; background: url(forum.webp) 56% 50% / cover; }
+.himmel { position: fixed; left: var(--platte); z-index: -1; overflow: hidden; }
 .himmel i { opacity: 0; mix-blend-mode: screen; will-change: opacity; }
 .himmel .links { background-image: url(blitz_links.webp); animation: links 11s linear 1s infinite; }
 .himmel .rechts { background-image: url(blitz_rechts.webp); animation: rechts 11s linear 1s infinite; }
 @keyframes links { 0.00% { opacity: 0; } 2.73% { opacity: 0; } 3.09% { opacity: 0.68; } 4.00% { opacity: 0.23; } 4.36% { opacity: 0.9; } 5.82% { opacity: 0.25; } 6.18% { opacity: 0.68; } 7.73% { opacity: 0.23; } 10.91% { opacity: 0.07; } 14.55% { opacity: 0; } 49.09% { opacity: 0; } 49.45% { opacity: 0.52; } 50.36% { opacity: 0.17; } 50.73% { opacity: 0.7; } 52.18% { opacity: 0.2; } 52.55% { opacity: 0.52; } 54.09% { opacity: 0.17; } 57.27% { opacity: 0.06; } 60.91% { opacity: 0; } 100.00% { opacity: 0; } }
 @keyframes rechts { 0.00% { opacity: 0; } 23.64% { opacity: 0; } 24.00% { opacity: 0.75; } 24.91% { opacity: 0.25; } 25.27% { opacity: 1; } 26.73% { opacity: 0.28; } 27.09% { opacity: 0.75; } 28.64% { opacity: 0.25; } 31.82% { opacity: 0.08; } 35.45% { opacity: 0; } 75.45% { opacity: 0; } 75.82% { opacity: 0.64; } 76.73% { opacity: 0.21; } 77.09% { opacity: 0.85; } 78.55% { opacity: 0.24; } 78.91% { opacity: 0.64; } 80.45% { opacity: 0.21; } 83.64% { opacity: 0.07; } 87.27% { opacity: 0; } 100.00% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .himmel i { display: none; } }
+/* Die Platte liegt wie im Menü flach am linken Rand, zu sehen ist nur ihre gebrochene Kante (kante_*.webp).
+   Die Wörter aus Stein und die Kanten rechnet werkzeuge/seite_schrift.gd. */
 main {
-	width: 100%; max-width: 500px; margin: 0 auto; padding: 26px 30px 30px; border: 6px solid var(--tief);
-	background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .2) 0 4px, rgba(255, 255, 255, .07) 4px 13px, transparent 13px 17px, rgba(0, 0, 0, .13) 17px 28px) var(--wand);
-	box-shadow: 0 8px 34px rgba(15, 8, 5, .5);
+	position: relative; width: var(--platte); min-height: 100vh; min-height: 100svh; padding: 3.2rem var(--innen) 2.6rem;
+	background: linear-gradient(165deg, rgba(255, 250, 235, .2), rgba(255, 250, 235, 0) 45%, rgba(64, 51, 41, .14)), url(stein.webp) 0 0 / cover;
 }
-header { display: flex; justify-content: space-between; align-items: baseline; }
-h1 { font: 700 clamp(72px, 22vw, 104px)/.9 Almendra, serif; text-shadow: 0 3px rgba(0, 0, 0, .25); margin-left: -3px; }
-#nummer { font-variant-numeric: lining-nums; font-size: 21px; }
-.knopf {
-	display: block; margin: 20px 0 0; padding: 15px 12px; text-align: center; text-decoration: none;
-	background: var(--knochen); color: var(--tinte); font: 700 25px/1.2 Almendra, serif;
-}
-.knopf:hover { background: #fff; }
-.knopf:focus-visible { outline: 3px solid var(--tinte); outline-offset: 2px; }
-.knopf.zweit { margin-top: 10px; padding: 9px 12px; background: var(--mulde); color: var(--knochen); font-size: 19px; }
-.knopf.zweit:hover { background: var(--tief); }
-#handy, .danach { margin-top: 12px; }
+main::after { content: ""; position: absolute; top: 0; bottom: 0; right: -15px; width: 31px; background: url(kante_rechts.webp) 0 0 / 31px 1500px; }
+img { display: block; height: auto; max-width: 100%; }
+header { border-bottom: 2px solid rgba(64, 51, 41, .7); padding-bottom: 1.3rem; }
+h1 img { width: 24.5rem; }
+.zeile { display: flex; justify-content: space-between; margin-top: .9rem; }
+#nummer { font-variant-numeric: lining-nums; }
+#knoepfe { display: flex; flex-direction: column; align-items: flex-start; margin: 1rem 0 1.5rem; }
+.knopf { padding: .55rem 0; }
+.knopf img { width: auto; height: 1.8rem; }
+.knopf.haupt img { height: 2.4rem; }
+.knopf .rot, .knopf.haupt .dunkel, .knopf:hover .dunkel { display: none; }
+.knopf.haupt .rot, .knopf:hover .rot { display: block; }
+.knopf:focus-visible { outline: 3px solid var(--rot); outline-offset: 4px; }
+#handy { margin: -.6rem 0 1.5rem; color: var(--rot); }
 [hidden] { display: none !important; }
-h2 { font: 700 25px/1.2 Almendra, serif; margin: 28px 0 10px; }
-ol { list-style: none; padding: 0; counter-reset: n; display: grid; gap: 6px; }
-li { counter-increment: n; background: var(--mulde); padding: 11px 14px 11px 46px; position: relative; }
-li::before { content: counter(n); position: absolute; left: 17px; font-weight: 800; font-variant-numeric: lining-nums; }
-@media (max-width: 600px) { body { padding-top: 24vh; padding-top: 24svh; align-items: flex-start; } } /* am Handy bleibt oben Himmel frei */
-@media (max-width: 420px) { main { padding: 20px 18px 22px; } body { font-size: 18px; } }
+#schritte { display: flex; flex-direction: column; }
+h2 { margin: 1.7rem 0 .7rem; }
+h2 img { width: auto; height: 1.25rem; }
+ol { list-style: none; padding: 0; counter-reset: n; display: grid; gap: .4rem; }
+li { counter-increment: n; padding-left: 1.6rem; position: relative; }
+li::before { content: counter(n); position: absolute; left: 0; color: var(--rot); font-variant-numeric: lining-nums; }
+.danach { margin-top: .4rem; padding-left: 1.6rem; opacity: .8; }
+/* Am Handy liegt die Platte unter dem Bild, gebrochen ist dann ihre obere Kante */
+@media (max-width: 800px) {
+	:root { --platte: 100%; --innen: max(1.4rem, calc(50% - 15rem)); }
+	.himmel { left: 0; bottom: auto; height: 42vh; height: 42svh; }
+	main { margin-top: 36vh; margin-top: 36svh; min-height: 64vh; min-height: 64svh; padding-top: 2.4rem; }
+	main::after { top: -10px; bottom: auto; left: 0; right: 0; width: auto; height: 26.5px; background: url(kante_oben.webp) 0 0 / 900px 26.5px; }
+	.knopf { max-width: 100%; }
+	.knopf img, .knopf.haupt img { max-width: 100%; object-fit: contain; object-position: 0 50%; }
+}
 </style>
 </head>
 <body>
 <div class="himmel" aria-hidden="true"><i class="links"></i><i class="rechts"></i></div>
 <main>
-	<header><h1>Tribun</h1><span id="nummer"></span></header>
-	<p>Shooter für zwei bis vier</p>
+	<header>
+		<h1><img src="tribun.webp" width="1178" height="232" alt="Tribun"></h1>
+		<div class="zeile"><p>Shooter für zwei bis vier</p><span id="nummer"></span></div>
+	</header>
 	<div id="knoepfe">
-		<a class="knopf" id="mac" href="https://github.com/noahbridgeman/tribut/releases/latest/download/tribut-mac.zip">Für Mac herunterladen</a>
-		<a class="knopf" id="windows" href="https://github.com/noahbridgeman/tribut/releases/latest/download/tribut-windows.zip">Für Windows herunterladen</a>
+		<a class="knopf haupt" id="mac" href="https://github.com/noahbridgeman/tribut/releases/latest/download/tribut-mac.zip" aria-label="Für Mac herunterladen"><img class="rot" src="mac_rot.webp" alt=""><img class="dunkel" src="mac_dunkel.webp" alt=""></a>
+		<a class="knopf" id="windows" href="https://github.com/noahbridgeman/tribut/releases/latest/download/tribut-windows.zip" aria-label="Für Windows herunterladen"><img class="rot" src="windows_rot.webp" alt=""><img class="dunkel" src="windows_dunkel.webp" alt=""></a>
 	</div>
 	<p id="handy" hidden>Tribun läuft nur auf Mac und Windows. Öffne diese Seite dort.</p>
 	<div id="schritte">
 		<section id="mac-schritte">
-			<h2>Auf dem Mac starten</h2>
+			<h2><img src="mac_start.webp" alt="Auf dem Mac starten"></h2>
 			<ol>
 				<li>Öffne die geladene Datei und zieh Tribun in den Ordner „Programme“.</li>
 				<li>Öffne Tribun. Dein Mac warnt dich, klick auf „Fertig“.</li>
@@ -77,7 +87,7 @@ li::before { content: counter(n); position: absolute; left: 17px; font-weight: 8
 			<p class="danach">Bei einer neuen Version fragt dein Mac noch einmal.</p>
 		</section>
 		<section id="windows-schritte">
-			<h2>Unter Windows starten</h2>
+			<h2><img src="windows_start.webp" alt="Unter Windows starten"></h2>
 			<ol>
 				<li>Klick die geladene Datei mit der rechten Maustaste an und wähle „Alle extrahieren“.</li>
 				<li>Öffne Tribun im neuen Ordner. Windows warnt dich, klick auf „Weitere Informationen“.</li>
@@ -86,7 +96,7 @@ li::before { content: counter(n); position: absolute; left: 17px; font-weight: 8
 			<p class="danach">Bei einer neuen Version fragt Windows noch einmal.</p>
 		</section>
 	</div>
-	<h2>Zusammen spielen</h2>
+	<h2><img src="zusammen.webp" alt="Zusammen spielen"></h2>
 	<p>Mac und Windows können zusammen spielen. Ihr braucht alle dieselbe Version.</p>
 </main>
 <script>
@@ -94,8 +104,7 @@ const $ = id => document.getElementById(id);
 $("handy").hidden = !(/iPhone|iPad|Android/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
 // Das eigene Gerät steht vorn, beide Anleitungen bleiben immer sichtbar
 const pc = /Windows/.test(navigator.userAgent);
-$(pc ? "mac" : "windows").classList.add("zweit");
-if (pc) { $("knoepfe").prepend($("windows")); $("schritte").prepend($("windows-schritte")); }
+if (pc) { $("mac").classList.remove("haupt"); $("windows").classList.add("haupt"); $("knoepfe").prepend($("windows")); $("schritte").prepend($("windows-schritte")); }
 // Die Nummer kommt von der neuesten abgelegten Version, von Hand ist hier nichts zu pflegen
 fetch("https://api.github.com/repos/noahbridgeman/tribut/releases/latest")
 	.then(r => r.ok ? r.json() : {})
