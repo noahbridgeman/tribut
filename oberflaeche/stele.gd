@@ -36,13 +36,17 @@ func _init() -> void:
 static func meissel() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://oberflaeche/schrift.gdshader")
+	m.set_shader_parameter("stein", STEIN)
 	return m
 
 
-## Der Meißel rechnet in Bildpunkten, also muss er wissen, wie groß die Fläche gerade gezeigt wird
-static func schaerfe(c: Control, gruppe: CanvasGroup) -> void:
-	var k := c.get_global_transform_with_canvas().get_scale().x * c.get_viewport().get_final_transform().get_scale().x
-	(gruppe.material as ShaderMaterial).set_shader_parameter("punkt", k)
+## Sagt dem Meißel, welches Stück Stein unter der Schrift liegt. ab: wo auf dem Bildschirm der Stein beginnt, bild: wie in platte()
+static func lege_an(c: Control, gruppe: CanvasGroup, ab: Vector2, bild: Vector2) -> void:
+	var m := gruppe.material as ShaderMaterial
+	var je := Vector2.ONE * ausschnitt(bild) / STEIN.get_size()
+	m.set_shader_parameter("flaeche", c.get_viewport_rect().size)
+	m.set_shader_parameter("stein_je", je)
+	m.set_shader_parameter("stein_ab", -ab * je)
 
 
 func _ready() -> void:
@@ -51,8 +55,7 @@ func _ready() -> void:
 
 func licht(karte: String) -> void:
 	self_modulate = LICHT.get(karte, LICHT["sonst"])
-	var c := Color(0.85, 0.82, 0.77) * self_modulate
-	(_blatt.material as ShaderMaterial).set_shader_parameter("stein", Vector3(c.r, c.g, c.b))
+	(_blatt.material as ShaderMaterial).set_shader_parameter("licht_farbe", Vector3(self_modulate.r, self_modulate.g, self_modulate.b))
 
 
 ## Legt eine neue Seite auf die Platte, mindestens breite Einheiten breit
@@ -93,7 +96,7 @@ func _passe() -> void:
 	inhalt.scale = Vector2(f, f)
 	inhalt.position = Vector2(LINKS, OBEN + maxf(0.0, size.y - 720.0) * 0.3)
 	_schiebe(roundf(g.x * f + LINKS + RECHTS))
-	schaerfe(self, _blatt)
+	lege_an(self, _blatt, global_position, size)
 
 
 func _draw() -> void:

@@ -8,6 +8,7 @@ const BREIT := 372.0
 const INNEN := 16.0
 const RAND := 34.0  # zum Bildrand
 const DICK := 6.0  # untere Kante der Platte
+const AUSSCHNITT := Vector2(700, 300)  # welches Stück Marmor
 const ZEILEN := 3
 
 static var _liste: Array
@@ -46,7 +47,9 @@ func _init() -> void:
 	v.custom_minimum_size.x = BREIT - 2.0 * INNEN
 	v.add_theme_constant_override("separation", 10)
 	_blatt.add_child(v)
-	resized.connect(func() -> void: Stele.schaerfe(self, _blatt))
+	item_rect_changed.connect(func() -> void:
+		if is_inside_tree():
+			Stele.lege_an(self, _blatt, global_position - AUSSCHNITT, Vector2(1280, 720)))
 	_kopf.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_kopf.add_theme_font_override("font", Stil.stein)
 	_kopf.add_theme_font_size_override("font_size", 20)
@@ -92,8 +95,8 @@ func _init() -> void:
 ## Eine kleine Platte aus demselben Stein wie das Menü
 func _draw() -> void:
 	Stele.platte(self, Rect2(0, size.y, size.x, DICK), Vector2(1280, 720), Color(0.6, 0.57, 0.55))
-	draw_set_transform(-Vector2(700, 300))
-	Stele.platte(self, Rect2(Vector2(700, 300), size), Vector2(1280, 720))
+	draw_set_transform(-AUSSCHNITT)
+	Stele.platte(self, Rect2(AUSSCHNITT, size), Vector2(1280, 720))
 	draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(0, size.y - 1.5, size.x, 1.5), Color(1, 0.98, 0.94, 0.75))
 
