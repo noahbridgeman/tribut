@@ -1,6 +1,6 @@
 class_name Menue
 extends Control
-## Alle Menüs. Sie stehen auf einer Steintafel (Stele), nur Figurenwahl, Endstand und News liegen als dunkle Fläche über dem Bild.
+## Alle Menüs. Sie stehen auf einer Marmorplatte (Stele), nur Figurenwahl und Endstand liegen als dunkle Fläche über dem Bild.
 
 signal ueben
 signal eroeffnen(oeffentlich: bool)
@@ -75,7 +75,7 @@ func _raeume() -> void:
 		_stelle_links()
 
 
-## Neue Seite auf der Steintafel
+## Neue Seite auf der Marmorplatte
 func _neu(titel: String, breite := 420.0, spalte := 112.0) -> VBoxContainer:
 	_raeume()
 	_spalte = spalte
@@ -521,8 +521,6 @@ func _input(e: InputEvent) -> void:
 			_danach.call()
 		return
 	if _belegt == "":
-		if e is InputEventKey and stele.taste(e):
-			get_viewport().set_input_as_handled()
 		return
 	var code := 0
 	if e is InputEventKey and e.pressed and not e.echo:

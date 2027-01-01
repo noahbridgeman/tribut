@@ -1,5 +1,5 @@
 extends Node
-## Treffen Mausklicks die Schrift auf der schrägen Steintafel, auch bei fester Auflösung? Kommen Tasten im Namensfeld an? HOME=<leerer Ordner> Godot --resolution 1600x1000 --path . res://tests/klick.tscn
+## Treffen Mausklicks die Schrift auf der Marmorplatte, auch bei fester Auflösung? Kommen Tasten im Namensfeld an? HOME=<leerer Ordner> Godot --resolution 1600x1000 --path . res://tests/klick.tscn
 
 func _ready() -> void:
 	get_window().unfocusable = true
@@ -41,9 +41,8 @@ func _ready() -> void:
 
 ## Wo etwas von der Menüseite auf dem Bildschirm liegt
 func _ort(main: Node, c: Control) -> Vector2:
-	var s: Stele = main.menue.stele
 	var r := c.get_global_rect()
-	return get_window().get_final_transform() * s.get_global_transform_with_canvas() * s.auf_bild(r.position + r.size * Vector2(0.85, 0.5))
+	return get_window().get_final_transform() * (r.position + r.size * Vector2(0.85, 0.5))
 
 
 func _klicke(ort: Vector2) -> void:

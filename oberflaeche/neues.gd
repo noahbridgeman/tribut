@@ -1,5 +1,5 @@
 class_name Neues
-extends Tafel
+extends PanelContainer
 ## Neuigkeiten im Titelbild, rechts unten. Zugeklappt ist nur die Zeile „Neu in …“ zu sehen, ein Klick klappt sie auf:
 ## je Version ein Bild und höchstens drei kurze Zeilen, darunter blättert man zu älteren.
 ## Die Texte stehen in daten/neues.json, neueste zuerst, die Bilder (16:10) in oberflaeche/neues/<Version>.webp.
@@ -7,6 +7,7 @@ extends Tafel
 const BREIT := 372.0
 const INNEN := 16.0
 const RAND := 34.0  # zum Bildrand
+const DICK := 6.0  # untere Kante der Platte
 const ZEILEN := 3
 
 static var _liste: Array
@@ -32,7 +33,11 @@ static func pfad(version: String) -> String:
 
 
 func _init() -> void:
-	super(BREIT, INNEN)
+	custom_minimum_size.x = BREIT
+	theme = Stil.steinthema()
+	var rand := StyleBoxEmpty.new()
+	rand.set_content_margin_all(INNEN)
+	add_theme_stylebox_override("panel", rand)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	add_child(v)
@@ -78,6 +83,17 @@ func _init() -> void:
 	klappe(_offen)
 
 
+## Eine kleine Platte aus demselben Marmor wie das Menü
+func _draw() -> void:
+	for i in 6:
+		draw_rect(Rect2(Vector2.ZERO, size + Vector2(0, DICK)).grow(2.0 + i * 3.0), Color(0, 0, 0, 0.05))
+	Stele.marmor(self, Rect2(0, size.y, size.x, DICK), Vector2(1280, 720), Color(0.6, 0.57, 0.55))
+	draw_set_transform(-Vector2(700, 300))
+	Stele.marmor(self, Rect2(Vector2(700, 300), size), Vector2(1280, 720))
+	draw_set_transform(Vector2.ZERO)
+	draw_rect(Rect2(0, size.y - 1.5, size.x, 1.5), Color(1, 1, 1, 0.9))
+
+
 func klappe(auf: bool) -> void:
 	_offen = auf
 	_mehr.visible = auf
@@ -111,7 +127,7 @@ func _blatt(h: Container, t: String, seite: int) -> Button:
 	b.text = t
 	b.add_theme_font_size_override("font_size", 17)
 	_leicht(b)
-	b.add_theme_color_override("font_color", Color(Stil.KNOCHEN, 0.7))
+	b.add_theme_color_override("font_color", Color(Stil.TINTE, 0.75))
 	b.pressed.connect(func() -> void:
 		Ton.spiele("klick", 0.7)
 		zeige(_stelle + seite))
@@ -122,7 +138,7 @@ func _blatt(h: Container, t: String, seite: int) -> Button:
 static func _leicht(b: Button) -> void:
 	for z: String in ["normal", "hover", "pressed"]:
 		b.add_theme_stylebox_override(z, Stil.kasten(Color(0, 0, 0, 0), 0.0, 2.0))
-	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_hover_color", Stil.ROT)
 	b.focus_mode = Control.FOCUS_NONE
 
 
@@ -130,4 +146,4 @@ static func _winkel(b: Button, punkte: Array, x: float) -> void:
 	var p := PackedVector2Array()
 	for q: Vector2 in punkte:
 		p.append(q + Vector2(x, b.size.y / 2.0))
-	b.draw_polyline(p, Stil.KNOCHEN, 2.5, true)
+	b.draw_polyline(p, Stil.TINTE, 2.5, true)

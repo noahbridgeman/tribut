@@ -1,9 +1,9 @@
 class_name Titelblick
 ## Was hinter dem Hauptmenü zu sehen ist: ein fester Blick auf eine von wenigen schönen Karten. Die Kamera steht,
-## schwebt dabei aber ein wenig, damit das Bild lebt. Links steht die Steintafel, das Schöne liegt also rechts der Mitte.
+## schwebt dabei aber ein wenig, damit das Bild lebt. Links liegt die Marmorplatte, das Schöne liegt also rechts der Mitte.
 
 const DAUER := 75.0  # Sekunden, danach wechselt die Karte, sobald die Maus ruht
-## Karte: [Ort, Ziel, Sichtfeld senkrecht, so weit dreht die Kamera für die Tafel nach links (Grad), Schweben in Metern]
+## Karte: [Ort, Ziel, Sichtfeld senkrecht, so weit dreht die Kamera für die Platte nach links (Grad), Schweben in Metern]
 const BLICKE := {
 	"kolosseum": [Vector3(-20, 5.5, 8), Vector3(3, 6.5, -3), 62.0, 12.0, 0.22],
 	"segelschiff": [Vector3(46, 21, 50), Vector3(0, 14, 0), 54.0, 10.0, 0.9],

@@ -1,6 +1,6 @@
 class_name Stil
-## Das Aussehen aller Menüs und Anzeigen an einer Stelle. Menüs stehen auf einer Steintafel: dunkel ausgemalte Schrift, Gewähltes rot wie auf römischen Inschriften.
-## Über dem laufenden Bild (News, Endstand, Figurenwahl) liegt dieselbe Schrift knochenweiß auf einer dunklen Fläche.
+## Das Aussehen aller Menüs und Anzeigen an einer Stelle. Menüs stehen auf einer Marmorplatte: dunkel ausgemalte Schrift, Gewähltes rot wie auf römischen Inschriften.
+## Über dem laufenden Bild (Endstand, Figurenwahl) liegt dieselbe Schrift knochenweiß auf einer dunklen Fläche.
 
 const KNOCHEN := Color("f6efe1")
 const TINTE := Color("1c1411")
@@ -147,7 +147,7 @@ static func steinknopf(b: Button, wichtig: bool, hoch := 5.0) -> void:
 	b.add_theme_color_override("font_disabled_color", Color(TINTE, 0.5))
 
 
-## Alles, was auf der Steintafel steht
+## Alles, was auf der Marmorplatte steht
 static func steinthema() -> Theme:
 	if _steinthema:
 		return _steinthema
