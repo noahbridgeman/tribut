@@ -36,7 +36,7 @@ signal kartenstimme_da(nr: int, karte: int)
 ## Werte eines anderen für die Siegerehrung: Schüsse, Treffer, Kopftreffer, Schaden
 signal werte_da(nr: int, w: PackedInt32Array)
 
-const FASSUNG := 20
+const FASSUNG := 21
 const WLAN_PORT := 27555
 const NORAY_PORT := 8890
 const WERTE := 17

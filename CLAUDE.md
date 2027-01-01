@@ -33,6 +33,6 @@ Karten mit `"ruht":true` sind noch nicht überarbeitet und stehen im Spiel nicht
 Ein Kasten ist `[x0, x1, y0, y1, z0, z1, art]`, bei schrägen Kästen folgt der Winkel in Grad um die eigene Mitte. Seite A liegt bei negativem x.
 `flaggen` sind die Plätze der Flagge `[x, z, y, Weg, weit]`, von beiden Seiten etwa gleich schnell erreichbar. Weg und weit sind Laufmeter vom fernsten Start und von fast überall, daraus folgen die Zeiten der Flagge (`Duell._stelle_flaggenzeit`). `tests/test_flagge.gd` prüft sie.
 `siegerplatz` ist nur für Tests da, nicht spielbar. Bei `zug` (Flöße) stehen die fahrenden Teile unter `fahrt`.
-Kleine Dinge, die keine Deckung geben und nur im Weg stehen, kommen nicht auf die Karten.
+Kleine Dinge, die keine Deckung geben und nur im Weg stehen, kommen nicht auf die Karten. Ausnahme: einzelne Fässer und Wagenräder im Hafen, wie in der Vorlage.
 
 Forum, Hafen, Kolosseum, Kerker, Toskana, Wald und Weingut folgen Noahs Vorlagen in Aufbau und Größe. Sie müssen nicht symmetrisch sein.
