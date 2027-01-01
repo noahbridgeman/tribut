@@ -17,6 +17,7 @@ func _init() -> void:
 	_sued()
 	_dazu("cont_klein", 4.1, 4.65, 0, 1.1, -12.7, -10.8)  # Blöcke vor dem Schuppen im Norden
 	_dazu("muelle", 12.6, 14.1, 0, 1.35, 3.9, 6.4)  # Tritt auf das Dach im Osten
+	_kleines()
 	var t := FileAccess.get_file_as_string(Karte.DATEI)
 	var alt: Array = JSON.parse_string(t)["karten"]["hafen"]["kaesten"]
 	var ab := t.find("\"kaesten\":[", t.find("\"hafen\":")) + 11
@@ -37,6 +38,8 @@ func _init() -> void:
 func _ersetzt(q: Array) -> bool:
 	if q[6] in ["bound", "luft"]:
 		return false
+	if q[6] in ["fass1", "rad"]:
+		return true
 	var x: float = (q[0] + q[1]) * 0.5
 	var z: float = (q[4] + q[5]) * 0.5
 	return absf(x) < 8.1 and (absf(z) < 7.5 or z > 9.5) or x > 4.0 and x < 4.8 and z < -10.5 or x > 12.5 and x < 14.1 and z > 3.5 and z < 7.5
@@ -101,6 +104,20 @@ func _sued() -> void:
 	_dazu("crate", -6.36, -4.95, 1.05, 2.1, 13.97, 15.3)
 	_dazu("crate", 4.091, 5.62, 0, 1.1, 13.8, 15.3)
 	_dazu("crate", 4.16, 5.55, 1.1, 2.2, 13.86, 15.22)
+
+
+## Einzelne Fässer und Wagenräder. Sie dürfen hier im Weg stehen, Noah will sie wie in der Vorlage.
+func _kleines() -> void:
+	for q: Array in [[2.85, -2.2], [3.95, -3.65],  # im offenen Schuppen
+			[-12.06, 1.75], [14.42, -2.3],  # in den Schuppen im Westen und Osten
+			[-8.15, 2.75],  # vor dem Torhaus
+			[-7.95, -6.85], [-8.6, -6.45],  # Ecke der Kästen im Nordwesten
+			[7.84, -6.1], [8.5, -6.4],  # Ecke im Nordosten
+			[1.75, 6.3], [7.05, 6.3]]:  # am Speicherturm
+		_dazu("fass1", q[0] - 0.33, q[0] + 0.33, 0, 1.0, q[1] - 0.33, q[1] + 0.33)
+	_dazu("rad", 2.95, 3.79, 0, 0.44, -10.5, -9.66)  # zwei flach übereinander
+	_dazu("rad", 1.75, 2.59, 0, 0.84, -10.6, -10.42)  # lehnen am Kasten
+	_dazu("rad", -0.62, 0.22, 0, 0.84, -10.6, -10.42)
 
 
 ## Walmdach in Stufen. hx, hz: halbe Breite und Tiefe an der Traufe

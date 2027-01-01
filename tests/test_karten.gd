@@ -26,6 +26,8 @@ func pruefe(ok: bool, t: String) -> void:
 func _kleinteile(k: Karte) -> void:
 	for i in k.fest:
 		var g := k.kern_bis[i] - k.kern_von[i]
+		if k.id == "hafen" and k.arten[i] in ["fass1", "rad"]:  # Noah will sie dort wie in der Vorlage
+			continue
 		if k.arten[i] == "luft" or k.von[i].y > 2.2 or maxf(g.x, g.z) >= 0.9 or g.y >= 1.2 or k.bis[i].y <= Werte.STUFE:  # über Niedriges läuft man einfach hinweg
 			continue
 		var frei := true  # gehört es zu etwas Größerem, etwa einer Treppe oder Kiste, stört es nicht

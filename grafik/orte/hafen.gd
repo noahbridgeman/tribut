@@ -84,6 +84,10 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 			_holzkiste(a, b)
 		"cont_klein":
 			_marmorbloecke(a, b)
+		"fass1":
+			_holzfass(Transform3D(Basis(Vector3.UP, f.z(0, 3)).scaled(Vector3((b.x - a.x) * 0.5 / 0.44, (b.y - a.y) / 0.96, (b.z - a.z) * 0.5 / 0.44)), Vector3(m.x, a.y, m.z)))
+		"rad":
+			_raeder(a, b)
 		"planke":
 			_bohlen(a, b, 0, 0.28, BRETT.lightened(0.05))
 
@@ -330,6 +334,31 @@ func _holzkiste(a: Vector3, b: Vector3) -> void:
 		f.lage = hin
 
 
+## Wagenräder: flach gestapelt oder an die Wand im Norden gelehnt
+func _raeder(a: Vector3, b: Vector3) -> void:
+	var m := (a + b) * 0.5
+	var r := (b.x - a.x) * 0.5
+	var hin := f.lage
+	if b.z - a.z < r:
+		f.lage = hin * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(m.x, a.y + r, m.z))
+		_speichenrad(r, 0.1)
+	else:
+		for k in 2:
+			f.lage = hin * Transform3D(Basis(Vector3.UP, 0.5 + k), Vector3(m.x + k * 0.03, a.y + 0.11 + k * 0.22, m.z))
+			_speichenrad(r - 0.03 * k, 0.2)
+	f.lage = hin
+
+
+## Liegt flach um die Mitte
+func _speichenrad(r: float, dick: float) -> void:
+	var h := dick * 0.5
+	f.dreh("matt", [Vector2(r - 0.1, -h), Vector2(r, -h), Vector2(r, h), Vector2(r - 0.1, h), Vector2(r - 0.1, -h)], 16, [BRETT.darkened(0.25), BRETT.darkened(0.1)])
+	f.dreh("matt", [Vector2(0, -h * 1.05), Vector2(0.09, -h * 1.05), Vector2(0.09, h * 1.05), Vector2(0, h * 1.05)], 8, [EISEN.lightened(0.15)])
+	for k in 8:
+		var d := Vector3(cos(TAU * k / 8.0), 0, sin(TAU * k / 8.0))
+		f.balken("matt", d * 0.07, d * (r - 0.06), 0.06, minf(0.06, dick * 0.5), BRETT.lightened(0.05))
+
+
 ## Marmorblöcke, die auf ihr Schiff warten
 func _marmorbloecke(a: Vector3, b: Vector3) -> void:
 	var h := (b.y - a.y) * 0.5
@@ -573,7 +602,7 @@ func _umgebung() -> void:
 	f.lage = Transform3D.IDENTITY
 	_pflaster()
 	_kaikante()
-	_saum(["bound", "cont", "crate", "cont_klein", "faesser", "muelle"], [Color("6f8a44"), Color("c4cc74"), Color("4f8f58")], ROT[1], 0.85)
+	_saum(["bound", "cont", "crate", "cont_klein", "faesser", "muelle", "fass1"], [Color("6f8a44"), Color("c4cc74"), Color("4f8f58")], ROT[1], 0.85)
 	_schmuck()
 	_wasserseite()
 	_stadt()
