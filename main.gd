@@ -148,6 +148,9 @@ func _ready() -> void:
 	_decke.hide()
 	_menue_zeigen()
 	bereit.emit()
+	if "--pruefung" in OS.get_cmdline_user_args():  # der Bau bei GitHub startet das fertige Spiel so einmal bis ins Menü
+		print("Menü steht")
+		beende()
 
 
 signal bereit
