@@ -45,7 +45,7 @@ static func zellen(id: String) -> Array:
 
 func _draw() -> void:
 	for s: Array in SPALTEN:
-		draw_string(Stil.halb, Vector2(float(s[1]) - 200.0, 20), s[0], HORIZONTAL_ALIGNMENT_RIGHT, 200, 15, Color(Stil.TINTE, 0.8))
+		draw_string(Stil.halb, Vector2(float(s[1]) - 200.0, 20), s[0], HORIZONTAL_ALIGNMENT_RIGHT, 200, 15, Color(Stil.KERBE, 0.8))
 	var y := KOPF
 	for id: String in Werte.WAFFEN:
 		draw_rect(Rect2(0, y - 1.5, BREITE, 1.5), Stil.RITZE)
@@ -53,15 +53,15 @@ func _draw() -> void:
 			var t: Texture2D = bilder[id]
 			var hoch := ZEILE + 6.0
 			var ganz := t.get_size()
-			Zeichen.umriss(self, t, Rect2(Vector2(8, y - 4.0), Vector2(hoch * ganz.x / ganz.y, hoch)), Stil.TINTE)
-		draw_string(Stil.stein, Vector2(98, y + 19), Werte.WAFFEN[id]["name"], HORIZONTAL_ALIGNMENT_LEFT, 90, 17, Stil.TINTE)
-		draw_string(Stil.text, Vector2(188, y + 19), Werte.ART[id], HORIZONTAL_ALIGNMENT_LEFT, 200, 15, Color(Stil.TINTE, 0.75))
+			Zeichen.umriss(self, t, Rect2(Vector2(8, y - 4.0), Vector2(hoch * ganz.x / ganz.y, hoch)), Stil.KERBE)
+		draw_string(Stil.stein, Vector2(98, y + 19), Werte.WAFFEN[id]["name"], HORIZONTAL_ALIGNMENT_LEFT, 90, 17, Stil.KERBE)
+		draw_string(Stil.text, Vector2(188, y + 19), Werte.ART[id], HORIZONTAL_ALIGNMENT_LEFT, 200, 15, Color(Stil.KERBE, 0.75))
 		var z := zellen(id)
 		for j in z.size():
 			var r := float(SPALTEN[j][1])
-			draw_string(Stil.halb, Vector2(r - 200.0, y + 17), z[j][0], HORIZONTAL_ALIGNMENT_RIGHT, 200, 16, Stil.TINTE)
+			draw_string(Stil.halb, Vector2(r - 200.0, y + 17), z[j][0], HORIZONTAL_ALIGNMENT_RIGHT, 200, 16, Stil.KERBE)
 			var teil := clampf(z[j][1], 0.0, 1.0)
 			if z[j][1] >= 0.0:
-				draw_rect(Rect2(r - 60.0, y + 21, 60, 3), Color(Stil.TINTE, 0.14))
+				draw_rect(Rect2(r - 60.0, y + 21, 60, 3), Color(Stil.KERBE, 0.14))
 				draw_rect(Rect2(r - 60.0 * teil, y + 21, 60.0 * teil, 3), Stil.ROT)
 		y += ZEILE

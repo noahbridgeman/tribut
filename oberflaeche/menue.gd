@@ -1,6 +1,6 @@
 class_name Menue
 extends Control
-## Alle Menüs. Sie stehen auf einer Marmorplatte (Stele), nur Figurenwahl und Endstand liegen als dunkle Fläche über dem Bild.
+## Alle Menüs. Sie stehen auf einer Steinplatte (Stele), nur Figurenwahl und Endstand liegen als dunkle Fläche über dem Bild.
 
 signal ueben
 signal eroeffnen(oeffentlich: bool)
@@ -75,7 +75,7 @@ func _raeume() -> void:
 		_stelle_links()
 
 
-## Neue Seite auf der Marmorplatte
+## Neue Seite auf der Steinplatte
 func _neu(titel: String, breite := 420.0, spalte := 112.0) -> VBoxContainer:
 	_raeume()
 	_spalte = spalte
@@ -203,7 +203,7 @@ func _weiter(v: Container, name_: String, wert: String, f: Callable) -> void:
 	b.remove_theme_font_size_override("font_size")
 	b.draw.connect(func() -> void:
 		var p := Vector2(b.size.x - 8.0, b.size.y / 2.0)
-		b.draw_polyline(PackedVector2Array([p + Vector2(-5, -7), p + Vector2(2, 0), p + Vector2(-5, 7)]), Stil.ROT if b.is_hovered() else Stil.TINTE, 3.0, true))
+		b.draw_polyline(PackedVector2Array([p + Vector2(-5, -7), p + Vector2(2, 0), p + Vector2(-5, 7)]), Stil.ROT if b.is_hovered() else Stil.KERBE, 3.0, true))
 
 
 func _feld(v: Container, wert: String, hinweis: String, laenge: int) -> LineEdit:

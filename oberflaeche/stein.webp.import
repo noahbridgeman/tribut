@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c3gwu8gffx6vp"
-path="res://.godot/imported/marmor.webp-e85a14c639fc20eb6c793809d972d42f.ctex"
+uid="uid://b6en76rfn8xd4"
+path="res://.godot/imported/stein.webp-6cd1171c26054afcdae2b18dd8ec4f5d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://oberflaeche/marmor.webp"
-dest_files=["res://.godot/imported/marmor.webp-e85a14c639fc20eb6c793809d972d42f.ctex"]
+source_file="res://oberflaeche/stein.webp"
+dest_files=["res://.godot/imported/stein.webp-6cd1171c26054afcdae2b18dd8ec4f5d.ctex"]
 
 [params]
 

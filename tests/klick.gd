@@ -1,5 +1,5 @@
 extends Node
-## Treffen Mausklicks die Schrift auf der Marmorplatte, auch bei fester Auflösung? Kommen Tasten im Namensfeld an? HOME=<leerer Ordner> Godot --resolution 1600x1000 --path . res://tests/klick.tscn
+## Treffen Mausklicks die Schrift auf der Steinplatte, auch bei fester Auflösung? Kommen Tasten im Namensfeld an? HOME=<leerer Ordner> Godot --resolution 1600x1000 --path . res://tests/klick.tscn
 
 func _ready() -> void:
 	get_window().unfocusable = true

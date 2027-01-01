@@ -1,21 +1,20 @@
 class_name Stele
 extends Control
-## Marmorplatte, auf der alle Menüs stehen. Sie liegt flach vor dem Bild und reicht links, oben und unten bis an den Rand,
+## Steinplatte, auf der alle Menüs stehen. Sie liegt flach vor dem Bild und reicht links, oben und unten bis an den Rand,
 ## zu sehen ist nur ihre rechte Kante. Sie wird so breit, wie die Seite es braucht.
 
 const LINKS := 64.0  # vom Bildrand bis zur Schrift
 const RECHTS := 52.0  # von der Schrift bis zur Kante
 const OBEN := 44.0
 const UNTEN := 16.0
-const KANTE := 13.0  # so viel sieht man von der Seite der Platte
-const SCHATTEN := 54.0
-const MARMOR: Texture2D = preload("res://oberflaeche/marmor.webp")
-## Der Marmor nimmt ein wenig vom Licht der Karte an. In der Pause und auf allen anderen gilt „sonst“.
+const KANTE := 9.0  # so viel sieht man von der Seite der Platte
+const STEIN: Texture2D = preload("res://oberflaeche/stein.webp")
+## Der Stein nimmt ein wenig vom Licht der Karte an. In der Pause und auf allen anderen gilt „sonst“.
 const LICHT := {
-	"toskana": Color("fffdf7"),
-	"segelschiff": Color("fff8f2"),
-	"kolosseum": Color("e4e2e7"),
-	"sonst": Color("f7f5f3"),
+	"toskana": Color("fffaf0"),
+	"segelschiff": Color("ffeedf"),
+	"kolosseum": Color("dccbc0"),
+	"sonst": Color("f6f1ea"),
 }
 
 var inhalt: Control  # die Seite
@@ -27,12 +26,23 @@ var _gleiten: Tween
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://oberflaeche/schrift.gdshader")
-	_blatt.material = m
+	_blatt.material = meissel()
 	add_child(_blatt)
 	licht("sonst")
 	resized.connect(_passe)
+
+
+## Der Meißel: für eine CanvasGroup, auf der Schrift liegt
+static func meissel() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://oberflaeche/schrift.gdshader")
+	return m
+
+
+## Der Meißel rechnet in Bildpunkten, also muss er wissen, wie groß die Fläche gerade gezeigt wird
+static func schaerfe(c: Control, gruppe: CanvasGroup) -> void:
+	var k := c.get_global_transform_with_canvas().get_scale().x * c.get_viewport().get_final_transform().get_scale().x
+	(gruppe.material as ShaderMaterial).set_shader_parameter("punkt", k)
 
 
 func _ready() -> void:
@@ -41,6 +51,8 @@ func _ready() -> void:
 
 func licht(karte: String) -> void:
 	self_modulate = LICHT.get(karte, LICHT["sonst"])
+	var c := Color(0.85, 0.82, 0.77) * self_modulate
+	(_blatt.material as ShaderMaterial).set_shader_parameter("stein", Vector3(c.r, c.g, c.b))
 
 
 ## Legt eine neue Seite auf die Platte, mindestens breite Einheiten breit
@@ -81,26 +93,18 @@ func _passe() -> void:
 	inhalt.scale = Vector2(f, f)
 	inhalt.position = Vector2(LINKS, OBEN + maxf(0.0, size.y - 720.0) * 0.3)
 	_schiebe(roundf(g.x * f + LINKS + RECHTS))
-	var k := get_global_transform_with_canvas().get_scale().x * get_viewport().get_final_transform().get_scale().x
-	(_blatt.material as ShaderMaterial).set_shader_parameter("punkt", k)
+	schaerfe(self, _blatt)
 
 
 func _draw() -> void:
 	var h := size.y
-	_verlauf(Rect2(_rand + KANTE, 0, SCHATTEN * 0.3, h), Color(0, 0, 0, 0.42), Color(0, 0, 0, 0.17))
-	_verlauf(Rect2(_rand + KANTE + SCHATTEN * 0.3, 0, SCHATTEN * 0.7, h), Color(0, 0, 0, 0.17), Color(0, 0, 0, 0.0))
-	marmor(self, Rect2(0, 0, _rand, h), size)
-	_verlauf(Rect2(_rand - 240.0, 0, 240.0, h), Color(0.3, 0.26, 0.22, 0.0), Color(0.3, 0.26, 0.22, 0.07))
-	marmor(self, Rect2(_rand, 0, KANTE, h), size, Color(0.66, 0.63, 0.61))
-	_verlauf(Rect2(_rand, 0, KANTE, h), Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.28))
-	draw_rect(Rect2(_rand - 2.0, 0, 2.0, h), Color(1, 1, 1, 0.9))  # die geschliffene Kante fängt das Licht
+	platte(self, Rect2(0, 0, _rand, h), size)
+	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(_rand, 0), Vector2(_rand, h), Vector2(0, h)]), PackedColorArray([Color(1, 0.98, 0.92, 0.2), Color(1, 0.98, 0.92, 0.05), Color(0.25, 0.2, 0.16, 0.16), Color(0.25, 0.2, 0.16, 0.08)]))  # Licht von links oben
+	platte(self, Rect2(_rand, 0, KANTE, h), size, Color(0.66, 0.63, 0.61))
+	draw_rect(Rect2(_rand - 2.0, 0, 2.0, h), Color(1, 0.98, 0.94, 0.75))  # die geschliffene Kante fängt das Licht
 
 
-func _verlauf(r: Rect2, a: Color, b: Color) -> void:
-	draw_polygon(PackedVector2Array([r.position, r.position + Vector2(r.size.x, 0), r.end, r.position + Vector2(0, r.size.y)]), PackedColorArray([a, b, b, a]))
-
-
-## Ausschnitt des Marmors, der die ganze Fläche bild füllen würde
-static func marmor(c: CanvasItem, r: Rect2, bild: Vector2, farbe := Color.WHITE) -> void:
-	var k := 1.0 / maxf(bild.x / MARMOR.get_width(), bild.y / MARMOR.get_height())
-	c.draw_texture_rect_region(MARMOR, r, Rect2(r.position * k, r.size * k), farbe)
+## Ausschnitt des Steins, der die ganze Fläche bild füllen würde
+static func platte(c: CanvasItem, r: Rect2, bild: Vector2, farbe := Color.WHITE) -> void:
+	var k := 1.0 / maxf(bild.x / STEIN.get_width(), bild.y / STEIN.get_height())
+	c.draw_texture_rect_region(STEIN, r, Rect2(r.position * k, r.size * k), farbe)

@@ -1,6 +1,6 @@
 class_name Titelblick
 ## Was hinter dem Hauptmenü zu sehen ist: ein fester Blick auf eine von wenigen schönen Karten. Die Kamera steht,
-## schwebt dabei aber ein wenig, damit das Bild lebt. Links liegt die Marmorplatte, das Schöne liegt also rechts der Mitte.
+## schwebt dabei aber ein wenig, damit das Bild lebt. Links liegt die Steinplatte, das Schöne liegt also rechts der Mitte.
 
 const DAUER := 75.0  # Sekunden, danach wechselt die Karte, sobald die Maus ruht
 ## Karte: [Ort, Ziel, Sichtfeld senkrecht, so weit dreht die Kamera für die Platte nach links (Grad), Schweben in Metern]

@@ -1,5 +1,5 @@
 class_name Stil
-## Das Aussehen aller Menüs und Anzeigen an einer Stelle. Menüs stehen auf einer Marmorplatte: dunkel ausgemalte Schrift, Gewähltes rot wie auf römischen Inschriften.
+## Das Aussehen aller Menüs und Anzeigen an einer Stelle. Menüs stehen auf einer Steinplatte: dunkel ausgemalte Schrift, Gewähltes rot wie auf römischen Inschriften.
 ## Über dem laufenden Bild (Endstand, Figurenwahl) liegt dieselbe Schrift knochenweiß auf einer dunklen Fläche.
 
 const KNOCHEN := Color("f6efe1")
@@ -7,7 +7,8 @@ const TINTE := Color("1c1411")
 const WAND := Color("a63a28")  # Pompejanisch Rot
 const TIEF := Color("74241a")
 const ROT := Color("a01506")  # ausgemalte Schrift auf Stein
-const RITZE := Color(0.11, 0.08, 0.07, 0.55)  # feine Linien im Stein
+const KERBE := Color("4a3c32")  # dunkel ausgemalte Schrift auf Stein, hell genug für die Schatten der Kerbe
+const RITZE := Color(0.25, 0.2, 0.16, 0.7)  # feine Linien im Stein
 const TON := Color("e07d4a")  # Terrakotta
 const GEGNER := Color("ff6b3d")
 const MULDE := Color(0.125, 0.03, 0.012, 0.52)  # Knöpfe in der Wand
@@ -140,40 +141,40 @@ static func steinknopf(b: Button, wichtig: bool, hoch := 5.0) -> void:
 	for z: String in ["pressed", "hover_pressed"]:
 		b.add_theme_stylebox_override(z, strich if b.toggle_mode else leer)
 	for z: String in ["font_color", "font_focus_color"]:
-		b.add_theme_color_override(z, ROT if wichtig else TINTE)
+		b.add_theme_color_override(z, ROT if wichtig else KERBE)
 	b.add_theme_color_override("font_hover_color", ROT.lightened(0.14) if wichtig else ROT)
 	b.add_theme_color_override("font_pressed_color", ROT)
 	b.add_theme_color_override("font_hover_pressed_color", ROT)
-	b.add_theme_color_override("font_disabled_color", Color(TINTE, 0.5))
+	b.add_theme_color_override("font_disabled_color", Color(KERBE, 0.5))
 
 
-## Alles, was auf der Marmorplatte steht
+## Alles, was auf der Steinplatte steht
 static func steinthema() -> Theme:
 	if _steinthema:
 		return _steinthema
 	var t := thema().duplicate() as Theme
-	t.set_color("font_color", "Label", TINTE)
-	t.set_color("font_color", "Button", TINTE)
-	var feld := kasten(Color(TINTE, 0.13), 10.0, 4.0)
+	t.set_color("font_color", "Label", KERBE)
+	t.set_color("font_color", "Button", KERBE)
+	var feld := kasten(Color(KERBE, 0.13), 10.0, 4.0)
 	feld.border_width_bottom = 2
 	feld.border_color = RITZE
 	t.set_stylebox("normal", "LineEdit", feld)
 	var offen := feld.duplicate() as StyleBoxFlat
 	offen.border_color = ROT
 	t.set_stylebox("focus", "LineEdit", offen)
-	t.set_color("font_color", "LineEdit", TINTE)
+	t.set_color("font_color", "LineEdit", KERBE)
 	t.set_color("caret_color", "LineEdit", ROT)
 	t.set_color("font_selected_color", "LineEdit", KNOCHEN)
 	t.set_color("selection_color", "LineEdit", ROT)
-	t.set_color("font_placeholder_color", "LineEdit", Color(TINTE, 0.5))
+	t.set_color("font_placeholder_color", "LineEdit", Color(KERBE, 0.5))
 	var rahmen_ := rahmen()
 	rahmen_.border_color = Color(ROT, 0.6)
 	t.set_stylebox("focus", "Button", rahmen_)
-	t.set_stylebox("slider", "HSlider", kasten(Color(TINTE, 0.3), 0.0, 2.5))
+	t.set_stylebox("slider", "HSlider", kasten(Color(KERBE, 0.3), 0.0, 2.5))
 	t.set_stylebox("grabber_area", "HSlider", kasten(ROT, 0.0, 2.5))
 	t.set_stylebox("grabber_area_highlight", "HSlider", kasten(ROT, 0.0, 2.5))
-	t.set_stylebox("scroll", "VScrollBar", kasten(Color(TINTE, 0.15), 4.0, 0.0))
+	t.set_stylebox("scroll", "VScrollBar", kasten(Color(KERBE, 0.15), 4.0, 0.0))
 	for z: String in ["grabber", "grabber_highlight", "grabber_pressed"]:
-		t.set_stylebox(z, "VScrollBar", kasten(Color(TINTE, 0.7), 4.0, 0.0))
+		t.set_stylebox(z, "VScrollBar", kasten(Color(KERBE, 0.7), 4.0, 0.0))
 	_steinthema = t
 	return t

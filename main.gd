@@ -332,7 +332,7 @@ func _lade_karte(id: String, fuers_menue := false) -> bool:
 	_flug_aus()
 	_schild.text = Stil.gross("Tribun" if fuers_menue else Karte.name_von(id))
 	if fuers_menue and menue.visible:
-		_blende_auf(1.0, 0.0)  # die Marmorplatte bleibt stehen, nur das Bild dahinter wechselt
+		_blende_auf(1.0, 0.0)  # die Steinplatte bleibt stehen, nur das Bild dahinter wechselt
 	else:
 		_decke.show()
 	for i in 2:
