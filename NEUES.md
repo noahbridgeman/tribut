@@ -3,7 +3,7 @@
 Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
 ## 1.5.0
-- Neues Menü: eine Steintafel vor einer lebendigen Karte. Unten rechts klappt ihr die News auf und seht, was sich in jeder Version geändert hat
+- Neues Menü: eine Steinplatte am linken Rand, dahinter eine lebendige Karte. Ihr könnt dort die News aufklappen und seht, was sich in jeder Version geändert hat
 - Hafen umgebaut: andere Höhen und Durchgänge, ein Gang oben im Torhaus, ein offener Schuppen und neue Wege über die Dächer
 - Der Enterhaken ist aus, unter Regeln lässt er sich einschalten
 - Sprint und Rutschen sind langsamer, Dauerspringen macht nicht mehr schneller
