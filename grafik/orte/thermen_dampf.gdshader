@@ -1,23 +1,29 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, depth_draw_never, cull_disabled;
-// Dampf im Dampfbad: große, sehr dünne Schwaden, die langsam steigen und wandern.
-// COLOR.a = Versatz in der Zeit, COLOR.rgb = Ort im Raum, UV = Lage in der Tafel
-uniform vec3 weit = vec3(3.0, 0.5, 2.0); // halbe Größe des Raums
-varying float alter;
-varying float eigen;
+// Dampf als geschwungene Bänder, die an beiden Enden spitz zulaufen und sich nach oben schlängeln.
+// COLOR.rgb = Ort im Raum, COLOR.a = Versatz in der Zeit, UV = Lage auf dem Band (längs, quer)
+uniform vec3 weit = vec3(0.0); // halbe Größe des Raums
+uniform float gross = 0.1; // halbe Breite eines Bandes
+uniform float hoch = 1.5;
+varying float deckt;
+vec3 bahn(float u, float t, float e) {
+	float y = t * 0.45 + u * 0.9;
+	float d = u * 7.0 + e - TIME * 0.6;
+	return vec3(sin(d) * (0.03 + 0.13 * u) + 0.25 * u * sin(e), hoch * y * 0.8, cos(d * 0.7 + 1.0) * (0.03 + 0.10 * u));
+}
 void vertex() {
-	float t = fract(TIME * 0.07 + COLOR.a);
-	alter = t;
-	eigen = COLOR.a * 40.0;
-	vec3 mitte = (MODEL_MATRIX * vec4((COLOR.rgb * 2.0 - 1.0) * weit, 1.0)).xyz + vec3(0.5 * sin(TIME * 0.21 + eigen), 1.9 * t, 0.4 * cos(TIME * 0.17 + eigen));
-	float r = mix(0.35, 1.15, sqrt(t));
-	vec2 q = (UV * 2.0 - 1.0) * r * vec2(1.25, 0.9);
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(mitte + INV_VIEW_MATRIX[0].xyz * q.x + INV_VIEW_MATRIX[1].xyz * q.y, 1.0)).xyz;
+	float t = fract(TIME * 0.13 + COLOR.a);
+	float e = COLOR.a * 40.0;
+	vec3 mitte = (MODEL_MATRIX * vec4((COLOR.rgb * 2.0 - 1.0) * weit, 1.0)).xyz;
+	vec3 p = mitte + bahn(UV.x, t, e);
+	vec3 lauf = bahn(UV.x + 0.04, t, e) - bahn(UV.x - 0.04, t, e);
+	vec3 quer = normalize(cross(lauf, p - CAMERA_POSITION_WORLD));
+	float leben = sin(3.1416 * t);
+	p += quer * UV.y * gross * (0.6 + 0.8 * fract(e)) * sin(3.1416 * pow(clamp(UV.x, 0.0, 1.0), 0.75)) * (0.75 + 0.25 * sin(UV.x * 11.0 + e * 2.0)) * (0.3 + 0.7 * leben);
+	deckt = leben * smoothstep(0.4, 1.4, length(p - CAMERA_POSITION_WORLD));
+	VERTEX = (inverse(MODEL_MATRIX) * vec4(p, 1.0)).xyz;
 }
 void fragment() {
-	vec2 p = UV * 2.0 - 1.0;
-	float w = atan(p.y, p.x);
-	float rand = 0.80 + 0.11 * sin(w * 3.0 + eigen + alter * 4.0) + 0.07 * sin(w * 5.0 - eigen - alter * 3.0);
-	ALBEDO = mix(vec3(0.82, 0.62, 0.62), vec3(1.0, 0.86, 0.76), smoothstep(-0.7, 0.7, p.y));
-	ALPHA = smoothstep(rand, rand * 0.1, length(p)) * 0.16 * smoothstep(0.0, 0.2, alter) * smoothstep(1.0, 0.45, alter) * smoothstep(0.3, 1.2, length(CAMERA_POSITION_WORLD - (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz));
+	ALBEDO = mix(vec3(0.86, 0.60, 0.60), vec3(1.0, 0.86, 0.78), UV.x);
+	ALPHA = 0.42 * (1.0 - 0.6 * UV.x) * smoothstep(0.0, 0.35, deckt);
 }

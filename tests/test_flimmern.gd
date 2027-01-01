@@ -24,6 +24,8 @@ func _karte(id: String) -> int:
 		if not (m is MeshInstance3D) or not (m.mesh is ArrayMesh) or m.name == "laub" or m.name == "stoff" \
 				or m.material_override in [Neubild.werk("rauch"), Neubild.werk("vogel")]:  # Rauch und Vögel bewegt erst der Shader an ihren Platz
 			continue
+		if m.material_override is ShaderMaterial and m.material_override.shader.resource_path.contains("thermen_wasser"):  # dieses Wasser formt erst der Shader
+			continue
 		var f: Array = m.mesh.surface_get_arrays(0)
 		var p: PackedVector3Array = f[Mesh.ARRAY_VERTEX]
 		var c: PackedColorArray = f[Mesh.ARRAY_COLOR]

@@ -31,7 +31,7 @@ var _kern := 0.0  # so viel kleiner sind die Kerne der Mauern, damit sich Nachba
 
 ## Form, die Flächen mit abgewandter Seite gleich weglässt: Rückseiten von Steinen, die an einer Wand sitzen
 class Thermenform extends Form:
-	const AUSWEICHEN := {52: -0.0025, 343: 0.0025, 344: 0.0025, 971: 0.0025, 1681: 0.0025, 1476: 0.0025, 2027: 0.0025, 2031: 0.0025, 2079: -0.0025, 2207: -0.0025, 2247: 0.0025, 3061: 0.0025, 3214: 0.0025, 3215: 0.004, 3985: 0.0025, 4063: 0.0025, 4088: -0.0025, 4092: 0.0025, 4101: 0.0025, 4104: 0.004, 5142: 0.0025, 5153: 0.0025, 5159: 0.0025, 5167: 0.0025, 5201: 0.0025, 5274: 0.0025}  # Steine, die trotzdem auf gleicher Höhe wie ein Nachbar landen (tests/test_flimmern.gd)
+	const AUSWEICHEN := {18: 0.0055, 28: 0.004, 33: 0.004, 52: -0.0025, 343: 0.0025, 344: 0.0025, 971: 0.0025, 1856: 0.0025, 2027: 0.0025, 2029: -0.0025, 2031: 0.0025, 2040: 0.0025, 2061: 0.0025, 2090: 0.0025, 2278: 0.0025, 2286: 0.0025, 2297: 0.0025, 2303: 0.0025, 2434: 0.0025, 2446: 0.0025, 2769: 0.0025, 3064: 0.0025, 3217: 0.004, 4000: 0.0025, 4094: 0.0025, 4102: 0.0025, 4106: 0.0025, 4111: 0.0025, 4118: 0.0025, 4136: 0.0025, 5100: 0.0025, 5101: 0.0025, 5176: 0.0025, 5207: 0.0025, 5230: -0.0025, 5245: 0.0025, 5276: 0.0025, 5286: -0.0025, 5441: 0.0025}  # Steine, die trotzdem auf gleicher Höhe wie ein Nachbar landen (tests/test_flimmern.gd)
 	var weg := Vector3.ZERO
 	var nr := 17
 	var relief := false  # liegt auf einer Wand oder dem Boden: eigener Stoff „wand“, der keinen Schatten wirft
@@ -514,7 +514,8 @@ func _schwitzraeume() -> void:
 				if f.wuerfel.randf() < 0.93:
 					f.quader("matt", Vector3(x + 0.008, 1.35 + reihe * 0.19, 0.0), Vector3(x + w[1] * 2.0 / zahl - 0.008, 1.525 + reihe * 0.19, 0.085 + 0.003 * (k % 3)), c, c.lightened(0.08), 0.01, 0.012)
 	f.lage = Transform3D.IDENTITY
-	_dampf_im_raum(_p(1362, 1214, 0.5), Vector3(3.0, 0.45, 2.2), 30)
+	_dampf_im_raum(_p(1352, 1239, 0.05), Vector3(2.4, 0.0, 0.7), 18, 0.055, 1.7)
+	_dampf_im_raum(_p(1362, 1200, 0.15), Vector3(2.8, 0.1, 1.2), 7, 0.045, 1.4)
 	for q: Array in [[1330, 0.9], [1384, 0.9], [1402, 0.45]]:  # Tücher
 		_handtuch(_p(q[0], 1159 if q[1] > 0.6 else 1176, q[1]), [Color("f3ead8"), Color("d98a6a"), Color("7fb8b0")][wuerfel(3)])
 	# Sauna: Wand hinter den Bänken mit Holz verkleidet, Eimer und Kelle, Dampf über den heißen Steinen
@@ -522,7 +523,7 @@ func _schwitzraeume() -> void:
 	_bohlen(_p(1478, 1151.5, 0.9), _p(1566, 1154.0, 2.5), 0, 0.2, holz)
 	_balken_grob(_p(1477, 1155, 2.55), _p(1567, 1155, 2.55), 0.12, 0.13)
 	_rauch(_p(1453, 1177, 1.1), 7)
-	_dampf_im_raum(_p(1500, 1205, 1.0), Vector3(2.6, 0.4, 2.0), 12)
+	_dampf_im_raum(_p(1500, 1205, 1.0), Vector3(2.4, 0.1, 1.8), 7, 0.04, 1.2)
 	for q: Array in [[1496, 0.9], [1532, 0.9], [1514, 0.45]]:
 		_handtuch(_p(q[0], 1159 if q[1] > 0.6 else 1176, q[1]), [Color("f3ead8"), Color("d98a6a"), Color("7fb8b0")][wuerfel(3)])
 	for q: Array in [[1474, 1210, 0.3], [1561, 1176, 0.26]]:  # Holzeimer mit Wasser
@@ -541,16 +542,17 @@ static func _schwitzraum(x: float, z: float) -> bool:
 	return x > a.x and x < b.x and z > a.z and z < b.z
 
 
-## Dünne Schwaden in einem ganzen Raum. Man sieht noch hindurch
-func _dampf_im_raum(o: Vector3, weit: Vector3, schwaden: int) -> void:
+## Geschwungene Dampfschwaden, verteilt in einem ganzen Raum
+func _dampf_im_raum(o: Vector3, weit: Vector3, schwaden: int, gross := 0.1, hoch := 1.5) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for k in schwaden:
 		var ort := Color(f.z(0, 1), f.z(0, 1), f.z(0, 1), float(k) / schwaden)
-		for e: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
-			st.set_color(ort)
-			st.set_uv(e)
-			st.add_vertex(Vector3(e.x - 0.5, e.y - 0.5, e.x * 0.5 + k * 0.2) * 0.1)  # schräg, den Platz bestimmt der Shader
+		for u in 24:
+			for q: Vector2 in [Vector2(0, -1), Vector2(1, -1), Vector2(1, 1), Vector2(0, -1), Vector2(1, 1), Vector2(0, 1)]:
+				st.set_color(ort)
+				st.set_uv(Vector2((u + q.x) / 24.0, q.y))
+				st.add_vertex(Vector3(u + q.x, q.y + u * 0.3, q.y * 0.5 + k) * 0.01)  # den Platz bestimmt der Shader
 	var m := MeshInstance3D.new()
 	m.name = "dampf"
 	m.mesh = st.commit()
@@ -558,10 +560,17 @@ func _dampf_im_raum(o: Vector3, weit: Vector3, schwaden: int) -> void:
 	var stoff := ShaderMaterial.new()
 	stoff.shader = load("res://grafik/orte/thermen_dampf.gdshader")
 	stoff.set_shader_parameter("weit", weit)
+	stoff.set_shader_parameter("gross", gross)
+	stoff.set_shader_parameter("hoch", hoch)
 	m.material_override = stoff
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.extra_cull_margin = 200.0  # immer mitzeichnen, dann ist der Shader vor dem ersten Blick fertig
 	add_child(m)
+
+
+## Auch der Rauch zieht hier in Bändern
+func _rauch(o: Vector3, ballen := 7) -> void:
+	_dampf_im_raum(o, Vector3(0.1, 0.0, 0.1), ballen, 0.045, 1.3)
 
 
 ## Böden: im Dampfbad Marmorplatten mit Mosaikfeldern, in der Sauna Dielen
@@ -1707,7 +1716,7 @@ func _marmorwagen(a: Vector3, b: Vector3, ladung: int) -> void:
 
 # --- Wasser ---
 
-## Flaches Becken, bündig mit dem Boden: Mosaik in Türkistönen, darauf helle Lichtlinien
+## Wasserfläche aus vielen schiefen Dreiecken, die der Shader als Wellen bewegt
 func _wasserflaeche(r: Rect2, y := SPIEGEL) -> void:
 	var nx := maxi(1, roundi(r.size.x / 0.42))
 	var nz := maxi(1, roundi(r.size.y / 0.42))
@@ -1719,8 +1728,11 @@ func _wasserflaeche(r: Rect2, y := SPIEGEL) -> void:
 		for k in nz:
 			var p := []
 			for e: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-				p.append(r.position + Vector2(r.size.x * (i + e.x) / nx, r.size.y * (k + e.y) / nz))
-			for d: Array in [[0, 1, 2], [0, 2, 3]]:
+				var g := i + e.x
+				var h := k + e.y
+				var ab := Vector2(sin(g * 12.9 + h * 78.2), sin(g * 39.3 + h * 11.1)) * 0.3  # schiefe Maschen statt Schachbrett
+				p.append(r.position + Vector2(r.size.x * (g + (ab.x if g > 0 and g < nx else 0.0)) / nx, r.size.y * (h + (ab.y if h > 0 and h < nz else 0.0)) / nz))
+			for d: Array in ([[0, 1, 2], [0, 2, 3]] if (i + k) % 2 else [[0, 1, 3], [1, 2, 3]]):
 				var a: Vector2 = p[d[0]]
 				var b: Vector2 = p[d[1]]
 				var c: Vector2 = p[d[2]]
@@ -1767,11 +1779,11 @@ func _becken() -> void:
 								continue
 						f.quader("matt", Vector3(x + 0.006, -0.16, 0.0), Vector3(e - 0.006, 0.06 + 0.004 * s, 0.45), MARMOR[0].lerp(MARMOR[1], f.z(0, 1)), MARMOR[2], 0.008, 0.02)
 					elif absf(x + 0.11) < t[1] - 0.2:
-						f.platt("nass", PackedVector3Array([Vector3(x, SPIEGEL + 0.008, -0.2), Vector3(e - 0.02, SPIEGEL + 0.008, -0.2), Vector3(e - 0.02, SPIEGEL + 0.008, -0.02), Vector3(x, SPIEGEL + 0.008, -0.02)]), Vector3.UP, _unter_wasser([Color("2f6f88"), MARMOR[2], Color("d08a66")][roundi((x + 50.0) / 0.22) % 3]))
+						f.platt("nass", PackedVector3Array([Vector3(x, SPIEGEL + 0.024, -0.2), Vector3(e - 0.02, SPIEGEL + 0.024, -0.2), Vector3(e - 0.02, SPIEGEL + 0.024, -0.02), Vector3(x, SPIEGEL + 0.024, -0.02)]), Vector3.UP, _unter_wasser([Color("2f6f88"), MARMOR[2], Color("d08a66")][roundi((x + 50.0) / 0.22) % 3]))
 					x = e
 		f.lage = Transform3D.IDENTITY
 	for q: Array in [[985, 930], [860, 1075], [1140, 660], [1240, 720], [1205, 655]]:
-		_seerose(_p(q[0], q[1], SPIEGEL + 0.01))
+		_seerose(_p(q[0], q[1], SPIEGEL + 0.03))
 	for q: Array in [[1105, 1000], [760, 1000]]:
 		_rauch(_p(q[0], q[1], 0.4), 6)
 
@@ -1790,7 +1802,7 @@ func _rundbecken(o: Vector3, r: float) -> void:
 			var d: Color = c if ring == 5 else NASS[0].lerp(NASS[1], (ring + 1) / 5.0)
 			f.tri("nass", q[0], q[1], q[2], Vector3.UP, Vector3.UP, Vector3.UP, c, c, d)
 			f.tri("nass", q[0], q[2], q[3], Vector3.UP, Vector3.UP, Vector3.UP, c, d, d)
-	_seerose(o + Vector3(r * 0.4, SPIEGEL + 0.01, -r * 0.35))
+	_seerose(o + Vector3(r * 0.4, SPIEGEL + 0.03, -r * 0.35))
 	var zahl := roundi(TAU * (r + 0.2) / 0.8)
 	for k in zahl:
 		f.lage = Transform3D(Basis(Vector3.UP, -TAU * k / zahl), o)
@@ -2876,49 +2888,96 @@ func _wasserfall(o: Vector3, hin: Vector3, breit: float, weit: float, unten := S
 
 ## Eine zusammenhängende Wasserbahn: ruhig auf dem Auslauf, rund über die Kante, dann im Bogen hinunter.
 ## Die Farbe trägt für den Stoff: r wie weit gefallen, g quer, b Breite, a 0.4 als Kennung
+## Viele einzelne Stränge nebeneinander: oben liegen sie dicht an dicht, weiter unten reißen sie auseinander
 func _wasserbahn(breit: float, oben: float, unten: float, weit: float, bauch := 0.05) -> void:
-	var nu := maxi(4, roundi(breit / 0.11))
-	var profil := [Vector2(-0.28, oben), Vector2(0.06, oben), Vector2(0.17, oben - 0.015), Vector2(0.235, oben - 0.07)]
 	var tief := oben - unten
-	for k in range(1, 11):
-		var t := k / 10.0
-		profil.append(Vector2(lerpf(0.235, weit, sqrt(t)) if weit > 0.25 else 0.235 + (weit - 0.235) * t, lerpf(oben - 0.07, unten, t * t * 0.45 + t * 0.55)))
-	var phase := f.z(0, TAU)
-	var punkt := func(i: int, l: int) -> Vector3:
-		var u := 2.0 * i / nu - 1.0
-		var fall := clampf((oben - profil[l].y) / tief, 0.0, 1.0)
-		var wulst := bauch * (1.0 - u * u) + 0.035 * minf(breit, 1.0) * sin(u * breit * 11.0 + phase) * sin(u * breit * 4.3 + phase * 2.0)
-		return Vector3(u * breit * 0.5 * (1.0 - 0.05 * sin(fall * PI) + 0.1 * fall), profil[l].y + (0.0 if l > 1 else 0.004 * l), profil[l].x + (wulst * minf(fall * 6.0, 1.0)))
-	var farbe := func(i: int, l: int) -> Color: return Color(clampf((oben - profil[l].y) / tief, 0.0, 1.0), float(i) / nu, minf(breit / 8.0, 1.0), 0.4)
-	for l in profil.size() - 1:
-		for i in nu:
-			var q := [[i, l], [i + 1, l], [i + 1, l + 1], [i, l + 1]]
-			for d: Array in [[0, 1, 2], [0, 2, 3]]:
-				var v := d.map(func(e: int) -> Vector3: return punkt.call(q[e][0], q[e][1]))
-				var c := d.map(func(e: int) -> Color: return farbe.call(q[e][0], q[e][1]))
-				var n: Vector3 = (v[1] - v[0]).cross(v[2] - v[0]).normalized()
-				if n.dot(Vector3(0, 0.6, 1.0)) < 0.0:
-					n = -n
-				f.tri("nass", v[0], v[1], v[2], n, n, n, c[0], c[1], c[2])
+	var zahl := maxi(3, roundi(breit / 0.105))
+	var teile := clampi(roundi(tief / 0.2), 7, 30)
+	for i in zahl:
+		var u := (2.0 * (i + 0.5) / zahl - 1.0)
+		var vor := bauch * (1.0 - u * u) + f.z(-0.03, 0.03) * minf(breit, 1.0)
+		var ende := 1.0 if i % 3 != 1 or zahl < 5 else f.z(0.55, 0.95)
+		var dick := breit / zahl * f.z(0.95, 1.75)
+		var schwung := f.z(0, TAU)
+		var punkte := PackedVector3Array()
+		var dicken := PackedFloat32Array()
+		for q: Vector2 in [Vector2(-0.28, oben - 0.03), Vector2(0.06, oben - 0.03), Vector2(0.17, oben - 0.045)]:
+			punkte.append(Vector3(u * breit * 0.5, q.y, q.x))
+			dicken.append(breit / zahl * 0.72)
+		for k in teile + 1:
+			var t := float(k) / teile * ende
+			var z := lerpf(0.235, weit, sqrt(t)) if weit > 0.25 else 0.235 + (weit - 0.235) * t
+			punkte.append(Vector3(u * breit * 0.5 * (1.0 + 0.12 * t) + 0.02 * minf(breit, 1.0) * sin(t * 7.0 + schwung), lerpf(oben - 0.09, unten - 0.02, t * t * 0.45 + t * 0.55), z + vor * minf(t * 5.0, 1.0)))
+			dicken.append(lerpf(breit / zahl * 0.72, dick * 0.56, minf(t * 3.0, 1.0)) * (1.0 if ende == 1.0 else sqrt(1.0 - 0.96 * t / ende)))
+		_wasserstrang(punkte, dicken, Vector3.RIGHT, [0.08, 0.34, 0.2, 0.52, 0.14][(i * 3 + zahl) % 5], oben, tief, 0.4 if breit > 0.3 else 0.0)
+
+
+## Ein Strang mit fünf Kanten, flach in Richtung quer
+func _wasserstrang(punkte: PackedVector3Array, dicken: PackedFloat32Array, quer: Vector3, ton: float, oben: float, tief: float, art: float) -> void:
+	var phase := f.z(0, 1)
+	var ringe := []
+	var aussen := []
+	var farben := []
+	for k in punkte.size():
+		var lauf := (punkte[mini(k + 1, punkte.size() - 1)] - punkte[maxi(k - 1, 0)]).normalized()
+		var n := quer.cross(lauf).normalized()
+		var ring := []
+		var aus := []
+		for e in 5:
+			var w := TAU * e / 5.0 + 0.3
+			aus.append((quer * cos(w) + n * sin(w)).normalized())
+			ring.append(punkte[k] + (quer * cos(w) + n * sin(w) * 0.62) * dicken[k])
+		ringe.append(ring)
+		aussen.append(aus)
+		farben.append(Color(clampf((oben - punkte[k].y) / tief, 0.0, 1.0), phase, ton, art))
+	for k in punkte.size() - 1:
+		for e in 5:
+			var g := (e + 1) % 5
+			f.tri("nass", ringe[k][e], ringe[k][g], ringe[k + 1][g], aussen[k][e], aussen[k][g], aussen[k + 1][g], farben[k], farben[k], farben[k + 1])
+			f.tri("nass", ringe[k][e], ringe[k + 1][g], ringe[k + 1][e], aussen[k][e], aussen[k + 1][g], aussen[k + 1][e], farben[k], farben[k + 1], farben[k + 1])
 
 
 ## Wo das Wasser aufschlägt: Schaum und Ringe, die nach außen laufen, dazu springende Tropfen. Alles bewegt erst der Stoff.
 ## h ist die halbe Breite des Strahls, weit sein Abstand
 func _aufprall(h: float, weit: float, y: float, gross := 0.7) -> void:
-	var n := 20
-	var stufen := [0.0, 0.16, 0.34, 0.6, 1.0]
-	var punkt := func(k: int, j: int) -> Vector3:
-		var w := TAU * k / n
-		return Vector3(signf(cos(w)) * h * (1.0 if absf(cos(w)) > 0.01 else 0.0) + cos(w) * stufen[j] * gross, y + 0.011, weit + sin(w) * stufen[j] * gross * 0.8)
-	for j in 4:
-		for k in n:
-			var a := Color(stufen[j], 0.5, 0.5, 0.2)
-			var b := Color(stufen[j + 1], 0.5, 0.5, 0.2)
-			var q := [punkt.call(k, j), punkt.call(k + 1, j), punkt.call(k + 1, j + 1), punkt.call(k, j + 1)]
-			f.tri("nass", q[0], q[1], q[2], Vector3.UP, Vector3.UP, Vector3.UP, a, a, b)
-			f.tri("nass", q[0], q[2], q[3], Vector3.UP, Vector3.UP, Vector3.UP, a, b, b)
+	var klein := gross < 0.5
+	for k in (6 if klein else maxi(9, roundi(h * 26.0))):
+		_schaumknolle(Vector3(f.z(-1.0, 1.0) * h, y, weit + f.z(-0.1, 0.1) * gross), f.z(0.03, 0.06) if klein else f.z(0.06, 0.15))
+	_ringe(Vector3(0, y, weit), h, klein)
 	for k in maxi(5, roundi(h * 30.0)):
 		_tropfen(Vector3(f.z(-1.0, 1.0) * h, y, weit + f.z(-0.08, 0.08)))
+
+
+## Kantige Knolle aus Schaum
+func _schaumknolle(o: Vector3, r: float) -> void:
+	var c := Color(f.z(0, 1), f.z(0, 1), r / 0.25, 0.2)
+	for d: Array in _zwanziger():
+		f.tri("nass", o + d[0] * r, o + d[1] * r, o + d[2] * r, d[0], d[1], d[2], c, c, c)
+
+
+## Die zwanzig Dreiecke einer groben Kugel mit Halbmesser eins
+static func _zwanziger() -> Array:
+	var oben := []
+	var unten := []
+	for k in 5:
+		oben.append(Vector3(cos(TAU * k / 5.0) * 0.894, 0.447, sin(TAU * k / 5.0) * 0.894))
+		unten.append(Vector3(cos(TAU * (k + 0.5) / 5.0) * 0.894, -0.447, sin(TAU * (k + 0.5) / 5.0) * 0.894))
+	var alle := []
+	for k in 5:
+		var g := (k + 1) % 5
+		alle.append_array([[Vector3.UP, oben[g], oben[k]], [oben[k], oben[g], unten[k]], [oben[g], unten[g], unten[k]], [Vector3.DOWN, unten[k], unten[g]]])
+	return alle
+
+
+## Drei erhabene Ringe, die vom Aufprall weglaufen. h: halbe Breite des Strahls
+func _ringe(o: Vector3, h: float, klein: bool) -> void:
+	for r in 3:
+		for k in 24:
+			var ecke := func(kk: int) -> Vector3: return o + Vector3((signf(cos(TAU * kk / 24.0)) if absf(cos(TAU * kk / 24.0)) > 0.01 else 0.0) * h, 0, 0)
+			var ton := func(kk: int, quer: int) -> Color: return Color(r / 3.0, kk / 24.0, (0.0 if klein else 0.5) + quer * 0.2, 0.8)
+			for q in 2:
+				f.tri("nass", ecke.call(k), ecke.call(k + 1), ecke.call(k + 1), Vector3.UP, Vector3.UP, Vector3.UP, ton.call(k, q), ton.call(k + 1, q), ton.call(k + 1, q + 1))
+				f.tri("nass", ecke.call(k), ecke.call(k + 1), ecke.call(k), Vector3.UP, Vector3.UP, Vector3.UP, ton.call(k, q), ton.call(k + 1, q + 1), ton.call(k, q + 1))
 
 
 ## Ein Tropfen, der immer wieder aus dem Wasser springt. Er ruht knapp darunter; r Zeitversatz, g Richtung, b Höhe, a 0.6 als Kennung
@@ -2936,36 +2995,28 @@ func _tropfen(o: Vector3, kraft := 1.0) -> void:
 ## Wasser läuft als Schleier über den Rand einer Schale: von Radius r auf Höhe y hinunter bis auf unten.
 ## Der Schleier hat Deckkraft null in der Farbe, daran erkennt ihn der Stoff und reißt ihn in Strähnen auf
 func _ueberlauf(r: float, y: float, unten: float) -> void:
-	var n := 40
 	var tief := y - unten
 	var weit := tief * 0.1
-	var lagen := [Vector2(r - 0.1, y + 0.002), Vector2(r - 0.03, y + 0.014), Vector2(r + 0.02, y + 0.002), Vector2(r + 0.04, y - 0.05)]
-	for k in range(1, 7):
-		lagen.append(Vector2(r + 0.04 + weit * sqrt(k / 6.0), lerpf(y - 0.05, unten, k / 6.0)))
-	var breit := minf(TAU * r / 8.0, 1.0)
-	var phase := f.z(0, TAU)
-	var ecke := func(l: int, k: int) -> Vector3:
-		var w := TAU * k / n
-		var fall := clampf((y - lagen[l].y) / tief, 0.0, 1.0)
-		var rr: float = lagen[l].x + 0.022 * sin(w * 9.0 + phase) * minf(fall * 5.0, 1.0)
-		return Vector3(cos(w) * rr, lagen[l].y, sin(w) * rr)
-	for l in lagen.size() - 1:
-		for k in n:
-			var q := [[l, k], [l, k + 1], [l + 1, k + 1], [l + 1, k]]
-			for d: Array in [[0, 1, 2], [0, 2, 3]]:
-				var v := d.map(func(e: int) -> Vector3: return ecke.call(q[e][0], q[e][1]))
-				var c := d.map(func(e: int) -> Color: return Color(clampf((y - lagen[q[e][0]].y) / tief, 0.0, 1.0), float(q[e][1]) / n, breit, 0.0))
-				var aus := d.map(func(e: int) -> Vector3: return (Vector3(v[d.find(e)].x, 0, v[d.find(e)].z).normalized() + Vector3.UP * (1.5 if q[e][0] < 2 else 0.0)).normalized())
-				f.tri("nass", v[0], v[1], v[2], aus[0], aus[1], aus[2], c[0], c[1], c[2])
+	var zahl := roundi(TAU * r / 0.17)
+	var teile := clampi(roundi(tief / 0.12), 5, 12)
+	for i in zahl * 2:  # außen Stränge, dahinter ein zweiter Kranz auf Lücke
+		var innen := i % 2
+		var w := TAU * (i * 0.5 + f.z(-0.2, 0.2)) / zahl
+		var aus := Vector3(cos(w), 0, sin(w))
+		var ende := f.z(0.45, 0.85) if innen else (1.0 if i % 3 else f.z(0.6, 0.95))
+		var halb := PI * r / zahl
+		var punkte := PackedVector3Array([aus * (r - 0.12) + Vector3(0, y - 0.025, 0), aus * (r - 0.03) + Vector3(0, y - 0.008, 0), aus * (r + 0.02) + Vector3(0, y - 0.012, 0)])
+		var dicken := PackedFloat32Array([halb * 1.1, halb * 1.15, halb * 1.1])
+		var dick := halb * f.z(0.8, 1.7)
+		for k in teile + 1:
+			var t := float(k) / teile * ende
+			punkte.append(aus * (r + 0.04 - 0.03 * innen + weit * sqrt(t) * (1.0 - 0.3 * innen)) + Vector3(0, lerpf(y - 0.05, unten - 0.02, t), 0))
+			dicken.append(lerpf(halb, dick * 0.8, minf(t * 2.5, 1.0)) * (1.0 if ende == 1.0 else sqrt(1.0 - 0.96 * t / ende)))
+		_wasserstrang(punkte, dicken, Vector3(-aus.z, 0, aus.x), (0.05 if innen else [0.16, 0.38, 0.24, 0.5, 0.3][i * 3 % 5]), y, tief, 0.0)
 	var r0 := r + 0.04 + weit
-	for j in 4:  # Schaumring
-		var ab := [-0.16, -0.05, 0.05, 0.2, 0.42] if r > 0.9 else [-0.14, -0.05, 0.04, 0.12, 0.24]
-		for k in n:
-			var pk := func(jj: int, kk: int) -> Vector3: return Vector3(cos(TAU * kk / n), 0, sin(TAU * kk / n)) * (r0 + ab[jj]) + Vector3(0, unten + 0.011, 0)
-			var a := Color(minf(absf(ab[j]) / 0.45, 1.0), 0.5, 0.5, 0.2)
-			var b := Color(minf(absf(ab[j + 1]) / 0.45, 1.0), 0.5, 0.5, 0.2)
-			f.tri("nass", pk.call(j, k), pk.call(j, k + 1), pk.call(j + 1, k + 1), Vector3.UP, Vector3.UP, Vector3.UP, a, a, b)
-			f.tri("nass", pk.call(j, k), pk.call(j + 1, k + 1), pk.call(j + 1, k), Vector3.UP, Vector3.UP, Vector3.UP, a, b, b)
+	for k in roundi(r * 18.0):
+		var w := f.z(0, TAU)
+		_schaumknolle(Vector3(cos(w) * r0, unten, sin(w) * r0), f.z(0.035, 0.075))
 	for k in roundi(r * 26.0):
 		var w := f.z(0, TAU)
 		_tropfen(Vector3(cos(w) * r0, unten, sin(w) * r0), 0.5)
