@@ -40,16 +40,16 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 			else:
 				_mauerwerk(a, b, 0 if b.x - a.x > b.z - a.z else 2, 0.44, 0.24, 1.15, 0.03)
 		"cont":
-			if absf(m.x) < 8.0 and absf(m.z) < 7.0 and (m.x < 0.0):
+			if absf(m.x) < 8.0 and m.z > 0.0 and m.z < 7.0:
 				return  # Speicherturm und Torhaus, siehe _umgebung
-			if absf(m.x) > 12.0 and m.x < 0.0 or m.z > 9.0:
+			if m.x < -12.0 or m.z > 9.0 and a.y < 1.0:
 				_magazin(a, b)
 			else:
 				_frachtkasten(a, b, _kastenfarbe(m))
 		"contside":
 			if b.y < 2.48:
 				_torfluegel(a, b)
-			elif absf(m.x) < 8.0 and absf(m.z) < 5.0:
+			elif a.y > 1.0 and b.x - a.x > 1.0:  # Gang im Torhaus
 				_duenne_mauer(a, b)
 			else:
 				_bohlen(a, b, 1, 0.3, BRETT.lerp(BLAU, 0.25))
@@ -63,7 +63,9 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 						_block(Vector3(a.x + 0.02, y, a.z - 0.03), Vector3(b.x - 0.02, y + 0.16, b.z + 0.03), HOLZ.darkened(0.15), HOLZ, 0.015)
 		"controof":
 			_decke(a, b)
+			f.lage = _b.lage * Transform3D(Basis.IDENTITY, Vector3(0, b.y - 2.6, 0))  # der Gang im Torhaus liegt oben
 			_dielen(Vector3(a.x + 0.02, 0, a.z + 0.02), Vector3(b.x - 0.02, 0, b.z - 0.02))
+			f.lage = _b.lage
 			var tief := (i % 3) * 0.002
 			_bohlen(a - Vector3(0, 0, 0.0), b - Vector3(0, tief, 0), 2, 0.34, BRETT.lightened(0.1))
 			for k in 6:
@@ -82,19 +84,23 @@ func _kasten(art: String, a: Vector3, b: Vector3, i: int) -> void:
 			_holzkiste(a, b)
 		"cont_klein":
 			_marmorbloecke(a, b)
+		"planke":
+			_bohlen(a, b, 0, 0.28, BRETT.lightened(0.05))
 
 
 ## Welcher Kasten welche Farbe hat
 static func _kastenfarbe(m: Vector3) -> Color:
 	if m.z < -9.0:
 		return ROT_BRETT
+	if m.z > 9.0:  # Stapel im Süden
+		return BLAU if m.z < 12.0 or m.y > 5.2 else ROT_BRETT
 	if absf(m.x) > 9.0:
 		return GRUEN_BRETT
-	if m.z < 0.0:
-		return ROT_BRETT if m.z < -4.0 else BLAU
+	if m.x > 0.0:
+		return BLAU
 	if m.y < 2.6:
-		return BLAU if m.z < 3.4 else OCKER
-	return OCKER if m.z < 3.4 else GRUEN_BRETT
+		return ROT_BRETT if m.z < -4.0 else BLAU
+	return GRUEN_BRETT if m.z < -4.0 else OCKER
 
 
 ## Lage an einer Seite des Kastens: x läuft an ihr entlang, +z zeigt nach außen, y = 0 ist der Fuß. Dazu die halbe Breite
@@ -326,13 +332,14 @@ func _holzkiste(a: Vector3, b: Vector3) -> void:
 
 ## Marmorblöcke, die auf ihr Schiff warten
 func _marmorbloecke(a: Vector3, b: Vector3) -> void:
+	var h := (b.y - a.y) * 0.5
 	for r in 2:
 		var z := a.z
 		while z < b.z - 0.1:
 			var l := f.z(1.0, 1.4)
 			if b.z - z - l < 0.7:
 				l = b.z - z
-			f.stein("matt", Vector3(a.x + 0.01, a.y + r * 0.7, z + 0.01), Vector3(b.x - f.z(0, 0.05), a.y + (r + 1) * 0.7 - 0.01, z + l - 0.01), Color("cfc4c0").lerp(Color("bfc4cf"), f.z(0, 1)), Color("f4ece2"), 0.015, 3, 0.04)
+			f.stein("matt", Vector3(a.x + 0.01, a.y + r * h, z + 0.01), Vector3(b.x - f.z(0, 0.05), a.y + (r + 1) * h - 0.01, z + l - 0.01), Color("cfc4c0").lerp(Color("bfc4cf"), f.z(0, 1)), Color("f4ece2"), 0.015, 3, 0.04)
 			z += l
 
 
@@ -396,39 +403,64 @@ func _dunkel(l: Array) -> void:
 	f.platt("matt", PackedVector3Array([Vector3(l[0] - hb, l[2], 0.104), Vector3(l[0] + hb, l[2], 0.104), Vector3(l[0] + hb, l[3], 0.104), Vector3(l[0] - hb, l[3], 0.104)]), Vector3.BACK, Color("2c3658"))
 
 
-## Torhaus: unten ein Durchgang der Länge nach, oben eine verputzte Stube mit flachem Dach
-func _torhaus(a: Vector3, b: Vector3) -> void:
+## Torhaus: unten ein Lager aus Stein, darüber im Norden ein offener Gang und im Süden eine verputzte Kammer, auf dem Gang
+## eine Stube mit Ziegeldach. gang: Tiefe des Gangs, stube: Höhe der Traufe
+func _torhaus(a: Vector3, b: Vector3, gang: float, stube: float) -> void:
 	f.lage = Transform3D.IDENTITY
-	_mauerkasten(Vector3(a.x, 0, 3.22), Vector3(b.x, 2.6, b.z), 0.5)
+	_mauerkasten(a, Vector3(b.x, 2.6, b.z), 0.5)
 	for s in 4:
 		var q := _seite(a, b, s)
+		f.lage = (q[0] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.1))
+		if s % 2 == 0:
+			_blindtor(-1.5, 1.4, 2.05, BLAU)
+			_blindtor(1.6, 1.4, 2.05, OCKER.darkened(0.2))
+		else:
+			_blindtor(0.0, 1.6, 2.1, [BLAU, ROT_BRETT][s / 2])
+	# Kammer: drei Seiten, die vierte ist die Wand des Gangs
+	var k := Vector3(a.x, 2.6, a.z + gang)
+	for s: int in [0, 1, 3]:
+		var q := _seite(k, b, s)
 		var l: float = q[1]
 		f.lage = (q[0] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.14))
 		var fe := []
-		for x: float in ([-2.0, 0.0, 2.0] if s % 2 == 0 else [-1.1, 1.1]):
-			fe.append([x, 0.9, 3.35, 4.45, 0.0, "blind"])
-		_lochwand(-l + 0.04, l - 0.04, 2.62, 4.95, 0.2, fe, FASSADEN[2], FASSADEN[2], KREIDE)
+		for x: float in ([-2.0, 0.0, 2.0] if s == 0 else [0.0]):
+			fe.append([x, 0.9, 0.75, 1.85, 0.0, "blind"])
+		_lochwand(-l + 0.04, l - 0.04, 0.02, 2.35, 0.2, fe, FASSADEN[2], FASSADEN[2], KREIDE)
 		for l_: Array in fe:
 			_dunkel(l_)
 			_fenster(l_, 0.2, GRUEN_BRETT, 0, false)
 			_blumenkasten(l_[0], l_[2] - 0.08, s + 1)
 		f.lage = (q[0] as Transform3D)
-		_block(Vector3(-l - 0.03, 2.53, -0.2), Vector3(l + 0.03, 2.74, 0.04), HOLZ, HOLZ.lightened(0.15), 0.03)
+		_block(Vector3(-l - 0.03, -0.07, -0.2), Vector3(l + 0.03, 0.14, 0.04), HOLZ, HOLZ.lightened(0.15), 0.03)
 		var x := -l - 0.032
 		while x < l:  # Gesims
 			var w := minf(f.z(0.9, 1.4), l + 0.032 - x)
 			if l + 0.032 - x - w < 0.5:
 				w = l + 0.032 - x
-			f.quader("matt", Vector3(x + 0.005, 4.93, -0.45), Vector3(x + w - 0.005, 5.178 - s * 0.003, 0.04), KALK[1], KALK[2], 0.008, 0.03)
+			f.quader("matt", Vector3(x + 0.005, 2.33, -0.45), Vector3(x + w - 0.005, 2.578 - s * 0.003, 0.04), KALK[1], KALK[2], 0.008, 0.03)
 			x += w
 	f.lage = Transform3D.IDENTITY
-	_bohlen(Vector3(a.x + 0.4, 5.05, a.z + 0.4), Vector3(b.x - 0.4, 5.16, b.z - 0.4), 0, 0.34, BRETT)
-	for s: int in [1, 3]:  # Steinbogen an beiden Enden des Durchgangs
-		f.lage = (_seite(Vector3(a.x, 0, 0.78), Vector3(b.x, 5, 3.22), s)[0] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.165))
+	_bohlen(Vector3(a.x + 0.4, 5.05, k.z + 0.02), Vector3(b.x - 0.4, 5.16, b.z - 0.4), 0, 0.34, BRETT)
+	for s: int in [1, 3]:  # Steinbogen an beiden Enden des Gangs
+		f.lage = (_seite(Vector3(a.x, 2.6, a.z), Vector3(b.x, 5, a.z + gang), s)[0] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.165))
 		_steinbogen([0.0, 2.12, 0.0, 2.5, 0.4, "tor"], 0.0, 0.33, 0.2)
-	f.lage = _seite(a, b, 0)[0] * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.1))
-	_blindtor(-1.5, 1.4, 2.05, BLAU)
-	_blindtor(1.6, 1.4, 2.05, OCKER.darkened(0.2))
+	# Stube
+	var o := Vector3(b.x, stube, k.z)
+	for s in 4:
+		var q := _seite(Vector3(a.x, 5.2, a.z), o, s)
+		var l: float = q[1]
+		f.lage = (q[0] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.14))
+		var fe := []
+		for x: float in ([-2.0, 0.0, 2.0] if s % 2 == 0 else [0.0]):
+			fe.append([x, 0.7, 0.6, 1.4, 0.0, "blind"])
+		_lochwand(-l + 0.04, l - 0.04, 0.02, stube - 5.2, 0.2, fe, KREIDE, KREIDE, KREIDE)
+		for l_: Array in fe:
+			_dunkel(l_)
+			_fenster(l_, 0.2, BLAU, 0, false)
+		f.lage = (q[0] as Transform3D)
+		_block(Vector3(-l - 0.03, -0.07, -0.2), Vector3(l + 0.03, 0.14, 0.04), HOLZ, HOLZ.lightened(0.15), 0.03)
+	f.lage = Transform3D(Basis.IDENTITY, Vector3((a.x + b.x) * 0.5, 0, a.z + gang * 0.5))
+	f.dach(b.x - a.x + 0.4, gang + 0.4, stube, 0.9, DACH, DACH_TIEF, HOLZ)
 	f.lage = Transform3D.IDENTITY
 
 
@@ -519,19 +551,25 @@ func _segeltuch(t: Transform3D, breit: float, hoch: float, streif: Color) -> voi
 # --- Umgebung ---
 
 func _umgebung() -> void:
-	_turm(Vector3(-7.5, 0, -6.46), Vector3(-1.4, 7.78, -1.58))
-	_torhaus(Vector3(-7.77, 0, 0.78), Vector3(-1.67, 5.18, 5.66))
-	_segeltuch(_seite(Vector3(1.35, 0, 1.03), Vector3(7.45, 5.18, 5.91), 0)[0] * Transform3D(Basis.IDENTITY, Vector3(-1.4, 5.18, 0)), 2.9, 3.3, ROT_BRETT)
-	_segeltuch(_seite(Vector3(1.35, 0, 1.03), Vector3(7.45, 5.18, 5.91), 2)[0] * Transform3D(Basis.IDENTITY, Vector3(1.2, 5.18, 0)), 2.6, 2.6, BLAU)
+	var t0 := Vector3(1.35, 0, 1.03)  # Speicherturm
+	var t1 := Vector3(7.45, 8.05, 5.91)
+	var h0 := Vector3(-7.77, 0, 0.78)  # Torhaus
+	var h1 := Vector3(-1.67, 5.18, 5.66)
+	var k0 := Vector3(-7.5, 0, -6.46)  # Kästen im Nordwesten
+	var k1 := Vector3(-1.4, 5.2, -1.58)
+	_turm(t0, t1)
+	_torhaus(h0, h1, 2.44, 7.1)
+	_segeltuch(_seite(k0, k1, 0)[0] * Transform3D(Basis.IDENTITY, Vector3(-1.4, 5.2, 0)), 2.9, 3.3, ROT_BRETT)
+	_segeltuch(_seite(k0, k1, 2)[0] * Transform3D(Basis.IDENTITY, Vector3(1.2, 5.2, 0)), 2.6, 2.6, BLAU)
 	# Ranken am Turm und am Torhaus
-	f.lage = _seite(Vector3(-7.5, 0, -6.46), Vector3(-1.4, 7, -1.58), 0)[0]
+	f.lage = _seite(t0, t1, 0)[0]
 	_ranke([Vector3(-2.85, 0, 0), Vector3(-2.75, 1.6, 0), Vector3(-2.85, 3.2, 0), Vector3(-2.6, 4.6, 0), Vector3(-2.75, 5.7, 0)], 0.24, ROT, 9.0)
-	f.lage = _seite(Vector3(-7.5, 0, -6.46), Vector3(-1.4, 7, -1.58), 1)[0]
+	f.lage = _seite(t0, t1, 1)[0]
 	_ranke([Vector3(1.95, 0, 0), Vector3(1.9, 1.4, 0), Vector3(1.8, 2.7, 0), Vector3(1.9, 4.2, 0)], 0.26, EFEU, 9.0)
-	f.lage = _seite(Vector3(-7.77, 0, 0.78), Vector3(-1.67, 5, 5.66), 0)[0]
+	f.lage = _seite(h0, h1, 0)[0]
 	_ranke([Vector3(-2.7, 0, 0), Vector3(-2.75, 1.5, 0), Vector3(-2.6, 2.8, 0), Vector3(-1.6, 3.0, 0), Vector3(-0.3, 2.9, 0)], 0.24, EFEU, 8.0)
-	f.lage = _seite(Vector3(-7.77, 0, 0.78), Vector3(-1.67, 5, 5.66), 1)[0]
-	_ranke([Vector3(-0.4, 5.1, 0), Vector3(-0.35, 4.0, 0), Vector3(-0.2, 3.0, 0)], 0.26, ROT, 9.0, false)
+	f.lage = _seite(h0, h1, 1)[0]
+	_ranke([Vector3(-2.1, 5.1, 0), Vector3(-2.05, 4.0, 0), Vector3(-2.1, 3.0, 0)], 0.26, ROT, 9.0, false)
 	f.lage = Transform3D.IDENTITY
 	_pflaster()
 	_kaikante()
@@ -635,8 +673,8 @@ func _schmuck() -> void:
 		_ranke([Vector3(q[3], 2.5, 0), Vector3(lerpf(q[3], q[4], 0.5), 2.44, 0), Vector3(q[4], 2.5, 0)], 0.15, q[5], 6.0, false)
 	f.lage = Transform3D.IDENTITY
 	# Leinen mit Wimpeln über den Gassen
-	for q: Array in [[Vector3(-7.5, 5.6, -4.6), Vector3(-16.4, 4.95, -3.0)], [Vector3(-7.77, 4.8, 4.2), Vector3(-16.4, 4.95, 6.2)], [Vector3(-1.4, 5.9, -2.4), Vector3(1.35, 5.12, 1.4)],
-			[Vector3(-1.67, 4.8, 4.9), Vector3(1.35, 5.1, 5.2)], [Vector3(4.0, 5.1, 5.91), Vector3(5.2, 5.0, 15.4)], [Vector3(-4.6, 4.8, 5.66), Vector3(-5.6, 5.4, 15.4)]]:
+	for q: Array in [[Vector3(-7.5, 5.0, -4.6), Vector3(-16.4, 4.95, -3.0)], [Vector3(-7.77, 4.8, 4.2), Vector3(-16.4, 4.95, 6.2)], [Vector3(-1.4, 5.1, -2.4), Vector3(1.35, 5.9, 1.4)],
+			[Vector3(-1.67, 4.8, 4.9), Vector3(1.35, 5.1, 5.2)], [Vector3(4.0, 6.1, 5.91), Vector3(5.2, 5.0, 15.4)], [Vector3(-4.6, 4.8, 5.66), Vector3(-5.6, 5.4, 15.4)]]:
 		_wimpel(q[0], q[1])
 	# Netze und Tauwerk an der Kaimauer und an Schuppenwänden
 	for q: Array in [[Vector3(-11.8, 1.1, -15.5), 0.0, 2.6, 0.95], [Vector3(6.4, 1.1, -15.5), 0.0, 2.8, 0.95], [Vector3(16.5, 1.1, 5.2), -PI * 0.5, 2.6, 0.95], [Vector3(16.5, 1.1, -8.5), -PI * 0.5, 2.8, 0.95], [Vector3(-11.52, 2.3, -0.5), PI * 0.5, 2.6, 1.5]]:
@@ -657,7 +695,7 @@ func _schmuck() -> void:
 		nr += 1
 	f.lage = Transform3D.IDENTITY
 	# Möwen auf Pollern, Turm und Kran
-	for q: Array in [[-6.5, 0.88, -18.0, 0.6], [6.0, 0.88, -18.0, 2.4], [18.0, 0.88, 6.5, 3.6], [18.0, 0.88, -2.0, 1.2], [-4.9, 8.1, -4.02, 0.9], [-3.8, 8.1, -4.02, 2.7]]:
+	for q: Array in [[-6.5, 0.88, -18.0, 0.6], [6.0, 0.88, -18.0, 2.4], [18.0, 0.88, 6.5, 3.6], [18.0, 0.88, -2.0, 1.2], [3.95, 8.1, 3.47, 0.9], [5.05, 8.1, 3.47, 2.7]]:
 		_moewe(Vector3(q[0], q[1], q[2]), q[3])
 	# Blütenblätter am Boden, flach wie Papier
 	for q: Array in [[-7.3, -1.0], [-1.0, 3.4], [-0.6, 9.0], [-11.0, 0.0]]:
