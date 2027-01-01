@@ -4,7 +4,7 @@ config_version=5
 
 config/name="Tribun"
 config/description="Shooter für zwei bis vier Spieler"
-config/version="1.4.2"
+config/version="1.5.0"
 config/icon="res://symbol.png"
 run/main_scene="res://main.tscn"
 config/use_custom_user_dir=true

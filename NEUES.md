@@ -2,6 +2,14 @@
 
 Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
+## 1.5.0
+- Neues Menü: eine Steintafel vor einer lebendigen Karte. Unten rechts klappt ihr die News auf und seht, was sich in jeder Version geändert hat
+- Hafen umgebaut: andere Höhen und Durchgänge, ein Gang oben im Torhaus, ein offener Schuppen und neue Wege über die Dächer
+- Der Enterhaken ist aus, unter Regeln lässt er sich einschalten
+- Sprint und Rutschen sind langsamer, Dauerspringen macht nicht mehr schneller
+- Wer 4 Sekunden nicht getroffen wird, heilt danach viel schneller
+- Alle brauchen diese Version, mit 1.4.2 und älter könnt ihr nicht zusammen spielen
+
 ## 1.4.2
 - Alle Karten brauchen weniger Grafikleistung, auf jeder Grafikstufe. Am meisten bringt es auf Ultra
 - Schatten haben auf Ultra klarere Ränder. Gras und Blumen werfen saubere Schatten statt krümeliger
