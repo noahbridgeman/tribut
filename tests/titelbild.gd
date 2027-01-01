@@ -1,6 +1,6 @@
 extends Node
-## Das Bild hinter dem Hauptmenü: eine der schönen Karten mit ihren Geräuschen, nach einer Weile eine andere.
-## Auch wenn man genau während des Wechsels startet, muss das Duell normal beginnen.
+## Das Bild hinter dem Hauptmenü: eine der schönen Karten mit ihren Geräuschen.
+## Auch wenn man genau startet, während sie noch lädt, muss das Duell normal beginnen.
 ## Godot --headless --path . res://tests/titelbild.tscn
 
 var _fehler := 0
@@ -16,10 +16,7 @@ func _ready() -> void:
 	for i in 30:
 		await get_tree().process_frame
 	_pruefe(main.sicht.position != ort and main.sicht.position.distance_to(ort) < 1.0, "Kamera schwebt leicht")
-	main.menue.spielen()
-	await _warte(main)
-	_pruefe(main.karte.id == war, "kein Wechsel, solange man im Menü etwas einstellt")
-	main.menue.haupt()
+	main._titelbild(Titelblick.waehle(war))
 	await _warte(main)
 	_pruefe(main.karte.id != war and Titelblick.BLICKE.has(main.karte.id) and Ton.ambiente._karte == main.karte.id, "Wechsel von %s zu %s" % [war, main.karte.id])
 	_pruefe(main._blende.modulate.a < 0.01 and main.menue.visible and not main._decke.visible, "Bild wieder hell")
@@ -38,9 +35,6 @@ func _ready() -> void:
 
 
 func _warte(main: Node3D) -> void:
-	main._titel_t = Titelblick.DAUER
-	main._ruhe = 10.0
-	await get_tree().create_timer(1.5).timeout
 	while main._laedt:
 		await get_tree().process_frame
 	await get_tree().create_timer(1.5).timeout

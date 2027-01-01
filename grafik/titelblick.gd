@@ -2,7 +2,6 @@ class_name Titelblick
 ## Was hinter dem Hauptmenü zu sehen ist: ein fester Blick auf eine von wenigen schönen Karten. Die Kamera steht,
 ## schwebt dabei aber ein wenig, damit das Bild lebt. Links liegt die Steinplatte, das Schöne liegt also rechts der Mitte.
 
-const DAUER := 75.0  # Sekunden, danach wechselt die Karte, sobald die Maus ruht
 ## Karte: [Ort, Ziel, Sichtfeld senkrecht, so weit dreht die Kamera für die Platte nach links (Grad), Schweben in Metern]
 const BLICKE := {
 	"kolosseum": [Vector3(-20, 5.5, 8), Vector3(3, 6.5, -3), 62.0, 12.0, 0.22],
