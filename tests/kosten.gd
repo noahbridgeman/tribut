@@ -81,38 +81,44 @@ func _groesse(z: int) -> void:
 	_miss(3)
 
 
+## Schaltet je eine Sache ab und danach wieder an. Die Zahl dahinter ist, was sie kostet.
 func _zerlege() -> void:
 	kamera.position = main.duell.spieler[0].ort + Vector3(0, 1.6, 0)
-	kamera.rotation = Vector3(-0.05, TAU / 8.0, 0)
+	kamera.rotation = Vector3(-0.05, main.duell.spieler[0].yaw, 0)
 	var u: Environment = v.world_3d.environment
-	var sonnen: Array = main.find_children("*", "DirectionalLight3D", true, false).filter(func(x: Light3D) -> bool: return x.is_visible_in_tree() and x.shadow_enabled)
-	var zeig := func(n: String) -> void: print("  %-28s %5.2f" % [n, _miss(24)])
-	zeig.call("alles in Full HD")
-	v.msaa_3d = Viewport.MSAA_2X
-	zeig.call("nur MSAA 2x")
-	v.msaa_3d = Viewport.MSAA_4X
-	u.ssao_enabled = false
-	zeig.call("nur ohne SSAO")
-	u.ssao_enabled = true
-	u.glow_enabled = false
-	zeig.call("nur ohne Glow")
-	u.glow_enabled = true
-	for x in sonnen: x.directional_shadow_blend_splits = false
-	zeig.call("nur ohne Überblenden")
-	for x in sonnen: x.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	zeig.call(" + 2 statt 4 Schattenstufen")
-	for x in sonnen: x.shadow_enabled = false
-	zeig.call("ohne Schatten")
-	for x in sonnen:
-		x.shadow_enabled = true
-		x.directional_shadow_blend_splits = true
-		x.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	RenderingServer.directional_shadow_atlas_set_size(2048, true)
-	zeig.call("Schatten 2048")
-	RenderingServer.directional_shadow_atlas_set_size(4096, true)
-	v.debug_draw = Viewport.DEBUG_DRAW_UNSHADED
-	zeig.call("ohne Beleuchtung")
-	v.debug_draw = Viewport.DEBUG_DRAW_DISABLED
-	v.scaling_3d_scale = 0.25
-	zeig.call("alles bei 25 %")
-	v.scaling_3d_scale = 1.0
+	var sonnen: Array = main._bild.find_children("*", "DirectionalLight3D", true, false).filter(func(x: Light3D) -> bool: return x.shadow_enabled)
+	var lampen: Array = main._bild.find_children("*", "OmniLight3D", true, false)
+	var laub: Array = main._bild.find_children("*blatt*", "MeshInstance3D", true, false)
+	var fein: Array = main._bild.find_children("blattfein*", "MeshInstance3D", true, false).filter(func(x: Node3D) -> bool: return x.visible)
+	var fern: Array = main._bild.find_children("fern_*", "MeshInstance3D", true, false)
+	var wetter: Array = main._bild.find_children("wetterleuchten", "", true, false) + main._bild.find_children("regen", "", true, false)
+	var msaa := v.msaa_3d
+	var sichtbar := func(l: Array) -> Callable: return func(an: bool) -> void:
+		for x: Node3D in l:
+			x.visible = an
+	var feld := func(n: String) -> Callable: return func(an: bool) -> void: u.set(n, an)
+	var proben := [
+		["Himmel", func(an: bool) -> void: u.background_mode = Environment.BG_SKY if an else Environment.BG_COLOR],
+		["Lampen", sichtbar.call(lampen)], ["Blätter", sichtbar.call(laub)], ["feine Blätter", sichtbar.call(fein)], ["Ferne", sichtbar.call(fern)], ["Regen, Blitze", sichtbar.call(wetter)],
+		["Schatten", func(an: bool) -> void:
+			for x in sonnen: x.shadow_enabled = an],
+		["Überblenden der Schatten", func(an: bool) -> void:
+			for x in sonnen: x.directional_shadow_blend_splits = an],
+		["weiche Sonne", func(an: bool) -> void:
+			for x in sonnen: x.light_angular_distance = 0.5 if an else 0.0],
+		["Kanten (MSAA)", func(an: bool) -> void: v.msaa_3d = msaa if an else Viewport.MSAA_DISABLED],
+		["Ecken (SSAO)", feld.call("ssao_enabled")], ["Streulicht (SSIL)", feld.call("ssil_enabled")], ["Spiegel (SSR)", feld.call("ssr_enabled")],
+		["Luft (Nebel im Raum)", feld.call("volumetric_fog_enabled")], ["Schein (Glow)", feld.call("glow_enabled")], ["Farbe angleichen", feld.call("adjustment_enabled")],
+		["Oberflächen und Licht", func(an: bool) -> void: v.debug_draw = Viewport.DEBUG_DRAW_DISABLED if an else Viewport.DEBUG_DRAW_UNSHADED],
+		["alle Bildpunkte (25 %)", func(an: bool) -> void: v.scaling_3d_scale = 1.0 if an else 0.25]]
+	var an_war := {"Ecken (SSAO)": u.ssao_enabled, "Streulicht (SSIL)": u.ssil_enabled, "Spiegel (SSR)": u.ssr_enabled, "Luft (Nebel im Raum)": u.volumetric_fog_enabled, "Schein (Glow)": u.glow_enabled, "weiche Sonne": sonnen and sonnen[0].light_angular_distance > 0.0, "Überblenden der Schatten": sonnen and sonnen[0].directional_shadow_blend_splits}
+	print("  alles an %.2f ms" % _miss(24))
+	for p: Array in proben:
+		if not an_war.get(p[0], true):
+			continue
+		var vor := _miss(16)  # jedes Mal neu, ein warmer Rechner wird langsamer
+		p[1].call(false)
+		var ohne := _miss(16)
+		p[1].call(true)
+		print("  %-26s %5.2f ms" % [p[0], vor - ohne])
+	_miss(4)

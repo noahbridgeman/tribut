@@ -20,7 +20,7 @@ const EISEN := Color("33323f")
 const EICHE := Color("5c3826")
 const EICHE_HELL := Color("946544")
 const RISS := Color("241009")
-const KACHEL := 18.0
+const KACHEL := 9.0  # kleiner heißt: weniger Dreiecke außerhalb des Blicks und im Schatten, dafür mehr Aufrufe
 
 var f := Form.new()  # alles in Reichweite, wirft Schatten
 var fern := Form.new()  # Umland, ohne Schatten
