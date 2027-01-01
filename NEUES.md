@@ -4,6 +4,7 @@ Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
 ## 1.4.2
 - Alle Karten brauchen weniger Grafikleistung, auf jeder Grafikstufe. Am meisten bringt es auf Ultra
+- Schatten haben auf Ultra klarere Ränder. Gras und Blumen werfen saubere Schatten statt krümeliger
 - Die Einstellung „Spiegelungen“ ist weg, auf den Karten im Spiel war davon nichts zu sehen
 - Wer 1.3.0 bis 1.4.1 hat, kann weiter mitspielen
 

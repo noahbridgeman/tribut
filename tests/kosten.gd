@@ -114,7 +114,7 @@ func _zerlege() -> void:
 			for x in sonnen: x.directional_shadow_blend_splits = an],
 		["weiche Sonne", func(an: bool) -> void:
 			for x in sonnen: x.light_angular_distance = 0.5 if an else 0.0],
-		["Filter der Schatten eine Stufe tiefer", func(an: bool) -> void: RenderingServer.directional_soft_shadow_filter_set_quality(mini(s, 2) + (1 if an else 0))],
+		["Filter der Schatten eine Stufe tiefer", func(an: bool) -> void: RenderingServer.directional_soft_shadow_filter_set_quality(s + (1 if an else 0))],
 		["Schattenbild halb so groß", func(an: bool) -> void: RenderingServer.directional_shadow_atlas_set_size(groesse if an else groesse / 2, s < 3)],
 		["Lampen 30 % kürzer", func(an: bool) -> void:
 			for x in lampen: x.omni_range *= 1.0 / 0.7 if an else 0.7],
