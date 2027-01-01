@@ -30,6 +30,7 @@ var flaggen_wem := 0  # wie in grafik/flagge.gd
 var flaggen_anteil := 0.0
 var flaggen_lage := ""  # wer sie gerade erobert
 var kamera: Camera3D
+var zeichen := {}  # Nummer des Spielers: [Ort, Restzeit], je Spieler nur das letzte
 var nebel := 0.0  # 1 = mitten im Rauch
 var _unterlage := StyleBoxFlat.new()
 var tasten := {"haken": "E", "rauch": "F", "granate": "G"}
@@ -93,7 +94,13 @@ func text(gross: String, klein := "", dauer := 1.2) -> void:
 	_text_t = dauer
 
 
+## Jemand hat eine Stelle markiert. Jeder hat nur ein Zeichen: Sein neues löst sein altes ab.
+func markiere(nr: int, ort: Vector3) -> void:
+	zeichen[nr] = [ort, Werte.ZEICHEN_DAUER]
+
+
 func leere() -> void:
+	zeichen.clear()
 	_pfeile.clear()
 	_wunde = 0.0
 	_marke = 0.0
@@ -130,6 +137,10 @@ func _process(dt: float) -> void:
 			_granaten[g] -= dt * 6.0
 			if _granaten[g] <= 0.0 or g not in duell.geschosse:
 				_granaten.erase(g)
+	for nr: int in zeichen.keys():
+		zeichen[nr][1] -= dt
+		if zeichen[nr][1] <= 0.0:
+			zeichen.erase(nr)
 	for p: Array in _pfeile:
 		p[1] -= dt
 	_pfeile = _pfeile.filter(func(p: Array) -> bool: return p[1] > 0.0)
@@ -173,10 +184,14 @@ func _draw() -> void:
 		for i in 2:
 			var nr := spieler.nr if i == 0 else 1 - spieler.nr % 2
 			Zeichen.schrift(self, Vector2(m.x + (i * 2 - 1) * 96.0, 28), Werte.waffe(duell.leiter_waffe(nr))["name"], 20, Stil.GEGNER if i else HELL, HORIZONTAL_ALIGNMENT_LEFT if i else HORIZONTAL_ALIGNMENT_RIGHT)
+	elif duell and duell.belagerung():
+		_stufen(m.x, duell.spieler[spieler.nr], -1.0)
+		Zeichen.schrift(self, Vector2(m.x - 60.0, 74), "Welle", 15)
+		Zeichen.schrift(self, Vector2(m.x + 60.0, 74), "übrig", 15, Stil.GEGNER)
 	elif duell and duell.regeln.modus != Regeln.ARENA:
 		_stufen(m.x, duell.spieler[spieler.nr], -1.0)
 		_stufen(m.x, duell.spieler[1 - spieler.nr % 2], 1.0)
-	if duell and duell.zu_viert():
+	if duell and duell.zu_viert() and not (duell.belagerung() and duell.freund(spieler.nr) == null):
 		_teams(m.x)
 		_freund()
 		if zuschau:
@@ -195,6 +210,10 @@ func _draw() -> void:
 
 	if flagge.is_finite():
 		_flagge(m)
+	if kamera:
+		for nr: int in zeichen:
+			var z: Array = zeichen[nr]
+			Wegzeichen.zeichne(self, kamera, size, z[0], Werte.ZEICHEN_DAUER - float(z[1]), z[1])
 	if geworfen.is_finite() and spieler.lebt:
 		Zeichen.bild(self, Zeichen.PFANNE if w["id"] == "karpfen" else Zeichen.MESSER, geworfen, 26.0, HELL)
 	for ortung in ortungen if spieler.lebt else [] as Array[Vector2]:  # Raute über georteten Gegnern, auch durch Wände
@@ -373,7 +392,7 @@ func _tafel_oben(x: float) -> void:
 
 ## Zu viert: außen neben den Stufen, wer in welchem Team ist. Gefallene sind blass und durchgestrichen.
 func _teams(mitte: float) -> void:
-	for i in 2:
+	for i in 1 if duell.belagerung() else 2:
 		var seite := i * 2 - 1
 		var l := duell.im_team(spieler.nr % 2 if i == 0 else 1 - spieler.nr % 2)
 		for k in l.size():
@@ -389,7 +408,7 @@ func _teams(mitte: float) -> void:
 ## Name und Pfeil über dem Mitspieler, auch durch Wände
 func _freund() -> void:
 	var f := duell.freund(spieler.nr)
-	if kamera == null or not f.lebt or zuschau or not spieler.lebt:
+	if kamera == null or f == null or not f.lebt or zuschau or not spieler.lebt:
 		return
 	var p := f.ort + Vector3(0, f.hoehe() + 0.32, 0)
 	if not kamera.is_position_in_frustum(p):

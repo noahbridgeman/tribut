@@ -61,12 +61,14 @@ var _denkt := 2.5
 var _stand := Vector3.INF  # hier erobert er die Flagge
 var _an_flagge := false
 var _platz := -1
+var _auftritt := 0
+var _spuer_t := 0.0
 
 
 func _init(duell: Duell, nr: int, wie := "mittel") -> void:
 	d = duell
 	ich = d.spieler[nr]
-	feind = d.feinde(nr)[nr / 2]
+	feind = d.feinde(nr)[nr / 2 % d.feinde(nr).size()]
 	staerke = STAERKEN.get(wie, STAERKEN["mittel"])
 	netz = Wegenetz.von(d.karte)
 	_z.randomize()
@@ -85,6 +87,10 @@ func saat(s: int) -> void:
 
 func _neu() -> void:
 	_runde = d.runde
+	_auftritt = ich.auftritt
+	_spuer_t = _z.randf()
+	if _horde():
+		staerke = Belagerung.staerke(d.runde)
 	_karte = d.karte  # nach der Kartenwahl kommt eine neue, ohne dass die Runde weiterzählt
 	netz = Wegenetz.von(d.karte)
 	netz.sperre(d.flagge)
@@ -108,6 +114,10 @@ func _neu() -> void:
 	_rutscht = 0.0
 	_wirft = 0.0
 	_attrappe_rest = 0.0
+
+
+func _horde() -> bool:
+	return d.belagerung() and ich.nr % 2 == 1
 
 
 func _hoert_schuss(wer: int) -> void:
@@ -191,7 +201,7 @@ func entscheide(h: float) -> void:
 
 ## Setzt die Tasten für dieses Bild. Danach rechnet Duell.tick.
 func denke(h: float) -> void:
-	if _runde != d.runde or _karte != d.karte or (d.phase == Duell.COUNTDOWN and _alter > 0.0):
+	if _runde != d.runde or _auftritt != ich.auftritt or _karte != d.karte or (d.phase == Duell.COUNTDOWN and _alter > 0.0):
 		_neu()
 	var s := ich
 	var k := staerke
@@ -233,6 +243,12 @@ func denke(h: float) -> void:
 	for f in d.feinde(ich.nr):
 		if not _sieht and d.geortet(f.nr):
 			_weiss = f.ort
+	if _horde():  # sie ahnen ungefähr, wo jemand steckt
+		_spuer_t -= h
+		if _spuer_t <= 0.0:
+			_spuer_t = Belagerung.SPUER
+			if not _sieht and feind.lebt:
+				_hoert(feind.ort)
 	var weg3 := feind.ort - s.ort
 	var weit := Vector2(weg3.x, weg3.z).length()
 	var bremse: float = BREMSE.get(id, 0.0)

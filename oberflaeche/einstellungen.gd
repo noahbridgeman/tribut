@@ -8,7 +8,8 @@ const DATEI := "user://einstellungen.cfg"
 const TASTEN := {"vor": ["Vor", [KEY_W]], "zurueck": ["Zurück", [KEY_S]], "links": ["Links", [KEY_A]], "rechts": ["Rechts", [KEY_D]],
 	"sprint": ["Sprint", [KEY_SHIFT]], "ducken": ["Ducken", [KEY_C, KEY_CTRL]], "springen": ["Springen", [KEY_SPACE]],
 	"feuern": ["Schießen", [-MOUSE_BUTTON_LEFT]], "zielen": ["Zielen", [-MOUSE_BUTTON_RIGHT]], "laden": ["Nachladen", [KEY_R]], "schlagen": ["Schlagen", [KEY_V]],
-	"granate": ["Granate", [KEY_G, -MOUSE_BUTTON_MIDDLE]], "rauch": ["Rauch", [KEY_F]], "haken": ["Haken", [KEY_E, KEY_Q]]}
+	"granate": ["Granate", [KEY_G, -MOUSE_BUTTON_MIDDLE]], "rauch": ["Rauch", [KEY_F]], "haken": ["Haken", [KEY_E, KEY_Q]],
+	"markieren": ["Markieren", [KEY_X]]}
 const GERAET := ["tastatur", "controller"]
 
 var tasten := {}
@@ -114,10 +115,11 @@ func lade() -> void:
 		var l: Variant = c.get_value("tasten", a, tasten[a])
 		if l is Array and l.size() <= 3 and l.all(func(x: Variant) -> bool: return x is int):
 			tasten[a] = l
-	if not c.has_section_key("tasten", "schlagen"):  # neu dazugekommen: keine Taste wegnehmen, die schon belegt ist
-		for a: String in tasten:
-			if a != "schlagen" and KEY_V in tasten[a]:
-				tasten["schlagen"] = []
+	for neu: Array in [["schlagen", KEY_V], ["markieren", KEY_X]]:  # später dazugekommen: keine Taste wegnehmen, die schon belegt ist
+		if not c.has_section_key("tasten", neu[0]):
+			for a: String in tasten:
+				if a != neu[0] and neu[1] in tasten[a]:
+					tasten[neu[0]] = []
 	if not Figur.GESTALTEN.has(gestalt):
 		gestalt = "hoplit"
 	if not Figur.FARBEN.has(farbe):
@@ -135,6 +137,12 @@ func lade() -> void:
 	grafik = Guete.pruefe(g, Guete.vorschlag())
 	maus = clampf(float(c.get_value("maus", "empfindlichkeit", maus)), 0.1, 3.0)
 	var belegt := {}
+	if not c.has_section_key("controller", "markieren"):  # später dazugekommen: der erste Knopf, den noch nichts belegt
+		var alt := Controller.STANDARD.keys().filter(func(a: String) -> bool: return a != "markieren").map(func(a: String) -> Variant: return c.get_value("controller", a, knoepfe[a]))
+		for k: int in [knoepfe["markieren"]] + Controller.NAMEN.keys():
+			if not k in alt:
+				knoepfe["markieren"] = k
+				break
 	for a: String in Controller.STANDARD:
 		belegt[c.get_value("controller", a, knoepfe[a])] = a
 	if belegt.size() == knoepfe.size() and belegt.keys().all(func(k: Variant) -> bool: return k is int and Controller.NAMEN.has(k)):

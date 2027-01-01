@@ -21,6 +21,9 @@ var _zugeschaut := 0
 var _partien := 0
 var _fremd := {}  # Nummer: wie oft er gelaufen ist, damit niemand nur dasteht
 var _ort := {}
+var _zeichen := {}  # Nummer: so viele Zeichen kamen von ihm an
+var _markiert := 0.0
+var _darf := []  # von wem Zeichen kommen müssen, von sonst niemandem
 
 
 func _ready() -> void:
@@ -45,7 +48,9 @@ func _ready() -> void:
 	main.einst.regeln.nimm(PackedInt32Array([int(OS.get_environment("MODUS")), 0, 2, 1, 1, 0, 1, 1, 1, 0]))
 	Netz.verbunden.connect(func(_n: String) -> void:
 		print("Start als Nummer %d, Plätze %s" % [main.ich, Netz.namen()])
+		_darf = range(Netz.sitze.size()).filter(func(nr: int) -> bool: return nr != main.ich and Netz.mensch(nr) and (not zu_viert or nr % 2 == main.ich % 2))
 		main.duell.phase_neu.connect(_phase))
+	Netz.zeichen_da.connect(func(nr: int, _r: int, _o: Vector3) -> void: _zeichen[nr] = _zeichen.get(nr, 0) + 1)
 	Netz.getrennt.connect(func(g: String) -> void:
 		await get_tree().create_timer(1.0).timeout
 		_schluss(0 if _partien == 2 or host_geht and main.menue.visible else 1, "getrennt: %s Phase %d, Runde %d, %.1f s" % [g, main.duell.phase, main.duell.runde, Time.get_ticks_msec() / 1000.0]))  # am Ende darf der Gastgeber zuerst gehen
@@ -53,7 +58,7 @@ func _ready() -> void:
 	if rolle == "host":
 		Netz.lobby_da.connect(func() -> void:
 			var da: int = Netz.sitze.filter(func(s: Dictionary) -> bool: return not s.is_empty()).size()
-			if da == gaeste + 1 and not Netz.laeuft:
+			if Netz.groesse == 4 and da == gaeste + 1 and not Netz.laeuft:
 				_knipse("lobby")
 				await get_tree().create_timer(0.5).timeout
 				if not Netz.laeuft:
@@ -82,8 +87,9 @@ func _phase(p: int) -> void:
 			await get_tree().create_timer(6.5).timeout
 			_knipse("ende")
 			await get_tree().create_timer(0.7).timeout
-			var steht := range(main.duell.spieler.size()).filter(func(nr: int) -> bool: return nr != main.ich and _fremd.get(nr, 0) < 20)
-			_schluss(0 if steht.is_empty() and main.menue.visible else 1, "zugeschaut %d Bilder, bewegt %s, geklettert %s" % [_zugeschaut, _fremd, _geklettert])
+			var steht := range(main.duell.spieler.size()).filter(func(nr: int) -> bool: return nr != main.ich and main.duell.spieler[nr].dabei and nr < 4 and _fremd.get(nr, 0) < 20)
+			var zeichen_gut: bool = _zeichen.keys().all(func(nr: int) -> bool: return nr in _darf) and (geht or _darf.all(func(nr: int) -> bool: return _zeichen.has(nr)))
+			_schluss(0 if steht.is_empty() and main.menue.visible and zeichen_gut else 1, "Zeichen %s, zugeschaut %d Bilder, bewegt %s, geklettert %s" % [_zeichen, _zugeschaut, _fremd, _geklettert])
 		else:
 			await get_tree().create_timer(1.0).timeout
 			main._revanche_wunsch()
@@ -94,6 +100,11 @@ func _process(_dt: float) -> void:
 		return
 	_zugeschaut += int(main._zuschau >= 0)
 	_t += _dt
+	_markiert -= _dt
+	if _markiert <= 0.0 and main.duell.phase == Duell.KAMPF:
+		_markiert = 1.0
+		main._markiere(main.duell.spieler[main.ich], false)
+		main._markiere(main.duell.spieler[main.ich], true)
 	for s: Spieler in main.duell.spieler:
 		_geklettert[s.nr] = _geklettert.get(s.nr, 0) + int(s.klettert)
 		if s.ort.distance_to(_ort.get(s.nr, Vector3.INF)) > 0.3:
@@ -115,6 +126,10 @@ func _lenke(s: Spieler) -> void:
 		s.lauf = Vector2(0, 1)
 		s.yaw = 0.0
 		s.will_springen = _t > 0.2 and _t < 0.4
+		return
+	if main.duell.belagerung() and main.duell.runde >= 3:  # sonst dauert es zu lange: ab hier wehrt sich niemand mehr
+		s.lauf = Vector2.ZERO
+		s.will_feuern = false
 		return
 	if _bot == null or _bot.d != main.duell:
 		_bot = Bot.new(main.duell, main.ich, "mittel")

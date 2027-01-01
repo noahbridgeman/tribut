@@ -453,12 +453,14 @@ func _regeln() -> void:
 	var r := Regeln.new()
 	pruefe(not r.nimm(PackedInt32Array([1, 2])) and r.modus == 0, "falsche Länge ändert nichts")
 	pruefe(r.nimm(PackedInt32Array([99, -4, 900, 0, 4, 7, 5, 5, 5, 5])), "Werte werden begrenzt")
-	pruefe(r.als_liste() == PackedInt32Array([4, 0, 25, 1, 5, 3, 1, 1, 1, 1]), "begrenzt auf %s" % [r.als_liste()])
+	pruefe(r.als_liste() == PackedInt32Array([5, 0, 25, 1, 5, 3, 1, 1, 1, 1]), "begrenzt auf %s" % [r.als_liste()])
 
 
 ## Bots spielen jeden Modus zu Ende
 func _spielbar() -> void:
 	for m: int in Regeln.MODI:
+		if m == Regeln.BELAGERUNG:  # siehe test_belagerung.gd
+			continue
 		for unfair in 2:
 			var d := _neu(m, {"unfair": unfair, "ziel": 4, "wechsel": Regeln.RUNDE})
 			var bots := [Bot.new(d, 0, "schwer"), Bot.new(d, 1, "schwer")]

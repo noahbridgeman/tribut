@@ -353,6 +353,8 @@ static func im_nebel(p: Vector3, liste: Array[Array]) -> float:
 
 ## Seil des Enterhakens von der Hand zum Haken. an = false blendet es aus.
 func seil(nr: int, an: bool, von := Vector3.ZERO, bis := Vector3.ZERO) -> void:
+	if nr >= _seil.size():  # die hinteren Plätze der Belagerung haben keinen Haken
+		return
 	var l := von.distance_to(bis)
 	an = an and l > 0.2
 	_seil[nr].visible = an
@@ -474,6 +476,7 @@ static func _richte(n: Vector3) -> Basis:
 
 
 func leuchte(nr: int, wo: Vector3) -> void:
+	nr = nr if nr < _blitz.size() else 1 + nr / 2 % 2 * 2  # in der Belagerung teilen sich die Bots zwei Lichter
 	_blitz[nr].position = wo
 	_blitz_t[nr] = 0.05
 

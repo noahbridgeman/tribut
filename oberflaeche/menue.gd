@@ -278,12 +278,16 @@ func spielen(meldung := "") -> void:
 		_auswahl(v, "Progression", {0: "Balanced", 1: "Unfair"}, r.unfair, func(x: int) -> void:
 			r.unfair = x
 			spielen.call_deferred())
-	_auswahl(v, "Größe", GROESSEN, int(einst.zu_viert), func(x: int) -> void:
-		einst.zu_viert = x == 1
-		if einst.zu_viert and einst.bot == "ziel":
-			einst.bot = "leicht"
-		spielen.call_deferred())
-	if _reiter == BOT:
+	var belagerung := r.modus == Regeln.BELAGERUNG  # Größe und Stärke der Bots stehen dort fest
+	if not belagerung:
+		_auswahl(v, "Größe", GROESSEN, int(einst.zu_viert), func(x: int) -> void:
+			einst.zu_viert = x == 1
+			if einst.zu_viert and einst.bot == "ziel":
+				einst.bot = "leicht"
+			spielen.call_deferred())
+	if belagerung and _reiter == BOT:
+		pass
+	elif _reiter == BOT:
 		_auswahl(v, "Bots" if einst.zu_viert else "Gegner", {"leicht": "Leicht", "mittel": "Mittel", "schwer": "Schwer"} if einst.zu_viert else {"ziel": "Übungsziel", "leicht": "Leicht", "mittel": "Mittel", "schwer": "Schwer"}, einst.bot, func(x: String) -> void: einst.bot = x)
 	else:
 		_auswahl(v, "Sichtbar", {0: "Nur mit Code", 1: "Öffentlich"}, int(_oeffentlich), func(x: int) -> void: _oeffentlich = x == 1)
@@ -389,17 +393,20 @@ func regeln() -> void:
 	var v := _neu("Regeln", 620, 172)
 	var r := einst.regeln
 	var gungame := r.modus == Regeln.GUNGAME
-	if not gungame:
+	var belagerung := r.modus == Regeln.BELAGERUNG
+	if not gungame and not belagerung:
 		_regler(v, "Siegpunkte" if r.mit_flagge() else "Siegkills", 1, 25, 1, r.ziel, "%d", func(x: float) -> void: r.ziel = int(x))
 	if r.waehlt():
 		_auswahl(v, "Kills bis tribut", {1: "1", 2: "2", 3: "3"}, r.takt, func(x: int) -> void: r.takt = x)
-	_auswahl(v, "Best of", {1: "1", 3: "3", 5: "5"}, r.serie, func(x: int) -> void: r.serie = x)
+	if not belagerung:
+		_auswahl(v, "Best of", {1: "1", 3: "3", 5: "5"}, r.serie, func(x: int) -> void: r.serie = x)
 	if einst.karte != "wahl":  # sonst wählen ohnehin beide vor jedem Duell
-		_auswahl(v, "Kartenwechsel", {0: "Nie", 2: "Jedes Duell"} if gungame else {0: "Nie", 1: "Jede Runde", 2: "Jedes Duell"}, Regeln.DUELL if gungame and r.wechsel else r.wechsel, func(x: int) -> void: r.wechsel = x)
+		_auswahl(v, "Kartenwechsel", {0: "Nie", 2: "Jedes Duell"} if gungame else {0: "Nie", 1: "Jede Welle" if belagerung else "Jede Runde", 2: "Jedes Duell"}, Regeln.DUELL if gungame and r.wechsel else r.wechsel, func(x: int) -> void: r.wechsel = x)
 	_auswahl(v, "Haken", {1: "An", 0: "Aus"}, r.haken, func(x: int) -> void: r.haken = x)
-	_auswahl(v, "Flagge", {1: "An", 0: "Aus"}, r.flagge, func(x: int) -> void:
-		r.flagge = x
-		regeln())
+	if not belagerung:
+		_auswahl(v, "Flagge", {1: "An", 0: "Aus"}, r.flagge, func(x: int) -> void:
+			r.flagge = x
+			regeln())
 	if r.modus == Regeln.ARENA:
 		_auswahl(v, "Waffe verbraucht", {1: "An", 0: "Aus"}, r.verbraucht, func(x: int) -> void: r.verbraucht = x)
 	elif not gungame:

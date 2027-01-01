@@ -33,10 +33,14 @@ signal revanche_da(nr: int)
 signal waffe_da(nr: int, runde: int, waffe: int)
 signal geladen_da(nr: int, runde: int)
 signal kartenstimme_da(nr: int, karte: int)
+## Belagerung: Ein Bot kommt dazu
+signal dazu_da(nr: int, runde: int, ort: Vector3, rest: int)
+## Jemand hat eine Stelle der Karte markiert
+signal zeichen_da(nr: int, runde: int, ort: Vector3)
 ## Werte eines anderen für die Siegerehrung: Schüsse, Treffer, Kopftreffer, Schaden
 signal werte_da(nr: int, w: PackedInt32Array)
 
-const FASSUNG := 22
+const FASSUNG := 23
 const WLAN_PORT := 27555
 const NORAY_PORT := 8890
 const WERTE := 17
@@ -119,6 +123,8 @@ func _sitz_von(id: int) -> int:
 
 ## Wartet der Gastgeber noch auf jemanden?
 func _platz_frei() -> bool:
+	if groesse == Belagerung.PLAETZE:
+		return gastgeber and not laeuft and sitze[2].is_empty()
 	return gastgeber and not laeuft and sitze.any(func(s: Dictionary) -> bool: return s.is_empty())
 
 
@@ -635,11 +641,11 @@ func _hallo(fassung: int, name_: String, gestalt := "", farbe := "") -> void:
 		if enet and id in multiplayer.get_peers():
 			enet.disconnect_peer(id)
 		return
-	for nr: int in ([1] if groesse == 2 else [2, 1, 3]):  # der Erste kommt ins Team des Gastgebers
+	for nr: int in ([1] if groesse == 2 else [2, 1, 3] if groesse == 4 else [2]):  # der Erste kommt ins Team des Gastgebers
 		if sitze[nr].is_empty():
 			sitze[nr] = {"name": _eigener_name(putze(name_)), "gestalt": gestalt.left(16), "farbe": farbe.left(16), "peer": id}  # unbekannte Figuren fängt Figur ab
 			break
-	if groesse == 2:
+	if groesse != 4:  # mehr kommen nicht
 		los()
 	else:
 		_verteile()
@@ -657,7 +663,7 @@ func _eigener_name(n: String) -> String:
 
 ## Der Gastgeber teilt die Teams neu ein: Jeder Gast rückt einen Platz weiter.
 func tausche() -> void:
-	if gastgeber and groesse > 2 and not laeuft:
+	if gastgeber and groesse == 4 and not laeuft:
 		var s := sitze[1]
 		sitze[1] = sitze[2]
 		sitze[2] = sitze[3]
@@ -692,11 +698,11 @@ func los() -> void:
 
 
 func _anderer() -> String:
-	return namen()[1 - mein_nr] if groesse == 2 else "2 gegen 2"
+	return namen()[1 - mein_nr] if groesse == 2 else "2 gegen 2" if groesse == 4 else namen()[2 - mein_nr]
 
 
 func _nimm_sitze(w: PackedStringArray, nr: int) -> bool:
-	if gastgeber or laeuft or not w.size() in [6, 12] or nr < 1 or nr >= w.size() / 3 or w[nr * 3].is_empty():
+	if gastgeber or laeuft or not w.size() in [6, 12, Belagerung.PLAETZE * 3] or nr < 1 or nr >= w.size() / 3 or w[nr * 3].is_empty():
 		return false
 	groesse = w.size() / 3
 	mein_nr = nr
@@ -810,6 +816,22 @@ func sende_phase(p: Dictionary) -> void:
 func sende_flagge(runde: int, stand: float, wer: int) -> void:
 	if gastgeber:
 		_an_alle(&"_flagge", 0, [runde, stand, wer])
+
+
+## Zu viert nur an den Mitspieler, zu zweit sieht es auch der Gegner
+func sende_zeichen(nr: int, runde: int, ort: Vector3) -> void:
+	if not gastgeber:
+		_an_alle(&"_zeichen", nr, [runde, ort])
+		return
+	for i in sitze.size():
+		var id: int = sitze[i].get("peer", 0)
+		if laeuft and i != nr and id > 1 and (groesse == 2 or i % 2 == nr % 2) and id in multiplayer.get_peers():
+			_zeichen.rpc_id(id, nr, runde, ort)
+
+
+func sende_dazu(nr: int, runde: int, ort: Vector3, rest: int) -> void:
+	if gastgeber:
+		_an_alle(&"_dazu", nr, [runde, ort, rest])
 
 
 func sende_revanche() -> void:
@@ -948,6 +970,29 @@ func _phase(_nr: int, p: Dictionary) -> void:
 func _flagge(_nr: int, runde: int, stand: float, wer: int) -> void:
 	if laeuft and not gastgeber and is_finite(stand) and absf(stand) <= 1.0 and wer >= Duell.NIEMAND and wer <= Duell.BEIDE:
 		flagge_da.emit(runde, stand, wer)
+
+
+## Im selben Kanal wie _tod und _phase, damit die Reihenfolge stimmt
+@rpc("authority", "call_remote", "reliable", 3)
+func _dazu(nr: int, runde: int, ort: Vector3, rest: int) -> void:
+	if laeuft and not gastgeber and groesse == Belagerung.PLAETZE and nr % 2 == 1 and nr > 0 and nr < groesse and _ort_gut(ort) and rest >= 0 and rest < 100:
+		dazu_da.emit(nr, runde, ort, rest)
+
+
+var _zeichen_zeit := {}
+
+
+@rpc("any_peer", "call_remote", "reliable", 3)
+func _zeichen(nr: int, runde: int, ort: Vector3) -> void:
+	nr = _von(nr)
+	var jetzt := Time.get_ticks_msec()
+	if nr < 0 or not _ort_gut(ort) or jetzt - _zeichen_zeit.get(nr, -1000) < Werte.ZEICHEN_PAUSE * 500.0:  # öfter kann niemand, die Leitung darf etwas schwanken
+		return
+	_zeichen_zeit[nr] = jetzt
+	if gastgeber and groesse > 2:
+		sende_zeichen(nr, runde, ort)
+	if groesse == 2 or nr % 2 == mein_nr % 2:
+		zeichen_da.emit(nr, runde, ort)
 
 
 @rpc("any_peer", "call_remote", "reliable", 3)

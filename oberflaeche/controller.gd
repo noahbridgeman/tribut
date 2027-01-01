@@ -11,7 +11,7 @@ const RT := ZUG + JOY_AXIS_TRIGGER_RIGHT
 ## Aktion: Knopf ab Werk. Umbelegen geht in den Einstellungen.
 const STANDARD := {"feuern": RT, "zielen": LT, "haken": JOY_BUTTON_LEFT_SHOULDER, "granate": JOY_BUTTON_RIGHT_SHOULDER,
 	"springen": JOY_BUTTON_A, "ducken": JOY_BUTTON_B, "laden": JOY_BUTTON_X, "rauch": JOY_BUTTON_Y,
-	"sprint": JOY_BUTTON_LEFT_STICK, "schlagen": JOY_BUTTON_RIGHT_STICK}
+	"sprint": JOY_BUTTON_LEFT_STICK, "schlagen": JOY_BUTTON_RIGHT_STICK, "markieren": JOY_BUTTON_DPAD_UP}
 ## Knopf: [Xbox, PlayStation]. Was hier fehlt, lässt sich nicht belegen: Start bleibt die Pause.
 const NAMEN := {JOY_BUTTON_A: ["A", "×"], JOY_BUTTON_B: ["B", "○"], JOY_BUTTON_X: ["X", "□"], JOY_BUTTON_Y: ["Y", "△"],
 	JOY_BUTTON_LEFT_SHOULDER: ["LB", "L1"], JOY_BUTTON_RIGHT_SHOULDER: ["RB", "R1"], LT: ["LT", "L2"], RT: ["RT", "R2"],
