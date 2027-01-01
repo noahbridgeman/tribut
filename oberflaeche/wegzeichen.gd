@@ -2,7 +2,8 @@ class_name Wegzeichen
 ## Was ein Spieler mit „Markieren“ gezeigt hat: eine kleine rote Raute aus vier geschwungenen Linien, deren Enden sich nach außen einrollen. Ohne Rand und Text.
 ## Auch durch Wände zu sehen. Liegt die Stelle außerhalb des Bildes, sitzt sie am Rand in ihrer Richtung.
 
-const DICK := 1.4
+const GROSS := 0.62  # verkleinert LINIEN und DICK
+const DICK := 1.75
 const KOMMT := 0.18
 const GEHT := 0.5
 ## Die vier Linien, absichtlich ungleich wie schnell hingekritzelt: je eine Schnecke an der Spitze und eine an der Seite [Mitte, Größe, Umdrehungen].
@@ -33,7 +34,7 @@ static func zeichne(c: CanvasItem, sicht: Camera3D, gross: Vector2, ort: Vector3
 	if _linien.is_empty():
 		for l: Array in LINIEN:
 			_linien.append(_linie(l[0], l[1]))
-	c.draw_set_transform(p, 0.0, Vector2(g, g))
+	c.draw_set_transform(p, 0.0, Vector2(g, g) * GROSS)
 	for l in _linien:
 		c.draw_polyline(l, Color(Anzeige.ROT, a), DICK, true)
 	c.draw_set_transform(Vector2.ZERO)
