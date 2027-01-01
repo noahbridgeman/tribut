@@ -89,6 +89,15 @@ static func farbrauschen() -> Texture3DRD:
 	return _farbrauschen
 
 
+## Beim Beenden, sonst meldet Godot ein vergessenes Bild
+static func raeume_auf() -> void:
+	if _farbrauschen:
+		var bild := _farbrauschen.texture_rd_rid
+		_farbrauschen.texture_rd_rid = RID()
+		RenderingServer.get_rendering_device().free_rid(bild)
+		_farbrauschen = null
+
+
 ## Der Boden kommt zuletzt: Danach werden alle Formen zu Netzen.
 func _boden(_g: Dictionary) -> void:
 	_gelaende()

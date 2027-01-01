@@ -808,6 +808,7 @@ func beende(code := 0) -> void:
 	Netz.trennen()
 	Ton.beende()
 	await get_tree().create_timer(0.25).timeout
+	Neubild.raeume_auf()
 	get_tree().quit(code)
 
 
