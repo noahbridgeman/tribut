@@ -222,11 +222,6 @@ func neuere_da(nummer: String) -> void:
 		haupt()
 
 
-## Steht gerade die erste Seite da, mit zugeklappten News?
-func auf_titel() -> bool:
-	return _neues != null and not Neues._offen
-
-
 func haupt() -> void:
 	var v := _neu("", 366)
 	_schleier.hide()
