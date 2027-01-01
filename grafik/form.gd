@@ -131,9 +131,42 @@ func daempfe(unter: Callable, ton: Color) -> void:
 		_c[teile[k][0]].append_array(neu[k])
 
 
+## Gleiche Ecken werden zusammengelegt, dann rechnet die Grafikkarte jede nur einmal. Für Schatten und Tiefe gibt es
+## dazu ein Netz nur aus Orten. Darin fallen viel mehr Ecken zusammen, zu sehen ist davon nichts.
 func netze() -> Dictionary:
+	var ids := _p.keys()
+	var fertige := []  # je [Ecken, Ecken für den Schatten]
+	fertige.resize(ids.size())
+	var eins := func(nr: int) -> void:
+		var id: String = ids[nr]
+		if _breiter.has(id) or _p[id].is_empty():
+			return
+		var voll := []
+		voll.resize(Mesh.ARRAY_MAX)
+		voll[Mesh.ARRAY_VERTEX] = _p[id]
+		var orte := voll.duplicate()
+		voll[Mesh.ARRAY_NORMAL] = _n[id]
+		voll[Mesh.ARRAY_COLOR] = _c[id]
+		var paar := []
+		for a: Array in [voll, orte]:
+			var st := SurfaceTool.new()
+			st.create_from_arrays(a)
+			st.index()
+			st.optimize_indices_for_cache()
+			paar.append(st.commit_to_arrays())
+		fertige[nr] = paar
+	if ids:
+		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(eins, ids.size(), -1, true))
 	var r := {}
-	for id: String in _p:
+	for nr in ids.size():
+		var id: String = ids[nr]
+		if fertige[nr]:
+			var m := ArrayMesh.new()
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, fertige[nr][0])
+			m.shadow_mesh = ArrayMesh.new()
+			m.shadow_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, fertige[nr][1])
+			r[id] = m
+			continue
 		var a := []
 		a.resize(Mesh.ARRAY_MAX)
 		a[Mesh.ARRAY_VERTEX] = _p[id]

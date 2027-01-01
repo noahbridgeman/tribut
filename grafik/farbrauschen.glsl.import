@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dhtfgv5lgkhh7"
+path="res://.godot/imported/farbrauschen.glsl-69f88b896410f420acb04b0e5fb5c3a5.res"
+
+[deps]
+
+source_file="res://grafik/farbrauschen.glsl"
+dest_files=["res://.godot/imported/farbrauschen.glsl-69f88b896410f420acb04b0e5fb5c3a5.res"]
+
+[params]
+

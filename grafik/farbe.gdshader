@@ -9,11 +9,17 @@ uniform float nass = 0.0; // 1 = Regen: was nach oben zeigt und frei liegt, wird
 uniform sampler2D dach : filter_nearest, repeat_disable; // siehe regen.gd
 uniform vec4 lage = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec3 pfuetze : source_color = vec3(0.60, 0.67, 0.72);
+uniform sampler3D rausch : filter_linear, repeat_enable; // siehe Neubild.farbrauschen
 varying vec3 w;
 varying float hinauf;
+// Die Zufallswerte stehen fertig in einem Bild, ein Zugriff statt acht gerechneter Zahlen. Wo es nicht hinreicht, rechnet die Formel,
+// aus der das Bild stammt. So sitzt jeder Fleck überall an derselben Stelle.
 float z(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 43758.5); }
 float weich(vec3 p) {
 	vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	if (abs(p.x) < 255.0 && abs(p.z) < 255.0 && abs(p.y - 15.5) < 31.0) {
+		return textureLod(rausch, (i + f + 0.5) / vec3(512.0, 64.0, 512.0), 0.0).r;
+	}
 	return mix(mix(mix(z(i), z(i + vec3(1,0,0)), f.x), mix(z(i + vec3(0,1,0)), z(i + vec3(1,1,0)), f.x), f.y),
 		mix(mix(z(i + vec3(0,0,1)), z(i + vec3(1,0,1)), f.x), mix(z(i + vec3(0,1,1)), z(i + vec3(1,1,1)), f.x), f.y), f.z);
 }

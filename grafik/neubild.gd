@@ -20,7 +20,7 @@ const EISEN := Color("33323f")
 const EICHE := Color("5c3826")
 const EICHE_HELL := Color("946544")
 const RISS := Color("241009")
-const KACHEL := 18.0
+const KACHEL := 9.0  # kleiner heißt: weniger Dreiecke außerhalb des Blicks und im Schatten, dafür mehr Aufrufe
 
 var f := Form.new()  # alles in Reichweite, wirft Schatten
 var fern := Form.new()  # Umland, ohne Schatten
@@ -33,6 +33,7 @@ var _regen: Node3D  # nur auf Karten mit "regen" in der Stimmung
 var _tritte: Array[Vector4] = []  # [x, Größe, z, Höhenstufe]
 var _eckstein := -INF  # so lang ist der erste Stein einer Reihe mindestens, sonst kann er fehlen und an der Ecke klafft ein Loch
 static var _werke := {}
+static var _farbrauschen: Texture3DRD
 
 
 func _stoffe() -> void:
@@ -45,6 +46,8 @@ static func werk(id: String) -> ShaderMaterial:
 	if not _werke.has(id):
 		var m := ShaderMaterial.new()
 		m.shader = load({"blatt": "res://grafik/farbe_blatt.gdshader", "glut": "res://grafik/farbe_glut.gdshader", "rauch": "res://grafik/rauch.gdshader", "tuch": "res://grafik/farbe_tuch.gdshader", "vogel": "res://grafik/vogel.gdshader"}.get(id, "res://grafik/farbe.gdshader"))
+		if m.shader.resource_path.ends_with("farbe.gdshader"):
+			m.set_shader_parameter("rausch", farbrauschen())
 		if id in ["matt", "putz", "boden"]:
 			m.set_shader_parameter("fleck", 0.14 if id == "boden" else 0.1)
 			m.set_shader_parameter("putz", 1.0 if id == "putz" else 0.0)
@@ -52,6 +55,47 @@ static func werk(id: String) -> ShaderMaterial:
 			m.set_shader_parameter("boden", 1.0 if id == "boden" else 0.0)
 		_werke[id] = m
 	return _werke[id]
+
+
+## Zufallswerte für die Farbflecken, einmal auf der Grafikkarte gerechnet. Jede Stelle bekommt denselben Wert wie mit der Formel
+## in farbrauschen.glsl, darum sitzen alle Flecken, wo sie immer saßen. Ohne Grafikkarte null.
+static func farbrauschen() -> Texture3DRD:
+	var rd := RenderingServer.get_rendering_device()
+	if _farbrauschen or rd == null:
+		return _farbrauschen
+	var f := RDTextureFormat.new()
+	f.texture_type = RenderingDevice.TEXTURE_TYPE_3D
+	f.format = RenderingDevice.DATA_FORMAT_R8_UNORM
+	f.width = 512
+	f.height = 64
+	f.depth = 512
+	f.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
+	var bild := rd.texture_create(f, RDTextureView.new())
+	var shader := rd.shader_create_from_spirv((load("res://grafik/farbrauschen.glsl") as RDShaderFile).get_spirv())
+	var werk := rd.compute_pipeline_create(shader)
+	var u := RDUniform.new()
+	u.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
+	u.add_id(bild)
+	var satz := rd.uniform_set_create([u], shader, 0)
+	var liste := rd.compute_list_begin()
+	rd.compute_list_bind_compute_pipeline(liste, werk)
+	rd.compute_list_bind_uniform_set(liste, satz, 0)
+	rd.compute_list_dispatch(liste, 64, 8, 64)
+	rd.compute_list_end()
+	for r: RID in [satz, werk, shader]:
+		rd.free_rid(r)
+	_farbrauschen = Texture3DRD.new()
+	_farbrauschen.texture_rd_rid = bild
+	return _farbrauschen
+
+
+## Beim Beenden, sonst meldet Godot ein vergessenes Bild
+static func raeume_auf() -> void:
+	if _farbrauschen:
+		var bild := _farbrauschen.texture_rd_rid
+		_farbrauschen.texture_rd_rid = RID()
+		RenderingServer.get_rendering_device().free_rid(bild)
+		_farbrauschen = null
 
 
 ## Der Boden kommt zuletzt: Danach werden alle Formen zu Netzen.
