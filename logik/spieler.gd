@@ -74,6 +74,8 @@ var durch := false  # und zwar geduckt durch ein Fenster
 var kante: Array[Vector3] = []  # erst hierhin, dann dorthin
 var kante_v := 0.0
 var stand_y := 0.0  # so hoch stand er zuletzt
+var sprung_her := 99.0  # seit dem letzten Absprung
+var luft := 0.0  # schneller wird er in der Luft nicht von selbst
 var _sprung_t := 0.0  # so lange wird Springen schon gehalten
 var ertrunken := false
 var faust := false  # der letzte Treffer war ein Faustschlag
@@ -146,6 +148,8 @@ func neu(p: Vector3, y: float) -> void:
 	dach_t = 0.0
 	im_wasser = false
 	klettert = false
+	sprung_her = 99.0
+	luft = 0.0
 	stand_y = p.y
 	ertrunken = false
 	faust = false

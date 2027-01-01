@@ -2,11 +2,13 @@ class_name Werte
 ## Alle Zahlen der Balance an einer Stelle. Werte aus der Anforderungsanalyse.
 
 const GEHEN := 5.4
-const SPRINT := 1.5
+const SPRINT := 1.4
 const DUCKEN := 0.54
 const ZIELEN := 0.7
 const RUECKWAERTS := 0.88
 const SPRUNG := 5.7
+const SPRUNG_FOLGE := 1.15  # wer so bald nach einem Sprung wieder abspringt, wird langsamer: Dauerhüpfen bringt kein Tempo
+const SPRUNG_REST := 0.85  # so viel bleibt ihm dann
 const SCHWERKRAFT := 15.5
 const RADIUS := 0.34
 const STUFE := 0.46
@@ -29,7 +31,7 @@ const FENSTER_TEMPO := [4.6, 7.5]  # wer schneller ankommt, kommt auch schneller
 
 const RUTSCH_DAUER := 0.62
 const RUTSCH_PAUSE := 1.1
-const RUTSCH_SCHUB := 1.28
+const RUTSCH_SCHUB := 1.05
 
 const LEBEN := 100.0
 const REGEN_WARTEN := 4.0
@@ -86,10 +88,11 @@ const ENTHUELLUNG := 1.7
 
 const HAKEN_WEIT := 25.0
 const HAKEN_FLUG := 85.0
-const HAKEN_ZUG := 19.0
-const HAKEN_SEITE := 14.0  # so schnell schwingt man höchstens seitlich um das Ziel
+const HAKEN_ZUG := 17.0
+const HAKEN_SEITE := 12.5  # so schnell schwingt man höchstens seitlich um das Ziel
 const HAKEN_LENKEN := 6.0  # wie rasch der Schwung dem Lenken folgt
 const HAKEN_BLICK := 0.55  # Umsehen lenkt schwächer als die Tasten
+const HAKEN_REST := 0.75  # so viel Fahrt bleibt beim Abspringen vom Seil
 const HAKEN_LADEN := 6.0
 const HAKEN_LEER := 0.8
 

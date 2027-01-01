@@ -108,7 +108,7 @@ func lade() -> void:
 	if not karte in ["zufall", "wahl"] and not karte in Karte.angebot():
 		karte = "rom"
 	for f: String in Regeln.FELDER:
-		regeln.set(f, int(c.get_value("regeln", f, regeln.get(f))))
+		regeln.set(f, int(c.get_value("regeln", _feld(f), regeln.get(f))))
 	regeln.nimm(regeln.als_liste())  # begrenzt
 	for a: String in TASTEN:
 		var l: Variant = c.get_value("tasten", a, tasten[a])
@@ -153,6 +153,11 @@ func lade() -> void:
 		vermittler = ""
 
 
+## Der Haken war früher immer an und steht so in alten Dateien. Unter neuem Namen ist er für alle erst einmal aus.
+func _feld(f: String) -> String:
+	return "enterhaken" if f == "haken" else f
+
+
 func speichere() -> void:
 	var c := ConfigFile.new()
 	c.set_value("spieler", "name", name)
@@ -162,7 +167,7 @@ func speichere() -> void:
 	c.set_value("duell", "karte", karte)
 	c.set_value("duell", "zu_viert", zu_viert)
 	for f: String in Regeln.FELDER:
-		c.set_value("regeln", f, regeln.get(f))
+		c.set_value("regeln", _feld(f), regeln.get(f))
 	for a: String in tasten:
 		c.set_value("tasten", a, tasten[a])
 	c.set_value("bild", "sichtfeld", sichtfeld)

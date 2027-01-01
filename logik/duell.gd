@@ -1024,6 +1024,7 @@ func _bewege(s: Spieler, h: float) -> void:
 			platsch.emit(s.nr, s.tempo.y < -3.0)
 	s.schwung -= h
 	s.haken_t -= h
+	s.sprung_her += h
 	if s.will_haken and not s._haken_alt and phase == KAMPF:
 		if s.haken:
 			_loese(s, 0.8)
@@ -1076,15 +1077,16 @@ func _bewege(s: Spieler, h: float) -> void:
 			var tv := v.length()
 			var dreh := _wickel(wunsch.angle() - v.angle())
 			var kehrt := absf(dreh) > 2.1
-			var neu := maxf(0.0, tv - 16.0 * h) if kehrt else minf(maxf(tv, spitze), tv + 6.0 * h)
+			var neu := maxf(0.0, tv - 16.0 * h) if kehrt else minf(maxf(tv, s.luft), tv + 6.0 * h)
 			if neu < 0.4:
 				v = wunsch.normalized() * 0.5
 			else:
 				v = Vector2.from_angle(v.angle() + (0.0 if kehrt else clampf(dreh, -5.2 * h, 5.2 * h))) * neu
 	else:
 		v += (wunsch - v) * (1.0 - exp(-17.0 * h))
+		s.luft = schnell
 	if s.will_springen and not s._sprung_alt and zieht:
-		_loese(s, 0.95)
+		_loese(s, Werte.HAKEN_REST)
 		zieht = false
 		v = Vector2(s.tempo.x, s.tempo.z)
 		s.tempo.y = maxf(s.tempo.y, 0.0) * 0.5 + 5.0
@@ -1092,9 +1094,15 @@ func _bewege(s: Spieler, h: float) -> void:
 	elif springt and s.boden:
 		var tv := v.length()
 		if wunsch.length() > 0.01:
-			var neu := tv * 0.95 if tv > spitze else minf(spitze, maxf(tv, basis) * 1.1)
+			var neu := maxf(minf(tv, spitze), minf(basis, schnell))
+			if s.sprung_her < Werte.SPRUNG_FOLGE:
+				neu *= Werte.SPRUNG_REST
+				s.luft = neu
+			else:
+				s.luft = maxf(neu, schnell)
 			var alt := v / tv if tv > 0.1 else Vector2.ZERO
 			v = alt.lerp(wunsch.normalized(), 0.7).normalized() * neu
+		s.sprung_her = 0.0
 		s.tempo.y = Werte.SPRUNG
 		s.boden = false
 		s.rutscht = 0.0
@@ -1105,7 +1113,7 @@ func _bewege(s: Spieler, h: float) -> void:
 
 	var hoch := s.hoehe()
 	var war := s.boden
-	var steig := Werte.STUFE if war else 0.56
+	var steig := Werte.STUFE if war else (0.56 if s.tempo.y < 2.5 or zieht else 0.0)  # im Aufstieg hält jede Kante auf, auch schräge Brüstungen
 	var glitt := false
 	if karte.schraeg and v != Vector2.ZERO:
 		var stand := s.ort
@@ -1122,7 +1130,7 @@ func _bewege(s: Spieler, h: float) -> void:
 		var top := karte.hoechste(p.x, p.y + 0.002, p.z, hoch)
 		if top < 0.0:
 			s.ort = p
-		elif top - p.y <= steig and (war or s.tempo.y < 2.5 or zieht) and karte.hoechste(p.x, top + 0.002, p.z, hoch) < 0.0:
+		elif top - p.y <= steig and karte.hoechste(p.x, top + 0.002, p.z, hoch) < 0.0:
 			s.hub += top - p.y
 			p.y = top
 			s.ort = p
