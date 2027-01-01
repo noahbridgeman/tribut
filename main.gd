@@ -64,6 +64,11 @@ var _speichern := 0.0
 var _gegner := "Übung"  # Name des Gegners, zu viert „Die Gegner“
 var _revanche := [false, false, false, false]
 var _rundflug := 0.0
+var _schweben := 0.0  # Uhr der leichten Bewegung hinter dem Menü
+var _titel_t := 0.0  # so lange steht das Titelbild schon
+var _ruhe := 0.0  # so lange bewegt sich die Maus im Menü nicht
+var _maus_war := Vector2.ZERO
+var _warm := false  # auf dieser Karte ist schon alles einmal gezeichnet
 var _decke := ColorRect.new()
 var _letzter_kopf := false
 var _countdown := 0
@@ -90,7 +95,7 @@ var _flagge_ansage := 0.0  # so lange schweigt die nächste, falls jemand im Kre
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	einst.lade()
-	karte = Karte.lade("rom")
+	karte = Karte.lade(Titelblick.waehle())
 	_bild = Kartenbild.fuer(karte)
 	add_child(_bild)
 	add_child(effekte)
@@ -121,8 +126,7 @@ func _ready() -> void:
 	flaeche.add_child(_blende)
 	menue = Menue.new(einst)
 	flaeche.add_child(menue)
-	_decke.color = Stil.WAND
-	_decke.draw.connect(func() -> void: Stil.wand(_decke, Rect2(Vector2.ZERO, _decke.size)))
+	_decke.color = Stil.TINTE
 	_decke.set_anchors_preset(Control.PRESET_FULL_RECT)
 	flaeche.add_child(_decke)
 	add_child(pad)
@@ -141,6 +145,7 @@ func _ready() -> void:
 	_beschrifte_decke()
 	_laedt = true
 	await _waerme_auf(true)
+	_warm = true
 	_laedt = false
 	_decke.hide()
 	_menue_zeigen()
@@ -309,8 +314,8 @@ func _waerme_auf(erstes: bool) -> void:
 
 func _beschrifte_decke() -> void:
 	_schild.text = "Tribun"
-	_schild.add_theme_font_override("font", Stil.fett)
-	_schild.add_theme_font_size_override("font_size", 140)
+	_schild.add_theme_font_override("font", Stil.stein)
+	_schild.add_theme_font_size_override("font_size", 110)
 	_schild.add_theme_color_override("font_color", Stil.KNOCHEN)
 	_schild.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_schild.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -319,26 +324,34 @@ func _beschrifte_decke() -> void:
 
 
 ## Tauscht die Karte hinter der Ladedecke. Gibt false zurück, wenn inzwischen etwas anderes geladen wird.
-func _lade_karte(id: String) -> bool:
+## fuers_menue: Dort kämpft niemand, also muss auch nichts aufgewärmt werden. Im Duell lädt dieselbe Karte dann noch einmal richtig.
+func _lade_karte(id: String, fuers_menue := false) -> bool:
 	_lauf += 1
 	var l := _lauf
 	_laedt = true
 	_flug_aus()
-	_schild.text = Stil.gross(Karte.name_von(id))
-	_decke.show()
+	_schild.text = Stil.gross("Tribun" if fuers_menue else Karte.name_von(id))
+	if fuers_menue and menue.visible:
+		_blende_auf(1.0, 0.0)  # die Steintafel bleibt stehen, nur das Bild dahinter wechselt
+	else:
+		_decke.show()
 	for i in 2:
 		await get_tree().process_frame
 	if l != _lauf:
 		return false
-	karte = Karte.lade(id)
-	remove_child(_bild)
-	_bild.queue_free()
-	_bild = Kartenbild.fuer(karte)
-	add_child(_bild)
-	Wegenetz.von(karte)
-	await _waerme_auf(false)
-	if l != _lauf:
-		return false
+	if karte.id != id:
+		karte = Karte.lade(id)
+		remove_child(_bild)
+		_bild.queue_free()
+		_bild = Kartenbild.fuer(karte)
+		add_child(_bild)
+		Wegenetz.von(karte)
+		_warm = false
+	if not fuers_menue:
+		await _waerme_auf(false)
+		if l != _lauf:
+			return false
+		_warm = true
 	_laedt = false
 	sicht.zeige_waffe(modus != MENUE)
 	_mausfluss.leere()
@@ -346,17 +359,12 @@ func _lade_karte(id: String) -> bool:
 	return true
 
 
-## Die Karte, die im Menü gewählt ist. Bei „Zufall“ und „Beide wählen“ steht das Forum im Hintergrund.
-func _menuekarte() -> String:
-	return "rom" if einst.karte in ["zufall", "wahl"] else einst.karte
-
-
 ## Der Gastgeber hat eine neue Karte gezogen
 func _lade_fuers_duell() -> void:
 	Netz.geduld(true)
 	var d := duell
 	var id := d.neue_karte
-	if karte.id != id:
+	if karte.id != id or not _warm:
 		if not await _lade_karte(id):
 			return
 	else:
@@ -428,9 +436,6 @@ func _verbinde_signale() -> void:
 		var gilt := r == duell.runde or duell.regeln.modus == Regeln.GUNGAME and absi(r - duell.runde) <= 1  # dort beginnt mitten im Kampf eine neue Runde
 		if modus == ONLINE and gilt and duell.karte.zerbrich(nr):
 			_zeige_bruch(nr))
-	menue.karte_gewaehlt.connect(func() -> void:
-		if modus == MENUE:
-			_menueduell())
 	Netz.wahl_da.connect(func(nr: int, r: int, reihe: int) -> void:
 		if modus == ONLINE and duell.fuehrt and r == duell.runde:
 			duell.waehle(nr, reihe))
@@ -474,15 +479,12 @@ func _verbinde_signale() -> void:
 		_ausstellung.zeige(an)
 		_bild.visible = not an  # die Halle hat ihr eigenes Licht, die Karte ruht solange
 		sicht.environment = _ausstellung.umwelt() if an else null
-		figuren[0].visible = not an
-		figuren[1].visible = not an
 		if an:
 			sicht.position = _ausstellung.position + Vector3(0, 1.75, 7.2)
 			effekte.raeume_auf()
 		else:
 			Guete.karte(_bild._sonne, _bild._umwelt)
-			_besetze(0, einst.gestalt, einst.farbe)
-			_besetze_bot(1))
+			_besetze(0, einst.gestalt, einst.farbe))
 	menue.nochmal.connect(_revanche_wunsch)
 	menue.geaendert.connect(func() -> void:
 		_wende_an()
@@ -584,56 +586,62 @@ func _menue_zeigen() -> void:
 	sicht.zeige_waffe(false)
 	_besetze(0, einst.gestalt, einst.farbe)
 	_besetze_bot(1)
-	for i in 2:
-		figuren[i].visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	menue.haupt()
-	_menueduell()
+	_titelbild()
 
 
-## Hinter dem Hauptmenü kämpfen zwei Bots, ohne Ton
-func _menueduell() -> void:
+## Hinter dem Hauptmenü steht eine der schönsten Karten, still bis auf das, was sich auf ihr von selbst bewegt.
+## Ohne id bleibt die Karte, wenn sie taugt, sonst entscheidet der Zufall.
+func _titelbild(id := "") -> void:
 	bots.clear()
-	Ton.ambiente.aus()
 	duell = Duell.new(karte)
 	_flagge.hide()
 	_flug_aus()
 	waffenwahl.hide()
 	kartenwahl.hide()
-	if karte.id != _menuekarte():
-		if not await _lade_karte(_menuekarte()) or modus != MENUE:
+	if id == "":
+		id = karte.id if Titelblick.BLICKE.has(karte.id) else Titelblick.waehle()
+	if karte.id != id:
+		if not await _lade_karte(id, true) or modus != MENUE:
 			return
 		duell = Duell.new(karte)
 	elif _laedt:  # ein anderes Laden ist überholt
 		_lauf += 1
 		_laedt = false
 		_decke.hide()
-	_besetze(0, einst.gestalt, einst.farbe)
-	_besetze_bot(1)
-	duell.ziel = 99
-	bots.assign([Bot.new(duell, 0, "leicht"), Bot.new(duell, 1, "leicht")])
+	_titel_t = 0.0
 	Ton.stumm = true
-	duell.schuss.connect(_zeige_schuss)
-	duell.stich.connect(_zeige_stich)
-	duell.schlag.connect(_zeige_schlag)
-	duell.wurf.connect(func(g: Geschoss) -> void: _zeige_wurf(g.nr, g.art))
-	duell.geschoss_ende.connect(func(g: Geschoss, was: int, n: Vector3) -> void:
-		if g.art == Werte.PFANNE and was == Geschoss.STECKT:
-			_zeige_klonk(g.nr, g.ort, n, 0.5)
-		elif was != Geschoss.WEG:
-			_zeige_einschlag(g.nr, g.ort, was, n, g.art == Werte.GRANATE))
-	duell.geblockt.connect(_block)
-	duell.tod.connect(func(nr: int) -> void: _zerspringt(duell.spieler[nr]))
-	duell.phase_neu.connect(func(p: int) -> void:
-		if p == Duell.COUNTDOWN:
-			_bild.heil()
-			effekte.raeume_auf())
-	duell.bricht.connect(func(nr: int, _von: int) -> void: _zeige_bruch(nr))
-	duell.beginne()
+	menue.stele.licht(karte.id)
+	_menue_bild(0.0)
+	_umgebung()
+	_blende_auf(0.0, 1.2 if _blende.modulate.a > 0.0 else 0.0)
+
+
+## Nach einer Weile eine andere Karte, aber nur wenn gerade niemand etwas im Menü tut: Das Laden hält kurz alles an.
+func _wechsle_titelbild(dt: float) -> void:
+	_titel_t += dt
+	var maus := get_viewport().get_mouse_position()
+	_ruhe = _ruhe + dt if maus == _maus_war else 0.0
+	_maus_war = maus
+	if _titel_t < Titelblick.DAUER or _ruhe < 3.0 or not menue.auf_titel():
+		return
+	_titel_t = -99.0
+	_blende_auf(1.0, 0.9)
+	await get_tree().create_timer(1.0).timeout
+	if modus != MENUE or _laedt or _figurenwahl:
+		_blende_auf(0.0, 0.3)
+		return
+	_titelbild(Titelblick.waehle(karte.id))
 
 
 func _starte(m: int) -> void:
 	_kc_aus()
+	_blende_auf(0.0, 0.0)
+	if _laedt:  # das Menü wechselte gerade sein Bild
+		_lauf += 1
+		_laedt = false
+		_decke.hide()
 	_aufnahme.leere()
 	modus = m
 	pausiert = false
@@ -641,6 +649,7 @@ func _starte(m: int) -> void:
 	var anzahl := Netz.groesse if m == ONLINE else 4 if einst.zu_viert else 2
 	duell = Duell.new(karte, anzahl)
 	duell.laedt_selbst = false
+	duell.kalt = not _warm
 	duell.zu_zweit = m == ONLINE
 	duell.fuehrt = ich == 0
 	bots.clear()
@@ -1095,54 +1104,15 @@ func _haken_spitze(s: Spieler) -> Vector3:
 	return k.ort - (k.ort - von).normalized() * minf(von.distance_to(k.ort), maxf(0.0, k.t) * Werte.HAKEN_FLUG)
 
 
-## Auf engen Karten schaut das Menü einem der Kämpfer über die Schulter
-func _verfolge(dt: float) -> void:
-	var s := duell.spieler[0] if duell.spieler[0].lebt else duell.spieler[1]
-	var z := s.ort + Vector3(0, 1.55, 0)
-	var r := Vector3(sin(s.yaw) + cos(s.yaw) * 0.28, 0.3, cos(s.yaw) - sin(s.yaw) * 0.28).normalized()
-	var w := karte.strahl(z, r, 3.6)
-	var weit := maxf(0.7, float(w["t"]) - 0.3) if w.get("i", -2) != -2 else 3.6
-	var p := z + r * weit
-	var sprung := sicht.position.distance_to(p) > 7.0
-	sicht.position = p if sprung else sicht.position.lerp(p, 1.0 - exp(-4.0 * dt))
-	# Die Kamera hinkt nach: steht inzwischen eine Wand dazwischen, rückt sie davor
-	var ab := sicht.position - z
-	var wand := karte.strahl(z, ab.normalized(), ab.length() + 0.3)
-	if wand["i"] != -2:
-		sicht.position = z + ab.normalized() * maxf(0.5, float(wand["t"]) - 0.3)
-	for seite: Vector3 in [sicht.basis.x, -sicht.basis.x]:  # nicht dicht an einer Säule entlang
-		var eng := karte.strahl(sicht.position, seite, 0.8)
-		if eng["i"] != -2:
-			sicht.position -= seite * (0.8 - float(eng["t"])) * minf(1.0, dt * 8.0)
-	var blick := (z + s.blick() * 5.0 - sicht.position).normalized()
-	var vorn := -sicht.basis.z
-	blick = blick if sprung else vorn.lerp(blick, 1.0 - exp(-4.0 * dt)).normalized()
-	if absf(blick.y) < 0.95:
-		sicht.look_at(sicht.position + blick)
-	sicht.fov = 62.0
-
-
 func _menue_bild(dt: float) -> void:
 	_rundflug += dt * 0.045
 	if _figurenwahl:
 		_zeige_ausstellung(dt)
 		return  # der Hintergrundkampf ruht solange
-	if karte.id == "rom":
-		var w := _rundflug + 0.6
-		sicht.position = Vector3(sin(w) * 14.5, 7.5 + sin(w * 2.0) * 0.5, cos(w) * 8.0 - 2.0)  # über den Mauern und vor Gerüst und Kran vorbei
-		sicht.look_at(Vector3(0, 1.7, -3.0))
-		sicht.fov = 52.0
-	else:
-		_verfolge(dt)
-	_bots_spielen(dt)
-	duell.tick(dt)
-	for s in duell.spieler:
-		figuren[s.nr].visible = s.lebt
-		if s.lebt:
-			figuren[s.nr].zeige(s, dt)
-		effekte.seil(s.nr, s.haken != null and s.lebt, figuren[s.nr].hand(), s.haken.ort if s.haken else Vector3.ZERO)
-	effekte.zeige_geschosse(duell.geschosse)
-	effekte.zeige_wolken(duell.wolken)
+	_schweben += dt
+	Titelblick.stelle(sicht, karte.id, _schweben)
+	menue.stele.schwebe(Titelblick.schweben(_schweben) * -3.0)
+	_wechsle_titelbild(dt)
 
 
 func _anzeige(s: Spieler) -> void:

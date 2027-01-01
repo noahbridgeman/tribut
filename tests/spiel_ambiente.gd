@@ -11,20 +11,20 @@ func _ready() -> void:
 	await main.bereit
 	var um: Ambiente = Ton.ambiente
 	main.einst.regeln = Regeln.new()
-	for schritt: Array in [["werft", true], ["hafen", false], ["hafen", true]]:  # Karte, vorher im Menü geladen
+	for schritt: Array in [["werft", true], ["hafen", false], ["toskana", true]]:  # Karte, vorher im Menü gewesen
 		main.einst.karte = schritt[0]
 		if schritt[1]:
 			main._menue_zeigen()
-			while main._laedt or main.karte.id != schritt[0]:
+			while main._laedt or not Titelblick.BLICKE.has(main.karte.id):
 				await get_tree().process_frame
-			_pruefe(um._karte == "", "im Menü läuft %s" % um._karte)
+			_pruefe(um._karte == main.karte.id, "im Menü mit %s läuft „%s“" % [main.karte.id, um._karte])
 		main._starte(main.UEBUNG)
 		for i in 3000:
 			if main.duell.phase == Duell.KAMPF:
 				break
 			await get_tree().process_frame
 		var l := um.find_children("*", "AudioStreamPlayer", true, false).filter(func(a: AudioStreamPlayer) -> bool: return a.playing)
-		_pruefe(main.duell.phase == Duell.KAMPF and um._karte == schritt[0] and l.size() >= 2, "%s, im Menü geladen: %s, es laufen %d Klänge" % [schritt[0], schritt[1], l.size()])
+		_pruefe(main.duell.phase == Duell.KAMPF and um._karte == schritt[0] and l.size() >= 2, "%s, vorher im Menü: %s, es laufen %d Klänge" % [schritt[0], schritt[1], l.size()])
 	print("Umgebung im Spiel: %d Fehler" % _fehler)
 	main.beende(1 if _fehler else 0)
 

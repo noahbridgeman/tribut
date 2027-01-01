@@ -85,6 +85,8 @@ var letzter := -1
 var _stapel: Array = []
 ## false: main lädt die Karte samt Bild und meldet sich mit geladen()
 var laedt_selbst := true
+## Auch eine Karte, die schon da ist, geht einmal durch LADEN: Im Menü stand sie nur als Bild, aufgewärmt ist sie nicht.
+var kalt := false
 ## Online wartet jedes Duell am Anfang, bis beide die Karte haben
 var zu_zweit := false
 ## Je Waffen-Stufe, welche der möglichen Waffen in diesem Duell gilt
@@ -257,9 +259,10 @@ func naechste_runde() -> void:
 func _lade_neue_karte() -> void:
 	if neue_karte == "":
 		neue_karte = karte.id
-	if neue_karte == karte.id and not (zu_zweit and runde == 1):
+	if neue_karte == karte.id and not kalt and not (zu_zweit and runde == 1):
 		_stelle_bereit()
 		return
+	kalt = false
 	_laedt = _je(false)
 	for s in spieler:
 		_laedt[s.nr] = s.nr == 0 or zu_zweit and not s.nr in helfer

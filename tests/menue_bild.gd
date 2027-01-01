@@ -97,8 +97,7 @@ func _ready() -> void:
 	_spiel.anzeige.spieler = null
 	_spiel.set_process(true)
 	_spiel.modus = _spiel.MENUE
-	_spiel.einst.karte = "zelle"  # Figurenwahl auf einer engen Karte
-	await _spiel._menueduell()
+	await _spiel._lade_karte("zelle", true)  # Figurenwahl auf einer engen Karte
 	m.figur()
 	await _bild("figur_kerker", 90)
 	_spiel.beende()

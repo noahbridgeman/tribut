@@ -14,9 +14,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	for id: String in (a if a else Karte.angebot()):
 		main.einst.karte = id
-		main._menueduell()
-		while main._laedt:
-			await get_tree().process_frame
+		await main._lade_karte(id)
 		main._starte(main.UEBUNG)
 		main.duell.ziel = 99
 		main.duell.helfer.append(0)
