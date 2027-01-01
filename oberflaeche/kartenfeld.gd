@@ -1,13 +1,14 @@
 class_name Kartenfeld
 extends Button
-## Karte in der Auswahl: Bild aus der Karte, unten ein Band mit dem Namen. Gewählt = Rahmen und Band rot.
-## Die Bilder rechnet werkzeuge/kartenbilder.sh. Ohne Bild (Zufall) steht nur der Name in der Mitte.
+## Karte in der Auswahl: Bild aus der Karte, unten ein Band mit dem Namen, rundherum ein Rahmen aus Steinen. Gewählt = Rahmen und Band terrakotta.
+## Die Bilder rechnet werkzeuge/kartenbilder.sh. Für Zufall steht eine Rosette da.
 
-const GROESSE := Vector2(216, 135)  # 16:10 wie die Bilder
-const BAND := 29.0
+const GROESSE := Vector2(173, 111)
+const BAND := 24.0
 
 var _name: String
 var _an: bool
+var _paar: bool
 var _bild: Texture2D
 
 
@@ -18,33 +19,45 @@ static func pfad(id: String) -> String:
 func _init(id: String, name_: String, an: bool) -> void:
 	_name = name_
 	_an = an
+	_paar = id == "wahl"
 	custom_minimum_size = GROESSE
 	if ResourceLoader.exists(pfad(id)):
 		_bild = load(pfad(id))
-		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	Stil.steinknopf(self, an)
+	Mosaik.fein(self)
+	add_theme_font_size_override("font_size", 17)
+	for z: String in ["normal", "hover", "pressed", "focus"]:
+		add_theme_stylebox_override(z, StyleBoxEmpty.new())
+
+
+## Nur das gerahmte Bild, für die Zeile auf der Seite „Spielen“
+static func klein(id: String) -> Kartenfeld:
+	var f := Kartenfeld.new(id, "", false)
+	f.custom_minimum_size = Vector2(90, 58)
+	f.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	f.focus_mode = Control.FOCUS_NONE
+	return f
 
 
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
+	var innen := r.grow(-Mosaik.STEIN)
 	var schrift := get_theme_font("font")
 	var gross := get_theme_font_size("font_size")
-	var breit := schrift.get_string_size(_name, HORIZONTAL_ALIGNMENT_LEFT, -1, gross).x
-	var farbe := Stil.KNOCHEN if _bild else Stil.ROT if _an or is_hovered() else Stil.KERBE
-	var hoch := schrift.get_ascent(gross) - schrift.get_descent(gross)
-	if _bild == null:
-		var m := size / 2.0
-		draw_string(schrift, Vector2(m.x - breit / 2.0, m.y + hoch / 2.0), _name, HORIZONTAL_ALIGNMENT_LEFT, -1, gross, farbe)
-		for s: float in [-1.0, 1.0]:
-			Stil.zweig(self, m + Vector2(s * (breit / 2.0 + 18.0), 4.0), s * minf(76.0, m.x - breit / 2.0 - 30.0), farbe)
-	else:
-		draw_texture_rect(_bild, r, false)
-		var band := Rect2(0, size.y - BAND, size.x, BAND)
-		draw_rect(band, Stil.ROT if _an else Color(Stil.DUNKEL, 0.74))
-		draw_string(schrift, Vector2((size.x - breit) / 2.0, band.get_center().y + hoch / 2.0), _name, HORIZONTAL_ALIGNMENT_LEFT, -1, gross, farbe)
-	if _an:
-		draw_rect(r.grow(-2.0), Stil.ROT, false, 4.0)
-	elif is_hovered() or has_focus():
-		draw_rect(r.grow(-1.0), Stil.ROT, false, 2.0)
-	elif _bild == null:
-		draw_rect(r.grow(-1.0), Stil.RITZE, false, 1.5)
+	Mosaik.schatten(self, r, 0.4)
+	if _bild:
+		draw_texture_rect(_bild, innen, false)
+	else:  # Zufall: eine Rosette, für beide Spieler zwei
+		draw_rect(innen, Color("33363a"))
+		var n := 2 if _paar else 1
+		var d := minf(60.0 if _paar else 68.0, innen.size.x / n - 6.0 if _name == "" else 99.0)
+		for i in n:
+			draw_texture_rect(Mosaik.ROSETTE, Rect2(Vector2(size.x / 2.0 + (i - (n - 1) / 2.0) * (d + 8.0) - d / 2.0, (size.y - (BAND if _name else 0.0) - d) / 2.0 + (2.0 if _name else 0.0)), Vector2(d, d)), false)
+	var band := Rect2(innen.position.x, innen.end.y - BAND, innen.size.x, BAND)
+	if _name:
+		draw_rect(band, Stil.ROT if _an else Color(Stil.TINTE, 0.76))
+		var hoch := schrift.get_ascent(gross) - schrift.get_descent(gross)
+		draw_string(schrift, Vector2(band.position.x, band.get_center().y + hoch / 2.0), _name, HORIZONTAL_ALIGNMENT_CENTER, band.size.x, gross, Stil.KNOCHEN)
+	Mosaik.rahmen(self, r, Mosaik.TERRAKOTTA if _an else Mosaik.SCHIEFER)
+	if not _an and (is_hovered() or has_focus()):
+		Mosaik.rahmen(self, r, Mosaik.WEISS, false)

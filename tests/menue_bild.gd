@@ -46,7 +46,7 @@ func _ready() -> void:
 	m.pause(false)
 	await _bild("pause", 5)
 	_spiel._decke.show()
-	_spiel._schild.text = "Kolosseum"
+	_spiel._schild.setze("Kolosseum")
 	await _bild("laden", 3)
 	_spiel._decke.hide()
 	_spiel.modus = _spiel.UEBUNG

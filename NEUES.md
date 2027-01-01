@@ -2,6 +2,13 @@
 
 Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
+## 1.5.1
+- Neues Menü aus Mosaik: links ein Flechtband über der lebendigen Karte. Öffnet ihr eine Seite, fährt es auf und zieht eine helle Steinwand hinter sich her
+- Neuer Modus Belagerung: allein oder online zu zweit gegen 12 Wellen von Bots. Ihr startet schwach und werdet nach jeder Welle stärker
+- Markieren: X oder Steuerkreuz hoch setzt 5 Sekunden lang eine kleine rote Raute auf eine Stelle der Karte. Bei 2 gegen 2 sieht sie nur euer Mitspieler
+- Kaiserthermen: tiefere Abendsonne, schöneres Wasser, dazu ein Dampfbad und eine Sauna. Über die Mauer zwischen Gasse und Südgasse kommt ihr nur noch kletternd
+- Alle brauchen diese Version, mit 1.5.0 und älter könnt ihr nicht zusammen spielen
+
 ## 1.5.0
 - Neues Menü: eine Marmorplatte am linken Rand, dahinter eine lebendige Karte. Ihr könnt dort die News aufklappen und seht, was sich in jeder Version geändert hat
 - Hafen umgebaut: andere Höhen und Durchgänge, ein Gang oben im Torhaus, ein offener Schuppen und neue Wege über die Dächer

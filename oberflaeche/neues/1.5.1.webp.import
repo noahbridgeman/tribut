@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b6en76rfn8xd4"
-path="res://.godot/imported/stein.webp-6cd1171c26054afcdae2b18dd8ec4f5d.ctex"
+uid="uid://c6jwx8fbl8b48"
+path="res://.godot/imported/1.5.1.webp-f5a8f95d3003b847601a806a3e67a9e7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://oberflaeche/stein.webp"
-dest_files=["res://.godot/imported/stein.webp-6cd1171c26054afcdae2b18dd8ec4f5d.ctex"]
+source_file="res://oberflaeche/neues/1.5.1.webp"
+dest_files=["res://.godot/imported/1.5.1.webp-f5a8f95d3003b847601a806a3e67a9e7.ctex"]
 
 [params]
 

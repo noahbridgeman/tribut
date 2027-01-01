@@ -1,6 +1,6 @@
 class_name Menue
 extends Control
-## Alle Menüs. Sie stehen auf einer Steinplatte (Stele), nur Figurenwahl und Endstand liegen als dunkle Fläche über dem Bild.
+## Alle Menüs. Sie liegen auf einer Mosaikwand, nur Hauptmenü und Endstand stehen frei über dem Bild.
 
 signal ueben
 signal eroeffnen(oeffentlich: bool)
@@ -17,14 +17,15 @@ signal beenden
 signal figurenwahl(an: bool)
 
 enum { NEU, BEITRETEN, BOT }  # Reiter der Seite „Spielen“
+enum { ALLGEMEIN, GRAFIK, STEUERUNG, CONTROLLER }  # Reiter der Einstellungen
 
 var einst: Einstellungen
 var _seite: Control
 var _spalte := 104.0  # Breite der Beschriftungen auf dieser Seite
-var stele := Stele.new()
-var _mitte := HBoxContainer.new()  # für die dunklen Flächen
+var _zeilenhoehe := 42.0
+var wand := Mosaikwand.new()
 var _schleier := ColorRect.new()
-var _code: Label
+var _code: VBoxContainer  # Platz für den Code, den man weitergibt
 var _meldung: Label
 
 
@@ -36,16 +37,7 @@ func _init(e: Einstellungen) -> void:
 	_schleier.color = Color(0.1, 0.05, 0.03, 0.3)
 	_schleier.hide()
 	add_child(_schleier)
-	add_child(stele)
-	_mitte.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_mitte)
-	_stelle_links()
-
-
-func _stelle_links() -> void:
-	_mitte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_mitte.offset_left = 34
-	_mitte.alignment = BoxContainer.ALIGNMENT_BEGIN
+	add_child(wand)
 
 
 var _offene: VBoxContainer  # Liste auf der Online-Seite
@@ -53,7 +45,7 @@ var _oeffentlich := false
 var neuere := ""  # Nummer einer neueren Version, wenn es eine gibt
 var _neues: Neues  # nur auf der ersten Seite, rechts unten
 var _reiter := NEU
-var _schlicht := false  # Seite liegt als dunkle Fläche über dem Bild
+var _frei := false  # Seite steht ohne Wand auf dem Bild
 var waffenbilder := {}  # von der Wahl einmal aufgenommen
 
 
@@ -69,41 +61,38 @@ func _raeume() -> void:
 	if _neues:
 		_neues.queue_free()
 		_neues = null
-	if _seite:
-		_seite.hide()
-		_seite.queue_free()
-		_stelle_links()
 
 
-## Neue Seite auf der Steinplatte
+## Neue Seite auf der Mosaikwand
 func _neu(titel: String, breite := 420.0, spalte := 112.0) -> VBoxContainer:
 	_raeume()
 	_spalte = spalte
-	_schlicht = false
+	_zeilenhoehe = 42.0
+	_frei = false
 	var v := VBoxContainer.new()
-	v.theme = Stil.steinthema()
-	v.add_theme_constant_override("separation", 3)
+	v.theme = Stil.wandthema()
+	v.add_theme_constant_override("separation", 2)
 	if titel:
-		_titel(v, titel, 44)
-		_luft(v, 4)
-	stele.zeige(v, breite)
+		var t := Steinwort.new(titel, Steinwort.Art.TAFEL).schild()
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_child(t)
+		_luft(v, 12)
+	wand.zeige(v, breite)
 	_seite = v
 	show()
 	return v
 
 
-## Neue Seite auf einer dunklen Fläche
-func _neu_schlicht(breite: float) -> VBoxContainer:
+## Neue Seite frei auf dem Bild, links daneben steht nur das Band
+func _neu_frei(breite: float) -> VBoxContainer:
 	_raeume()
-	_schlicht = true
-	stele.hide()
-	var p := Tafel.new(breite)
-	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_mitte.add_child(p)
-	_seite = p
+	_frei = true
+	_schleier.hide()
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 7)
-	p.add_child(v)
+	v.theme = Stil.freithema()
+	v.add_theme_constant_override("separation", 0)
+	wand.zeige(v, breite, Mosaikwand.Art.FREI)
+	_seite = v
 	show()
 	return v
 
@@ -114,22 +103,25 @@ func _luft(v: Container, hoch: float) -> void:
 	v.add_child(c)
 
 
+## Zwischentitel
 func _titel(v: Control, t: String, g: int) -> Label:
 	var l := Label.new()
-	l.text = Stil.gross(t)
-	l.add_theme_font_override("font", Stil.stein)
+	l.text = t
+	l.add_theme_font_override("font", Stil.halb)
 	l.add_theme_font_size_override("font_size", g)
 	v.add_child(l)
 	return l
 
 
-## Fließtext, links wie auf einer Inschrift
+## Fließtext
 func _text(v: Control, t: String, g := 18) -> Label:
 	var l := Label.new()
 	l.text = t
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_font_override("font", Stil.text)
 	l.add_theme_font_size_override("font_size", g)
+	if not _frei:
+		l.add_theme_color_override("font_color", Stil.NEBEN)
 	v.add_child(l)
 	return l
 
@@ -139,6 +131,8 @@ func _name(h: Container, t: String, breite: float) -> Label:
 	var l := Label.new()
 	l.text = t
 	l.custom_minimum_size.x = breite
+	if not _frei:
+		l.add_theme_color_override("font_color", Stil.NEBEN)
 	h.add_child(l)
 	return l
 
@@ -150,33 +144,30 @@ func _reihe(v: Container, abstand := 8) -> HBoxContainer:
 	return h
 
 
-## Zeile mit Beschriftung, auf dem Stein mit feiner Linie darunter
-func _zeile(v: Container, name_: String, abstand := 22) -> HBoxContainer:
+## Zeile mit Beschriftung und feiner Linie darunter
+func _zeile(v: Container, name_: String, abstand := 18) -> HBoxContainer:
 	var h := _reihe(v, abstand)
-	h.custom_minimum_size.y = 37
+	h.custom_minimum_size.y = _zeilenhoehe
 	h.draw.connect(func() -> void: h.draw_rect(Rect2(0, h.size.y, h.size.x, 1.5), Stil.RITZE))
 	_name(h, name_, _spalte - abstand)
 	return h
 
 
-## Macht alle Knöpfe einer Zeile gleich breit
-func _gleich(h: Container) -> void:
-	for b in h.get_children():
-		(b as Button).clip_text = true
-
-
+## Knopf: wichtige und freie sind aus Steinen gelegt, die übrigen nur Schrift
 func _knopf(v: Container, t: String, f: Callable, haupt_ := false) -> Button:
-	var b := Button.new()
-	b.text = Stil.gross(t)
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.add_theme_font_override("font", Stil.stein)
-	if _schlicht:
-		b.add_theme_font_size_override("font_size", 25 if haupt_ else 17)
-		Stil.knopf(b, haupt_, 7.0)
+	var b: Button
+	if _frei:
+		b = Steinwort.new(t, Steinwort.Art.FREI, "mittel" if haupt_ else "klein", 90.0 if haupt_ else 73.0)
+	elif haupt_:
+		b = Steinwort.new(t, Steinwort.Art.TAFEL)
 	else:
-		b.add_theme_font_size_override("font_size", 36 if haupt_ else 22)
+		b = Button.new()
+		b.text = t
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		Stil.steinknopf(b, haupt_)
+		b.add_theme_font_size_override("font_size", 22)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		Stil.steinknopf(b, true)
 	b.pressed.connect(func() -> void:
 		Ton.spiele("klick", 0.7)
 		f.call())
@@ -186,24 +177,23 @@ func _knopf(v: Container, t: String, f: Callable, haupt_ := false) -> Button:
 
 ## Letzte Zeile einer Seite: links der wichtige Knopf, rechts der Weg zurück
 func _fuss(v: Container, t: String, f: Callable, zurueck := Callable(), zurueck_text := "Zurück") -> void:
-	_luft(v, 8)
-	var h := _reihe(v)
+	_luft(v, 14)
+	var h := _reihe(v, 40)
 	_knopf(h, t, f, true)
 	if zurueck.is_valid():
-		var b := _knopf(h, zurueck_text, zurueck)
-		b.size_flags_horizontal = Control.SIZE_SHRINK_END
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_knopf(h, zurueck_text, zurueck)
 
 
 ## Zeile, die zu einer weiteren Seite führt: Name, Wert und Pfeil
 func _weiter(v: Container, name_: String, wert: String, f: Callable) -> void:
 	var b := _knopf(_zeile(v, name_), wert, f)
-	b.text = wert
-	b.remove_theme_font_override("font")
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_vertical = Control.SIZE_FILL
 	b.remove_theme_font_size_override("font_size")
+	b.add_theme_color_override("font_color", Stil.KERBE)
 	b.draw.connect(func() -> void:
 		var p := Vector2(b.size.x - 8.0, b.size.y / 2.0)
-		b.draw_polyline(PackedVector2Array([p + Vector2(-5, -7), p + Vector2(2, 0), p + Vector2(-5, 7)]), Stil.ROT if b.is_hovered() else Stil.KERBE, 3.0, true))
+		b.draw_polyline(PackedVector2Array([p + Vector2(-5, -7), p + Vector2(2, 0), p + Vector2(-5, 7)]), Stil.ROT, 2.5, true))
 
 
 func _feld(v: Container, wert: String, hinweis: String, laenge: int) -> LineEdit:
@@ -223,47 +213,48 @@ func neuere_da(nummer: String) -> void:
 
 
 func haupt() -> void:
-	var v := _neu("", 366)
-	_schleier.hide()
-	var name_ := _titel(v, "Tribun", 92)
-	name_.add_theme_constant_override("line_spacing", 0)
-	var linie := ColorRect.new()
-	linie.color = Stil.RITZE
-	linie.custom_minimum_size.y = 2
-	v.add_child(linie)
-	_luft(v, 14)
-	_knopf(v, "Spielen", spielen, true).add_theme_font_size_override("font_size", 47)
-	_luft(v, 6)
+	var v := _neu_frei(540)
+	var name_ := TextureRect.new()
+	name_.texture = Mosaik.TRIBUN
+	name_.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	name_.custom_minimum_size = Mosaik.TRIBUN.get_size() * 0.36
+	name_.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	Mosaik.fein(name_)
+	var grund := Control.new()  # wirft den Schatten, liegt also darunter
+	grund.show_behind_parent = true
+	grund.set_anchors_preset(Control.PRESET_FULL_RECT)
+	grund.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grund.draw.connect(func() -> void: Mosaik.schatten(grund, Rect2(Vector2.ZERO, grund.size), 0.6))
+	name_.add_child(grund)
+	v.add_child(name_)
+	_luft(v, 18)
+	_knopf(v, "Spielen", spielen, true)
 	for z: Array in [["Figur", figur], ["Waffen", waffen.bind(haupt)], ["Einstellungen", einstellungen.bind(haupt)], ["Beenden", func() -> void: beenden.emit()]]:
-		_knopf(v, z[0], z[1]).add_theme_font_size_override("font_size", 32)
-	_luft(v, 16)
+		_knopf(v, z[0], z[1])
+	_luft(v, 12)
+	var h := _reihe(v, 26)
+	_text(h, "Version " + Neueste.eigene(), 17).autowrap_mode = TextServer.AUTOWRAP_OFF
 	if neuere:
-		var b := _knopf(v, "", func() -> void: OS.shell_open(Neueste.SEITE), true)
+		var b := Button.new()
 		b.text = "%s ist da, jetzt laden" % neuere
-		b.add_theme_font_override("font", Stil.halb)
-		b.add_theme_font_size_override("font_size", 20)
-	_text(v, Neueste.eigene(), 17)
+		b.add_theme_font_size_override("font_size", 19)
+		b.add_theme_stylebox_override("normal", Stil.kasten(Color(Stil.WAND, 0.92), 14.0, 4.0))
+		b.add_theme_stylebox_override("hover", Stil.kasten(Stil.WAND.lightened(0.15), 14.0, 4.0))
+		b.pressed.connect(func() -> void:
+			Ton.spiele("klick", 0.7)
+			OS.shell_open(Neueste.SEITE))
+		h.add_child(b)
 	_neues = Neues.new()
 	add_child(_neues)
 
 
 ## Alles für eine Partie: selbst eröffnen, beitreten oder gegen Bots
 func spielen(meldung := "") -> void:
-	var v := _neu("Spielen", 730, 142)
+	var v := _neu("Spielen", 560, 130)
 	_schleier.hide()
-	var reiter := _reihe(v, 34)
-	var gruppe := ButtonGroup.new()
-	for z: Array in [[NEU, "Neues Duell"], [BEITRETEN, "Beitreten"], [BOT, "Gegen Bot"]]:
-		var b := _knopf(reiter, z[1], func() -> void:
-			_reiter = z[0]
-			spielen())
-		b.size_flags_horizontal = Control.SIZE_FILL
-		b.add_theme_font_size_override("font_size", 26)
-		b.toggle_mode = true
-		b.button_group = gruppe
-		b.button_pressed = _reiter == z[0]
-		Stil.steinknopf(b, false)
-	_luft(v, 8)
+	_reiter_zeile(v, {NEU: "Neues Duell", BEITRETEN: "Beitreten", BOT: "Gegen Bot"}, _reiter, func(x: int) -> void:
+		_reiter = x
+		spielen())
 	if meldung:
 		_text(v, meldung, 19).add_theme_color_override("font_color", Stil.ROT)
 	if _reiter == BEITRETEN:
@@ -271,6 +262,11 @@ func spielen(meldung := "") -> void:
 		return
 	var r := einst.regeln
 	_weiter(v, "Karte", _kartenname(einst.karte), karten)
+	var zeile := v.get_child(-1)
+	zeile.custom_minimum_size.y = 64
+	var bild := Kartenfeld.klein(einst.karte)
+	zeile.add_child(bild)
+	zeile.move_child(bild, 1)
 	_auswahl(v, "Modus", Regeln.MODI, r.modus, func(x: int) -> void:
 		r.modus = x
 		spielen.call_deferred())
@@ -302,6 +298,25 @@ func spielen(meldung := "") -> void:
 		_fuss(v, "Eröffnen", func() -> void: eroeffnen.emit(_oeffentlich), haupt)
 
 
+## Die Reiter einer Seite, der offene ist unterstrichen
+func _reiter_zeile(v: Container, namen: Dictionary, offen: int, f: Callable) -> void:
+	var h := _reihe(v, 26)
+	var gruppe := ButtonGroup.new()
+	for k: int in namen:
+		var b := Button.new()
+		b.text = namen[k]
+		b.toggle_mode = true
+		b.button_group = gruppe
+		b.button_pressed = k == offen
+		Stil.steinknopf(b, false)
+		b.add_theme_color_override("font_color", Stil.NEBEN)
+		b.pressed.connect(func() -> void:
+			Ton.spiele("klick", 0.7)
+			f.call(k))
+		h.add_child(b)
+	_luft(v, 8)
+
+
 func _namensfeld(v: Container) -> void:
 	var f := _feld(_zeile(v, "Dein Name"), einst.name, "Dein Name", 12)
 	f.custom_minimum_size.x = 260
@@ -318,11 +333,11 @@ func _beitreten(v: Container) -> void:
 	code.custom_minimum_size.x = 260
 	code.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	code.text_submitted.connect(func(t: String) -> void: beitreten.emit(t))
-	_knopf(h, "Beitreten", func() -> void: beitreten.emit(code.text)).add_theme_color_override("font_color", Stil.ROT)
+	_knopf(h, "Beitreten", func() -> void: beitreten.emit(code.text))
 	_luft(v, 10)
 	_titel(v, "Offene Duelle", 24)
 	var rolle := ScrollContainer.new()
-	rolle.custom_minimum_size.y = 210
+	rolle.custom_minimum_size.y = 180
 	rolle.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(rolle)
 	_offene = VBoxContainer.new()
@@ -330,8 +345,8 @@ func _beitreten(v: Container) -> void:
 	_offene.add_theme_constant_override("separation", 3)
 	rolle.add_child(_offene)
 	_text(_offene, "Suche …", 19)
-	_luft(v, 8)
-	_knopf(v, "Zurück", haupt)
+	_luft(v, 14)
+	_knopf(v, "Zurück", haupt, true)
 	liste_an.emit(true)
 
 
@@ -348,11 +363,11 @@ func gegen_bot() -> void:
 
 ## Alle Waffen im Vergleich
 func waffen(zurueck: Callable) -> void:
-	var v := _neu("Waffen", Waffentafel.BREITE + 60.0)
+	var v := _neu("Waffen", Waffentafel.BREITE)
 	v.add_child(Waffentafel.new(waffenbilder))
-	_text(v, "Reichweite: voller Schaden bis zu dieser Entfernung, weit weg noch so viel Prozent. Kill: Treffer bei 100 Leben aus der Nähe.", 17)
-	_text(v, "Mit jeder Waffe: kurzer Schlag auf %s, %d Schaden bis %s m. Granate: tötet bis %s m sicher und trifft bis %s m, Deckung schützt." % [einst.tastenname("schlagen"), int(Werte.SCHLAG), Waffentafel.komma(Werte.SCHLAG_WEIT), Waffentafel.komma(Werte.GRANATE_TOD), Waffentafel.komma(Werte.GRANATE_WEIT)], 17)
-	_text(v, "Karpfen: %s halten schützt vorn den Oberkörper, %s wirft die Pfanne. Igel: deckt vorn alles außer den Füßen, im Sprint nur links, macht langsam." % [einst.tastenname("zielen"), einst.tastenname("granate")], 17)
+	_text(v, "Reichweite: voller Schaden bis zu dieser Entfernung, weit weg noch so viel Prozent. Kill: Treffer bei 100 Leben aus der Nähe.", 16)
+	_text(v, "Mit jeder Waffe: kurzer Schlag auf %s, %d Schaden bis %s m. Granate: tötet bis %s m sicher und trifft bis %s m, Deckung schützt." % [einst.tastenname("schlagen"), int(Werte.SCHLAG), Waffentafel.komma(Werte.SCHLAG_WEIT), Waffentafel.komma(Werte.GRANATE_TOD), Waffentafel.komma(Werte.GRANATE_WEIT)], 16)
+	_text(v, "Karpfen: %s halten schützt vorn den Oberkörper, %s wirft die Pfanne. Igel: deckt alles außer den Füßen, im Sprint nur links, und bremst." % [einst.tastenname("zielen"), einst.tastenname("granate")], 16)
 	_fuss(v, "Zurück", zurueck)
 
 
@@ -361,17 +376,14 @@ static func _kartenname(id: String) -> String:
 
 
 ## Alle Karten mit einem Bild daraus.
-## „Zufall“ füllt die letzte Reihe auf, „Beide wählen“ steht flach darunter. Ist die Reihe schon voll, teilen sich beide die flache.
 func karten() -> void:
 	var v := _neu("Karte", 0.0)
 	var alle := Karte.angebot() + ["zufall", "wahl"]
-	var bilder := Karte.angebot().size()
-	var spalten := 4 if bilder <= 11 else 5
-	var flach := bilder if bilder % spalten == 0 else bilder + 1
 	var h: HBoxContainer
 	for i in alle.size():
-		if i == flach or i < flach and i % spalten == 0:
-			h = _reihe(v)
+		if i % 5 == 0:
+			h = _reihe(v, 6)
+			_luft(v, 2)
 		var id: String = alle[i]
 		var b := Kartenfeld.new(id, _kartenname(id), id == einst.karte)
 		b.pressed.connect(func() -> void:
@@ -379,18 +391,15 @@ func karten() -> void:
 			einst.karte = id
 			geaendert.emit()
 			spielen())
-		if i >= flach:
-			b.custom_minimum_size.y = 58
-		if i >= bilder:
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(b)
-	_text(v, "Beide wählen: Vor jedem Duell wählt jeder eine Karte, das Los entscheidet. Gespielte Karten fallen weg, bis alle dran waren.", 17)
 	_luft(v, 4)
-	_knopf(v, "Zurück", spielen)
+	_text(v, "Beide wählen: Vor jedem Duell wählt jeder eine Karte, das Los entscheidet. Gespielte Karten fallen weg, bis alle dran waren.", 17)
+	_luft(v, 14)
+	_knopf(v, "Zurück", spielen, true)
 
 
 func regeln() -> void:
-	var v := _neu("Regeln", 620, 172)
+	var v := _neu("Regeln", 500, 158)
 	var r := einst.regeln
 	var gungame := r.modus == Regeln.GUNGAME
 	var belagerung := r.modus == Regeln.BELAGERUNG
@@ -418,7 +427,7 @@ func regeln() -> void:
 
 ## Jede Aktion frei belegbar: Knopf drücken, dann Taste oder Mausknopf.
 func steuerung(zurueck: Callable) -> void:
-	var v := _neu("Steuerung", 760, 190)
+	var v := _einstellungen(STEUERUNG, zurueck, 720, 170, 37)
 	var g := GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 24)
@@ -461,7 +470,7 @@ func _umschalten(v: Container, geraet: int) -> void:
 
 ## Was am Controller einstellbar ist, dazu die Belegung: Knopf anklicken, dann am Controller drücken. Start oder Esc bricht ab.
 func controller(zurueck: Callable) -> void:
-	var v := _neu("Controller", 760, 190)
+	var v := _einstellungen(CONTROLLER, zurueck, 720, 170, 30)
 	_regler(v, "Empfindlichkeit", 0.3, 2.5, 0.05, einst.stick, "%.2f", func(x: float) -> void: einst.stick = x)
 	_auswahl(v, "Vibration", {1: "An", 0: "Aus"}, int(einst.vibration), func(x: int) -> void: einst.vibration = x == 1)
 	_auswahl(v, "Hoch und runter", {0: "Normal", 1: "Umgekehrt"}, int(einst.stick_umgekehrt), func(x: int) -> void: einst.stick_umgekehrt = x == 1)
@@ -552,7 +561,7 @@ func _auswahl(v: Container, name_: String, werte: Dictionary, wert: Variant, f: 
 		b.toggle_mode = true
 		b.button_group = gruppe
 		b.button_pressed = k == wert
-		Stil.steinknopf(b, false, 4.0)
+		Stil.steinknopf(b, false, 4.0 if _zeilenhoehe > 32.0 else 2.5)
 		b.pressed.connect(func() -> void:
 			Ton.spiele("klick", 0.6)
 			f.call(k)
@@ -561,50 +570,62 @@ func _auswahl(v: Container, name_: String, werte: Dictionary, wert: Variant, f: 
 	return h
 
 
-## Die fünf Statuen stehen dahinter in der Welt, hier liegen nur die Knöpfe am unteren Rand.
+## Die fünf Statuen stehen dahinter in der Welt. Unten kommt das Band herein, jeder Name steht unter seiner Figur.
 func figur() -> void:
-	var v := _neu_schlicht(860)
-	_mitte.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_mitte.offset_top = -190
-	_mitte.offset_bottom = -14
-	_mitte.alignment = BoxContainer.ALIGNMENT_CENTER
+	_raeume()
+	_frei = false
 	_schleier.hide()
 	figurenwahl.emit(true)
-	var h := _reihe(v)
+	var c := Control.new()
+	c.theme = Stil.wandthema()
 	var gruppe := ButtonGroup.new()
+	var namen: Array[Button] = []
 	for id: String in Figur.GESTALTEN:
-		var b := _knopf(h, Figur.GESTALTEN[id], func() -> void:
-			einst.gestalt = id
-			geaendert.emit())
+		var b := Button.new()
+		b.text = Figur.GESTALTEN[id]
 		b.toggle_mode = true
 		b.button_group = gruppe
 		b.button_pressed = einst.gestalt == id
-		Stil.knopf(b, false, 7.0)
-		b.clip_text = true
-		b.add_theme_font_size_override("font_size", 15)
-	var f := _reihe(v, 10)  # Farben links, Fertig rechts daneben: So bleibt die Tafel flach und verdeckt keine Figur
-	var farben := ButtonGroup.new()
+		Stil.steinknopf(b, false, 3.0)
+		b.pressed.connect(func() -> void:
+			Ton.spiele("klick", 0.7)
+			einst.gestalt = id
+			geaendert.emit())
+		c.add_child(b)
+		namen.append(b)
+	var farben := HBoxContainer.new()
+	farben.add_theme_constant_override("separation", 7)
+	c.add_child(farben)
+	var farbgruppe := ButtonGroup.new()
 	for id: String in Figur.FARBEN:
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(46, 46)
-		b.toggle_mode = true
-		b.button_group = farben
+		var b := Farbstein.new(Figur.FARBEN[id])
+		b.button_group = farbgruppe
 		b.button_pressed = einst.farbe == id
-		for z in ["normal", "hover", "pressed", "hover_pressed"]:
-			var s := Stil.kasten(Figur.FARBEN[id])
-			s.set_border_width_all(4 if z in ["pressed", "hover_pressed"] else 3)
-			s.border_color = Stil.KNOCHEN if z in ["pressed", "hover_pressed"] else Color(0, 0, 0, 0.3)
-			s.set_corner_radius_all(23)
-			b.add_theme_stylebox_override(z, s)
 		b.pressed.connect(func() -> void:
 			Ton.spiele("klick", 0.7)
 			einst.farbe = id
 			geaendert.emit())
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		f.add_child(b)
-	_knopf(f, "Fertig", func() -> void:
+		farben.add_child(b)
+	var fertig := Steinwort.new("Fertig", Steinwort.Art.FLACH)
+	fertig.pressed.connect(func() -> void:
+		Ton.spiele("klick", 0.7)
 		figurenwahl.emit(false)
-		haupt(), true)
+		haupt())
+	c.add_child(fertig)
+	c.resized.connect(func() -> void:
+		for i in namen.size():
+			namen[i].reset_size()
+			var x := c.size.x / 2.0 + PLAETZE[i] * wand.size.y / 720.0 - namen[i].size.x / 2.0
+			namen[i].position = Vector2(clampf(x, 12.0, c.size.x - namen[i].size.x - 12.0), -1.0)
+		var links := maxf(30.0, c.size.x / 2.0 - 610.0)
+		farben.position = Vector2(links, 37)
+		fertig.position = Vector2(c.size.x - links - fertig.size.x, 30))
+	wand.zeige(c, 0.0, Mosaikwand.Art.QUER)
+	_seite = c
+	show()
+
+
+const PLAETZE: Array[float] = [-515.0, -255.0, 0.0, 260.0, 508.0]  # wo die Statuen stehen, von der Mitte aus bei 720 Zeilen
 
 
 ## Offene Duelle: [{kennung, name, karte, modus, passt, groesse}, …]
@@ -630,13 +651,13 @@ func zeige_offene(liste: Array, da := true) -> void:
 
 
 func warten(t: String) -> void:
-	var v := _neu("Online")
-	_code = _titel(v, "", 92)
-	_code.add_theme_color_override("font_color", Stil.ROT)
-	_code.hide()
+	var v := _neu("Online", 460)
+	_code = VBoxContainer.new()
+	_code.add_theme_constant_override("separation", 8)
+	v.add_child(_code)
 	_meldung = _text(v, t, 20)
 	_luft(v, 14)
-	_knopf(v, "Abbrechen", func() -> void: zum_menue.emit())
+	_knopf(v, "Abbrechen", func() -> void: zum_menue.emit(), true)
 
 
 var _lobby_code := ""
@@ -647,12 +668,7 @@ var _lobby_text := ""
 func lobby(sitze: Array[Dictionary], ich: int) -> void:
 	var v := _neu("2 gegen 2", 560)
 	if ich == 0 and _lobby_code:
-		var h := _reihe(v)
-		var c := _titel(h, _lobby_code, 60 if _lobby_code.length() < 8 else 34)
-		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		c.add_theme_font_override("font", Stil.halb)
-		c.add_theme_color_override("font_color", Stil.ROT)
-		_knopf(h, "Code kopieren", func() -> void: DisplayServer.clipboard_set(_lobby_code)).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_codetafel(v, _lobby_code, "klein")
 	if ich == 0 and _lobby_text:
 		_text(v, _lobby_text)
 	var teams := _reihe(v, 24)
@@ -672,7 +688,7 @@ func lobby(sitze: Array[Dictionary], ich: int) -> void:
 	else:
 		_luft(v, 8)
 		_text(v, "Es geht los, sobald %s startet." % sitze[0].get("name", ""), 20)
-		_knopf(v, "Abbrechen", func() -> void: zum_menue.emit())
+		_knopf(v, "Abbrechen", func() -> void: zum_menue.emit(), true)
 
 
 func zeige_code(code: String, wlan: bool) -> void:
@@ -683,17 +699,23 @@ func zeige_code(code: String, wlan: bool) -> void:
 	if code.is_empty():
 		_meldung.text = "Dein Duell steht in der Liste.\nEs geht los, sobald jemand beitritt."
 		return
-	_code.add_theme_font_override("font", Stil.halb)
-	_code.text = code
-	_code.add_theme_font_size_override("font_size", 44 if wlan else 92)
-	_code.show()
+	for c in _code.get_children():
+		c.queue_free()
 	_meldung.text = "Gerade kein Internet.\nIm selben WLAN klappt es mit dieser Adresse als Code." if wlan else "Schick deinem Gegner diesen Code."
-	var b := _knopf(_code.get_parent(), "Code kopieren", func() -> void: DisplayServer.clipboard_set(code))
-	b.get_parent().move_child(b, 3)
+	_codetafel(_code, code, "gross")
+
+
+## Der Code, den man weitergibt. Was es nicht aus Steinen gibt, etwa eine lange Adresse, steht als Schrift da.
+func _codetafel(v: Container, code: String, sorte: String) -> void:
+	if Mosaik.kann(code, sorte) and code == code.to_upper() and code.length() < 8:
+		v.add_child(Steinwort.new(code, Steinwort.Art.KASTEN, sorte).schild())
+	else:
+		_titel(v, code, 40).add_theme_color_override("font_color", Stil.ROT)
+	_knopf(v, "Code kopieren", func() -> void: DisplayServer.clipboard_set(code))
 
 
 func pause(online_: bool) -> void:
-	var v := _neu("Einstellungen" if online_ else "Pause", 640, 164)
+	var v := _neu("Einstellungen" if online_ else "Pause", 500, 150)
 	_schleier.show()
 	_regler_alle(v)
 	_luft(v, 8)
@@ -702,19 +724,12 @@ func pause(online_: bool) -> void:
 	_knopf(h, "Steuerung", steuerung.bind(pause.bind(online_)))
 	_knopf(h, "Controller", controller.bind(pause.bind(online_)))
 	_knopf(h, "Waffen", waffen.bind(pause.bind(online_)))
-	_schmal(h)
 	_fuss(v, "Weiterspielen", func() -> void: weiter.emit(), func() -> void: zum_menue.emit(), "Zum Menü")
 
 
 func einstellungen(zurueck: Callable) -> void:
-	var v := _neu("Einstellungen", 640, 164)
+	var v := _einstellungen(ALLGEMEIN, zurueck, 500, 150)
 	_regler_alle(v)
-	_luft(v, 8)
-	var h := _reihe(v, 26)
-	_knopf(h, "Grafik", grafik.bind(einstellungen.bind(zurueck)))
-	_knopf(h, "Steuerung", steuerung.bind(einstellungen.bind(zurueck)))
-	_knopf(h, "Controller", controller.bind(einstellungen.bind(zurueck)))
-	_schmal(h)
 	_luft(v, 8)
 	_text(v, "Eigener Vermittler (noray), sonst leer lassen", 17)
 	var f := _feld(v, einst.vermittler, "Adresse", 80)
@@ -724,10 +739,14 @@ func einstellungen(zurueck: Callable) -> void:
 	_fuss(v, "Fertig", zurueck)
 
 
-## Knöpfe nur so breit wie ihre Schrift
-func _schmal(h: Container) -> void:
-	for b: Button in h.get_children():
-		b.size_flags_horizontal = Control.SIZE_FILL
+## Kopf aller Seiten der Einstellungen: Titel und Reiter. „Fertig“ führt von jeder dorthin, wo man hergekommen ist.
+func _einstellungen(offen: int, zurueck: Callable, breite: float, spalte: float, zeile := 42.0) -> VBoxContainer:
+	var v := _neu("Einstellungen", breite, spalte)
+	_zeilenhoehe = zeile
+	_reiter_zeile(v, {ALLGEMEIN: "Allgemein", GRAFIK: "Grafik", STEUERUNG: "Steuerung", CONTROLLER: "Controller"}, offen, func(x: int) -> void:
+		var seiten: Array[Callable] = [einstellungen, grafik, steuerung, controller]
+		seiten[x].call(zurueck))
+	return v
 
 
 func _regler_alle(v: Container) -> void:
@@ -739,7 +758,7 @@ func _regler_alle(v: Container) -> void:
 
 ## Alles zur Grafik. Die Vorlage setzt alle Werte darunter, jeder lässt sich danach einzeln ändern.
 func grafik(zurueck: Callable) -> void:
-	var v := _neu("Grafik", 900, 150)
+	var v := _einstellungen(GRAFIK, zurueck, 500, 156, 29)
 	var vorlagen := {}
 	for id: String in Guete.VORLAGEN:
 		vorlagen[id] = Guete.VORLAGEN[id][0]
@@ -747,26 +766,31 @@ func grafik(zurueck: Callable) -> void:
 		einst.grafik = Guete.VORLAGEN[x][1].duplicate()
 		grafik.call_deferred(zurueck))
 	_auswahl(v, "Auflösung", Schaerfe.WAHL, einst.zeilen, func(x: int) -> void: einst.zeilen = x)
-	for f: String in ["schatten", "flaechen", "kanten"]:
+	for f: String in ["skala", "hochrechnen", "kanten", "schatten", "ecken", "flaechen", "luft"]:
 		_grafikfeld(v, f, zurueck)
-	for paar: Array in [["skala", "hochrechnen"], ["ecken", "schein"], ["luft", "streulicht"]]:
-		var h := _reihe(v, 30)
-		for f: String in paar:
-			_halb(_grafikfeld(h, f, zurueck))
+	_daneben(_grafikfeld(v, "streulicht", zurueck), _grafikfeld(v, "schein", zurueck))
 	# Unter Windows bleibt beim einfachen Vollbild ein Rand von einem Bildpunkt
 	var ganz := DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN if OS.get_name() == "Windows" else DisplayServer.WINDOW_MODE_FULLSCREEN
 	var voll := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 	_auswahl(v, "Vollbild", {0: "Aus", 1: "An"}, int(voll), func(x: int) -> void:
 		DisplayServer.window_set_mode(ganz if x else DisplayServer.WINDOW_MODE_WINDOWED))
-	var h := _reihe(v, 30)
-	_halb(_auswahl(h, "Bildrate", {0: "Maximal", 1: "Fest 60"}, int(einst.fest60), func(x: int) -> void: einst.fest60 = x == 1))
-	_halb(_auswahl(h, "Bildrate zeigen", {0: "Aus", 1: "An"}, int(einst.zeig_bilder), func(x: int) -> void: einst.zeig_bilder = x == 1))
+	_daneben(_auswahl(v, "Bildrate", {0: "Maximal", 1: "Fest 60"}, int(einst.fest60), func(x: int) -> void: einst.fest60 = x == 1),
+		_auswahl(v, "anzeigen", {0: "Aus", 1: "An"}, int(einst.zeig_bilder), func(x: int) -> void: einst.zeig_bilder = x == 1))
 	_fuss(v, "Fertig", zurueck)
 
 
-## Zwei Auswahlreihen nebeneinander, beide genau halb so breit
-func _halb(h: HBoxContainer) -> void:
-	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+## Hängt eine zweite kurze Auswahl hinten an die Zeile
+func _daneben(h: HBoxContainer, dazu: HBoxContainer) -> void:
+	dazu.get_parent().remove_child(dazu)
+	for c: Control in dazu.get_children():
+		dazu.remove_child(c)
+		if c is Label:
+			c.custom_minimum_size.x = 0
+			var luft := Control.new()
+			luft.custom_minimum_size.x = 4
+			h.add_child(luft)
+		h.add_child(c)
+	dazu.queue_free()
 
 
 func _grafikfeld(v: Container, f: String, zurueck: Callable) -> HBoxContainer:
@@ -779,44 +803,42 @@ func _grafikfeld(v: Container, f: String, zurueck: Callable) -> HBoxContainer:
 
 func _regler(v: Container, name_: String, von: float, bis: float, schritt: float, wert: float, form: String, f: Callable) -> void:
 	var h := _zeile(v, name_)
-	var s := HSlider.new()
+	var s := Regler.new()
 	s.min_value = von
 	s.max_value = bis
 	s.step = schritt
 	s.value = wert
-	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.custom_minimum_size.y = maxf(h.custom_minimum_size.y, _zeilenhoehe * 1.5)
 	h.add_child(s)
 	var z := Label.new()
-	z.text = form % wert
+	z.text = (form % wert).replace(".", ",")
 	z.custom_minimum_size.x = 64
 	z.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	h.add_child(z)
 	s.value_changed.connect(func(x: float) -> void:
-		z.text = form % x
+		z.text = (form % x).replace(".", ",")
 		f.call(x)
 		geaendert.emit())
 
 
-## Schmal und durchscheinend, dahinter fliegt die Kamera über die Karte. werte: [[Beschriftung, Wert], …]
+## Frei auf dem Bild, dahinter fliegt die Kamera über die Karte. werte: [[Beschriftung, Wert], …]
 func ende(titel: String, stand: String, werte: Array, knopf: String) -> void:
-	var v := _neu_schlicht(310)
-	_schleier.hide()
-	_titel(v, titel, 32 if titel.length() < 10 else 24)  # „Serie gewonnen“ passt sonst nicht
-	_titel(v, stand, 76).add_theme_font_override("font", Stil.halb)
+	var v := _neu_frei(330)
+	_luft(v, 14)
+	v.add_child(Steinwort.new(titel, Steinwort.Art.FREI, "klein", 62.0).schild())
+	_luft(v, 8)
+	v.add_child(Steinwort.new(stand, Steinwort.Art.KASTEN, "gross").schild())
+	_luft(v, 10)
 	for z: Array in werte:
-		var linie := ColorRect.new()
-		linie.color = Color(Stil.KNOCHEN, 0.22)
-		linie.custom_minimum_size.y = 1
-		v.add_child(linie)
 		var h := _reihe(v)
+		h.custom_minimum_size.y = 36
+		h.draw.connect(func() -> void: h.draw_rect(Rect2(0, h.size.y - 1.5, h.size.x, 1.5), Color(Stil.KNOCHEN, 0.25)))
 		_name(h, z[0], 0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_name(h, z[1], 0)
-	_meldung = _text(v, "", 17)
-	_knopf(v, knopf, func() -> void: nochmal.emit(), true)
-	var b := _knopf(v, "Zum Menü", func() -> void: zum_menue.emit())
-	for zustand: Array in [["normal", 0.12], ["hover", 0.24], ["pressed", 0.34]]:
-		b.add_theme_stylebox_override(zustand[0], Stil.kasten(Color(Stil.KNOCHEN, zustand[1]), 16.0, 9.0))
+	_luft(v, 8)
+	_meldung = _text(v, "", 18)
+	_knopf(v, knopf, func() -> void: nochmal.emit(), knopf.length() < 10)
+	_knopf(v, "Zum Menü", func() -> void: zum_menue.emit())
 
 
 func melde(t: String) -> void:

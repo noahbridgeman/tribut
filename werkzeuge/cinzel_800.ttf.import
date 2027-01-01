@@ -3,12 +3,12 @@
 importer="font_data_dynamic"
 type="FontFile"
 uid="uid://bvgu4eteq23qb"
-path="res://.godot/imported/cinzel_800.ttf-a96d33562ba9895d785b1068dd2c58ee.fontdata"
+path="res://.godot/imported/cinzel_800.ttf-37c79c579caf7000206a0850714b16eb.fontdata"
 
 [deps]
 
-source_file="res://schriften/cinzel_800.ttf"
-dest_files=["res://.godot/imported/cinzel_800.ttf-a96d33562ba9895d785b1068dd2c58ee.fontdata"]
+source_file="res://werkzeuge/cinzel_800.ttf"
+dest_files=["res://.godot/imported/cinzel_800.ttf-37c79c579caf7000206a0850714b16eb.fontdata"]
 
 [params]
 
