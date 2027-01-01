@@ -86,7 +86,7 @@ var _blendet: Tween
 var _laedt := false  # eine Karte wird geladen, das Spiel steht hinter der Decke
 var _lauf := 0  # wächst mit jedem Laden, damit überholte Abläufe sich beenden
 var _endet := false  # das Spiel schließt gerade, es lädt keine Karte mehr und beginnt keinen Ton
-var _schild := Label.new()
+var _schild := Steinwort.new("Tribun", Steinwort.Art.FREI, "mittel").schild()
 var _flagge: Flagge
 var _flagge_frei := false  # schon angesagt
 var _flagge_wer := Duell.NIEMAND
@@ -341,14 +341,10 @@ func _waerme_auf(erstes: bool) -> void:
 
 
 func _beschrifte_decke() -> void:
-	_schild.text = "Tribun"
-	_schild.add_theme_font_override("font", Stil.stein)
-	_schild.add_theme_font_size_override("font_size", 110)
-	_schild.add_theme_color_override("font_color", Stil.KNOCHEN)
-	_schild.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_schild.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_schild.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_decke.add_child(_schild)
+	var mitte := CenterContainer.new()
+	mitte.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_decke.add_child(mitte)
+	mitte.add_child(_schild)
 
 
 ## Tauscht die Karte hinter der Ladedecke. Gibt false zurück, wenn inzwischen etwas anderes geladen wird.
@@ -358,9 +354,9 @@ func _lade_karte(id: String, fuers_menue := false) -> bool:
 	var l := _lauf
 	_laedt = true
 	_flug_aus()
-	_schild.text = Stil.gross("Tribun" if fuers_menue else Karte.name_von(id))
+	_schild.setze("Tribun" if fuers_menue else Karte.name_von(id))
 	if fuers_menue and menue.visible:
-		_blende_auf(1.0, 0.0)  # die Steinplatte bleibt stehen, nur das Bild dahinter wechselt
+		_blende_auf(1.0, 0.0)  # das Menü bleibt stehen, nur das Bild dahinter wechselt
 	else:
 		_decke.show()
 	for i in 2:
@@ -647,7 +643,6 @@ func _titelbild(id := "") -> void:
 		_laedt = false
 		_decke.hide()
 	Ton.stumm = true
-	menue.stele.licht(karte.id)
 	_menue_bild(0.0)
 	_umgebung()
 	_blende_auf(0.0, 1.2 if _blende.modulate.a > 0.0 else 0.0)

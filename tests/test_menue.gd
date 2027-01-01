@@ -28,7 +28,7 @@ func _los() -> void:
 			if b.clip_text and breit > b.size.x - 8.0:
 				fehler += 1
 				print("FEHLER: abgeschnitten: ", b.text, " ", breit, " in ", b.size.x)
-		if g.y > 720.0 - m.stele.OBEN - m.stele.UNTEN or g.x > 1280.0 - m.stele.LINKS - m.stele.RECHTS - m.stele.KANTE:  # sonst würde die Seite verkleinert
+		if m._seite.scale.x < 1.0 or g.x > 1280.0 - m.wand.LINKS - m.wand.RECHTS - m.wand.BAND:  # sonst würde die Seite verkleinert
 			fehler += 1
 			print("FEHLER: zu groß")
 	for id: String in Karte.alle():

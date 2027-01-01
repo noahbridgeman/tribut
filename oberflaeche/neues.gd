@@ -7,15 +7,12 @@ extends Control
 const BREIT := 372.0
 const INNEN := 16.0
 const RAND := 34.0  # zum Bildrand
-const DICK := 6.0  # untere Kante der Platte
-const AUSSCHNITT := Vector2(700, 300)  # welches Stück Marmor
 const ZEILEN := 3
 
 static var _liste: Array
 static var _offen := false  # bleibt, wenn sich das Menü neu aufbaut
 static var _stelle := 0
 
-var _kerben := Kerben.new()
 var _inhalt: VBoxContainer
 var _kopf := Button.new()
 var _mehr := VBoxContainer.new()
@@ -37,20 +34,18 @@ static func pfad(version: String) -> String:
 
 func _init() -> void:
 	custom_minimum_size.x = BREIT
-	theme = Stil.steinthema()
-	add_child(_kerben)
+	theme = Stil.wandthema()
 	_inhalt = VBoxContainer.new()
 	var v := _inhalt
 	v.theme = theme
 	v.position = Vector2(INNEN, INNEN)
 	v.custom_minimum_size.x = BREIT - 2.0 * INNEN
 	v.add_theme_constant_override("separation", 10)
-	_kerben.gruppe.add_child(v)
-	item_rect_changed.connect(func() -> void:
-		if is_inside_tree():
-			_kerben.lege_an(Rect2(Vector2.ZERO, size), global_position - AUSSCHNITT, Vector2(1280, 720)))
+	add_child(v)
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	Mosaik.fein(self)
 	_kopf.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_kopf.add_theme_font_override("font", Stil.stein)
+	_kopf.add_theme_font_override("font", Stil.halb)
 	_kopf.add_theme_font_size_override("font_size", 20)
 	_leicht(_kopf)
 	_kopf.pressed.connect(func() -> void:
@@ -91,13 +86,12 @@ func _init() -> void:
 	klappe(_offen)
 
 
-## Eine kleine Platte aus demselben Stein wie das Menü
+## Ein kleines Stück derselben Wand, eingefasst mit dunklen Steinen
 func _draw() -> void:
-	Stele.platte(self, Rect2(0, size.y, size.x, DICK), Vector2(1280, 720), Color(0.6, 0.57, 0.55))
-	draw_set_transform(-AUSSCHNITT)
-	Stele.platte(self, Rect2(AUSSCHNITT, size), Vector2(1280, 720))
-	draw_set_transform(Vector2.ZERO)
-	draw_rect(Rect2(0, size.y - 1.5, size.x, 1.5), Color(1, 0.98, 0.94, 0.75))
+	var r := Rect2(Vector2.ZERO, size)
+	Mosaik.schatten(self, r, 0.5)
+	Mosaik.wand(self, r)
+	Mosaik.rahmen(self, r, Mosaik.SCHIEFER)
 
 
 func klappe(auf: bool) -> void:
@@ -134,7 +128,7 @@ func _blaettern(h: Container, t: String, seite: int) -> Button:
 	b.text = t
 	b.add_theme_font_size_override("font_size", 17)
 	_leicht(b)
-	b.add_theme_color_override("font_color", Color(Stil.KERBE, 0.75))
+	b.add_theme_color_override("font_color", Stil.NEBEN)
 	b.pressed.connect(func() -> void:
 		Ton.spiele("klick", 0.7)
 		zeige(_stelle + seite))

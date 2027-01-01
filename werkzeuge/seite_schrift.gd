@@ -1,10 +1,14 @@
 extends SceneTree
-## Haut die großen Wörter der Downloadseite mit demselben Meißel wie im Menü und rechnet die Bruchkante der Platte.
+## Meißelt die großen Wörter der Downloadseite in Stein und rechnet die Bruchkante der Platte.
 ## Nur nötig, wenn sich ein Wort oder der Stein ändert. Braucht ein Bild, also nicht --headless:
 ## godot --path . -s werkzeuge/seite_schrift.gd -- seite
 
 const PUNKTE := 3.0  # Bildpunkte je Einheit, reicht für scharfe Handys
 const LUFT := 4.0
+const STEIN: Texture2D = preload("res://werkzeuge/stein.webp")
+const KANTE := 15.0  # so viel sieht man von der Seite der Platte
+const ROT := Color("a01506")
+const DUNKEL := Color("4a3c32")
 ## Datei: [Text, Größe, Farben]
 const WOERTER := {
 	"tribun": ["Tribun", 104, ["dunkel"]],
@@ -27,7 +31,7 @@ func _los() -> void:
 		var w: Array = WOERTER[datei]
 		for farbe: String in w[2]:
 			var name_ := datei if w[2].size() == 1 else "%s_%s" % [datei, farbe]
-			await _wort(ziel.path_join(name_ + ".webp"), w[0], w[1], Stil.ROT if farbe == "rot" else Stil.KERBE)
+			await _wort(ziel.path_join(name_ + ".webp"), w[0], w[1], ROT if farbe == "rot" else DUNKEL)
 	await _kante(ziel.path_join("kante_rechts.webp"), 1500.0, false)
 	await _kante(ziel.path_join("kante_oben.webp"), 900.0, true)
 	quit()
@@ -45,7 +49,7 @@ func _leinwand(gross: Vector2, punkte: float) -> SubViewport:
 
 
 func _wort(datei: String, text: String, groesse: int, farbe: Color) -> void:
-	var schrift: Font = load("res://schriften/cinzel_800.ttf")
+	var schrift: Font = load("res://werkzeuge/cinzel_800.ttf")
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_override("font", schrift)
@@ -57,8 +61,8 @@ func _wort(datei: String, text: String, groesse: int, farbe: Color) -> void:
 	var v := _leinwand(gross, PUNKTE)
 	var g := CanvasGroup.new()
 	var m := ShaderMaterial.new()
-	m.shader = load("res://oberflaeche/schrift.gdshader")
-	m.set_shader_parameter("stein", Kerben.STEIN)
+	m.shader = load("res://werkzeuge/seite_schrift.gdshader")
+	m.set_shader_parameter("stein", STEIN)
 	m.set_shader_parameter("flaeche", Vector2(v.size) / PUNKTE)
 	m.set_shader_parameter("stein_ab", Vector2(0.1, 0.25))
 	g.material = m
@@ -73,10 +77,10 @@ func _wort(datei: String, text: String, groesse: int, farbe: Color) -> void:
 	v.queue_free()
 
 
-## Wie in Stele._draw(), aber ohne Naht aneinanderzusetzen. Links von der Bruchlinie (oder darunter) bleibt das Bild leer.
+## Gebrochene Kante der Platte, ohne Naht aneinanderzusetzen. Links von der Bruchlinie (oder darunter) bleibt das Bild leer.
 func _kante(datei: String, lang: float, oben: bool) -> void:
 	var tief_ := 16.0  # so weit reichen die Ausbrüche in die Platte
-	var quer := tief_ + Stele.KANTE * (0.7 if oben else 1.0)
+	var quer := tief_ + KANTE * (0.7 if oben else 1.0)
 	var v := _leinwand(Vector2(lang, quer) if oben else Vector2(quer, lang), 2.0)
 	var c := Control.new()
 	v.add_child(c)
@@ -110,11 +114,11 @@ func _kante(datei: String, lang: float, oben: bool) -> void:
 			var p := PackedVector2Array([linie[i], dreh.call(Vector2(quer, bruch[i].y)), dreh.call(Vector2(quer, bruch[i + 1].y)), linie[i + 1]])
 			var uv := PackedVector2Array()
 			for q in p:
-				uv.append((q + Vector2(500, 0)) / Kerben.STEIN.get_size())
+				uv.append((q + Vector2(500, 0)) / STEIN.get_size())
 			var farben := PackedColorArray()
 			for t: float in [hell[i], hell[i] * 0.84, hell[i + 1] * 0.84, hell[i + 1]]:
 				farben.append(Color(t, t * 0.96, t * 0.92))
-			c.draw_polygon(p, farben, uv, Kerben.STEIN)
+			c.draw_polygon(p, farben, uv, STEIN)
 		c.draw_polyline(linie, Color(1, 0.98, 0.94, 0.75), 1.6, true))
 	await _warte()
 	var b := v.get_texture().get_image()

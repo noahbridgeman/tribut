@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Rechnet die Platte der Menüs: gealterter Marmor mit Patina, Adern, feinen Rissen und Abplatzern.
-Das Licht kommt von links oben, wie bei der Schrift. Ergebnis: oberflaeche/stein.webp"""
+"""Rechnet den Stein für die großen Wörter der Downloadseite: gealterter Marmor mit Patina, Adern, feinen Rissen und Abplatzern.
+Das Licht kommt von links oben, wie bei der Schrift. Ergebnis: werkzeuge/stein.webp"""
 import os
 import numpy as np
 from PIL import Image

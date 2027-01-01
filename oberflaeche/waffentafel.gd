@@ -2,11 +2,13 @@ class_name Waffentafel
 extends Control
 ## Alle Waffen mit ihren Werten untereinander. Der Strich unter einer Zahl zeigt den Vergleich: länger ist besser.
 
-const ZEILE := 28.0
-const KOPF := 30.0
-const BREITE := 1040.0
+const ZEILE := 27.0
+const KOPF := 26.0
+const BREITE := 940.0
 ## Beschriftung und rechte Kante der Spalte
-const SPALTEN := [["Schaden", 474], ["Kopf", 548], ["Schuss/min", 648], ["Magazin", 730], ["Laden", 806], ["Reichweite", 922], ["Kill", 1026]]
+const SPALTEN := [["Schaden", 424], ["Kopf", 492], ["Schuss/min", 582], ["Magazin", 658], ["Laden", 728], ["Reichweite", 838], ["Kill", 938]]
+
+const STRICH := 54.0
 
 var bilder := {}
 
@@ -15,7 +17,7 @@ func _init(b: Dictionary) -> void:
 	bilder = b
 	custom_minimum_size = Vector2(BREITE, KOPF + ZEILE * Werte.WAFFEN.size())
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	Mosaik.fein(self)
 
 
 static func komma(x: float, stellen := 1) -> String:
@@ -45,7 +47,7 @@ static func zellen(id: String) -> Array:
 
 func _draw() -> void:
 	for s: Array in SPALTEN:
-		draw_string(Stil.halb, Vector2(float(s[1]) - 200.0, 20), s[0], HORIZONTAL_ALIGNMENT_RIGHT, 200, 15, Color(Stil.KERBE, 0.8))
+		draw_string(Stil.halb, Vector2(float(s[1]) - 200.0, 20), s[0], HORIZONTAL_ALIGNMENT_RIGHT, 200, 15, Stil.NEBEN)
 	var y := KOPF
 	for id: String in Werte.WAFFEN:
 		draw_rect(Rect2(0, y - 1.5, BREITE, 1.5), Stil.RITZE)
@@ -53,15 +55,16 @@ func _draw() -> void:
 			var t: Texture2D = bilder[id]
 			var hoch := ZEILE + 6.0
 			var ganz := t.get_size()
-			Zeichen.umriss(self, t, Rect2(Vector2(8, y - 4.0), Vector2(hoch * ganz.x / ganz.y, hoch)), Stil.KERBE)
-		draw_string(Stil.stein, Vector2(98, y + 19), Werte.WAFFEN[id]["name"], HORIZONTAL_ALIGNMENT_LEFT, 90, 17, Stil.KERBE)
-		draw_string(Stil.text, Vector2(188, y + 19), Werte.ART[id], HORIZONTAL_ALIGNMENT_LEFT, 200, 15, Color(Stil.KERBE, 0.75))
+			Zeichen.umriss(self, t, Rect2(Vector2(2, y - 4.0), Vector2(hoch * ganz.x / ganz.y, hoch)), Stil.KERBE)
+		draw_string(Stil.halb, Vector2(84, y + 19), Werte.WAFFEN[id]["name"], HORIZONTAL_ALIGNMENT_LEFT, 90, 17, Stil.KERBE)
+		draw_string(Stil.text, Vector2(150, y + 19), Werte.ART[id], HORIZONTAL_ALIGNMENT_LEFT, 200, 15, Stil.NEBEN)
 		var z := zellen(id)
 		for j in z.size():
 			var r := float(SPALTEN[j][1])
 			draw_string(Stil.halb, Vector2(r - 200.0, y + 17), z[j][0], HORIZONTAL_ALIGNMENT_RIGHT, 200, 16, Stil.KERBE)
 			var teil := clampf(z[j][1], 0.0, 1.0)
 			if z[j][1] >= 0.0:
-				draw_rect(Rect2(r - 60.0, y + 21, 60, 3), Color(Stil.KERBE, 0.14))
-				draw_rect(Rect2(r - 60.0 * teil, y + 21, 60.0 * teil, 3), Stil.ROT)
+				draw_rect(Rect2(r - STRICH, y + 20, STRICH, 4.5), Color(Stil.NEBEN, 0.25))
+				var lang := maxf(4.5, STRICH * teil)
+				Mosaik.reihe(self, Vector2(r - lang, y + 20), lang, Mosaik.TERRAKOTTA, 4.5)
 		y += ZEILE
