@@ -102,10 +102,10 @@ func _bewegung(k: Karte) -> void:
 	s.neu(Vector3(-11, 0, -4), PI)
 	s.will_sprint = true
 	laufe(d, 0.8)
-	pruefe(nah(s.flach(), 7.56, 0.05), "Sprint 7,56 m/s (%.2f)" % s.flach())
+	pruefe(nah(s.flach(), 7.02, 0.05), "Sprint 7,02 m/s (%.2f)" % s.flach())
 	s.will_ducken = true
 	d.tick(1.0 / 120.0)
-	pruefe(s.rutscht > 0.0 and nah(s.flach(), 7.56 * Werte.RUTSCH_SCHUB, 0.2), "Rutschen startet mit Schub (%.2f)" % s.flach())
+	pruefe(s.rutscht > 0.0 and nah(s.flach(), 7.02 * Werte.RUTSCH_SCHUB, 0.2), "Rutschen startet im Sprinttempo (%.2f)" % s.flach())
 	s.will_ducken = false
 	for rennt: bool in [false, true]:  # Dauerhüpfen ist langsamer als Laufen
 		s.neu(Vector3(-11, 0, -4), PI)
@@ -113,7 +113,7 @@ func _bewegung(k: Karte) -> void:
 		laufe(d, 0.3)
 		s.will_springen = true
 		laufe(d, 1.0)
-		pruefe(s.flach() < (7.56 if rennt else 5.4) * 0.9, "Hüpfen macht langsamer (%.2f)" % s.flach())
+		pruefe(s.flach() < (7.02 if rennt else 5.4) * 0.9, "Hüpfen macht langsamer (%.2f)" % s.flach())
 		s.will_springen = false
 	s.will_sprint = false
 	s.lauf = Vector2.ZERO
@@ -214,12 +214,12 @@ func _waffentafel() -> void:
 		pruefe(k["treffer"] == soll[id][0] and absf(k["zeit"] - soll[id][1]) < 0.006, "%s: %s" % [id, Waffentafel.zellen(id).map(func(z: Array) -> String: return z[0])])
 
 
-## Erst nach 4 s ohne Treffer kommt das Leben zurück, mit 12 % je Sekunde
+## Erst nach 4 s ohne Treffer kommt das Leben zurück, mit 40 % je Sekunde
 func _regeneration(k: Karte) -> void:
 	var d := kampf(k)
 	var s := d.spieler[0]
 	d.verletze(s, 60.0)
 	laufe(d, 3.8)
 	pruefe(s.leben == 40.0, "vor 4 s heilt nichts")
-	laufe(d, 2.2)
-	pruefe(absf(s.leben - 64.0) < 1.5, "danach 12 %% je Sekunde: %.1f" % s.leben)
+	laufe(d, 1.2)
+	pruefe(absf(s.leben - 80.0) < 1.5, "danach 40 %% je Sekunde: %.1f" % s.leben)

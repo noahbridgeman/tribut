@@ -2,7 +2,7 @@ class_name Werte
 ## Alle Zahlen der Balance an einer Stelle. Werte aus der Anforderungsanalyse.
 
 const GEHEN := 5.4
-const SPRINT := 1.4
+const SPRINT := 1.3
 const DUCKEN := 0.54
 const ZIELEN := 0.7
 const RUECKWAERTS := 0.88
@@ -31,11 +31,11 @@ const FENSTER_TEMPO := [4.6, 7.5]  # wer schneller ankommt, kommt auch schneller
 
 const RUTSCH_DAUER := 0.62
 const RUTSCH_PAUSE := 1.1
-const RUTSCH_SCHUB := 1.05
+const RUTSCH_SCHUB := 1.0  # nie schneller als der Sprint
 
 const LEBEN := 100.0
 const REGEN_WARTEN := 4.0
-const REGEN := 0.12
+const REGEN := 0.4  # Anteil des vollen Lebens je Sekunde
 const KOPF := 1.6
 
 const COUNTDOWN := 2.6
