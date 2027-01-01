@@ -1,7 +1,7 @@
 extends Node
 ## Spielt die Übung von selbst und misst jedes Bild. Optional mit Bildern in einen Ordner:
 ## Godot --path . res://tests/messen.tscn -- <Sekunden> [Ordner]    KARTE=<Kennung> davor wählt die Karte,
-## STUFE=<sparsam|mittel|hoch|ultra> die Grafikstufe
+## STUFE=<sparsam|mittel|hoch|ultra> die Grafikstufe, OHNE=<figuren,sicht,effekte,anzeige> lässt etwas davon weg, um seine Kosten zu sehen
 
 var main: Node3D
 var dauer := 25.0
@@ -36,6 +36,14 @@ func _ready() -> void:
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	main._starte(main.UEBUNG)
 	main.duell.ziel = 99
+	for teil: String in OS.get_environment("OHNE").split(",", false):
+		if teil == "anzeige":
+			main.anzeige.hide()
+			continue
+		var wo: Array = main.figuren if teil == "figuren" else [main.get(teil)]
+		for n: Node in wo:  # auf keiner Ebene, denn sichtbar schaltet das Spiel sie selbst
+			for g: VisualInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
+				g.layers = 0
 	await get_tree().create_timer(0.5).timeout
 	_letzte = Time.get_ticks_usec()
 
