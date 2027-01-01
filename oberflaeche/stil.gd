@@ -1,21 +1,25 @@
 class_name Stil
-## Das Aussehen aller Menüs und Anzeigen an einer Stelle: rote Wand mit Kanneluren, Knochenweiß, dazu eine Zierschrift für Titel und Hauptknöpfe und eine schlichte für alles andere.
+## Das Aussehen aller Menüs und Anzeigen an einer Stelle. Menüs stehen auf einer Steintafel: dunkel ausgemalte Schrift, Gewähltes rot wie auf römischen Inschriften.
+## Über dem laufenden Bild (News, Endstand, Figurenwahl) liegt dieselbe Schrift knochenweiß auf einer dunklen Fläche.
 
 const KNOCHEN := Color("f6efe1")
 const TINTE := Color("1c1411")
 const WAND := Color("a63a28")  # Pompejanisch Rot
 const TIEF := Color("74241a")
+const ROT := Color("a01506")  # ausgemalte Schrift auf Stein
+const RITZE := Color(0.11, 0.08, 0.07, 0.55)  # feine Linien im Stein
 const TON := Color("e07d4a")  # Terrakotta
 const GEGNER := Color("ff6b3d")
 const MULDE := Color(0.125, 0.03, 0.012, 0.52)  # Knöpfe in der Wand
 const DUNKEL := Color(0.08, 0.05, 0.04, 0.62)  # hinter Zahlen im Kampf
 
-static var fett: Font = _schrift(preload("res://schriften/almendra_700.ttf"))
+static var stein: Font = _schrift(preload("res://schriften/cinzel_800.ttf"))  # wie auf Inschriften: Titel und Knöpfe der Menüs
 static var halb: Font = _schrift(preload("res://schriften/alegreya_sans_800.ttf"))
 static var spiel: Font = _schrift(preload("res://schriften/tribut_spiel.ttf"))  # im Kampf: wie die Titel, Ziffern alle gleich hoch
 static var text: Font = _schrift(preload("res://schriften/alegreya_sans_700.ttf"))
 const MASS := 0.95  # Größe der Zierschrift im Verhältnis zu den Angaben in den Menüs
 static var _thema: Theme
+static var _steinthema: Theme
 
 
 static func _schrift(f: FontFile) -> Font:
@@ -24,19 +28,6 @@ static func _schrift(f: FontFile) -> Font:
 	v.fallbacks = [ThemeDB.fallback_font]
 	v.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("lnum"): 1}  # Ziffern alle gleich hoch
 	return v
-
-
-## Rote Wand mit Kanneluren wie an einer Säule
-static func wand(c: CanvasItem, r: Rect2) -> void:
-	c.draw_rect(r, WAND)
-	var x := r.position.x
-	while x < r.end.x:
-		for s: Array in [[0.0, 4.0, Color(0, 0, 0, 0.2)], [4.0, 9.0, Color(1, 1, 1, 0.07)], [17.0, 11.0, Color(0, 0, 0, 0.13)]]:
-			var b := minf(s[1], r.end.x - x - s[0])
-			if b > 0.0:
-				c.draw_rect(Rect2(x + s[0], r.position.y, b, r.size.y), s[2])
-		x += 28.0
-	c.draw_rect(r.grow(-3.0), TIEF, false, 6.0)
 
 
 ## Lorbeerzweig von p aus nach rechts (oder links bei negativer Länge)
@@ -54,16 +45,6 @@ static func zweig(c: CanvasItem, p: Vector2, laenge: float, farbe: Color) -> voi
 			var g := 21.0 * (1.0 - 0.4 * i / n)
 			var q := Vector2(-d.y, d.x) * g * 0.2
 			c.draw_colored_polygon(PackedVector2Array([stiel[i], stiel[i] + d * g * 0.35 + q, stiel[i] + d * g * 0.7 + q * 0.8, stiel[i] + d * g, stiel[i] + d * g * 0.7 - q * 0.8, stiel[i] + d * g * 0.35 - q]), farbe)
-
-
-## Die Zierschrift bleibt großen Wörtern vorbehalten, sonst wirkt alles überladen. Ziffern stehen immer schlicht: Almendras 0 und 1 liest man zu schlecht
-static func fuer(groesse: int, t: String) -> Font:
-	if groesse < 36:
-		return halb
-	for i in t.length():
-		if t.unicode_at(i) >= 48 and t.unicode_at(i) <= 57:
-			return halb
-	return fett
 
 
 ## Überschriften und Knöpfe stehen in Großbuchstaben, nur der Name des Spiels bleibt, wie er ist
@@ -143,4 +124,56 @@ static func thema() -> Theme:
 	for z: String in ["grabber", "grabber_highlight", "grabber_pressed"]:
 		t.set_stylebox(z, "VScrollBar", kasten(KNOCHEN, 4.0, 0.0))
 	_thema = t
+	return t
+
+
+## Knopf aus eingemeißelter Schrift ohne Kasten. Rot = wichtig oder gewählt, Gewähltes ist dazu unterstrichen.
+static func steinknopf(b: Button, wichtig: bool, hoch := 5.0) -> void:
+	var leer := kasten(Color(0, 0, 0, 0), 0.0, hoch)
+	leer.draw_center = false
+	var strich := leer.duplicate() as StyleBoxFlat
+	strich.border_width_bottom = 3
+	strich.border_color = ROT
+	strich.expand_margin_bottom = -2.0
+	for z: String in ["normal", "hover", "disabled"]:
+		b.add_theme_stylebox_override(z, leer)
+	for z: String in ["pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(z, strich if b.toggle_mode else leer)
+	for z: String in ["font_color", "font_focus_color"]:
+		b.add_theme_color_override(z, ROT if wichtig else TINTE)
+	b.add_theme_color_override("font_hover_color", ROT.lightened(0.14) if wichtig else ROT)
+	b.add_theme_color_override("font_pressed_color", ROT)
+	b.add_theme_color_override("font_hover_pressed_color", ROT)
+	b.add_theme_color_override("font_disabled_color", Color(TINTE, 0.5))
+
+
+## Alles, was auf der Steintafel steht
+static func steinthema() -> Theme:
+	if _steinthema:
+		return _steinthema
+	var t := thema().duplicate() as Theme
+	t.set_color("font_color", "Label", TINTE)
+	t.set_color("font_color", "Button", TINTE)
+	var feld := kasten(Color(TINTE, 0.13), 10.0, 4.0)
+	feld.border_width_bottom = 2
+	feld.border_color = RITZE
+	t.set_stylebox("normal", "LineEdit", feld)
+	var offen := feld.duplicate() as StyleBoxFlat
+	offen.border_color = ROT
+	t.set_stylebox("focus", "LineEdit", offen)
+	t.set_color("font_color", "LineEdit", TINTE)
+	t.set_color("caret_color", "LineEdit", ROT)
+	t.set_color("font_selected_color", "LineEdit", KNOCHEN)
+	t.set_color("selection_color", "LineEdit", ROT)
+	t.set_color("font_placeholder_color", "LineEdit", Color(TINTE, 0.5))
+	var rahmen_ := rahmen()
+	rahmen_.border_color = Color(ROT, 0.6)
+	t.set_stylebox("focus", "Button", rahmen_)
+	t.set_stylebox("slider", "HSlider", kasten(Color(TINTE, 0.3), 0.0, 2.5))
+	t.set_stylebox("grabber_area", "HSlider", kasten(ROT, 0.0, 2.5))
+	t.set_stylebox("grabber_area_highlight", "HSlider", kasten(ROT, 0.0, 2.5))
+	t.set_stylebox("scroll", "VScrollBar", kasten(Color(TINTE, 0.15), 4.0, 0.0))
+	for z: String in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		t.set_stylebox(z, "VScrollBar", kasten(Color(TINTE, 0.7), 4.0, 0.0))
+	_steinthema = t
 	return t

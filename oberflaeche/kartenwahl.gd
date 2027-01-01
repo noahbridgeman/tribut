@@ -120,7 +120,7 @@ func _mitte(t: String, x: float, y: float, g: int, f: Color, rand := 0) -> void:
 func _draw() -> void:
 	if duell == null:
 		return
-	Stil.wand(self, Rect2(Vector2.ZERO, size))
+	draw_rect(Rect2(Vector2.ZERO, size), Stil.TINTE)
 	if duell.phase == Duell.KARTENWAHL:
 		_zeichne_wahl()
 	else:  # bleibt stehen, bis die Ladedecke da ist

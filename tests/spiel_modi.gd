@@ -35,9 +35,7 @@ func _ready() -> void:
 		e.regeln.modus = [Regeln.KLASSISCH, Regeln.REVERSE, Regeln.RANDOM, Regeln.ARENA, Regeln.GUNGAME][i % 5]
 		e.regeln.ziel = 25
 		var t0 := Time.get_ticks_msec()
-		main._menueduell()
-		while main._laedt:
-			await get_tree().process_frame
+		await main._lade_karte(id)
 		var lade := Time.get_ticks_msec() - t0
 		await get_tree().create_timer(1.2).timeout
 		_knipse(id + "_menue")

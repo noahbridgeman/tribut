@@ -32,7 +32,7 @@ Mit „Unfair“ hilft die Wahl dem Führenden statt dem Verlierer. Mit der Kart
 
 Für Windows ebenso `windows_release_x86_64.exe` nach `.tools/vorlagen/` legen und `werkzeuge/windows_bauen.sh` starten, das geht auch auf dem Mac. Heraus kommt `build/tribut-windows.zip` mit einer einzigen `Tribun.exe`, ohne Installation.
 
-Zum Veröffentlichen die Nummer in `project.godot` erhöhen, einen Abschnitt in `NEUES.md` schreiben, main pushen und `sh werkzeuge/veroeffentlichen.sh` starten. GitHub baut dann beide Fassungen, prüft die für Windows auf einem Windows-Rechner (`tests/windows.sh`) und legt sie unter dem Link oben ab. Die Seite selbst liegt in `seite/`, nach Änderungen daran `sh werkzeuge/seite_hochladen.sh` starten.
+Zum Veröffentlichen die Nummer in `project.godot` erhöhen, einen Abschnitt in `NEUES.md` schreiben, dieselbe Nummer oben in `daten/neues.json` mit höchstens drei kurzen Zeilen und einem Bild `oberflaeche/neues/<Nummer>.webp` (640 × 400) eintragen, main pushen und `sh werkzeuge/veroeffentlichen.sh` starten. GitHub baut dann beide Fassungen, prüft die für Windows auf einem Windows-Rechner (`tests/windows.sh`) und legt sie unter dem Link oben ab. Die Seite selbst liegt in `seite/`, nach Änderungen daran `sh werkzeuge/seite_hochladen.sh` starten.
 
 Die App ist ad-hoc signiert, also ohne Entwicklerzertifikat. macOS sperrt sie deshalb nach einem Download, bis man sie in den Systemeinstellungen freigibt. Wie das geht, steht in `werkzeuge/freunde.txt`, die mit im Zip liegt.
 
@@ -91,7 +91,7 @@ Ein Spieler eröffnet, der andere gibt den Code ein. Bei 2 gegen 2 kommen bis zu
 - `netz/`: Verbindung und Glättung der Gegnerbewegung.
 - `grafik/`: Figuren, Waffen, Effekte, Geräusche, Kameraflug am Ende (`flug.gd`). `kartenbild.gd` ist die Grundlage aller Karten, manche haben eine eigene Datei in `orte/`, alle nach Vorlagen neu gebauten nutzen vorerst `orte/schlicht.gd`.
 - `oberflaeche/`: Menüs, Anzeige, Einstellungen. Farben, Schriften und Muster stehen nur in `stil.gd`.
-- `schriften/`: Almendra für Titel und Hauptknöpfe, Alegreya Sans für die übrigen Menüs. Im Spiel steht alles in `tribut_spiel.ttf`, das ist Almendra mit eigenen Ziffern (`werkzeuge/ziffern_bauen.py`). `oberflaeche/zeichen.gd` zeichnet die Sinnbilder und Banner.
+- `schriften/`: Cinzel für Titel und Knöpfe der Menüs, Alegreya Sans für alles Kleinere. Im Spiel steht alles in `tribut_spiel.ttf`, das ist Almendra mit eigenen Ziffern (`werkzeuge/ziffern_bauen.py`). Alle Menüseiten zeichnet `oberflaeche/menue.gd`, `oberflaeche/stele.gd` legt sie auf die Steintafel. Welche Karten hinter dem Hauptmenü stehen und von wo man sie sieht, steht in `grafik/titelblick.gd`. `oberflaeche/zeichen.gd` zeichnet die Sinnbilder und Banner.
 - `grafik/stoffe/`: Oberflächen und Blätter als Bilder. Sie entstehen mit `werkzeuge/stoffe_packen.gd`, `stoffe_malen.gd` und `blaetter_malen.gd`. Die Statuen baut `grafik/statue.gd` beim Start.
 - `grafik/himmel/`: Himmel der Karten (`werkzeuge/himmel_packen.gd`).
 - `grafik/guete.gd`: alle Grafikstufen. `grafik/lichtraum.gd` rechnet beim Laden das Umgebungslicht einer Karte aus.

@@ -11,9 +11,7 @@ func _ready() -> void:
 	var fehler := 0
 	for id: String in ["toskana", "rom", "toskana", "zelle"]:
 		main.einst.karte = id
-		main._menueduell()
-		while main._laedt:
-			await get_tree().process_frame
+		await main._lade_karte(id)
 		main._starte(main.UEBUNG)
 		for stufe: int in [0, 1, 2]:
 			main.einst.grafik["flaechen"] = stufe

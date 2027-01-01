@@ -17,9 +17,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	for id: String in (a if a else Karte.alle()):
 		e.karte = id
-		main._menueduell()
-		while main._laedt:
-			await get_tree().process_frame
+		await main._lade_karte(id)
 		main._starte(main.UEBUNG)
 		var t := 0.0
 		var himmel: bool = main.get_world_3d().environment == main._bild._umwelt  # nicht der einer anderen Karte oder der Figurenhalle
