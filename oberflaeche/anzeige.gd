@@ -30,7 +30,7 @@ var flaggen_wem := 0  # wie in grafik/flagge.gd
 var flaggen_anteil := 0.0
 var flaggen_lage := ""  # wer sie gerade erobert
 var kamera: Camera3D
-var zeichen := []  # [Ort, Restzeit] der Markierung, leer ohne
+var zeichen := {}  # Nummer des Spielers: [Ort, Restzeit], je Spieler nur das letzte
 var nebel := 0.0  # 1 = mitten im Rauch
 var _unterlage := StyleBoxFlat.new()
 var tasten := {"haken": "E", "rauch": "F", "granate": "G"}
@@ -94,9 +94,9 @@ func text(gross: String, klein := "", dauer := 1.2) -> void:
 	_text_t = dauer
 
 
-## Jemand hat eine Stelle markiert. Es gibt immer nur ein Zeichen: Das neue löst das alte ab, egal von wem.
-func markiere(ort: Vector3) -> void:
-	zeichen = [ort, Werte.ZEICHEN_DAUER]
+## Jemand hat eine Stelle markiert. Jeder hat nur ein Zeichen: Sein neues löst sein altes ab.
+func markiere(nr: int, ort: Vector3) -> void:
+	zeichen[nr] = [ort, Werte.ZEICHEN_DAUER]
 
 
 func leere() -> void:
@@ -137,10 +137,10 @@ func _process(dt: float) -> void:
 			_granaten[g] -= dt * 6.0
 			if _granaten[g] <= 0.0 or g not in duell.geschosse:
 				_granaten.erase(g)
-	if zeichen:
-		zeichen[1] -= dt
-		if zeichen[1] <= 0.0:
-			zeichen.clear()
+	for nr: int in zeichen.keys():
+		zeichen[nr][1] -= dt
+		if zeichen[nr][1] <= 0.0:
+			zeichen.erase(nr)
 	for p: Array in _pfeile:
 		p[1] -= dt
 	_pfeile = _pfeile.filter(func(p: Array) -> bool: return p[1] > 0.0)
@@ -210,8 +210,10 @@ func _draw() -> void:
 
 	if flagge.is_finite():
 		_flagge(m)
-	if kamera and zeichen:
-		Wegzeichen.zeichne(self, kamera, size, zeichen[0], Werte.ZEICHEN_DAUER - float(zeichen[1]), zeichen[1])
+	if kamera:
+		for nr: int in zeichen:
+			var z: Array = zeichen[nr]
+			Wegzeichen.zeichne(self, kamera, size, z[0], Werte.ZEICHEN_DAUER - float(z[1]), z[1])
 	if geworfen.is_finite() and spieler.lebt:
 		Zeichen.bild(self, Zeichen.PFANNE if w["id"] == "karpfen" else Zeichen.MESSER, geworfen, 26.0, HELL)
 	for ortung in ortungen if spieler.lebt else [] as Array[Vector2]:  # Raute über georteten Gegnern, auch durch Wände

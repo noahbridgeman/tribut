@@ -41,9 +41,10 @@ func _ziele() -> void:
 	s.pitch = 1.5
 	pruefe(not d.zeigt_auf(s).is_finite(), "am Himmel nichts")
 	var anzeige: Control = (load("res://oberflaeche/anzeige.gd") as GDScript).new()
-	anzeige.markiere(Vector3.ONE)
-	anzeige.markiere(Vector3.ZERO)
-	pruefe(anzeige.zeichen == [Vector3.ZERO, Werte.ZEICHEN_DAUER], "immer nur ein Zeichen, das neue löst das alte ab")
+	anzeige.markiere(0, Vector3.ONE)
+	anzeige.markiere(1, Vector3.UP)
+	anzeige.markiere(0, Vector3.ZERO)
+	pruefe(anzeige.zeichen == {0: [Vector3.ZERO, Werte.ZEICHEN_DAUER], 1: [Vector3.UP, Werte.ZEICHEN_DAUER]}, "ein Zeichen pro Spieler, das neue löst nur das eigene alte ab")
 	anzeige.free()
 
 

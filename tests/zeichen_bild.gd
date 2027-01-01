@@ -36,7 +36,7 @@ func _ready() -> void:
 	main._markiere(s, true)
 	s.yaw += 0.2
 	main.sicht.zeige(s, 0.016, Vector2.ZERO)
-	main.anzeige.zeichen[1] = Werte.ZEICHEN_DAUER - 0.7  # eingeblendet und noch lange da
+	main.anzeige.zeichen[s.nr][1] = Werte.ZEICHEN_DAUER - 0.7  # eingeblendet und noch lange da
 	main.anzeige.set_process(false)
 	main.anzeige.queue_redraw()
 	for i in 4:
