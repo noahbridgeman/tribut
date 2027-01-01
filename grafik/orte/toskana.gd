@@ -667,10 +667,35 @@ func _dorf() -> void:
 		var x := cos(w) * r
 		var v := sin(w) * r * 0.85 + 8.0
 		_baum_rund(fern, Vector3(x, hoehe(x, v), v), f.z(1.1, 1.7), true)
-	for q: Array in [[-70, -150, 16, 7], [40, -190, 22, 10], [110, -140, 14, 6]]:  # Felsinseln
-		fern.lage = Transform3D(Basis(Vector3.UP, q[0]), Vector3(q[0], -8.0, q[1]))
-		fern.stein("matt", Vector3(-q[2], 0, -q[2] * 0.6), Vector3(q[2], q[3] * 1.8, q[2] * 0.6), STEIN.lerp(SAND, 0.4), Color("b9c25a"), 0.25, 9, 0.2)
+	for q: Array in [[-70, -150, 16, 7], [40, -190, 22, 10], [110, -140, 14, 6]]:
+		_felsinsel(Vector3(q[0], -8.6, q[1]), q[2], q[3] * 1.9)
 	fern.lage = Transform3D.IDENTITY
+
+
+## Felsige Insel am Horizont: unten steil, oben ein schiefer, bewachsener Buckel
+func _felsinsel(o: Vector3, r: float, hoch: float) -> void:
+	const SEITEN := 18
+	var ringe := [[1.0, 0.0], [0.93, 0.3], [0.78, 0.52], [0.5, 0.76], [0.24, 0.93], [0.0, 1.0]]  # Weite und Höhe
+	var gipfel := f.z(-0.3, 0.3)
+	var netz := []
+	for k in ringe.size():
+		var reihe := []
+		for i in SEITEN:
+			var w := TAU * i / SEITEN
+			var weit: float = ringe[k][0] * r * (1.0 + 0.16 * sin(w * 2.0 + o.x) + 0.08 * sin(w * 5.0 + o.z) + f.z(-0.05, 0.05))
+			var y: float = ringe[k][1] * hoch * (1.0 + 0.3 * cos(w + o.x) * (1.0 - ringe[k][1]) + (f.z(-0.07, 0.07) if k < ringe.size() - 1 else 0.0))
+			reihe.append(o + Vector3(cos(w) * weit + gipfel * r * ringe[k][1], y if k else 0.0, sin(w) * weit * 0.6))
+		netz.append(reihe)
+	for k in ringe.size() - 1:
+		for i in SEITEN:
+			var j := (i + 1) % SEITEN
+			for d: Array in [[netz[k][i], netz[k][j], netz[k + 1][j]], [netz[k][i], netz[k + 1][j], netz[k + 1][i]]]:
+				var n: Vector3 = (d[1] - d[0]).cross(d[2] - d[0])
+				if n.length() < 0.001:
+					continue
+				n = n.normalized() * (1.0 if n.y >= 0.0 else -1.0)
+				var c := STEIN.lerp(SAND, 0.4) if n.y < 0.72 else Color("b9c25a")
+				fern.platt("matt", PackedVector3Array(d), n, c.darkened(f.z(0.0, 0.1)))
 
 
 func _gelaende() -> void:

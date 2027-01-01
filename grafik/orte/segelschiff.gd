@@ -1057,7 +1057,8 @@ func _rumpf() -> void:
 		var x: float = xs[i]
 		var v := float(k) / reihen  # 0 oben, 1 unten
 		var h := breite(x) + 0.3 * smoothstep(0.0, 1.0, breite(x))
-		return Vector3(x * (1.0 - 0.13 * v * v), lerpf(rand(x), SEE - 0.8, v), s * h * (1.0 - 0.24 * v * v) + s * 0.25 * sin(v * PI))
+		var schmal := v * v * v * v  # erst tief unten, sonst ragen Deck und Stufen durch die Bordwand
+		return Vector3(x * (1.0 - 0.13 * schmal), lerpf(rand(x), SEE - 0.8, v), s * h * (1.0 - 0.24 * schmal) + s * 0.25 * sin(v * PI))
 	var toene := [RUMPF.lightened(0.12), ZIEGEL.lerp(RUMPF, 0.3), LEINEN.lerp(DIELE, 0.4), ZIEGEL.lerp(RUMPF, 0.4), RUMPF, RUMPF_TIEF.lightened(0.05), RUMPF_TIEF, RUMPF_TIEF]
 	for s: float in [-1.0, 1.0]:
 		for i in xs.size() - 1:

@@ -65,9 +65,6 @@ var _gegner := "Übung"  # Name des Gegners, zu viert „Die Gegner“
 var _revanche := [false, false, false, false]
 var _rundflug := 0.0
 var _schweben := 0.0  # Uhr der leichten Bewegung hinter dem Menü
-var _titel_t := 0.0  # so lange steht das Titelbild schon
-var _ruhe := 0.0  # so lange bewegt sich die Maus im Menü nicht
-var _maus_war := Vector2.ZERO
 var _warm := false  # auf dieser Karte ist schon alles einmal gezeichnet
 var _decke := ColorRect.new()
 var _letzter_kopf := false
@@ -595,7 +592,7 @@ func _menue_zeigen() -> void:
 
 
 ## Hinter dem Hauptmenü steht eine der schönsten Karten, still bis auf das, was sich auf ihr von selbst bewegt.
-## Ohne id bleibt die Karte, wenn sie taugt, sonst entscheidet der Zufall.
+## Ohne id bleibt die Karte, wenn sie taugt, sonst entscheidet der Zufall. Im offenen Menü wechselt sie nicht, Laden hält alles an.
 func _titelbild(id := "") -> void:
 	bots.clear()
 	duell = Duell.new(karte)
@@ -613,29 +610,11 @@ func _titelbild(id := "") -> void:
 		_lauf += 1
 		_laedt = false
 		_decke.hide()
-	_titel_t = 0.0
 	Ton.stumm = true
 	menue.stele.licht(karte.id)
 	_menue_bild(0.0)
 	_umgebung()
 	_blende_auf(0.0, 1.2 if _blende.modulate.a > 0.0 else 0.0)
-
-
-## Nach einer Weile eine andere Karte, aber nur wenn gerade niemand etwas im Menü tut: Das Laden hält kurz alles an.
-func _wechsle_titelbild(dt: float) -> void:
-	_titel_t += dt
-	var maus := get_viewport().get_mouse_position()
-	_ruhe = _ruhe + dt if maus == _maus_war else 0.0
-	_maus_war = maus
-	if _titel_t < Titelblick.DAUER or _ruhe < 3.0 or not menue.auf_titel():
-		return
-	_titel_t = -99.0
-	_blende_auf(1.0, 0.9)
-	await get_tree().create_timer(1.0).timeout
-	if modus != MENUE or _laedt or _figurenwahl:
-		_blende_auf(0.0, 0.3)
-		return
-	_titelbild(Titelblick.waehle(karte.id))
 
 
 func _starte(m: int) -> void:
@@ -1115,7 +1094,6 @@ func _menue_bild(dt: float) -> void:
 		return  # der Hintergrundkampf ruht solange
 	_schweben += dt
 	Titelblick.stelle(sicht, karte.id, _schweben)
-	_wechsle_titelbild(dt)
 
 
 func _anzeige(s: Spieler) -> void:
