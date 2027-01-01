@@ -16,7 +16,7 @@ Nach jedem Kill wird der Sieger schwächer: Der Getötete wählt, ob er Tempo, L
 | Arena | Volle Stärke, beide wählen vor jeder Runde eine Waffe. |
 | Gungame | Jeder Kill bringt die nächste von 14 Waffen, vom Sturmgewehr bis zum Dolch. Der Kampf läuft ohne Pause, Tote kommen nach 2 Sekunden wieder. Ein Kill mit der Faust bringt nichts, wirft den anderen aber eine Waffe zurück, Ertrinken auch. |
 
-Mit „Unfair“ hilft die Wahl dem Führenden statt dem Verlierer. Mit der Karte „Beide wählen“ nimmt vor jedem Duell jeder eine Karte und das Los entscheidet. Gespielte Karten fallen weg, bis alle dran waren. Unter „Regeln“ stehen Siegkills (ab 1), Serien, Kartenwechsel, Haken, Flagge und Waffen. Mit Flagge gewinnt die Runde auch, wer lange genug allein bei ihr steht. Im Gungame bringt sie die nächste Waffe und steht danach woanders. Die Zeiten folgen aus dem Weg auf der Karte und dem Tempo des langsameren Spielers.
+Mit „Unfair“ hilft die Wahl dem Führenden statt dem Verlierer. Mit der Karte „Beide wählen“ nimmt vor jedem Duell jeder eine Karte und das Los entscheidet. Gespielte Karten fallen weg, bis alle dran waren. Unter „Regeln“ stehen Siegkills (ab 1), Serien, Kartenwechsel, Haken (sonst aus), Flagge und Waffen. Mit Flagge gewinnt die Runde auch, wer lange genug allein bei ihr steht. Im Gungame bringt sie die nächste Waffe und steht danach woanders. Die Zeiten folgen aus dem Weg auf der Karte und dem Tempo des langsameren Spielers.
 
 ![Die Karten in einem älteren Stand](bilder/karten.jpg)
 
@@ -47,7 +47,7 @@ Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen. Dort steht a
 | Linke, rechte Maustaste | Schießen, Zielen. Mit der Bratpfanne rechts halten: Schild für den Oberkörper. Das Gladiatorenschild hält man von selbst vor sich, links stößt es zu |
 | R | Nachladen |
 | V | Schlagen: schwach, geht mit jeder Waffe und beim Nachladen |
-| E oder Q | Enterhaken, nochmal drücken löst ihn. Links, rechts und Umsehen lenken den Schwung |
+| E oder Q | nur mit der Regel „Haken“: Enterhaken, nochmal drücken löst ihn. Links, rechts und Umsehen lenken den Schwung |
 | G oder mittlere Maustaste | Granate, mit Dolch das Messer, mit Bratpfanne die Pfanne selbst: halten und loslassen |
 | F | Rauch: halten und loslassen |
 | 1, 2, 3 oder Klick | tribut wählen |
@@ -60,7 +60,7 @@ Im Spiel geht auch ein PlayStation- oder Xbox-Controller, die Menüs bleiben bei
 | --- | --- |
 | Linker, rechter Stick | Laufen, Umsehen |
 | RT / R2, LT / L2 | Schießen, Zielen |
-| LB / L1 | Enterhaken |
+| LB / L1 | nur mit der Regel „Haken“: Enterhaken |
 | RB / R1, Y / △ | Granate, Rauch: halten und loslassen |
 | A / ×, B / ○, X / □ | Springen, Ducken (im Sprint rutschen), Nachladen |
 | Stick eindrücken | links Sprinten (schaltet um), rechts Schlagen |

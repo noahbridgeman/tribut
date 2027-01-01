@@ -185,6 +185,7 @@ func _spiel() -> void:
 	await m.bereit
 	m.einst.bot = "ziel"
 	m.einst.regeln = Regeln.new()
+	m.einst.regeln.haken = 1
 	m._starte(m.UEBUNG)
 	soll(await _warte(func() -> bool: return m.duell.phase == Duell.KAMPF, 60.0), "Kampf beginnt")
 	var s: Spieler = m.duell.spieler[0]

@@ -288,6 +288,8 @@ func steuerung(zurueck: Callable) -> void:
 	g.add_theme_constant_override("v_separation", 6)
 	v.add_child(g)
 	for a: String in Einstellungen.TASTEN:
+		if a == "haken" and not einst.regeln.haken:
+			continue
 		var h := HBoxContainer.new()
 		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		g.add_child(h)
@@ -333,6 +335,8 @@ func controller(zurueck: Callable) -> void:
 	g.add_theme_constant_override("v_separation", 2)
 	v.add_child(g)
 	for a: String in Controller.STANDARD:
+		if a == "haken" and not einst.regeln.haken:
+			continue
 		var h := _reihe(g)
 		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_name(h, Einstellungen.TASTEN[a][0], 118)
