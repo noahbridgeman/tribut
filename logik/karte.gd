@@ -549,7 +549,7 @@ const HOLZ := ["hutwall", "budenwand", "counter", "hutroof", "gable", "crate", "
 	"planke", "tritt", "faesser", "kiel", "rumpf", "ramme", "deck", "heck", "reling", "mast", "flaggenmast", "aufbau", "balliste", "schildwand", "bruecke", "regal",
 	"baum", "tisch", "gift", "van", "cont", "contside", "controof", "kranbein", "carroof", "post", "roof", "thron", "strebe",
 	"muelle", "cont_klein", "planwagen", "schuppen", "huettenboden", "huettenwand", "boden", "schwelle", "aussentreppe", "floss", "stamm", "fracht", "gebaelk", "traubenkiste", "olivenkiste", "liegefass", "presse", "presskorb", "kellertor",
-	"verschlag", "holzstapel", "kistenstapel", "holzkiste", "fass1", "fass4", "boot", "boot2", "moebel", "holm", "huette", "stamm2", "planken2", "werkbank", "bord",
+	"verschlag", "holzstapel", "kistenstapel", "holzkiste", "fass1", "fass4", "boot", "boot2", "moebel", "holm", "huette", "stamm2", "planken2", "werkbank", "schwitzbank", "bord",
 	"rad", "wandschirm", "truhe", "steg", "stammstapel", "stumpf"]
 const METALL := ["speaker", "kohlebecken", "wanne", "kultbild", "gitter", "laterne", "torfluegel", "kaefig", "jungfrau"]
 ## Karten, deren Boden nicht aus Stein ist

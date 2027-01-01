@@ -27,6 +27,14 @@ func _karte(id: String) -> int:
 		var f: Array = m.mesh.surface_get_arrays(0)
 		var p: PackedVector3Array = f[Mesh.ARRAY_VERTEX]
 		var c: PackedColorArray = f[Mesh.ARRAY_COLOR]
+		if f[Mesh.ARRAY_INDEX] != null and not f[Mesh.ARRAY_INDEX].is_empty():  # geteilte Ecken: wieder ein Dreieck nach dem anderen
+			var p2 := PackedVector3Array()
+			var c2 := PackedColorArray()
+			for e: int in f[Mesh.ARRAY_INDEX]:
+				p2.append(p[e])
+				c2.append(c[e])
+			p = p2
+			c = c2
 		for i in range(0, p.size(), 3):
 			var n := (p[i + 2] - p[i]).cross(p[i + 1] - p[i]).normalized()
 			var ax := -1
