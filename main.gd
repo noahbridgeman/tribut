@@ -85,6 +85,7 @@ var _blende := ColorRect.new()  # weicher Schnitt zum Kameraflug
 var _blendet: Tween
 var _laedt := false  # eine Karte wird geladen, das Spiel steht hinter der Decke
 var _lauf := 0  # wächst mit jedem Laden, damit überholte Abläufe sich beenden
+var _endet := false  # das Spiel schließt gerade, es lädt keine Karte mehr und beginnt keinen Ton
 var _schild := Label.new()
 var _flagge: Flagge
 var _flagge_frei := false  # schon angesagt
@@ -337,7 +338,7 @@ func _lade_karte(id: String, fuers_menue := false) -> bool:
 		_decke.show()
 	for i in 2:
 		await get_tree().process_frame
-	if l != _lauf:
+	if l != _lauf or _endet:
 		return false
 	if karte.id != id:
 		karte = Karte.lade(id)
@@ -381,6 +382,8 @@ func _lade_fuers_duell() -> void:
 
 ## Leise Geräusche der Karte. Laufen sie schon, ändert sich nichts.
 func _umgebung() -> void:
+	if _endet:
+		return
 	Ton.ambiente.spiele(karte.id, _bild.has_node("regen"))
 
 
@@ -813,6 +816,7 @@ func _pausiere(an: bool) -> void:
 func beende(code := 0) -> void:
 	if _speichern > 0.0:
 		einst.speichere()
+	_endet = true
 	set_process(false)
 	Netz.trennen()
 	Ton.beende()
