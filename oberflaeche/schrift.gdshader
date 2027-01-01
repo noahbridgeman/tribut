@@ -11,7 +11,7 @@ uniform vec2 stein_je = vec2(0.00078); // ... und Anteil des Steins je Einheit
 uniform vec3 licht_farbe = vec3(1.0);
 
 const vec2 LICHT = vec2(-0.55, -0.835); // dorther, y zeigt nach unten
-const int RICHTUNGEN = 16;
+const int RICHTUNGEN = 32;
 const float SCHRITT = 0.7;
 const int WEIT = 20; // Schritte, nach außen länger, zusammen 28 Einheiten
 
@@ -26,6 +26,12 @@ float rauschen(vec2 p) {
 	vec2 f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(zufall(i), zufall(i + vec2(1.0, 0.0)), f.x), mix(zufall(i + vec2(0.0, 1.0)), zufall(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// Die erste Hälfte geht einmal grob herum, die zweite liegt dazwischen
+float winkel(int i) {
+	int h = RICHTUNGEN / 2;
+	return (float(i % h) + (i < h ? 0.25 : 0.75)) * TAU / float(h);
 }
 
 // Wie weit es hier in eine Richtung und zurück zusammenhängt
@@ -56,15 +62,16 @@ void fragment() {
 		float halb = t.a * 0.5;
 		// Was waagerecht und senkrecht weit reicht, ist ein Bild und kein Buchstabe. Zarte Flächen sind der Grund von Eingabefeldern.
 		bool bild = t.a < 0.2 || gedeckt(SCREEN_UV, vec2(je.x, 0.0), halb) > 84.0 && gedeckt(SCREEN_UV, vec2(0.0, je.y), halb) > 72.0;
-		float weg[16];
+		float weg[32];
 		float nah = 99.0;
 		for (int i = 0; i < RICHTUNGEN && !bild; i++) {
-			float w = (float(i) + 0.5) * TAU / float(RICHTUNGEN);
+			float w = winkel(i);
 			vec2 d = vec2(cos(w), sin(w)) * je;
 			float r = 99.0;
 			float vor = 0.0;
 			for (int k = 1; k <= WEIT; k++) {
 				float q = float(k) * SCHRITT * (1.0 + 0.05 * float(k));
+				if (i >= RICHTUNGEN / 2 && vor > nah + 3.5) { break; } // zu weit weg, um noch mitzureden
 				if (textureLod(screen_texture, SCREEN_UV + d * q, 0.0).a < halb) {
 					float a = vor;
 					for (int j = 0; j < 3; j++) {
@@ -82,9 +89,9 @@ void fragment() {
 		float breit = 99.0;
 		vec2 zur_kante = vec2(0.0);
 		for (int i = 0; i < RICHTUNGEN; i++) {
-			float w = (float(i) + 0.5) * TAU / float(RICHTUNGEN);
-			if (i < RICHTUNGEN / 2) { breit = min(breit, weg[i] + weg[i + RICHTUNGEN / 2]); }
-			zur_kante += vec2(cos(w), sin(w)) * exp(-(weg[i] - nah) * 3.0);
+			float w = winkel(i);
+			if (i < RICHTUNGEN / 4) { breit = min(breit, weg[i] + weg[i + RICHTUNGEN / 4]); }
+			zur_kante += vec2(cos(w), sin(w)) * exp(-(weg[i] - nah) * 2.0);
 		}
 		if (!bild) {
 			vec2 k = normalize(zur_kante + vec2(1e-5));
