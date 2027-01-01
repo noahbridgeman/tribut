@@ -47,6 +47,7 @@ var _offene: VBoxContainer  # Liste auf der Online-Seite
 var _oeffentlich := false
 var neuere := ""  # Nummer einer neueren Version, wenn es eine gibt
 var _im_haupt := false
+var _neues: Neues  # nur auf der ersten Seite, rechts unten
 var waffenbilder := {}  # von der Wahl einmal aufgenommen
 
 
@@ -61,6 +62,9 @@ func _neu(titel: String, breite := 420.0, spalte := 112.0, schlicht := false) ->
 		_seite.queue_free()
 		_stelle_links()
 		_schleier.show()
+	if _neues:
+		_neues.queue_free()
+		_neues = null
 	_code = null
 	_meldung = null
 	_belegt_knopf = ""
@@ -210,6 +214,15 @@ func haupt() -> void:
 	_knopf(h, "Einstellungen", einstellungen.bind(haupt))
 	_knopf(h, "Beenden", func() -> void: beenden.emit())
 	_gleich(h)
+	_neues = Neues.new()
+	add_child(_neues)
+	var tafel := _seite
+	var unten := func() -> void:  # schließt unten mit der Tafel links ab
+		if _seite != tafel or not _neues:
+			return
+		_neues.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 34)
+		_neues.position.y = tafel.position.y + tafel.size.y - _neues.size.y
+	tafel.item_rect_changed.connect(unten)
 
 
 ## Alle Waffen im Vergleich

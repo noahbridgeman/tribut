@@ -35,5 +35,22 @@ func _los() -> void:
 		if not ResourceLoader.exists(Kartenfeld.pfad(id)):
 			fehler += 1
 			print("FEHLER: kein Bild von ", id, ", siehe werkzeuge/kartenbilder.sh")
+	m.haupt()
+	var eigene := Neueste.eigene()
+	var neues: GDScript = load("res://oberflaeche/neues.gd")  # nicht beim Namen nennen, sonst lädt es vor den Autoloads
+	if neues.liste()[0].version != eigene:
+		fehler += 1
+		print("FEHLER: in daten/neues.json fehlt oben ", eigene)
+	for i in neues.liste().size():
+		var n: Dictionary = neues.liste()[i]
+		if n.punkte.size() > neues.ZEILEN or not ResourceLoader.exists(neues.pfad(n.version)):
+			fehler += 1
+			print("FEHLER: Neuigkeiten zu ", n.version, ": zu viele Zeilen oder kein Bild in oberflaeche/neues")
+			continue
+		m._neues.zeige(i)
+		await process_frame
+		if m._neues.size.x > neues.BREIT or m._neues.get_global_rect().intersects(m._seite.get_global_rect()):
+			fehler += 1
+			print("FEHLER: Neuigkeiten zu ", n.version, " sind zu breit")
 	print("FEHLER" if fehler else "OK")
 	quit(mini(fehler, 1))
