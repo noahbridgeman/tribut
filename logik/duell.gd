@@ -1081,7 +1081,7 @@ func _bewege(s: Spieler, h: float) -> void:
 	else:
 		v += (wunsch - v) * (1.0 - exp(-17.0 * h))
 	if s.will_springen and not s._sprung_alt and zieht:
-		_loese(s, 0.95)
+		_loese(s, Werte.HAKEN_REST)
 		zieht = false
 		v = Vector2(s.tempo.x, s.tempo.z)
 		s.tempo.y = maxf(s.tempo.y, 0.0) * 0.5 + 5.0
@@ -1089,7 +1089,7 @@ func _bewege(s: Spieler, h: float) -> void:
 	elif springt and s.boden:
 		var tv := v.length()
 		if wunsch.length() > 0.01:
-			var neu := tv * 0.95 if tv > spitze else minf(spitze, maxf(tv, basis) * 1.1)
+			var neu := tv * (Werte.SPRUNG_REST if tv > spitze * 1.02 else 0.95) if tv > spitze else minf(spitze, maxf(tv, basis) * 1.1)
 			var alt := v / tv if tv > 0.1 else Vector2.ZERO
 			v = alt.lerp(wunsch.normalized(), 0.7).normalized() * neu
 		s.tempo.y = Werte.SPRUNG

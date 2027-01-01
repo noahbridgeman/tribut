@@ -105,7 +105,7 @@ func _bewegung(k: Karte) -> void:
 	pruefe(nah(s.flach(), 8.1, 0.05), "Sprint 8,1 m/s (%.2f)" % s.flach())
 	s.will_ducken = true
 	d.tick(1.0 / 120.0)
-	pruefe(s.rutscht > 0.0 and nah(s.flach(), 8.1 * 1.28, 0.2), "Rutschen startet mit Schub (%.2f)" % s.flach())
+	pruefe(s.rutscht > 0.0 and nah(s.flach(), 8.1 * Werte.RUTSCH_SCHUB, 0.2), "Rutschen startet mit Schub (%.2f)" % s.flach())
 	s.will_ducken = false
 	s.will_sprint = false
 	s.lauf = Vector2.ZERO
