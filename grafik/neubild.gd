@@ -33,7 +33,7 @@ var _regen: Node3D  # nur auf Karten mit "regen" in der Stimmung
 var _tritte: Array[Vector4] = []  # [x, Größe, z, Höhenstufe]
 var _eckstein := -INF  # so lang ist der erste Stein einer Reihe mindestens, sonst kann er fehlen und an der Ecke klafft ein Loch
 static var _werke := {}
-static var _farbrauschen: ImageTexture3D
+static var _farbrauschen: Texture3DRD
 
 
 func _stoffe() -> void:
@@ -57,21 +57,35 @@ static func werk(id: String) -> ShaderMaterial:
 	return _werke[id]
 
 
-## Würfel aus Zufallswerten für die Farbflecken, immer derselbe
-static func farbrauschen() -> ImageTexture3D:
-	if _farbrauschen == null:
-		var r := RandomNumberGenerator.new()
-		r.seed = 7
-		var zahlen := PackedInt32Array()
-		zahlen.resize(64 * 64 * 16)
-		for i in zahlen.size():
-			zahlen[i] = r.randi()
-		var b := zahlen.to_byte_array()
-		var lagen: Array[Image] = []
-		for k in 64:
-			lagen.append(Image.create_from_data(64, 64, false, Image.FORMAT_R8, b.slice(k * 4096, (k + 1) * 4096)))
-		_farbrauschen = ImageTexture3D.new()
-		_farbrauschen.create(Image.FORMAT_R8, 64, 64, 64, false, lagen)
+## Zufallswerte für die Farbflecken, einmal auf der Grafikkarte gerechnet. Jede Stelle bekommt denselben Wert wie mit der Formel
+## in farbrauschen.glsl, darum sitzen alle Flecken, wo sie immer saßen. Ohne Grafikkarte null.
+static func farbrauschen() -> Texture3DRD:
+	var rd := RenderingServer.get_rendering_device()
+	if _farbrauschen or rd == null:
+		return _farbrauschen
+	var f := RDTextureFormat.new()
+	f.texture_type = RenderingDevice.TEXTURE_TYPE_3D
+	f.format = RenderingDevice.DATA_FORMAT_R8_UNORM
+	f.width = 512
+	f.height = 64
+	f.depth = 512
+	f.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
+	var bild := rd.texture_create(f, RDTextureView.new())
+	var shader := rd.shader_create_from_spirv((load("res://grafik/farbrauschen.glsl") as RDShaderFile).get_spirv())
+	var werk := rd.compute_pipeline_create(shader)
+	var u := RDUniform.new()
+	u.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
+	u.add_id(bild)
+	var satz := rd.uniform_set_create([u], shader, 0)
+	var liste := rd.compute_list_begin()
+	rd.compute_list_bind_compute_pipeline(liste, werk)
+	rd.compute_list_bind_uniform_set(liste, satz, 0)
+	rd.compute_list_dispatch(liste, 64, 8, 64)
+	rd.compute_list_end()
+	for r: RID in [satz, werk, shader]:
+		rd.free_rid(r)
+	_farbrauschen = Texture3DRD.new()
+	_farbrauschen.texture_rd_rid = bild
 	return _farbrauschen
 
 

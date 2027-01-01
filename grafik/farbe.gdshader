@@ -12,10 +12,10 @@ uniform vec3 pfuetze : source_color = vec3(0.60, 0.67, 0.72);
 uniform sampler3D rausch : filter_linear, repeat_enable; // siehe Neubild.farbrauschen
 varying vec3 w;
 varying float hinauf;
-// Rauschen kommt aus einem Würfel mit 64 Zufallswerten je Kante, ein Zugriff statt acht gerechneter Zufallszahlen
+// Die Zufallswerte stehen fertig in einem Bild, ein Zugriff statt acht gerechneter Zahlen. Erst 50 m von der Mitte wiederholen sich die großen Flecken.
 float weich(vec3 p) {
 	vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return textureLod(rausch, (i + f + 0.5) / 64.0, 0.0).r;
+	return textureLod(rausch, (i + f + 0.5) / vec3(512.0, 64.0, 512.0), 0.0).r;
 }
 void vertex() {
 	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));

@@ -94,7 +94,7 @@ static func stelle(w: Dictionary, v: Viewport) -> void:
 	v.positional_shadow_atlas_size = [1024, 2048, 2048, 4096][_werte["schatten"]]
 	var s: int = _werte["schatten"]
 	RenderingServer.directional_shadow_atlas_set_size([2048, 2048, 4096, 8192][s], s < 3)
-	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][s])
+	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][s])
 	RenderingServer.environment_set_ssao_quality([RenderingServer.ENV_SSAO_QUALITY_LOW, RenderingServer.ENV_SSAO_QUALITY_MEDIUM, RenderingServer.ENV_SSAO_QUALITY_HIGH][_werte["ecken"]], _werte["ecken"] < 2, 0.5, 2, 50, 300)
 	RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_MEDIUM, true, 0.5, 4, 50, 300)
 	RenderingServer.environment_set_volumetric_fog_volume_size(96 if _werte["luft"] < 2 else 160, 64 if _werte["luft"] < 2 else 96)
@@ -124,8 +124,7 @@ static func karte(sonne: DirectionalLight3D, e: Environment) -> void:
 	sonne.directional_shadow_max_distance = [48.0, 55.0, 75.0, 90.0][s]
 	sonne.directional_shadow_split_1 = [0.1, 0.2, 0.09, 0.09][s]
 	sonne.directional_shadow_blend_splits = s >= 2
-	sonne.light_angular_distance = 0.0  # weiche Ränder je nach Abstand kosten bis zu 3 ms und lassen Schatten von Gras und Blumen krümeln
-	sonne.shadow_blur = 2.0 if s == 3 else 1.0  # das größere Schattenbild halbiert sonst die Breite der Kanten
+	sonne.light_angular_distance = 0.5 if s == 3 else 0.0  # weiche Ränder je nach Abstand kosten im Vollbild einige ms
 	e.ssao_enabled = _werte["ecken"] > 0
 	e.ssil_enabled = _werte["streulicht"] > 0
 	e.glow_enabled = _werte["schein"] > 0
