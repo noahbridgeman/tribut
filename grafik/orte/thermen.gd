@@ -31,7 +31,7 @@ var _kern := 0.0  # so viel kleiner sind die Kerne der Mauern, damit sich Nachba
 
 ## Form, die Flächen mit abgewandter Seite gleich weglässt: Rückseiten von Steinen, die an einer Wand sitzen
 class Thermenform extends Form:
-	const AUSWEICHEN := {18: 0.0055, 28: 0.004, 33: 0.004, 52: -0.0025, 343: 0.0025, 344: 0.0025, 971: 0.0025, 1856: 0.0025, 2027: 0.0025, 2029: -0.0025, 2031: 0.0025, 2040: 0.0025, 2061: 0.0025, 2090: 0.0025, 2278: 0.0025, 2286: 0.0025, 2297: 0.0025, 2303: 0.0025, 2434: 0.0025, 2446: 0.0025, 2769: 0.0025, 3064: 0.0025, 3217: 0.004, 4000: 0.0025, 4094: 0.0025, 4102: 0.0025, 4106: 0.0025, 4111: 0.0025, 4118: 0.0025, 4136: 0.0025, 5100: 0.0025, 5101: 0.0025, 5176: 0.0025, 5207: 0.0025, 5230: -0.0025, 5245: 0.0025, 5276: 0.0025, 5286: -0.0025, 5441: 0.0025}  # Steine, die trotzdem auf gleicher Höhe wie ein Nachbar landen (tests/test_flimmern.gd)
+	const AUSWEICHEN := {18: 0.0055, 28: 0.004, 33: 0.004, 52: -0.0025, 343: 0.0025, 344: 0.0025, 971: 0.0025, 1856: 0.0025, 2027: 0.0025, 2028: -0.0025, 2029: 0.0025, 2031: 0.0025, 2040: 0.0025, 2061: 0.0025, 2090: 0.0025, 2278: 0.0025, 2286: 0.0025, 2297: 0.0025, 2303: 0.0025, 2434: 0.0025, 2446: 0.0025, 2769: 0.0025, 3064: 0.0025, 3217: 0.004, 4049: -0.0025, 4103: 0.0025, 4112: 0.0025, 4119: 0.004, 4137: 0.0025, 4302: 0.0025, 5072: 0.0025, 5160: -0.0025, 5219: 0.0025, 5287: 0.0025, 5293: 0.0025, 5647: 0.0025}  # Steine, die trotzdem auf gleicher Höhe wie ein Nachbar landen (tests/test_flimmern.gd)
 	var weg := Vector3.ZERO
 	var nr := 17
 	var relief := false  # liegt auf einer Wand oder dem Boden: eigener Stoff „wand“, der keinen Schatten wirft
@@ -454,7 +454,7 @@ func _esse(a: Vector3, b: Vector3) -> void:
 		var g := f.z(0.1, 0.17)
 		var hoch := f.z(0.0, 1.0)
 		var o := Vector3(m.x + f.z(-0.48, 0.48) * (1.0 - hoch * 0.6), b.y - 0.14 + hoch * 0.3, m.z + f.z(-1.05, 1.05) * (1.0 - hoch * 0.45))
-		var c := Color("8a3d2a").lerp(Color("6b6674"), smoothstep(0.0, 0.5, hoch + f.z(-0.1, 0.2)))
+		var c := Color("ff6a26").lerp(Color("6b6674"), smoothstep(0.1, 0.75, hoch + f.z(-0.1, 0.2)))
 		f.stein("matt", o - Vector3(g, g * 0.7, g), o + Vector3(g, g * 0.7, g), c, c.lightened(0.16), 0.05, 5, 0.05)
 
 
@@ -503,7 +503,7 @@ func _labrum(o: Vector3, r: float, h: float) -> void:
 ## Raum 15 ist das Dampfbad, Raum 16 die Sauna: alles, was nur zum Ansehen ist
 func _schwitzraeume() -> void:
 	f.lage = Transform3D.IDENTITY
-	# Dampfbad: Mosaikfries über den Bänken und Dampf aus dem warmen Becken
+	# Dampfbad: Mosaikfries über den Bänken und ein warmes Becken, das sprudelt
 	for w: Array in [[Transform3D(Basis.IDENTITY, _p(1362, 1151)), 3.3, []], [Transform3D(Basis(Vector3.UP, -PI * 0.5), _p(1433, 1180)), 1.3, []], [Transform3D(Basis(Vector3.UP, PI * 0.5), _p(1291, 1232)), 1.5, []]]:
 		f.lage = w[0]
 		var zahl := roundi(w[1] * 2.0 / 0.19)
@@ -514,16 +514,20 @@ func _schwitzraeume() -> void:
 				if f.wuerfel.randf() < 0.93:
 					f.quader("matt", Vector3(x + 0.008, 1.35 + reihe * 0.19, 0.0), Vector3(x + w[1] * 2.0 / zahl - 0.008, 1.525 + reihe * 0.19, 0.085 + 0.003 * (k % 3)), c, c.lightened(0.08), 0.01, 0.012)
 	f.lage = Transform3D.IDENTITY
-	_dampf_im_raum(_p(1352, 1239, 0.05), Vector3(2.4, 0.0, 0.7), 18, 0.055, 1.7)
-	_dampf_im_raum(_p(1362, 1200, 0.15), Vector3(2.8, 0.1, 1.2), 7, 0.045, 1.4)
+	for k in 9:  # Das warme Becken sprudelt an ein paar Stellen
+		var o := _p(f.z(1308, 1397), f.z(1228, 1250), SPIEGEL)
+		for b in 6:
+			_schaumknolle(o + Vector3(f.z(-0.16, 0.16), 0, f.z(-0.16, 0.16)), f.z(0.025, 0.065))
+		for b in 2:
+			_tropfen(o + Vector3(f.z(-0.1, 0.1), 0, f.z(-0.1, 0.1)), 0.3)
+		if k % 2:
+			_ringe(o, 0.0, true)
 	for q: Array in [[1330, 0.9], [1384, 0.9], [1402, 0.45]]:  # Tücher
 		_handtuch(_p(q[0], 1159 if q[1] > 0.6 else 1176, q[1]), [Color("f3ead8"), Color("d98a6a"), Color("7fb8b0")][wuerfel(3)])
-	# Sauna: Wand hinter den Bänken mit Holz verkleidet, Eimer und Kelle, Dampf über den heißen Steinen
+	# Sauna: Wand hinter den Bänken mit Holz verkleidet, Eimer und Kelle
 	var holz := Color("c98f56")
 	_bohlen(_p(1478, 1151.5, 0.9), _p(1566, 1154.0, 2.5), 0, 0.2, holz)
 	_balken_grob(_p(1477, 1155, 2.55), _p(1567, 1155, 2.55), 0.12, 0.13)
-	_rauch(_p(1453, 1177, 1.1), 7)
-	_dampf_im_raum(_p(1500, 1205, 1.0), Vector3(2.4, 0.1, 1.8), 7, 0.04, 1.2)
 	for q: Array in [[1496, 0.9], [1532, 0.9], [1514, 0.45]]:
 		_handtuch(_p(q[0], 1159 if q[1] > 0.6 else 1176, q[1]), [Color("f3ead8"), Color("d98a6a"), Color("7fb8b0")][wuerfel(3)])
 	for q: Array in [[1474, 1210, 0.3], [1561, 1176, 0.26]]:  # Holzeimer mit Wasser
@@ -540,37 +544,6 @@ static func _schwitzraum(x: float, z: float) -> bool:
 	var a := _p(1287, 1147)
 	var b := _p(1590, 1268)
 	return x > a.x and x < b.x and z > a.z and z < b.z
-
-
-## Geschwungene Dampfschwaden, verteilt in einem ganzen Raum
-func _dampf_im_raum(o: Vector3, weit: Vector3, schwaden: int, gross := 0.1, hoch := 1.5) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in schwaden:
-		var ort := Color(f.z(0, 1), f.z(0, 1), f.z(0, 1), float(k) / schwaden)
-		for u in 24:
-			for q: Vector2 in [Vector2(0, -1), Vector2(1, -1), Vector2(1, 1), Vector2(0, -1), Vector2(1, 1), Vector2(0, 1)]:
-				st.set_color(ort)
-				st.set_uv(Vector2((u + q.x) / 24.0, q.y))
-				st.add_vertex(Vector3(u + q.x, q.y + u * 0.3, q.y * 0.5 + k) * 0.01)  # den Platz bestimmt der Shader
-	var m := MeshInstance3D.new()
-	m.name = "dampf"
-	m.mesh = st.commit()
-	m.position = o
-	var stoff := ShaderMaterial.new()
-	stoff.shader = load("res://grafik/orte/thermen_dampf.gdshader")
-	stoff.set_shader_parameter("weit", weit)
-	stoff.set_shader_parameter("gross", gross)
-	stoff.set_shader_parameter("hoch", hoch)
-	m.material_override = stoff
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.extra_cull_margin = 200.0  # immer mitzeichnen, dann ist der Shader vor dem ersten Blick fertig
-	add_child(m)
-
-
-## Auch der Rauch zieht hier in Bändern
-func _rauch(o: Vector3, ballen := 7) -> void:
-	_dampf_im_raum(o, Vector3(0.1, 0.0, 0.1), ballen, 0.045, 1.3)
 
 
 ## Böden: im Dampfbad Marmorplatten mit Mosaikfeldern, in der Sauna Dielen
@@ -1784,8 +1757,6 @@ func _becken() -> void:
 		f.lage = Transform3D.IDENTITY
 	for q: Array in [[985, 930], [860, 1075], [1140, 660], [1240, 720], [1205, 655]]:
 		_seerose(_p(q[0], q[1], SPIEGEL + 0.03))
-	for q: Array in [[1105, 1000], [760, 1000]]:
-		_rauch(_p(q[0], q[1], 0.4), 6)
 
 
 func _rundbecken(o: Vector3, r: float) -> void:

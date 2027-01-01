@@ -17,7 +17,10 @@ void vertex() {
 	if (COLOR.a < 0.1 || (COLOR.a > 0.3 && COLOR.a < 0.5)) {  // Wülste laufen an den Strängen hinunter
 		float p = w.y * 5.2 + TIME * 13.0 + COLOR.g * 6.283;
 		kamm = 0.6 * sin(p) + 0.4 * sin(p * 0.53 + COLOR.g * 17.0);
-		VERTEX += NORMAL * kamm * (COLOR.a < 0.1 ? 0.012 : 0.032) * smoothstep(0.0, 0.25, COLOR.r);
+		float frei = smoothstep(0.0, 0.25, COLOR.r);
+		VERTEX += NORMAL * kamm * (COLOR.a < 0.1 ? 0.017 : 0.046) * frei;
+		float s = w.y * 2.3 + TIME * 6.5 + COLOR.g * 6.283;  // dazu schwingt der ganze Strang
+		VERTEX.xz += vec2(sin(s), cos(s * 0.8)) * (COLOR.a < 0.1 ? 0.010 : 0.045) * frei * COLOR.r;
 	} else if (COLOR.a < 0.3) {  // Knollen quellen auf, treiben nach außen und vergehen
 		float t = fract(TIME * 0.85 + COLOR.r);
 		float r = COLOR.b * 0.25;
@@ -48,7 +51,7 @@ void fragment() {
 	vec3 c = COLOR.rgb;
 	NORMAL = n;
 	if (roh.a < 0.1 || (roh.a > 0.3 && roh.a < 0.5)) {
-		float hell = roh.b + 0.5 * smoothstep(0.35, 1.0, roh.r) + 0.26 * smoothstep(0.35, 0.75, kamm) * smoothstep(0.05, 0.3, roh.r);
+		float hell = roh.b + 0.36 * smoothstep(0.35, 1.0, roh.r) + 0.55 * smoothstep(0.30, 0.55, kamm) * smoothstep(0.05, 0.3, roh.r);
 		c = mix(vec3(0.05, 0.33, 0.40), vec3(0.22, 0.62, 0.66), smoothstep(0.0, 0.5, hell));
 		c = mix(c, vec3(0.90, 0.93, 0.90), smoothstep(0.5, 1.0, hell));
 		c *= 0.82 + 0.3 * nw.y;
