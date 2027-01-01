@@ -30,7 +30,7 @@ func _draw() -> void:
 	var schrift := get_theme_font("font")
 	var gross := get_theme_font_size("font_size")
 	var breit := schrift.get_string_size(_name, HORIZONTAL_ALIGNMENT_LEFT, -1, gross).x
-	var farbe := Stil.KNOCHEN if _bild else Stil.ROT if _an or is_hovered() else Stil.TINTE
+	var farbe := Stil.KNOCHEN if _bild else Stil.ROT if _an or is_hovered() else Stil.KERBE
 	var hoch := schrift.get_ascent(gross) - schrift.get_descent(gross)
 	if _bild == null:
 		var m := size / 2.0

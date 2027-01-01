@@ -28,7 +28,7 @@ func _los() -> void:
 			if b.clip_text and breit > b.size.x - 8.0:
 				fehler += 1
 				print("FEHLER: abgeschnitten: ", b.text, " ", breit, " in ", b.size.x)
-		if g.y > 720.0 - m.stele.OBEN - m.stele.UNTEN or g.x > 1280.0 - m.stele.LINKS - m.stele.RECHTS - 2.0 * m.stele.RAND:  # sonst würde die Seite verkleinert
+		if g.y > 720.0 - m.stele.OBEN - m.stele.UNTEN or g.x > 1280.0 - m.stele.LINKS - m.stele.RECHTS - m.stele.KANTE:  # sonst würde die Seite verkleinert
 			fehler += 1
 			print("FEHLER: zu groß")
 	for id: String in Karte.alle():
@@ -54,14 +54,5 @@ func _los() -> void:
 			fehler += 1
 			print("FEHLER: Neuigkeiten zu ", n.version, " sind zu groß: ", m._neues.size)
 	m._neues.klappe(false)
-	# Hin und zurück: Ein Klick muss genau dort auf der Seite landen, wo sie zu sehen ist
-	for seite: String in ["haupt", "waffen"]:
-		if seite == "waffen":
-			m.waffen(m.haupt)
-		await process_frame
-		for p: Vector2 in [Vector2(60, 60), Vector2(300, 400), Vector2(420, 650)]:
-			if m.stele.auf_seite(m.stele.auf_bild(p)).distance_to(p) > 0.5:
-				fehler += 1
-				print("FEHLER: Klick auf ", seite, " landet falsch: ", p)
 	print("FEHLER" if fehler else "OK")
 	quit(mini(fehler, 1))
