@@ -13,6 +13,8 @@ const PFANNE_GROSS := 1.35  # von außen etwas größer, damit man den Schild gu
 const IGEL_GRIFF := Vector3(-0.06, 0.1, -0.36)  # Griff des Gladiatorenschilds vor dem Körper
 const IGEL_SEITE := Vector3(-0.36, 0.02, -0.02)  # und links daneben
 const GRIFF := Vector3(0.1, 0.3, -0.3)  # hier liegt jede Waffe vor der Brust
+const HOCH := Vector3(0.14, 0.2, -0.27)  # und hier im taktischen Sprint, mit dem Lauf nach oben
+const HOCH_DREH := Vector3(1.25, 0, -0.12)
 const LINKS_FREI := Vector3(-0.23, 0.13, -0.19)  # linkes Handgelenk, wenn die Waffe nur eine Hand braucht
 const RECHTS_FREI := Vector3(0.27, 0.07, -0.13)
 const SCHILD_GRIFF := Vector3(0.03, -0.1, -0.4)
@@ -37,6 +39,7 @@ var _schlug := false
 var _phase := 0.0
 var _dreh := 0.0
 var _neige := 0.0
+var _hoch := 0.0
 var _rutsch := 0.0
 var _stoss := 0.0
 
@@ -219,6 +222,18 @@ func _zeige_schild(s: Spieler) -> void:
 	waffe.rotation = Vector3(-0.2 * stoss, PI / 2.0 * (1.0 - e), 0)
 
 
+## Taktischer Sprint: Die Waffe zeigt nach oben, daran erkennt man ihn von weitem
+func _zeige_hoch(s: Spieler, dt: float) -> void:
+	var ziel := 1.0 if s.taktisch and s.lebt else 0.0
+	if waffe.daten.has("nahkampf") or _hoch == ziel and ziel == 0.0:
+		return
+	_hoch = move_toward(_hoch, ziel, dt / 0.15)
+	var e := smoothstep(0.0, 1.0, _hoch)
+	waffe.position = GRIFF.lerp(HOCH, e)
+	waffe.rotation = HOCH_DREH * e
+	_fasse_an()
+
+
 func stoss() -> void:
 	_stoss = 1.0
 
@@ -294,14 +309,16 @@ func zeige(s: Spieler, dt: float) -> void:
 		var w := sin(p) * am * 0.85 * ri * (1.0 - 0.6 * cr)
 		_bein[i].rotation.x = lerpf(w + knie * (2.05 if i else 1.25) + (0.0 if s.boden else (0.7 if i else 0.1)), 1.05 if i else 0.85, _rutsch)
 		_knie[i].rotation.x = lerpf(-(maxf(0.0, cos(p) * ri) * am * 1.15 + 0.08) - knie * (1.95 if i else 2.6) - (0.0 if s.boden else 0.8), -0.25 if i else -0.1, _rutsch)
-	_neige += ((0.26 if s.sprintet else 0.06) - _neige) * minf(1.0, dt * 9.0)
+	_neige += ((0.34 if s.taktisch else 0.26 if s.sprintet else 0.06) - _neige) * minf(1.0, dt * 9.0)
 	_brust.rotation = Vector3(-_neige - _rutsch * 0.25 - cr * 0.12 + s.pitch * 0.35, -_dreh * 0.75, 0)
 	_kopf.rotation.x = _neige * 0.8 + s.pitch * 0.4
 	_stoss *= exp(-16.0 * dt)
 	_hieb += dt
 	var schlag := sin(PI * clampf(_hieb / 0.32, 0.0, 1.0))
-	_halt.position = Vector3(0, lerpf(0.0, 0.06, s.anlegen) - (0.08 if s.sprintet else 0.0), _stoss * 0.06 - schlag * 0.16)
-	_halt.rotation = Vector3(s.pitch * 0.5 - (0.35 if s.laden > 0.0 else 0.0) - schlag * 0.7, (0.5 if s.sprintet else 0.0) + schlag * 0.5, 0)
+	var seit := 1.0 if s.sprintet and not s.taktisch else 0.0
+	_halt.position = Vector3(0, lerpf(0.0, 0.06, s.anlegen) - 0.08 * seit, _stoss * 0.06 - schlag * 0.16)
+	_halt.rotation = Vector3(s.pitch * 0.5 - (0.35 if s.laden > 0.0 else 0.0) - schlag * 0.7, 0.5 * seit + schlag * 0.5, 0)
 	if waffe:
+		_zeige_hoch(s, dt)
 		_zeige_schild(s)
 	_zeige_schlag(dt, s.klettert and not s.hat_schild())

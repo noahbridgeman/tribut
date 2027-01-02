@@ -456,6 +456,7 @@ func steuerung(zurueck: Callable) -> void:
 				b.text = "Taste drücken …")
 		h.add_child(b)
 	_umschalten(v, 0)
+	_text(v, "%s zweimal kurz nacheinander, beim zweiten Mal halten: taktischer Sprint." % einst.tastenname("sprint"), 17)
 	_fuss(v, "Fertig", zurueck, func() -> void:
 		einst.tasten_zurueck()
 		geaendert.emit()
@@ -499,7 +500,7 @@ func controller(zurueck: Callable) -> void:
 				_danach = controller.bind(zurueck)
 				b.text = "Knopf drücken …")
 		h.add_child(b)
-	_text(v, "Linker Stick läuft, rechter schaut. LS / L3 und RS / R3: Stick eindrücken. Sprint schaltet um. Start ist immer Pause.", 17)
+	_text(v, "Linker Stick läuft, rechter schaut. LS / L3 und RS / R3: Stick eindrücken. Im Sprint nochmal drücken: taktischer Sprint. Start ist immer Pause.", 17)
 	_fuss(v, "Fertig", zurueck, func() -> void:
 		einst.knoepfe = Controller.STANDARD.duplicate()
 		geaendert.emit()
