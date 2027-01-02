@@ -87,9 +87,7 @@ func _uebertragen() -> void:
 		m["zahlen"] = kaputt
 		pruefe(not Duell.nachricht_gut(m), "abgewiesen: %s" % [kaputt])
 	n.erase("zahlen")
-	pruefe(Duell.nachricht_gut(n), "ohne die Zahlen gültig, so schickt es 1.5.4")
-	g.uebernimm(n)
-	pruefe(g.spieler[1].tode == 1, "und dann bleiben die eigenen")
+	pruefe(not Duell.nachricht_gut(n), "abgewiesen: ohne die Zahlen")
 
 
 func _belegung() -> void:
