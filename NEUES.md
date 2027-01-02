@@ -2,6 +2,12 @@
 
 Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
+## 1.5.3
+- Figur wählen: Ihr klickt die Statue selbst an, und sie tritt nach vorn. Die Namen sind weg
+- Die Farben der Figur sind jetzt Blüten aus Mosaiksteinen
+- Hauptmenü und Ende eines Duells sind schlanker: Die Wörter stehen ohne dunklen Rahmen auf dem Bild. Der Endstand hat dafür denselben Rahmen wie der Schriftzug „Tribun“
+- Mit 1.5.2 könnt ihr weiter zusammen spielen
+
 ## 1.5.2
 - Belagerung umgebaut: Ihr wählt am Anfang frei eine Waffe und kämpft gegen normale leichte Bots, in jeder Welle einer mehr, bis ihr es nicht mehr schafft. Nach jeder Welle steigt euer Tempo oder Leben
 - Taktischer Sprint: Umschalt zweimal kurz drücken und beim zweiten Mal halten, am Controller im Sprint nochmal den Stick drücken. Er hält bis zu 3 Sekunden, dafür ist der normale Sprint etwas langsamer
