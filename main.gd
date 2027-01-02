@@ -77,6 +77,10 @@ var _countdown := 0
 var _lupe := 0.22  # Tempo der Zeitlupe
 var _aufnahme := Aufnahme.new()
 var _mitschnitt: Mitschnitt  # nur, wenn es in den Einstellungen an ist
+var rekorde: Rekorde
+var bestenliste: Bestenliste
+var _lauf_rekord: Lauf  # misst die laufende Partie für die Bestenliste
+var _rekordzeilen := []  # was dazu auf der Tafel am Ende steht
 var _spielzeit := 0.0
 var _kc := false  # Killcam läuft
 var _kc_warte := 0.0
@@ -145,6 +149,12 @@ func _ready() -> void:
 	_blende.set_anchors_preset(Control.PRESET_FULL_RECT)
 	flaeche.add_child(_blende)
 	menue = Menue.new(einst)
+	rekorde = Rekorde.new()
+	bestenliste = Bestenliste.new(rekorde)
+	add_child(bestenliste)
+	bestenliste.geholt.connect(menue.rekorde_geholt)
+	menue.rekorde = rekorde
+	menue.bestenliste = bestenliste
 	flaeche.add_child(menue)
 	_decke.color = Stil.TINTE
 	_decke.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -170,6 +180,9 @@ func _ready() -> void:
 	_decke.hide()
 	_menue_zeigen()
 	bereit.emit()
+	if OS.has_feature("template") and DisplayServer.get_name() != "headless":
+		rekorde.taufe(einst.name)
+		bestenliste.sende()
 	if "--pruefung" in OS.get_cmdline_user_args():  # der Bau bei GitHub startet das fertige Spiel so einmal bis ins Menü
 		print("Menü steht")
 		beende()
@@ -623,6 +636,8 @@ func _ruettle(schwach: float, stark: float, dauer: float) -> void:
 func _menue_zeigen() -> void:
 	_kc_aus()
 	_ende_mitschnitt()
+	_werte_lauf()
+	_lauf_rekord = null
 	modus = MENUE
 	pausiert = false
 	ich = 0
@@ -674,6 +689,7 @@ func _starte(m: int) -> void:
 		_decke.hide()
 	_aufnahme.leere()
 	_ende_mitschnitt()
+	_lauf_rekord = null
 	modus = m
 	pausiert = false
 	ich = Netz.mein_nr if m == ONLINE else 0
@@ -727,6 +743,7 @@ func _starte(m: int) -> void:
 	Ton.stumm = false
 	_zuschau = -1
 	_vergiss_revanche()
+	_miss_lauf(staerke)
 	duell.kommt.connect(_kommt)
 	duell.gefallen.connect(_gefallen)
 	duell.phase_neu.connect(_phase)
@@ -793,6 +810,30 @@ func _starte(m: int) -> void:
 		duell.beginne()
 
 
+## Für die Bestenliste zählen die Belagerung und Gungame allein gegen Bots
+func _miss_lauf(staerke: String) -> void:
+	if fernsteuerung.is_valid():
+		return
+	if duell.belagerung():
+		_lauf_rekord = Lauf.new(duell, "", duell.im_team(0).map(func(s: Spieler) -> String: return _namen[s.nr]))
+		bestenliste.hole(Rekorde.brett_belagerung(_lauf_rekord.namen.size()))  # für den Platz am Ende
+	elif modus == UEBUNG and not bots.is_empty() and duell.regeln.modus == Regeln.GUNGAME:
+		_lauf_rekord = Lauf.new(duell, staerke, [einst.name])
+
+
+## Trägt den Lauf ein, falls er zählt. Zu zweit meldet ihn nur der Gastgeber, der Gast merkt ihn sich nur selbst.
+func _werte_lauf() -> void:
+	_rekordzeilen = []
+	var e := _lauf_rekord.ergebnis() if _lauf_rekord else {}
+	if e.is_empty():
+		return
+	rekorde.dazu(e, duell.fuehrt)
+	bestenliste.sende()
+	_rekordzeilen = [["Zeit", Rekorde.zeit_text(e["zeit"])]]
+	var platz := rekorde.platz(e)
+	_rekordzeilen.append(["Bestenliste", "Platz %d" % platz] if platz else ["Dein Rekord", Rekorde.wert_text(rekorde.bester(e))])
+
+
 ## Mit wem man gerade spielt, damit „Beide wählen“ weiß, welche Karten schon dran waren
 func _runde_am_tisch() -> String:
 	return ",".join(PackedStringArray(_namen.slice(0, duell.spieler.size())))
@@ -809,6 +850,8 @@ func _gegangen(nr: int) -> void:
 		return
 	anzeige.text("", "%s ist weg, ein Bot übernimmt" % _name(nr), 2.4)
 	_namen[nr] = "Bot %d" % nr
+	if _lauf_rekord:
+		_lauf_rekord.halte()
 	if not duell.fuehrt:
 		return
 	var s := duell.spieler[nr]
@@ -861,6 +904,7 @@ func _ende_mitschnitt() -> void:
 
 func beende(code := 0) -> void:
 	_ende_mitschnitt()
+	_werte_lauf()
 	if _speichern > 0.0:
 		einst.speichere()
 	_endet = true
@@ -1047,6 +1091,8 @@ func _process(dt: float) -> void:
 		_bots_spielen(spiel_dt)
 	if not (pausiert and modus == UEBUNG):
 		duell.tick(spiel_dt)
+		if _lauf_rekord:
+			_lauf_rekord.nimm(spiel_dt)
 		if _mitschnitt and not (pausiert and duell.phase == Duell.KAMPF):
 			_mitschnitt.nimm(spiel_dt)
 		if modus == ONLINE:
@@ -1429,6 +1475,8 @@ func _raeume_runde() -> void:
 func _phase(p: int) -> void:
 	if modus == ONLINE and duell.fuehrt:
 		Netz.sende_phase(duell.als_nachricht())
+	if p == Duell.ENDE:
+		_werte_lauf()
 	if p in [Duell.WAFFENWAHL, Duell.COUNTDOWN, Duell.KAMPF]:  # LADEN entfällt, wenn die Karte schon im Menü stand
 		_umgebung()
 	match p:
@@ -1785,7 +1833,7 @@ func _werte(s: Spieler) -> Array:
 	if duell.regeln.serie > 1:
 		if not duell.serie_vorbei():
 			l.push_front(["Serie", "%d : %d" % [duell.duelle[Duell.team(s.nr)], duell.duelle[1 - Duell.team(s.nr)]]])
-	return l
+	return _rekordzeilen + l
 
 
 func _bereit_text() -> String:
