@@ -29,6 +29,7 @@ var anzeige := Anzeige.new()
 var wahl := Wahl.new()
 var waffenwahl := Waffenwahl.new()
 var kartenwahl := Kartenwahl.new()
+var tafel := Tafel.new()
 var _gespielt := {}  # Name des Gegners: die mit ihm gespielten Karten als Bits, solange das Programm läuft
 var menue: Menue
 ## Was von einem Spieler auf einem anderen Rechner ankommt und nicht in Spieler steht
@@ -61,6 +62,8 @@ var _abstand_neu := 0.0
 var _abstand_zeit := 0.0
 var _maus_neu := 0
 var _takt := 0.0
+var _werte_t := 0.0
+var _gemeldet := {}  # Nummer des Spielers: seine zuletzt gesendeten Werte
 var _zeitlupe := 0.0
 var _uebung_ziel := Vector3.ZERO
 var _uebung_t := 0.0
@@ -133,6 +136,7 @@ func _ready() -> void:
 	flaeche.add_child(wahl)
 	flaeche.add_child(waffenwahl)
 	flaeche.add_child(kartenwahl)
+	flaeche.add_child(tafel)
 	_blende.color = Color(Stil.TINTE, 1.0)
 	_blende.modulate.a = 0.0
 	_blende.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -610,6 +614,7 @@ func _menue_zeigen() -> void:
 	_kc_aus()
 	_ende_mitschnitt()
 	modus = MENUE
+	tafel.hide()
 	pausiert = false
 	ich = 0
 	_zuschau = -1
@@ -660,6 +665,7 @@ func _starte(m: int) -> void:
 		_decke.hide()
 	_aufnahme.leere()
 	_ende_mitschnitt()
+	_gemeldet.clear()
 	modus = m
 	pausiert = false
 	ich = Netz.mein_nr if m == ONLINE else 0
@@ -1047,6 +1053,7 @@ func _process(dt: float) -> void:
 		_aufnahme.nimm(_spielzeit, duell, seile)
 	_zeige_flagge(dt)
 	_anzeige(s)
+	_zeige_tafel()
 	if _killcam(dt):
 		return
 	_schaue_zu(s, dt)
@@ -1223,6 +1230,15 @@ func _anzeige(s: Spieler) -> void:
 		_countdown = n
 
 
+## Die Übersicht steht da, solange man die Taste hält, auch während der Killcam und der Wahl
+func _zeige_tafel() -> void:
+	var an := not pausiert and not menue.visible and (einst.gedrueckt("tafel") or pad.gedrueckt("tafel"))
+	if an:
+		tafel.zeige(duell, ich, _namen)
+	tafel.visible = an
+	anzeige.verdeckt = an
+
+
 # Online
 
 ## Der eigene Stand, beim Gastgeber auch der seiner Bots
@@ -1231,9 +1247,23 @@ func _sende(dt: float) -> void:
 	if _takt < SENDETAKT * 0.9:
 		return
 	_takt = 0.0
+	_melde_werte()
 	for s in duell.spieler:
 		if not s.fern and s.dabei and (s.lebt or not duell.belagerung() or s.nr == ich):  # Gefallene Bots schweigen, bis der nächste ihren Platz nimmt
 			_sende_einen(s)
+
+
+## Treffer und Schaden kennt nur der Rechner des Schützen. Für die Übersicht der anderen schickt er sie jede Sekunde, wenn sich etwas geändert hat.
+func _melde_werte() -> void:
+	_werte_t += SENDETAKT
+	if _werte_t < 1.0:
+		return
+	_werte_t = 0.0
+	for s in duell.spieler:
+		var w := [s.schuesse, s.treffer, s.koepfe, roundi(s.schaden)]
+		if not s.fern and s.dabei and w != _gemeldet.get(s.nr):
+			_gemeldet[s.nr] = w
+			Netz.sende_werte(s)
 
 
 func _sende_einen(s: Spieler) -> void:
@@ -1737,7 +1767,7 @@ func _werte(s: Spieler) -> Array:
 		for x in alle:
 			l.push_front([_name(x.nr), "%d %s" % [x.kills, "Kill" if x.kills == 1 else "Kills"]])
 	elif duell.regeln.serie > 1:
-		l.push_front(["Kills", str(duell.kills[s.nr])])
+		l.push_front(["Kills", str(s.kills)])
 	if duell.regeln.serie > 1:
 		if not duell.serie_vorbei():
 			l.push_front(["Serie", "%d : %d" % [duell.duelle[Duell.team(s.nr)], duell.duelle[1 - Duell.team(s.nr)]]])
@@ -1756,6 +1786,7 @@ func _bereit_text() -> String:
 func _flug_an() -> void:
 	effekte.raeume_auf()
 	wahl.hide()
+	tafel.hide()
 	_verstecke_figuren()
 	sicht.zeige_waffe(false)
 	anzeige.leere()
