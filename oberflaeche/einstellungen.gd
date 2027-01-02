@@ -31,6 +31,7 @@ var vibration := true
 var ducken_umschalten := [false, true]  # je [Tastatur, Controller], sonst gilt es nur, solange man hält
 var zielen_umschalten := [false, false]
 var zeig_bilder := false
+var mitschnitt := false  # Spielweise aufzeichnen, siehe Mitschnitt
 var zeilen := Schaerfe.STANDARD  # Auflösung, siehe Schaerfe.WAHL
 var fest60 := false
 var grafik: Dictionary = Guete.pruefe({}, Guete.vorschlag())  # Grafikstufen, siehe Guete.FELDER
@@ -136,6 +137,7 @@ func lade() -> void:
 			g[f] = c.get_value("grafik", f)
 	grafik = Guete.pruefe(g, Guete.vorschlag())
 	maus = clampf(float(c.get_value("maus", "empfindlichkeit", maus)), 0.1, 3.0)
+	mitschnitt = bool(c.get_value("spieler", "mitschnitt", mitschnitt))
 	var belegt := {}
 	if not c.has_section_key("controller", "markieren"):  # später dazugekommen: der erste Knopf, den noch nichts belegt
 		var alt := Controller.STANDARD.keys().filter(func(a: String) -> bool: return a != "markieren").map(func(a: String) -> Variant: return c.get_value("controller", a, knoepfe[a]))
@@ -171,6 +173,7 @@ func speichere() -> void:
 	c.set_value("spieler", "name", name)
 	c.set_value("spieler", "gestalt", gestalt)
 	c.set_value("spieler", "farbe", farbe)
+	c.set_value("spieler", "mitschnitt", mitschnitt)
 	c.set_value("duell", "bot", bot)
 	c.set_value("duell", "karte", karte)
 	c.set_value("duell", "zu_viert", zu_viert)
