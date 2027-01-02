@@ -422,7 +422,7 @@ func _freund() -> void:
 ## Tempo, Leben und Waffe als Symbole, darunter je fünf Striche: gefüllt = noch übrig. seite -1 = links vom Stand, 1 = rechts
 func _stufen(mitte: float, s: Spieler, seite: float) -> void:
 	var farbe := Stil.GEGNER if seite > 0.0 else HELL
-	for r in 3:
+	for r in 2 if duell.belagerung() else 3:  # dort bleibt die Waffe, wie sie ist
 		var p := Vector2(mitte + seite * (112.0 + r * 48.0), 21)
 		var a := 1.0
 		if duell.phase == Duell.ENTHUELLT and duell.opfer % 2 == s.nr % 2 and duell.reihe == r:

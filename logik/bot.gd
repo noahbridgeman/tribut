@@ -187,7 +187,7 @@ func _folge() -> Vector2:
 ## tribut-Karte oder Arena-Waffe, nach etwas Bedenkzeit
 func entscheide(h: float) -> void:
 	var wahl := d.phase == Duell.WAHL and d.waehler == ich.nr
-	if not wahl and not (d.phase == Duell.WAFFENWAHL and d.arena[ich.nr] < 0):
+	if not wahl and not d.waehlt_waffe(ich.nr):
 		_denkt = _z.randf_range(2.1, 3.2)
 		return
 	_denkt -= h

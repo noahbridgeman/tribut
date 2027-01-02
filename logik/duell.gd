@@ -243,9 +243,6 @@ func serie_vorbei() -> bool:
 func _lose_waffen() -> void:
 	for i in 6:
 		auswahl[i] = zufall.randi() % (Werte.WAFFEN_STUFEN[i] as Array).size() if regeln.gemischt else 0
-	if belagerung():  # kein Schild am Anfang, und die erste Schusswaffe ist die Pistole statt der Armbrust
-		auswahl[5] = zufall.randi() % 2
-		auswahl[4] = 0
 
 
 func waffe_der_stufe(stufe: int) -> String:
@@ -258,7 +255,8 @@ func naechste_runde() -> void:
 	waehler = -1
 	opfer = -1
 	reihe = -1
-	arena = _je(-1)
+	if not belagerung() or runde == 1:  # dort gilt die gewählte Waffe für alle Wellen
+		arena = _je(-1)
 	seite = 1 - seite
 	plaetze = [zufall.randi() % 3, zufall.randi() % 3]
 	for nr in range(2, spieler.size()):  # Mitspieler stehen nebeneinander, nie ineinander
@@ -403,7 +401,7 @@ func _waehle_flagge() -> void:
 func _stelle_bereit() -> void:
 	_waehle_flagge()
 	aufstellen()
-	if regeln.modus == Regeln.ARENA:
+	if regeln.modus == Regeln.ARENA or belagerung() and runde == 1:
 		_setze(WAFFENWAHL, Werte.WAFFENWAHL)
 	else:
 		_setze(COUNTDOWN, Werte.COUNTDOWN)
@@ -418,12 +416,17 @@ func freie_waffen(nr: int) -> Array:
 	return alle.filter(func(id: String) -> bool: return waffe_frei(nr, alle.find(id)))
 
 
-## Arena: Der Kampf beginnt, sobald alle gewählt haben. Nur der Gastgeber entscheidet.
+## Muss dieser Platz noch eine Waffe wählen? In der Belagerung wählen nur die Verteidiger.
+func waehlt_waffe(nr: int) -> bool:
+	return phase == WAFFENWAHL and arena[nr] < 0 and spieler[nr].dabei and not (belagerung() and nr % 2 == 1)
+
+
+## Arena und Belagerung: Der Kampf beginnt, sobald alle gewählt haben. Nur der Gastgeber entscheidet.
 func waehle_waffe(nr: int, w: int) -> bool:
-	if not fuehrt or phase != WAFFENWAHL or arena[nr] >= 0 or not waffe_frei(nr, w):
+	if not fuehrt or not waehlt_waffe(nr) or not waffe_frei(nr, w):
 		return false
 	arena[nr] = w
-	if arena.min() >= 0:
+	if not range(spieler.size()).any(waehlt_waffe):
 		aufstellen()
 		_setze(COUNTDOWN, Werte.COUNTDOWN)
 	return true
@@ -907,7 +910,7 @@ func besser() -> bool:
 
 
 func waehlbar(r: int) -> bool:
-	if opfer < 0 or r < 0 or r >= 3:
+	if opfer < 0 or r < 0 or r >= 3 or belagerung() and r == Werte.WAFFE:
 		return false
 	return spieler[opfer].stufen[r] > 0 if besser() else spieler[opfer].stufen[r] < Werte.TIEFSTE
 
@@ -946,7 +949,7 @@ func tick(dt: float) -> void:
 		elif phase == WAFFENWAHL:
 			uhr -= dt
 			for nr in spieler.size():
-				if uhr <= 0.0 and phase == WAFFENWAHL and arena[nr] < 0:
+				if uhr <= 0.0 and waehlt_waffe(nr):
 					waehle_waffe(nr, Werte.WAFFEN.keys().find(freie_waffen(nr)[zufall.randi() % freie_waffen(nr).size()]))
 		elif phase == KARTENWAHL:
 			uhr -= dt

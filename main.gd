@@ -1412,7 +1412,7 @@ func _phase(p: int) -> void:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		Duell.WAFFENWAHL:
 			_raeume_runde()
-			waffenwahl.zeige(duell, ich, "" if duell.zu_viert() else _gegner)
+			waffenwahl.zeige(duell, ich, _name(duell.freund(ich).nr) if duell.belagerung() and duell.freund(ich) else "" if duell.zu_viert() else _gegner)
 			if not fernsteuerung.is_valid():
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		Duell.COUNTDOWN:

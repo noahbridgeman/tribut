@@ -25,12 +25,14 @@ func pruefe(ok: bool, t: String) -> void:
 	_fehler += int(not ok)
 
 
-func _neu(zwei: bool, karte := "rom", saat := 3) -> Duell:
+func _neu(zwei: bool, karte := "rom", saat := 3, waffe := true) -> Duell:
 	var d := Duell.new(Karte.lade(karte), Belagerung.PLAETZE)
 	d.zufall.seed = saat
 	d.regeln.fuer_belagerung()
 	d.spieler[2].dabei = zwei
 	d.beginne()
+	for nr in [0, 2] if waffe and zwei else [0] if waffe else []:
+		d.waehle_waffe(nr, Werte.WAFFEN.keys().find("wolf"))
 	return d
 
 
@@ -58,9 +60,12 @@ func _raeume(d: Duell, s := 0, dabei := Callable()) -> int:
 
 
 func _ablauf() -> void:
-	var d := _neu(false)
+	var d := _neu(false, "rom", 3, false)
 	var s := d.spieler[0]
-	pruefe(s.stufen == Belagerung.START and s.waffe["nahkampf"] and not s.hat_schild() and s.lebt, "man beginnt langsam und mit einer Nahkampfwaffe: %s" % s.waffe["name"])
+	var alle: Array = Werte.WAFFEN.keys()
+	pruefe(d.phase == Duell.WAFFENWAHL and d.freie_waffen(0).size() == alle.size() and not d.waehle_waffe(1, 0) and not d.waehle_waffe(2, 0), "zuerst wählt man frei seine Waffe, Bots und leere Plätze nicht")
+	pruefe(d.waehle_waffe(0, alle.find("hirsch")) and d.phase == Duell.COUNTDOWN, "allein geht es danach gleich los")
+	pruefe(s.stufen == Belagerung.START and s.waffe["id"] == "hirsch" and s.lebt, "man hat die gewählte Waffe, %d HP" % s.max_leben)
 	pruefe(d.im_team(1).all(func(b: Spieler) -> bool: return not b.lebt) and not d.spieler[2].lebt, "zu Beginn ist niemand da, der zweite Platz ist leer")
 	pruefe(d.freund(0) == null and d.feinde(1).size() == 1 and d.feinde(1)[0] == s, "allein gibt es keinen Mitspieler")
 	_bis(d, Duell.KAMPF)
@@ -74,15 +79,16 @@ func _ablauf() -> void:
 		d.tick(0.05)
 	pruefe(meiste[0] == 1 and orte.min() > 8.0, "erste Welle: ein Gegner, %.1f m entfernt" % orte.min())
 	var b := d.spieler[1]
-	pruefe(b.stufen == [0, 0, 0] and b.max_leben == Werte.LEBEN and b.waffe["nahkampf"], "er ist ein gewöhnlicher Bot mit %d HP und %s" % [b.max_leben, b.waffe["name"]])
+	pruefe(b.stufen == [0, 0, 0] and b.max_leben == Werte.LEBEN and not b.waffe["nahkampf"], "er ist ein gewöhnlicher Bot mit %d HP und %s" % [b.max_leben, b.waffe["name"]])
 	pruefe(d.runde == 1 and _raeume(d) == 1 and d.phase == Duell.WAHL, "nach dem letzten kommt die Wahl")
-	pruefe(d.waehler == 0 and d.opfer == 0 and d.besser() and d.waehle(0, Werte.WAFFE) and s.stufen == [3, 1, 4], "es geht aufwärts")
+	pruefe(d.waehler == 0 and d.opfer == 0 and d.besser() and not d.waehle(0, Werte.WAFFE) and d.waehle(0, Werte.LEBENSPUNKTE) and s.stufen == [3, 2, 0], "Leben und Tempo steigen, die Waffe nicht")
 	_bis(d, Duell.KAMPF)
-	pruefe(d.runde == 2 and s.waffe["id"] == "adler" and d.rest == 2, "zweite Welle mit Pistole")
+	pruefe(d.runde == 2 and s.waffe["id"] == "hirsch" and d.rest == 2, "zweite Welle mit derselben Waffe")
 	d.zaehle_tod(0, 1)
 	pruefe(d.phase == Duell.ENDE and d.sieger == 1 and d.serie_vorbei(), "fällt der Einzige, ist es vorbei")
 	d.beginne()
-	pruefe(d.runde == 1 and s.stufen == Belagerung.START and d.duelle == [0, 0], "nochmal geht es von vorn los")
+	pruefe(d.runde == 1 and s.stufen == Belagerung.START and d.duelle == [0, 0] and d.phase == Duell.WAFFENWAHL, "nochmal geht es von vorn los, auch mit der Waffenwahl")
+	d.waehle_waffe(0, 0)
 	var zahlen := []
 	meiste[0] = 0
 	while d.phase != Duell.ENDE and d.runde < 20:
@@ -96,7 +102,8 @@ func _ablauf() -> void:
 
 
 func _zu_zweit() -> void:
-	var d := _neu(true)
+	var d := _neu(true, "rom", 3, false)
+	pruefe(d.waehle_waffe(0, 0) and d.phase == Duell.WAFFENWAHL and d.waehle_waffe(2, 5) and d.phase == Duell.COUNTDOWN, "zu zweit wählen beide ihre Waffe")
 	_bis(d, Duell.KAMPF)
 	pruefe(d.rest == 2, "zu zweit beginnt es mit zwei Gegnern")
 	pruefe(d.freund(0) == d.spieler[2] and d.spieler[2].lebt and d.spieler[0].ort.distance_to(d.spieler[2].ort) > 0.6, "zu zweit stehen beide nebeneinander")
@@ -109,7 +116,7 @@ func _zu_zweit() -> void:
 	_bis(d, Duell.KAMPF)
 	pruefe(d.spieler[2].lebt, "in der nächsten Welle ist er wieder da")
 	_raeume(d, 2)
-	pruefe(d.waehler == 2 and not d.waehle(0, 2) and d.waehle(2, 2), "dann der andere")
+	pruefe(d.waehler == 2 and not d.waehle(0, 0) and d.waehle(2, 0), "dann der andere")
 
 
 func _gast() -> void:
@@ -152,7 +159,7 @@ func _spiele(id: String) -> void:
 	var t0 := Time.get_ticks_msec()
 	var bilder := 0
 	for lauf in laeufe:
-		var d := _neu(zwei, id, lauf + 1)
+		var d := _neu(zwei, id, lauf + 1, false)
 		var bots: Array[Bot] = []
 		for s in d.spieler:
 			if s.dabei:

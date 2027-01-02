@@ -1,5 +1,5 @@
 extends Node
-## Bilder aus der Belagerung: Ansage der Welle, Kampf, Wahl danach und das Ende.
+## Bilder aus der Belagerung: Waffenwahl, Ansage der Welle, Kampf, Wahl danach und das Ende.
 ## Godot --resolution 1280x720 --path . --fixed-fps 60 res://tests/belagerung_bild.tscn -- <Ordner> [Karte] [Welle]
 
 var main: Node3D
@@ -15,7 +15,7 @@ func _ready() -> void:
 		if _bot == null or _bot.d != main.duell:
 			_bot = Bot.new(main.duell, 0, "schwer")
 		_bot.denke(get_process_delta_time())
-		s.leben = s.max_leben
+		s.leben = 9999.0 if main.duell.phase == Duell.KAMPF else s.max_leben  # soll bis zum Bild stehen
 	add_child(main)
 	await main.bereit
 	RenderingServer.render_loop_enabled = false  # nur mit --fixed-fps, sonst zählt die Zeit falsch
@@ -26,12 +26,17 @@ func _ready() -> void:
 	await _bild("menue")
 	main._starte(main.UEBUNG)
 	var d: Duell = main.duell
+	await _bis(func() -> bool: return main.waffenwahl.visible and main.waffenwahl._t > 0.5)
+	await _bild("waffe")
+	d.waehle_waffe(0, Werte.WAFFEN.keys().find("gams"))
 	await _bis(func() -> bool: return d.phase == Duell.COUNTDOWN and d.uhr < 2.0)
 	await _bild("ansage")
 	d.runde = int(a[2]) - 1 if a.size() > 2 else 4
-	d.spieler[0].stufen = [1, 2, 2]
+	d.spieler[0].stufen = [1, 2, 0]
 	d.naechste_runde()
 	await _bis(func() -> bool: return d.phase == Duell.KAMPF and d.im_team(1).filter(func(s: Spieler) -> bool: return s.lebt and main.sicht.is_position_in_frustum(s.brust()) and d.karte.frei(d.spieler[0].auge(), s.brust()) and s.ort.distance_to(d.spieler[0].ort) < 14.0).size() >= 2)
+	main.fernsteuerung = func(s: Spieler) -> void: s.leben = s.max_leben
+	d.spieler[0].leben = d.spieler[0].max_leben
 	await _bild("kampf")
 	d.rest = 0
 	for s in d.im_team(1):
