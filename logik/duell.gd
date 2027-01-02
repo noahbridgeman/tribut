@@ -104,6 +104,7 @@ var _geschoss_nr := 0
 ## Belagerung: runde ist die Welle, rest sind die Bots, die noch kommen
 var rest := 0
 var _naechster := 0.0
+var _boss_kommt := false  # er ist der Erste seiner Welle
 ## Gungame: punkte ist hier die Stufe auf Werte.LEITER, jedes Wiederkommen beginnt eine neue Runde ohne Pause
 var _wieder := 0.0  # Zeit, bis die Toten wiederkommen
 var _wieder_orte: Array[Vector3] = []
@@ -606,6 +607,7 @@ func _setze(p: int, t: float) -> void:
 func _stelle_horde() -> void:
 	rest = Belagerung.anzahl(runde, spieler[2].dabei)
 	_naechster = Belagerung.ERSTE
+	_boss_kommt = not Belagerung.boss(runde).is_empty()
 	for s in spieler:
 		if s.nr % 2 == 1:
 			_ruestet_horde(s)
@@ -618,13 +620,25 @@ func _ruestet_horde(s: Spieler) -> void:
 	s.stufen = [0, 0, 0]
 	s.waffe = Werte.waffe(Belagerung.waffe(runde, s.nr))
 	s.haken_erlaubt = false
+	s.viel_leben = 0
+	s.boss = ""
+	s.groesse = 1.0
 
 
 ## Ein Bot steht auf diesem Platz neu auf. Beim Gast, sobald der Gastgeber es meldet.
 func kommt_dazu(nr: int, ort: Vector3, noch: int) -> void:
 	var s := spieler[nr]
 	_ruestet_horde(s)
+	var boss := Belagerung.boss(runde) if _boss_kommt else {}
+	_boss_kommt = false
+	if boss:
+		s.boss = boss["id"]
+		s.groesse = Belagerung.BOSS_GROSS
+		s.viel_leben = Belagerung.boss_leben(runde, spieler[2].dabei)
+		s.waffe = Werte.waffe(boss["waffe"])
 	s.neu(ort, atan2(ort.x, ort.z))  # zur Mitte hin
+	if boss:
+		s.waffe = Belagerung.boss_waffe(boss)
 	s.mit = karte.tempo_bei(ort)
 	s.auftritt += 1
 	s.verschollen = false
@@ -632,6 +646,14 @@ func kommt_dazu(nr: int, ort: Vector3, noch: int) -> void:
 	rest = noch
 	_ortung_ab = uhr
 	kommt.emit(nr, ort, noch)
+
+
+## Der Boss, solange er steht, sonst null
+func boss() -> Spieler:
+	for s in spieler:
+		if s.boss and s.lebt and s.dabei:
+			return s
+	return null
 
 
 ## So viele Bots sind in dieser Welle noch zu schlagen
@@ -650,6 +672,8 @@ func _schicke_nach(dt: float) -> void:
 		if not s.lebt and s.tod_t > Belagerung.LIEGT:
 			_naechster = Belagerung.ABSTAND
 			kommt_dazu(s.nr, _horden_ort(), rest - 1)
+			if s.boss:
+				_naechster = Belagerung.BOSS_VORSPRUNG
 			return
 
 
@@ -1207,7 +1231,7 @@ func _fahre_mit(s: Spieler, h: float) -> bool:
 		var neu := karte.tempo_bei(s.ort)
 		s.tempo.x += s.mit - neu
 		s.mit = neu
-	var hoch := s.hoehe()
+	var hoch := s.koerper()
 	var nx := clampf(s.ort.x + s.mit * h, -karte.halb_x + 0.35, karte.halb_x - 0.35)
 	if karte.hoechste(nx, s.ort.y + 0.002, s.ort.z, hoch) < 0.0:
 		s.ort.x = nx
@@ -1324,7 +1348,7 @@ func _bewege(s: Spieler, h: float) -> void:
 	if not zieht:
 		s.tempo.y -= Werte.SCHWERKRAFT * h
 
-	var hoch := s.hoehe()
+	var hoch := s.koerper()
 	var war := s.boden
 	var steig := Werte.STUFE if war else (0.56 if s.tempo.y < 2.5 or zieht else 0.0)  # im Aufstieg hält jede Kante auf, auch schräge Brüstungen
 	var glitt := false
@@ -1428,7 +1452,7 @@ func _taktischer_sprint(s: Spieler, h: float) -> void:
 
 func _heile(s: Spieler, h: float) -> void:
 	s.treffer_t += h
-	if phase == KAMPF and s.treffer_t > Werte.REGEN_WARTEN:
+	if phase == KAMPF and s.treffer_t > Werte.REGEN_WARTEN and not s.boss:
 		s.leben = minf(s.max_leben, s.leben + Werte.REGEN * s.max_leben * h)
 
 
@@ -1470,7 +1494,7 @@ func _klettere(s: Spieler, h: float, zieht: bool) -> bool:
 	var ziel := s.kante[0]
 	var flach := Vector2(s.ort.x, s.ort.z).move_toward(Vector2(ziel.x, ziel.z), s.kante_v * h)
 	s.ort = Vector3(flach.x, move_toward(s.ort.y, ziel.y, (Werte.FENSTER_HUB if s.durch else Werte.KANTE_ZUG) * h), flach.y)
-	if karte.hoechste(s.ort.x, s.ort.y + 0.002, s.ort.z, s.hoehe()) >= 0.0:  # inzwischen steht dort etwas
+	if karte.hoechste(s.ort.x, s.ort.y + 0.002, s.ort.z, s.koerper()) >= 0.0:  # inzwischen steht dort etwas
 		s.ort = war
 		return _lasse_los(s)
 	s.tempo = (s.ort - war) / h

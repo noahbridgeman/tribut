@@ -21,6 +21,7 @@ static func baue(id: String, b: Bau, m: Bau) -> Dictionary:
 		"uhu": return _uhu(b, m)
 		"marder": return _marder(b)
 		"igel": return _igel(b)
+		"axt": return _axt(b)
 	return _karpfen(b)
 
 
@@ -318,6 +319,19 @@ static func _marder(b: Bau) -> Dictionary:
 	# Bügel über den Fingern
 	p(b, "schwarz", [[0.053, -0.022], [0.04, -0.036], [-0.042, -0.036], [-0.058, -0.014], [-0.052, -0.012], [-0.038, -0.029], [0.037, -0.029], [0.049, -0.018]], 0.0095, 0.001)
 	return {"visier": 0.0, "mund": [0.27, 0.0], "laden": "", "nahkampf": true, "kurz": true}
+
+
+## Doppelaxt des Minotaurus in der Belagerung, zum Wählen gibt es sie nicht
+static func _axt(b: Bau) -> Dictionary:
+	r(b, "holz", 0.0145, -0.16, 0.66, 0.0)
+	r(b, "schwarz", 0.019, -0.19, -0.16, 0.0)
+	r(b, "schwarz", 0.021, 0.44, 0.63, 0.0)
+	for i in 4:
+		r(b, "dunkel", 0.0158, -0.06 + i * 0.034, -0.045 + i * 0.034, 0.0)
+	for h: float in [1.0, -1.0]:
+		p(b, "eisen", [[0.5, h * 0.015], [0.47, h * 0.09], [0.39, h * 0.17], [0.46, h * 0.2], [0.535, h * 0.21], [0.61, h * 0.2], [0.68, h * 0.17], [0.6, h * 0.09], [0.57, h * 0.015]], 0.02, 0.006)
+		p(b, "hell", [[0.385, h * 0.168], [0.455, h * 0.198], [0.535, h * 0.208], [0.615, h * 0.198], [0.685, h * 0.168], [0.63, h * 0.222], [0.535, h * 0.242], [0.44, h * 0.222]], 0.009, 0.003)
+	return {"visier": 0.0, "mund": [0.6, 0.0], "laden": "", "nahkampf": true, "kurz": true}
 
 
 static func _karpfen(b: Bau) -> Dictionary:

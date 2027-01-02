@@ -13,7 +13,7 @@ const GRIFF := {
 	"wiesel": ["pistole", "mag_wiesel", "mag_wiesel"], "keiler": ["pistole", "stuetze_keiler", ""],
 	"falke": ["hals_lang", "stuetze_falke", "mag_falke"], "gams": ["hals_lang", "stuetze_gams", ""], "hirsch": ["hals_lang", "stuetze_gams", ""],
 	"dachs": ["hals_kurz", "stuetze_dachs", ""], "baer": ["hals_kurz", "stuetze_baer", ""], "uhu": ["hals_uhu", "stuetze_uhu", ""],
-	"adler": ["pistole_rund", "", "mag_adler"], "marder": ["stiel", "", ""], "karpfen": ["stiel_duenn", "", ""], "igel": ["", "schild", ""]}
+	"adler": ["pistole_rund", "", "mag_adler"], "marder": ["stiel", "", ""], "axt": ["stiel", "", ""], "karpfen": ["stiel_duenn", "", ""], "igel": ["", "schild", ""]}
 
 
 static func haltung(name: String) -> Dictionary:

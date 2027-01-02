@@ -23,6 +23,7 @@ var _fremd := {}  # Nummer: wie oft er gelaufen ist, damit niemand nur dasteht
 var _ort := {}
 var _zeichen := {}  # Nummer: so viele Zeichen kamen von ihm an
 var _markiert := 0.0
+var _boss := []  # was hier vom Boss zu sehen war, muss überall gleich sein
 var _darf := []  # von wem Zeichen kommen müssen, von sonst niemandem
 
 
@@ -76,6 +77,12 @@ func _phase(p: int) -> void:
 			main.wahl.versuche(main.ich / 2)
 		else:
 			main._waehle(range(3).filter(d.waehlbar)[0])
+	if p == Duell.KAMPF and d.fuehrt and d.belagerung() and d.runde == 1 and OS.has_environment("WELLE"):
+		get_tree().create_timer(0.5).timeout.connect(func() -> void:
+			d.runde = int(OS.get_environment("WELLE")) - 1
+			d._schaffe_welle())
+	if p == Duell.COUNTDOWN and d.runde == 1:
+		_boss = []
 	if p == Duell.KAMPF:
 		_t = 0.0
 	if p == Duell.KAMPF and geht and d.runde == 2:
@@ -85,7 +92,7 @@ func _phase(p: int) -> void:
 	if p == Duell.ENDE:
 		_partien += 1
 		await get_tree().create_timer(0.8).timeout
-		print("STAND %d %s Kills %s %s Stufen %s" % [_partien, d.punkte, d.kills, d.spieler.map(func(s: Spieler) -> int: return s.kills), d.spieler.map(func(s: Spieler) -> Array: return s.stufen)])
+		print("STAND %d %s Kills %s %s Stufen %s Boss %s" % [_partien, d.punkte, d.kills, d.spieler.map(func(s: Spieler) -> int: return s.kills), d.spieler.map(func(s: Spieler) -> Array: return s.stufen), _boss])
 		if _partien == 2:
 			await get_tree().create_timer(6.5).timeout
 			_knipse("ende")
@@ -101,6 +108,9 @@ func _phase(p: int) -> void:
 func _process(_dt: float) -> void:
 	if not is_instance_valid(main) or main.duell == null or main.modus != main.ONLINE:
 		return
+	var b: Spieler = main.duell.boss()
+	if b:
+		_boss = [main.duell.runde, b.boss, b.max_leben, b.waffe["schaden"], main._name(b.nr), main.figuren[b.nr] == main._bosse[b.boss]]
 	_zugeschaut += int(main._zuschau >= 0)
 	_t += _dt
 	_markiert -= _dt

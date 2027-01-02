@@ -90,7 +90,7 @@ func _neu() -> void:
 	_auftritt = ich.auftritt
 	_spuer_t = _z.randf()
 	if _horde():
-		staerke = STAERKEN[Belagerung.STAERKE]
+		staerke = STAERKEN[Belagerung.boss_staerke(d.runde) if ich.boss else Belagerung.STAERKE]
 	_karte = d.karte  # nach der Kartenwahl kommt eine neue, ohne dass die Runde weiterzählt
 	netz = Wegenetz.von(d.karte)
 	netz.sperre(d.flagge)
@@ -357,6 +357,8 @@ func denke(h: float) -> void:
 	s.lauf = Vector2(lauf.x * co - lauf.y * si, -lauf.x * si - lauf.y * co)
 	s.will_sprint = not kante and was != KAEMPFEN and s.lauf.y > 0.5 and (not _sieht or nahkampf) and not (s.hat_schild() and _sieht and not feind.waffe["nahkampf"]) and not (kennt and _verloren < 3.0 and weit < 7.0 and not nahkampf)
 	s.will_taktik = s.will_sprint and klug > 0.3 and not _sieht and not d.karte.toedlich and s.taktik >= Werte.TAKTIK_DAUER and (not kennt or weit > 12.0) and not s._taktik_alt
+	if s.boss == "minotaurus" and _sieht and weit > 5.0 and s.will_sprint:  # er stürmt an
+		s.will_taktik = s.taktik >= Werte.TAKTIK_DAUER and not s._taktik_alt
 	_duck -= h
 	s.will_ducken = was == KAEMPFEN and _duck > 0.0
 	_rutsch_t -= h
@@ -560,7 +562,7 @@ func _wirf(h: float, weit: float, leer: bool, verletzt: bool, klug: float, nahka
 	s.will_werfen = false
 	s.will_rauch = false
 	var hin := atan2(-(feind.ort.x - s.ort.x), -(feind.ort.z - s.ort.z))
-	if nahkampf and not s.hat_schild() and s.messer > 0 and _sieht and _gesehen > float(staerke["reagiert"]) and weit > 3.0 and weit < (8.0 if s.hat_pfanne() else 17.0) \
+	if nahkampf and not s.hat_schild() and not s.boss and s.messer > 0 and _sieht and _gesehen > float(staerke["reagiert"]) and weit > 3.0 and weit < (8.0 if s.hat_pfanne() else 17.0) \
 			and absf(wrapf(hin + _vorhalt - s.yaw, -PI, PI)) < 0.04 + 0.5 / weit:
 		_hole_aus(Werte.PFANNE if s.hat_pfanne() else Werte.MESSER, 0.0, 0.0)
 		_wirft = 0.12

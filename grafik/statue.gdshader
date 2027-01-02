@@ -4,6 +4,7 @@ render_mode specular_disabled;
 #include "licht.gdshaderinc"
 #include "handsicht.gdshaderinc"
 uniform vec3 farbe : source_color = vec3(0.8, 0.3, 0.2);
+uniform vec3 stein : source_color = vec3(1.0); // Bosse sind aus dunklerem Stein
 varying float marke;
 varying vec3 wn;
 void vertex() {
@@ -15,7 +16,7 @@ void vertex() {
 }
 void fragment() {
 	float m = step(0.5, marke);
-	ALBEDO = COLOR.rgb * mix(vec3(1.0), farbe, m);
+	ALBEDO = COLOR.rgb * mix(stein, farbe, m);
 	if (in_hand) { // Marmor in der Sonne wird sonst reinweiß: gedämpft, und jede Fläche nach ihrer Richtung getönt
 		float hin = dot(normalize(wn), normalize(vec3(0.35, 0.85, 0.4))) * 0.5 + 0.5;
 		ALBEDO *= mix(vec3(0.36, 0.34, 0.4), vec3(0.74, 0.71, 0.66), hin);
