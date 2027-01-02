@@ -48,7 +48,8 @@ enum { NIEMAND = -1, BEIDE = 2 }
 enum { WARTEN, COUNTDOWN, KAMPF, PAUSE, ENDE, WAHL, ENTHUELLT, WAFFENWAHL, LADEN, KARTENWAHL, KARTENLOS }
 
 const SCHRITT := 1.0 / 120.0
-const MEISTE_KILLS := 250
+const MEISTE_RUNDEN := 9999  # in der Belagerung ist das auch der Punktestand
+const MEISTE_KILLS := 99999  # eine lange Belagerung hat schon in Welle 22 über 250
 const MEISTE_ZAHL := 99999  # für die Übersicht
 
 var karte: Karte
@@ -474,9 +475,9 @@ static func nachricht_gut(p: Dictionary) -> bool:
 	var wer: int = p["n"]
 	var n := Werte.WAFFEN.size()
 	var m := Karte.alle().size()
-	var GRENZEN := {"phase": [0, KARTENLOS], "runde": [0, 9999], "seite": [0, 1], "k0": [0, 25], "k1": [0, 25], "sieger": [-1, 1],
+	var GRENZEN := {"phase": [0, KARTENLOS], "runde": [0, MEISTE_RUNDEN], "seite": [0, 1], "k0": [0, MEISTE_RUNDEN if wer == Belagerung.PLAETZE else 25], "k1": [0, 25], "sieger": [-1, 1],
 		"viel": [0, Werte.LEBEN_MAX], "auswahl": [0, 728], "waehler": [-1, wer - 1], "opfer": [-1, wer - 1], "reihe": [-1, 2], "karte": [0, m - 1], "weg": [0, (1 << m) - 1],
-		"d0": [0, 3], "d1": [0, 3], "g0": [0, MEISTE_KILLS], "g1": [0, MEISTE_KILLS], "nass": [0, (1 << wer) - 1], "faust": [0, (1 << wer) - 1], "killer": [-1, wer - 1], "letzter": [-1, wer - 1], "flagge": [-1, 9], "durch": [0, 1], "rest": [0, 99]}
+		"d0": [0, 3], "d1": [0, 3], "g0": [0, MEISTE_KILLS], "g1": [0, MEISTE_KILLS], "nass": [0, (1 << wer) - 1], "faust": [0, (1 << wer) - 1], "killer": [-1, wer - 1], "letzter": [-1, wer - 1], "flagge": [-1, 9], "durch": [0, 1], "rest": [0, Belagerung.MEISTE]}
 	for i in wer:
 		GRENZEN["p%d" % i] = [0, 2]
 		GRENZEN["s%d" % i] = [0, 215]

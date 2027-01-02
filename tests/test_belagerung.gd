@@ -201,6 +201,17 @@ func _gast() -> void:
 		verschieden = verschieden or h.spieler[0].stufen != h.spieler[2].stufen
 	pruefe(verschieden and range(3).all(func(i: int) -> bool: return g.spieler[i].stufen == h.spieler[i].stufen and g.reihen[i] == h.reihen[i]), "auch beim Gast hat jeder seine eigenen Stufen")
 	pruefe(gut[0] and bosse == 1 and g.runde == h.runde and g.punkte == h.punkte, "der Gast sieht dieselben Wellen, Waffen, Stufen und denselben Boss")
+	for w in [26, 27, 120]:  # so weit kommt kaum jemand, hängen bleiben darf der Gast trotzdem nicht
+		h.runde = w - 1
+		for d: Duell in [h, g]:
+			d.kills[0] = 249
+			d.spieler[0].kills = 249
+			d.spieler[2].kills = 0
+		h.naechste_runde()
+		_bis(h, Duell.KAMPF)
+		_raeume(h)
+		pruefe(Duell.nachricht_gut(h.als_nachricht()), "Welle %d geschafft: Der Gast nimmt die Nachricht an" % w)
+		pruefe(g.runde == w and g.punkte == h.punkte and g.phase == h.phase and g.kills == h.kills and g.spieler[0].kills == h.spieler[0].kills and h.kills[0] == 249 + Belagerung.anzahl(w, true), "und hat denselben Stand, %d Kills" % g.spieler[0].kills)
 	var p := h.als_nachricht()
 	p["n"] = 4
 	pruefe(not Duell.nachricht_gut(p), "eine Nachricht mit falscher Größe fällt durch")
