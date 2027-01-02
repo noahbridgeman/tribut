@@ -11,17 +11,13 @@ const BAND_QUER: Texture2D = preload("res://oberflaeche/mosaik/band_quer.webp")
 const TRIBUN: Texture2D = preload("res://oberflaeche/mosaik/tribun.webp")
 const ROSETTE: Texture2D = preload("res://oberflaeche/mosaik/rosette.webp")
 const GESICHT: Texture2D = preload("res://oberflaeche/mosaik/gesicht.webp")
-const SCHEIBE: Texture2D = preload("res://oberflaeche/mosaik/scheibe.webp")
-const RING: Texture2D = preload("res://oberflaeche/mosaik/ring.webp")
-const RING_HELL: Texture2D = preload("res://oberflaeche/mosaik/ring_hell.webp")
+const FARBEN: Texture2D = preload("res://oberflaeche/mosaik/farben.webp")  # Blüten für die Farbe der Figur, unten gewählt
 const REIHEN: Texture2D = preload("res://oberflaeche/mosaik/reihen.webp")
-## klein liegt auf einer Tafel oder einem Bruchstück, mittel nur auf einem Bruchstück, gross (zwei Steine dick) nur auf einer Tafel
+## klein liegt auf einer Tafel oder frei auf dem Bild, mittel nur frei, gross (zwei Steine dick) nur auf einer Tafel
 const SCHRIFT := {
 	"klein": preload("res://oberflaeche/mosaik/klein.webp"),
 	"klein_tafel": preload("res://oberflaeche/mosaik/klein_tafel.webp"),
-	"klein_bruch": preload("res://oberflaeche/mosaik/klein_bruch.webp"),
 	"mittel": preload("res://oberflaeche/mosaik/mittel.webp"),
-	"mittel_bruch": preload("res://oberflaeche/mosaik/mittel_bruch.webp"),
 	"gross": preload("res://oberflaeche/mosaik/gross.webp"),
 }
 const GEWAEHLT := Color(0.98, 0.5, 0.33)  # färbt weiße Steine terrakotta
@@ -68,23 +64,12 @@ static func wort(c: CanvasItem, ort: Vector2, t: String, sorte: String, farbe :=
 		x += int(e[2]) if e else 3
 
 
-const BRUCH := 3  # so viele Steine steht ein Bruchstück links und rechts über die Schrift hinaus
-
-
-## Wort auf einem Bruchstück aus Schiefer mit ausgebrochener Kante, für das lebende Bild. ort ist die linke obere Ecke des ersten Buchstabens.
-static func bruchstueck(c: CanvasItem, ort: Vector2, t: String, sorte: String, farbe := Color.WHITE) -> void:
-	var m: Dictionary = _mass[sorte]
-	var leer: Array = m["zeichen"]["leer"]
-	var stuecke := [m["zeichen"]["bruch_links"]]
-	for z in t.to_upper():
-		var e: Array = m["zeichen"].get(z, [])
-		stuecke.append(e if e and z != " " else [leer[0], leer[1], e[2] if e else 3])
-	stuecke.append(m["zeichen"]["bruch_rechts"])
-	for l: Array in [[Vector2(5, 8), Color(0, 0, 0, 0.14)], [Vector2(3, 5), Color(0, 0, 0, 0.2)], [Vector2(1.5, 2.5), Color(0, 0, 0, 0.4)], [Vector2.ZERO, Color.WHITE]]:
-		var x := -BRUCH
-		for s: Array in stuecke:
-			_stueck(c, SCHRIFT[sorte + "_bruch"], m, ort + l[0] + Vector2(x, 0.3 - float(m["oben"])) * STEIN, s[0], s[1], s[2], 0.3, m["zeile"] - 0.6, l[1])  # etwas Abstand zu den Reihen darüber und darunter
-			x += int(s[2])
+## Wort frei auf dem lebenden Bild, nur mit weichem Schatten. ort ist die linke obere Ecke des ersten Buchstabens.
+static func frei(c: CanvasItem, ort: Vector2, t: String, sorte: String, farbe := Color.WHITE) -> void:
+	for ring: Array in [[9.0, 12, 0.05], [6.0, 10, 0.07], [3.0, 8, 0.1]]:
+		for i: int in ring[1]:
+			wort(c, ort + Vector2(1.5, 2.5) + Vector2.from_angle(TAU * i / ring[1]) * ring[0], t, sorte, Color(0, 0, 0, ring[2]))
+	wort(c, ort + Vector2(1.5, 2.5), t, sorte, Color(0, 0, 0, 0.5))
 	wort(c, ort, t, sorte, farbe)
 
 
@@ -149,7 +134,7 @@ static func schatten(c: CanvasItem, r: Rect2, staerke := 0.5) -> void:
 
 
 ## Reihe aus Steinen, waagrecht oder senkrecht. Die Steine werden so weit gedehnt, dass es aufgeht.
-static func reihe(c: CanvasItem, ort: Vector2, lang: float, art: int, dick := STEIN, senkrecht := false) -> void:
+static func reihe(c: CanvasItem, ort: Vector2, lang: float, art: int, dick := STEIN, senkrecht := false, farbe := Color.WHITE) -> void:
 	var p := REIHEN.get_width() / 46.0
 	var n := maxi(1, roundi(lang / dick))
 	var je := lang / n
@@ -157,23 +142,23 @@ static func reihe(c: CanvasItem, ort: Vector2, lang: float, art: int, dick := ST
 	while i < n:
 		var k := mini(n - i, 40)
 		if senkrecht:
-			c.draw_texture_rect_region(REIHEN, Rect2(ort + Vector2(0, i * je), Vector2(dick, k * je)), Rect2((40 + 2 * art) * p, p, p, k * p))
+			c.draw_texture_rect_region(REIHEN, Rect2(ort + Vector2(0, i * je), Vector2(dick, k * je)), Rect2((40 + 2 * art) * p, p, p, k * p), farbe)
 		else:
-			c.draw_texture_rect_region(REIHEN, Rect2(ort + Vector2(i * je, 0), Vector2(k * je, dick)), Rect2(0, 2 * art * p, k * p, p))
+			c.draw_texture_rect_region(REIHEN, Rect2(ort + Vector2(i * je, 0), Vector2(k * je, dick)), Rect2(0, 2 * art * p, k * p, p), farbe)
 		i += k
 
 
 ## Rahmen aus einer Reihe Steine, innen an der Kante von r. Was darin liegt, wirkt etwas vertieft.
-static func rahmen(c: CanvasItem, r: Rect2, art: int, tief := true) -> void:
+static func rahmen(c: CanvasItem, r: Rect2, art: int, tief := true, farbe := Color.WHITE) -> void:
 	if tief:
 		var i := r.grow(-STEIN)
 		for k in 3:
 			c.draw_rect(Rect2(i.position, Vector2(i.size.x, 2.0 + k * 1.6)), Color(SCHATTEN, 0.17))
 			c.draw_rect(Rect2(i.position, Vector2(1.4 + k * 1.1, i.size.y)), Color(SCHATTEN, 0.13))
-	reihe(c, r.position, r.size.x, art)
-	reihe(c, Vector2(r.position.x, r.end.y - STEIN), r.size.x, art)
+	reihe(c, r.position, r.size.x, art, STEIN, false, farbe)
+	reihe(c, Vector2(r.position.x, r.end.y - STEIN), r.size.x, art, STEIN, false, farbe)
 	for x: float in [r.position.x, r.end.x - STEIN]:
-		reihe(c, Vector2(x, r.position.y + STEIN), r.size.y - 2.0 * STEIN, art, STEIN, true)
+		reihe(c, Vector2(x, r.position.y + STEIN), r.size.y - 2.0 * STEIN, art, STEIN, true, farbe)
 
 
 ## Helle Wand. Das Element braucht texture_repeat.
