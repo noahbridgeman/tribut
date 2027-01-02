@@ -11,62 +11,59 @@
 <link rel="icon" href="symbol.png">
 <style>
 @font-face { font-family: Alegreya; font-weight: 700; src: url(alegreya_sans_700.ttf); }
-/* --stein ist ein Mosaikstein der Knöpfe. Die Tafeln beginnen am Bildrand, ihre Schrift nach acht Steinen, dort steht auch der Text. */
-:root { --schrift: #332c27; --neben: #5f5347; --rot: #a13f25; --stein: min(.36rem, 1.02vw); --innen: calc(8 * var(--stein)); --platte: 35rem; --band: 9rem; }
-html { font-size: clamp(16px, 1.1vw, 24px); }
+/* Aufgebaut wie das Hauptmenü: links das Flechtband, alles Übrige frei auf dem Bild. --stein ist ein Mosaikstein der Knöpfe. */
+:root { --hell: #f6efe2; --neben: #d9cdb9; --rot: #f08a5d; --band: 9rem; --links: 9.4rem; --breit: 31rem; --stein: .4rem; }
+html { font-size: clamp(16px, 1.1vw, 24px); background: #171a26; }
 * { box-sizing: border-box; margin: 0; }
-body { background: #171a26; color: var(--schrift); font: 700 1.19rem/1.4 Alegreya, system-ui, sans-serif; }
+body { color: var(--hell); font: 700 1.19rem/1.4 Alegreya, system-ui, sans-serif; text-shadow: 0 1px 2px rgba(12, 8, 5, .95), 0 0 .7rem rgba(12, 8, 5, .75); }
 /* Weingut: kurze Schleife ohne Ton, in der Weizen und Bäume im Wind schwanken. Davor und ohne Bewegung steht das Bild. */
-.blick { position: fixed; inset: 0 0 0 var(--platte); z-index: -1; overflow: hidden; background: url(weingut.webp) 40% 50% / cover; }
-.blick video { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 40% 50%; }
-/* Leichter dunkler Verlauf neben dem Band, wie im Hauptmenü */
-.blick::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to right, rgba(16, 10, 6, .62) 5rem, rgba(16, 10, 6, .4) 11rem, rgba(16, 10, 6, .14) 19rem, rgba(16, 10, 6, 0) 27rem); }
-/* Helle Steinwand mit dem Flechtband an der Kante, wie im Menü. Band, Wand, Titel und Knöpfe legt werkzeuge/seite_bilder.gd hier ab. */
-main {
-	position: relative; width: var(--platte); min-height: 100vh; min-height: 100svh; padding: 2.4rem 1.6rem 2.6rem var(--innen);
-	background: linear-gradient(to left, rgba(28, 18, 10, .26), rgba(28, 18, 10, .1) .6rem, rgba(28, 18, 10, 0) 2.2rem), url(wand.webp?2) 0 0 / 30.5rem;
-}
-main::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(100% - 2px); width: var(--band); background: url(band.webp) 0 0 / 100% auto; pointer-events: none; }
+.blick { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: url(weizen.webp) 78% 50% / cover; }
+.blick video { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 78% 50%; }
+/* Dunkler Verlauf neben dem Band wie im Hauptmenü, damit die Schrift lesbar bleibt */
+.blick::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to right, rgba(18, 13, 10, .84) 20rem, rgba(18, 13, 10, .74) 32rem, rgba(18, 13, 10, .36) 43rem, rgba(18, 13, 10, 0) 56rem); }
+/* Band, Titel und Knöpfe legt werkzeuge/seite_bilder.gd hier ab. */
+main { position: relative; min-height: 100vh; min-height: 100svh; padding: 2.4rem 1.2rem 2.6rem var(--links); }
+main::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: var(--band); background: url(band.webp) 0 0 / 100% auto; pointer-events: none; }
+main > * { max-width: var(--breit); }
 img { display: block; height: auto; max-width: 100%; }
-h1 img { width: 31rem; }
-h1 img, .knopf { box-shadow: 0 1px 1px rgba(28, 18, 10, .85), .16rem .32rem .8rem rgba(28, 18, 10, .5); }
-.zeile { display: flex; justify-content: space-between; max-width: 31rem; margin-top: 1rem; }
+h1 img { width: 100%; box-shadow: 0 1px 1px rgba(12, 8, 5, .85), .16rem .32rem .8rem rgba(12, 8, 5, .6); }
+.zeile { display: flex; justify-content: space-between; margin-top: 1rem; }
 #nummer { font-variant-numeric: lining-nums; }
-#knoepfe { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; margin: 1.3rem 0 .9rem calc(-1 * var(--innen)); }
-.knopf { display: block; height: calc(13 * var(--stein)); }
+/* In den Bildern der Knöpfe sind rundherum drei Steine Platz für den Schatten */
+#knoepfe { display: flex; flex-direction: column; align-items: flex-start; margin: .6rem 0 0 calc(-3 * var(--stein)); }
+.knopf { display: block; height: calc(13.03 * var(--stein)); }
+.knopf + .knopf { margin-top: calc(-.6 * var(--stein)); }
 .knopf img { width: auto; height: 100%; max-width: none; }
 .knopf .an, .knopf:hover .aus, .knopf:focus-visible .aus { display: none; }
 .knopf:hover .an, .knopf:focus-visible .an { display: block; }
-.knopf:focus-visible { outline: 3px solid var(--rot); outline-offset: 3px; }
-#handy { margin: 1.2rem 0 0; color: var(--rot); }
+.knopf:focus-visible { outline: 3px solid var(--rot); outline-offset: -4px; }
+#handy { margin: .6rem 0 0; color: var(--rot); }
 [hidden] { display: none !important; }
 #schritte { display: flex; flex-direction: column; }
 h2 { width: fit-content; margin: 1.5rem 0 .7rem; padding-bottom: .45rem; font-size: 1.4rem; line-height: 1.2; background: url(reihe.webp) 0 100% / auto .36rem repeat-x; }
+#schritte section:first-child h2 { margin-top: .8rem; }
 ol { list-style: none; padding: 0; counter-reset: n; display: grid; gap: .4rem; }
-ol, main > p { max-width: 31rem; }
 li { counter-increment: n; padding-left: 1.6rem; position: relative; }
 li::before { content: counter(n); position: absolute; left: 0; color: var(--rot); font-variant-numeric: lining-nums; }
 .danach { margin-top: .4rem; padding-left: 1.6rem; color: var(--neben); }
-/* Am Handy liegt die Wand unter dem Bild und das Band quer auf ihrer oberen Kante */
+/* Am Handy ist das Band schmaler und der Verlauf liegt über dem ganzen Bild, oben bleibt es heller */
 @media (max-width: 800px) {
-	:root { --platte: 100%; --band: 5.5rem; }
-	.blick { left: 0; bottom: auto; height: 42vh; height: 42svh; }
-	.blick::after { background: linear-gradient(to top, rgba(16, 10, 6, .55) 5rem, rgba(16, 10, 6, .22) 9rem, rgba(16, 10, 6, 0) 14rem); }
-	main { margin-top: 40vh; margin-top: 40svh; min-height: 60vh; min-height: 60svh; padding: 1.5rem var(--innen) 2.4rem; background: linear-gradient(rgba(28, 18, 10, .26), rgba(28, 18, 10, .1) .6rem, rgba(28, 18, 10, 0) 2.2rem), url(wand.webp?2) 0 0 / 30.5rem; }
-	main::after { top: auto; bottom: calc(100% - 2px); left: 0; right: 0; width: auto; height: var(--band); background: url(band_quer.webp) 0 0 / auto 100%; }
+	:root { --band: 4.6rem; --links: 4.7rem; --breit: 100%; --stein: min(.4rem, calc((100vw - 5.7rem) / 77)); }
+	.blick::after { background: linear-gradient(rgba(18, 13, 10, .25), rgba(18, 13, 10, .72) 24rem, rgba(18, 13, 10, .8)); }
+	main { padding-top: 1.6rem; padding-right: .9rem; }
 }
 </style>
 </head>
 <body>
-<div class="blick" aria-hidden="true"><video id="film" src="weingut.mp4" poster="weingut.webp" muted loop playsinline preload="none"></video></div>
+<div class="blick" aria-hidden="true"><video id="film" src="weizen.mp4" poster="weizen.webp" muted loop playsinline preload="none"></video></div>
 <main>
 	<header>
 		<h1><img src="titel.webp?3" width="1479" height="391" alt="Tribun"></h1>
 		<div class="zeile"><p>Shooter für zwei bis vier</p><span id="nummer"></span></div>
 	</header>
 	<div id="knoepfe">
-		<a class="knopf" id="mac" href="https://github.com/noahbridgeman/tribut/releases/latest/download/tribut-mac.zip" aria-label="Für Mac herunterladen"><img class="aus" src="mac.webp?2" alt=""><img class="an" src="mac_an.webp?2" alt=""></a>
-		<a class="knopf" id="windows" href="https://github.com/noahbridgeman/tribut/releases/latest/download/tribut-windows.zip" aria-label="Für Windows herunterladen"><img class="aus" src="windows.webp?2" alt=""><img class="an" src="windows_an.webp?2" alt=""></a>
+		<a class="knopf" id="mac" href="https://github.com/noahbridgeman/tribut/releases/latest/download/tribut-mac.zip" aria-label="Für Mac herunterladen"><img class="aus" src="mac.webp?3" alt=""><img class="an" src="mac_an.webp?3" alt=""></a>
+		<a class="knopf" id="windows" href="https://github.com/noahbridgeman/tribut/releases/latest/download/tribut-windows.zip" aria-label="Für Windows herunterladen"><img class="aus" src="windows.webp?3" alt=""><img class="an" src="windows_an.webp?3" alt=""></a>
 	</div>
 	<p id="handy" hidden>Tribun läuft nur auf Mac und Windows. Öffne diese Seite dort.</p>
 	<div id="schritte">
