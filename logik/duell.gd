@@ -97,6 +97,8 @@ var auswahl: Array[int] = [0, 0, 0, 0, 0, 0]
 var waehler := -1
 var opfer := -1
 var reihe := -1
+## Belagerung: Jeder Verteidiger wählt gleichzeitig und nur für sich. Seine Reihe, -1 = noch keine. Sie gilt erst, wenn aufgedeckt wird.
+var reihen := []
 var geschosse: Array[Geschoss] = []
 var _geschoss_nr := 0
 ## Belagerung: runde ist die Welle, rest sind die Bots, die noch kommen
@@ -138,6 +140,7 @@ func _init(k: Karte, anzahl := 2) -> void:
 	verbraucht = _je(0)
 	stimmen = _je(-1)
 	plaetze = _je(0)
+	reihen = _je(-1)
 	_laedt = _je(false)
 	_gezaehlt = _je(false)
 	_zuletzt_orte = _je([])
@@ -257,6 +260,7 @@ func naechste_runde() -> void:
 	waehler = -1
 	opfer = -1
 	reihe = -1
+	reihen = _je(-1)
 	if not belagerung() or runde == 1:  # dort gilt die gewählte Waffe für alle Wellen
 		arena = _je(-1)
 	seite = 1 - seite
@@ -436,10 +440,6 @@ func waehle_waffe(nr: int, w: int) -> bool:
 
 ## Der ganze Stand der Partie als Nachricht. Der Gast übernimmt ihn mit uebernimm().
 func als_nachricht() -> Dictionary:
-	var st := [0, 0]
-	for i in 2:
-		for r in 3:
-			st[i] = st[i] * 6 + spieler[i].stufen[r]
 	var w := 0
 	for v in auswahl:
 		w = w * 3 + v
@@ -447,8 +447,10 @@ func als_nachricht() -> Dictionary:
 	var p := {"n": spieler.size(), "karte": alle.find(neue_karte if phase in [LADEN, KARTENLOS] else karte.id), "regeln": regeln.als_liste(), "d0": duelle[0], "d1": duelle[1], "g0": kills[0], "g1": kills[1],
 		"killer": killer, "letzter": letzter, "nass": 0, "faust": 0, "weg": gespielt,
 		"phase": phase, "uhr": uhr, "runde": runde, "seite": seite, "k0": punkte[0], "k1": punkte[1],
-		"sieger": sieger, "s0": st[0], "s1": st[1], "viel": spieler[0].viel_leben, "auswahl": w, "waehler": waehler, "opfer": opfer, "reihe": reihe, "flagge": flaggen_platz, "durch": int(durch_flagge), "rest": rest}
+		"sieger": sieger, "viel": spieler[0].viel_leben, "auswahl": w, "waehler": waehler, "opfer": opfer, "reihe": reihe, "flagge": flaggen_platz, "durch": int(durch_flagge), "rest": rest}
 	for i in spieler.size():
+		p["s%d" % i] = (spieler[i].stufen[0] * 6 + spieler[i].stufen[1]) * 6 + spieler[i].stufen[2]
+		p["r%d" % i] = reihen[i]
 		p["a%d" % i] = arena[i]
 		p["v%d" % i] = verbraucht[i]
 		p["t%d" % i] = stimmen[i]
@@ -467,17 +469,19 @@ static func nachricht_gut(p: Dictionary) -> bool:
 	var n := Werte.WAFFEN.size()
 	var m := Karte.alle().size()
 	var GRENZEN := {"phase": [0, KARTENLOS], "runde": [0, 9999], "seite": [0, 1], "k0": [0, 25], "k1": [0, 25], "sieger": [-1, 1],
-		"s0": [0, 215], "s1": [0, 215], "viel": [0, Werte.LEBEN_MAX], "auswahl": [0, 728], "waehler": [-1, wer - 1], "opfer": [-1, wer - 1], "reihe": [-1, 2], "karte": [0, m - 1], "weg": [0, (1 << m) - 1],
+		"viel": [0, Werte.LEBEN_MAX], "auswahl": [0, 728], "waehler": [-1, wer - 1], "opfer": [-1, wer - 1], "reihe": [-1, 2], "karte": [0, m - 1], "weg": [0, (1 << m) - 1],
 		"d0": [0, 3], "d1": [0, 3], "g0": [0, MEISTE_KILLS], "g1": [0, MEISTE_KILLS], "nass": [0, (1 << wer) - 1], "faust": [0, (1 << wer) - 1], "killer": [-1, wer - 1], "letzter": [-1, wer - 1], "flagge": [-1, 9], "durch": [0, 1], "rest": [0, 99]}
 	for i in wer:
 		GRENZEN["p%d" % i] = [0, 2]
+		GRENZEN["s%d" % i] = [0, 215]
+		GRENZEN["r%d" % i] = [-1, 1]  # die Waffe steigt dort nicht
 		GRENZEN["a%d" % i] = [-1, n - 1]
 		GRENZEN["v%d" % i] = [0, (1 << n) - 1]
 		GRENZEN["t%d" % i] = [-1, m - 1]
 	for k: String in GRENZEN:
 		if not p.get(k) is int or p[k] < GRENZEN[k][0] or p[k] > GRENZEN[k][1]:
 			return false
-	if p["phase"] in [WAHL, ENTHUELLT] and p["opfer"] < 0 or p["phase"] == ENTHUELLT and p["reihe"] < 0:
+	if p["phase"] in [WAHL, ENTHUELLT] and p["opfer"] < 0 or p["phase"] == ENTHUELLT and p["reihe"] < 0 and wer != Belagerung.PLAETZE:
 		return false
 	for i in wer:
 		if p["phase"] == KARTENLOS and p["t%d" % i] < 0:
@@ -517,7 +521,8 @@ func uebernimm(p: Dictionary) -> void:
 	opfer = p["opfer"]
 	reihe = p["reihe"]
 	for i in spieler.size():
-		var v: int = p["s%d" % (i % 2)]
+		var v: int = p["s%d" % i]
+		reihen[i] = p["r%d" % i]
 		spieler[i].stufen = [v / 36, v / 6 % 6, v % 6]
 		spieler[i].viel_leben = p["viel"]
 	rest = p["rest"]
@@ -648,7 +653,7 @@ func _schicke_nach(dt: float) -> void:
 			return
 
 
-## Außer Sicht und nicht zu nah, aber auch nicht am anderen Ende der Karte
+## Außer Sicht, nicht zu nah und schon gar nicht im Rücken, aber auch nicht am anderen Ende der Karte
 func _horden_ort() -> Vector3:
 	var wir := im_team(0).filter(func(s: Spieler) -> bool: return s.lebt)
 	var netz := Wegenetz.von(karte)
@@ -660,17 +665,27 @@ func _horden_ort() -> Vector3:
 		var weit := INF
 		var wert := 0.0
 		for s: Spieler in wir:
-			weit = minf(weit, s.ort.distance_to(p))
+			var w := s.ort.distance_to(p)
+			weit = minf(weit, w)
+			var hinten := 0.5 - 0.5 * Vector3(-sin(s.yaw), 0, -cos(s.yaw)).dot(s.ort.direction_to(p))  # 0 = vor ihm, 1 = in seinem Rücken
+			wert -= maxf(0.0, Belagerung.WEIT + Belagerung.RUECKEN * hinten - w) * 4.0
 			if karte.frei(s.auge(), p + Vector3(0, 1.4, 0)):
 				wert -= 30.0
-		wert -= maxf(0.0, Belagerung.WEIT - weit) * 4.0 + maxf(0.0, weit - 2.0 * Belagerung.WEIT)
+		wert -= maxf(0.0, weit - Belagerung.FERN) + maxf(0.0, Belagerung.NIE - weit) * 30.0
 		l.append([wert, p])
 	l.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	for q: Array in l.slice(0, 6):  # selten liegt eine Stelle hinter einer Lücke im Netz
 		if wir and netz.verbunden(q[1], wir[0].ort):
 			return q[1]
-	var start: Array = karte.starts[1 - seite][zufall.randi() % 3]
-	return Vector3(start[0], start[2] if start.size() > 2 else 0.0, start[1])
+	var best := Vector3.ZERO  # zur Not der Startplatz, der am weitesten weg ist
+	var fern := -1.0
+	for start: Array in karte.starts[0] + karte.starts[1]:
+		var p := Vector3(start[0], start[2] if start.size() > 2 else 0.0, start[1])
+		var nah: float = wir.map(func(s: Spieler) -> float: return s.ort.distance_to(p)).min() if wir else 0.0
+		if nah > fern:
+			fern = nah
+			best = p
+	return best
 
 
 func _zaehle_horde(nr: int) -> void:
@@ -686,20 +701,24 @@ func _zaehle_horde(nr: int) -> void:
 	gefallen.emit(nr)
 
 
-## Nach jeder Welle steigen alle Verteidiger eine Stufe auf. Zu zweit wählen sie abwechselnd.
+## Nach jeder Welle steigt jeder Verteidiger eine Stufe auf, auch wer gefallen ist. Zu zweit wählen beide gleichzeitig, jeder für sich.
 func _schaffe_welle() -> void:
 	punkte[0] = runde
 	waehler = -1
 	opfer = -1
 	reihe = -1
-	opfer = 2 if spieler[2].dabei and runde % 2 == 0 else 0
-	waehler = opfer
-	if range(3).any(waehlbar):
+	if im_team(0).any(func(s: Spieler) -> bool: return range(3).any(waehlbar.bind(s.nr))):
+		opfer = 0  # steht für das Team
 		_setze(WAHL, Werte.WAHL)
 		return
-	waehler = -1
-	opfer = -1
 	_setze(PAUSE, Werte.PAUSE)
+
+
+func _steigt_auf() -> void:
+	for s in im_team(0):
+		if reihen[s.nr] >= 0:
+			s.stufen[reihen[s.nr]] -= 1
+	_setze(ENTHUELLT, Werte.ENTHUELLUNG)
 
 
 # Gungame
@@ -938,16 +957,34 @@ func besser() -> bool:
 	return regeln.modus == Regeln.REVERSE or belagerung()
 
 
-func waehlbar(r: int) -> bool:
-	if opfer < 0 or r < 0 or r >= 3 or belagerung() and r == Werte.WAFFE:
+## wen: wessen Stufe sich ändert
+func waehlbar(r: int, wen := opfer) -> bool:
+	if wen < 0 or r < 0 or r >= 3 or belagerung() and r == Werte.WAFFE:
 		return false
-	return spieler[opfer].stufen[r] > 0 if besser() else spieler[opfer].stufen[r] < Werte.TIEFSTE
+	return spieler[wen].stufen[r] > 0 if besser() else spieler[wen].stufen[r] < Werte.TIEFSTE
+
+
+## Muss dieser Platz noch eine Reihe wählen?
+func waehlt(nr: int) -> bool:
+	if phase != WAHL or not belagerung():
+		return phase == WAHL and nr == waehler
+	return nr % 2 == 0 and spieler[nr].dabei and reihen[nr] < 0 and range(3).any(waehlbar.bind(nr))
+
+
+## Welche Reihe es für diesen Spieler wurde, -1 = keine
+func gewaehlt(nr: int) -> int:
+	return reihen[nr] if belagerung() else reihe
 
 
 ## Nur der Gastgeber entscheidet. wer: wessen Wunsch das ist
 func waehle(wer: int, r: int) -> bool:
-	if not fuehrt or phase != WAHL or wer != waehler or not waehlbar(r):
+	if not fuehrt or not waehlt(wer) or not waehlbar(r, wer if belagerung() else opfer):
 		return false
+	if belagerung():
+		reihen[wer] = r
+		if not range(spieler.size()).any(waehlt):
+			_steigt_auf()
+		return true
 	for s in im_team(opfer % 2):
 		s.stufen[r] += -1 if besser() else 1
 	reihe = r
@@ -956,8 +993,9 @@ func waehle(wer: int, r: int) -> bool:
 
 
 func _waehle_zufall() -> void:
-	var l := range(3).filter(waehlbar)
-	waehle(waehler, l[zufall.randi() % l.size()])
+	for nr in range(spieler.size()).filter(waehlt):
+		var l := range(3).filter(waehlbar.bind(nr if belagerung() else opfer))
+		waehle(nr, l[zufall.randi() % l.size()])
 
 
 func tick(dt: float) -> void:

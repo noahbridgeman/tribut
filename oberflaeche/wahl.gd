@@ -1,6 +1,6 @@
 class_name Wahl
 extends Control
-## Die tribut-Wahl: drei Karten Tempo, Leben und Waffe, in der Belagerung nur die ersten zwei. Beide sehen sie, wählen darf nur eine Seite.
+## Die tribut-Wahl: drei Karten Tempo, Leben und Waffe, in der Belagerung nur die ersten zwei. Beide sehen sie, wählen darf nur eine Seite. In der Belagerung wählt jeder für sich.
 
 signal gewaehlt(reihe: int)
 
@@ -16,6 +16,9 @@ const SPERRE := 0.35  # so lange zählen Klicks nicht, damit kein Schuss wählt
 var duell: Duell
 var darf := false
 var titel := ""
+var wen := -1  # wessen Stufen die Karten zeigen, -1 = die von duell.opfer
+var warte := ""  # Titel, solange nach der eigenen Wahl noch jemand wählt. Leer = es wird sofort aufgedeckt
+var fertig := -1  # die eigene Wahl, solange noch gewartet wird
 var ergebnis := ""
 ## Waffe: Bild. Einmal beim Laden aufgenommen.
 var bilder := {}
@@ -35,8 +38,11 @@ func _init() -> void:
 	hide()
 
 
-func zeige(d: Duell, waehlt: bool, kopf: String) -> void:
+func zeige(d: Duell, waehlt: bool, kopf: String, fuer := -1, danach := "") -> void:
 	duell = d
+	wen = fuer
+	warte = danach
+	fertig = -1
 	darf = waehlt
 	titel = kopf
 	ergebnis = ""
@@ -50,6 +56,7 @@ func zeige(d: Duell, waehlt: bool, kopf: String) -> void:
 ## Aufgedeckt: Die gewählte Karte bleibt stehen, darunter das Ergebnis
 func enthuelle(text: String) -> void:
 	ergebnis = text
+	fertig = -1
 	darf = false
 	_seit = 0.0
 	_t = maxf(_t, VORLAUF + 0.3)
@@ -57,11 +64,22 @@ func enthuelle(text: String) -> void:
 
 
 func offen() -> bool:
-	return visible and darf and _t > VORLAUF + SPERRE
+	return visible and darf and fertig < 0 and _t > VORLAUF + SPERRE
+
+
+func _wen() -> int:
+	return wen if wen >= 0 else duell.opfer
+
+
+## Die Karte, die hervorgehoben ist: die aufgedeckte oder die eigene, solange noch gewartet wird
+func _reihe() -> int:
+	return duell.gewaehlt(_wen()) if ergebnis else fertig
 
 
 func versuche(r: int) -> void:
-	if offen() and duell.waehlbar(r):
+	if offen() and duell.waehlbar(r, _wen()):
+		if warte:
+			fertig = r
 		gewaehlt.emit(r)
 
 
@@ -75,7 +93,7 @@ func lenke(r: Vector2i, knopf: String) -> void:
 		var frei: Array[bool] = []
 		for i in _anzahl():
 			felder.append(_feld(i))
-			frei.append(duell.waehlbar(i))
+			frei.append(duell.waehlbar(i, _wen()))
 		auswahl = Controller.naechstes(felder, frei, auswahl, r)
 
 
@@ -125,16 +143,18 @@ func _draw() -> void:
 	draw_set_transform_matrix(_lage())
 	var m := size / 2.0
 	var oben := _feld(0).position.y
-	_mitte(titel, m.x, oben - 28, 56, Color(Anzeige.HELL, auf), -1)
+	_mitte(titel if fertig < 0 else warte, m.x, oben - 28, 56, Color(Anzeige.HELL, auf), -1)
 	var maus := _lage().affine_inverse() * get_local_mouse_position()
 	for r in _anzahl():
 		var a := auf
-		if ergebnis and r != duell.reihe:
+		if fertig >= 0 and r != fertig:
+			a *= 0.35
+		if ergebnis and r != _reihe():
 			a *= 1.0 - smoothstep(0.0, 0.25, _seit) * 0.85
 		var f := _feld(r)
 		f.position.y += (1.0 - auf) * 40.0
-		var drauf := offen() and duell.waehlbar(r) and (f.has_point(maus) if _pad == "" else r == auswahl)
-		if drauf or (ergebnis and r == duell.reihe):
+		var drauf := offen() and duell.waehlbar(r, _wen()) and (f.has_point(maus) if _pad == "" else r == auswahl)
+		if drauf or r == _reihe():
 			f.position.y -= 9.0
 		_karte(r, f, a, drauf)
 	var unten := _feld(0).end.y + 42
@@ -146,18 +166,18 @@ func _draw() -> void:
 
 func _karte(r: int, f: Rect2, a: float, drauf: bool) -> void:
 	f = f.grow_individual(0, -16, 0, 0)
-	var stufe: int = duell.spieler[duell.opfer].stufen[r]
+	var stufe: int = duell.spieler[_wen()].stufen[r]
 	var ri := -1 if duell.besser() else 1  # im Reverse-Modus geht es aufwärts
 	var ende := 0 if ri < 0 else Werte.TIEFSTE
 	var tief := false
 	# Beim Aufdecken ist die Stufe schon gesenkt: weiter den Schritt zeigen
-	if duell.phase == Duell.ENTHUELLT and r == duell.reihe:
+	if duell.phase == Duell.ENTHUELLT and r == duell.gewaehlt(_wen()):
 		stufe -= ri
 	elif stufe == ende:
 		tief = true
 	if tief:
 		a *= 0.55
-	var gewaehlt_ := ergebnis != "" and r == duell.reihe
+	var gewaehlt_ := r == _reihe()
 	var ton := GRUEN if ri < 0 else ROT
 	var grund := ton if gewaehlt_ else PAPIER
 	var tinte := PAPIER if gewaehlt_ else TINTE
@@ -167,7 +187,7 @@ func _karte(r: int, f: Rect2, a: float, drauf: bool) -> void:
 		draw_rect(f.grow(6.0), PAPIER, false, 4.0)
 	var x := f.get_center().x
 	_mitte(Stil.gross(Werte.REIHEN[r]), x, f.position.y + 46, 36, Color(tinte, a))
-	if darf and not tief and (_pad == "" or drauf):
+	if darf and fertig < 0 and not tief and (_pad == "" or drauf):
 		_mitte(str(r + 1) if _pad == "" else _pad, f.end.x - 20, f.position.y + 34, 22, Color(tinte, a * 0.55))
 	var mitte := Vector2(x, f.position.y + 112)
 	match r:
