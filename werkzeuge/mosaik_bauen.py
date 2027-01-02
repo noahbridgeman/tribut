@@ -2,15 +2,15 @@
 """Legt die Mosaike der Menüs: Wand, Flechtband, Schrift, Schriftzug und die kleinen Teile.
 Das Licht kommt überall von links oben. Ein Stein ist T groß, das Spiel zeichnet ihn 6,12 Einheiten groß (Mosaik.STEIN).
 Ergebnis: oberflaeche/mosaik/*.webp und oberflaeche/mosaik/schrift.json. Braucht numpy, scipy, shapely und Pillow:
-python3 werkzeuge/mosaik_bauen.py [wand band schrift logo teile rosette]"""
-import json, math, os, random, sys
+python3 werkzeuge/mosaik_bauen.py [wand band schrift logo teile farben rosette]"""
+import json, math, os, random, re, sys
 from multiprocessing import Pool
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy.interpolate import splev, splprep
-from scipy.ndimage import binary_closing, gaussian_filter as gf
-from shapely.affinity import translate as verschiebe
-from shapely.geometry import Polygon, box
+from scipy.ndimage import gaussian_filter as gf
+from shapely.affinity import rotate as drehen, scale as groesse, translate as verschiebe
+from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
 ZIEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'oberflaeche', 'mosaik')
@@ -23,7 +23,6 @@ FARBEN = dict(
     h=[(222, 108, 68), (232, 124, 82), (210, 94, 58), (238, 136, 96)],  # helle Terrakotta
     o=[(142, 128, 98), (128, 116, 88), (156, 140, 110)],  # Ocker
     c=[(236, 228, 211), (231, 221, 202), (240, 233, 218), (226, 215, 194)],  # Wand
-    n=[(244, 242, 238), (232, 230, 226), (252, 250, 247)],  # neutral, das Spiel färbt es ein
 )
 DUNKLE_FUGE = (40, 42, 45)
 
@@ -379,18 +378,8 @@ def buchstabe(z, gross, spuren, dick):
     return [verschiebe(q, schub, 0) for q in steine], vor
 
 
-def bruchkante(n, w):
-    """Wie viele Reihen Schiefer an jeder Stelle über die Schrift hinausreichen: 1 oder 2, in unregelmäßigen Stufen"""
-    k, tief = [], 2
-    while len(k) < n:
-        tief = 3 - tief
-        k += [tief] * w.choice((3, 4, 5, 7, 9) if tief > 1 else (2, 3, 4, 6))
-    return k[:n]
-
-
-def blatt(name, zeichen, gross, spuren, dick, oben, unten, arten, nur_tafel=False):
-    """Alle Zeichen in Reihen. Die Zeile reicht von Stein -oben bis unten. arten: „tafel“ legt Schiefer mit weißem Rand darunter,
-    „bruch“ ein Bruchstück aus Schiefer mit ausgebrochener Kante. Die Schiefersteine sind an den Buchstaben zugeschnitten.
+def blatt(name, zeichen, gross, spuren, dick, oben, unten, tafel, nur_tafel=False):
+    """Alle Zeichen in Reihen. Die Zeile reicht von Stein -oben bis unten. tafel legt Schiefer mit weißem Rand darunter, die Schiefersteine sind an den Buchstaben zugeschnitten.
     nur_tafel: Die Schrift liegt schon mit auf der Tafel, das spart Speicher."""
     ZEILE, reihen, stand = oben + unten + 1, [[]], 1
     fund = {}
@@ -403,7 +392,7 @@ def blatt(name, zeichen, gross, spuren, dick, oben, unten, arten, nur_tafel=Fals
         fund[z] = [stand, len(reihen) - 1, vor]
         stand += vor + 1  # ein Stein Luft zwischen den Zeichen
     reihen.append([])  # leeres Stück zum Auffüllen und die Ränder
-    fund.update({'leer': [1, len(reihen) - 1, 40], 'links': [50, len(reihen) - 1, 1], 'rechts': [53, len(reihen) - 1, 1], 'bruch_links': [60, len(reihen) - 1, 3], 'bruch_rechts': [70, len(reihen) - 1, 3]})
+    fund.update({'leer': [1, len(reihen) - 1, 40], 'links': [50, len(reihen) - 1, 1], 'rechts': [53, len(reihen) - 1, 1]})
     B, H = 238, ZEILE * len(reihen)
     ort = lambda a, b, r: ((a + .5) * T, (b + oben + r * ZEILE + .5) * T)
     klein = lambda im: im.resize((im.width * 3 // 4, im.height * 3 // 4), Image.LANCZOS)  # anderthalb Bildpunkte je Einheit reichen hier
@@ -412,58 +401,25 @@ def blatt(name, zeichen, gross, spuren, dick, oben, unten, arten, nur_tafel=Fals
             for st, O, _, _ in zeile:
                 for q in O:
                     f.vieleck([ort(x + st, y, r) for x, y in verschiebe(q, 0, 0).exterior.coords], farbe, .075 if spuren == 1 else .07)
-    letzte = math.ceil(6 * gross + dick / 2 - .5)
-    for art in arten:
-        f, w = Feld(B * T, H * T, same=9, fuge=DUNKLE_FUGE), random.Random(12)
+    if tafel:
+        f = Feld(B * T, H * T, same=9, fuge=DUNKLE_FUGE)
         for r, zeile in enumerate(reihen):
             alle = [verschiebe(q, st, 0) for st, O, _, _ in zeile for q in O]
             form = unary_union([q.buffer(.02) for q in alle]) if alle else Polygon()
-            hoch = {i for st, _, vor, z in zeile if z in 'ÄÖÜ' for i in range(st, st + vor)}
-            o, u = bruchkante(B, w), bruchkante(B, w)
             stuecke = []
             for j in range(-oben, unten + 1):
                 for i in range(B):
-                    if art == 'bruch':
-                        kopf = -3 if i in hoch else -1
-                        if j < min(kopf, -o[i]) or j > letzte + u[i]:
-                            continue
-                        if not zeile and i >= 48:
-                            if not 60 <= i < 63 and not 70 <= i < 73:
-                                continue
-                            tief = i - 60 if i < 63 else 72 - i  # 0 = ganz außen
-                            if (tief == 0 and not 2 <= j <= letzte - 1) or (tief == 1 and not 0 <= j <= letzte):
-                                continue
                     zelle = box(i - .5, j - .5, i + .5, j + .5)
                     if form.is_empty or not form.intersects(zelle):
-                        seite = not zeile and i in (50, 53) and art == 'tafel'
-                        if art == 'bruch' and (j <= -o[i] or j >= letzte + u[i] or (not zeile and i in (60, 72))) and w.random() < .28:  # angeschlagener Stein an der Kante
-                            v, h = (1 if j < 2 else -1), w.choice((-1, 1))
-                            ecke = Polygon([(-.5 * h, -.5 * v), (w.uniform(0, .5) * h, -.5 * v), (-.5 * h, w.uniform(-.1, .3) * v)])
-                            for q in teile_von(zelle.difference(verschiebe(ecke, i, j))):
-                                f.vieleck([ort(x, y, r) for x, y in q.exterior.coords], 'k', .06)
-                            continue
-                        f.stein(*ort(i, j, r), 0, 'w' if art == 'tafel' and j in (-oben, unten) or seite else 'k')
+                        seite = not zeile and i in (50, 53)
+                        f.stein(*ort(i, j, r), 0, 'w' if j in (-oben, unten) or seite else 'k')
                     else:
                         stuecke += teile_von(zelle.difference(form))
             for q in fuege(stuecke, .3, 1.5):
                 f.vieleck([ort(x, y, r) for x, y in q.exterior.coords], 'k', .065)
-        if art == 'bruch':
-            m = np.asarray(f.maske) > 0
-            g = np.zeros_like(m)
-            for r, zeile in enumerate(reihen):  # wo der Buchstabe liegt, ist auch Grund
-                for st, O, _, _ in zeile:
-                    im = Image.new('L', (m.shape[1], m.shape[0]), 0) if not g.any() else im
-                    for q in O:
-                        ImageDraw.Draw(im).polygon([(a * f.S, b * f.S) for a, b in (ort(x + st, y, r) for x, y in q.exterior.coords)], fill=255)
-                    g[0, 0] = True
-            m = m | (np.asarray(im) > 0)
-            n = int(T * f.S * .16)
-            voll = binary_closing(np.pad(m, 20), np.ones((2 * n + 1, 2 * n + 1)))[20:-20, 20:-20]
-            speichere(klein(f.fertig(gf(voll.astype(float), .5 * f.S) * 1.25 - .12)), name + '_bruch')
-        else:
-            if nur_tafel:
-                lege(f)
-            speichere(klein(f.fertig()), name + ('' if nur_tafel else '_tafel'))
+        if nur_tafel:
+            lege(f)
+        speichere(klein(f.fertig()), name + ('' if nur_tafel else '_tafel'))
     if not nur_tafel:
         f = Feld(B * T, H * T, same=4, fuge=(58, 53, 48))
         lege(f)
@@ -474,8 +430,8 @@ def blatt(name, zeichen, gross, spuren, dick, oben, unten, arten, nur_tafel=Fals
 
 def schrift():
     alle = ''.join(ZEICHEN)
-    arten = {'klein': (alle, 1, 1, 1.2, 3, 9, ('tafel', 'bruch')), 'mittel': (alle, 1.4, 1, 1.45, 4, 12, ('bruch',)),
-        'gross': ('ABCDEFGHJKMNPQRSTUVWXYZ0123456789: ', 2, 2, 2.3, 4, 16, ('tafel',), True)}
+    arten = {'klein': (alle, 1, 1, 1.2, 3, 9, True), 'mittel': (alle, 1.4, 1, 1.45, 4, 12, False),
+        'gross': ('ABCDEFGHJKMNPQRSTUVWXYZ0123456789: ', 2, 2, 2.3, 4, 16, True, True)}
     with Pool() as viele:
         daten = dict(zip(arten, viele.starmap(blatt, [(n, *a) for n, a in arten.items()])))
     json.dump(daten, open(os.path.join(ZIEL, 'schrift.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
@@ -485,17 +441,18 @@ def schrift():
 LOGO_HOCH = 14
 
 
+def drehe(w, x, y, h):
+    c, d = math.cos(w) * h, math.sin(w) * h
+    return [(x + u * c - v * d, y + u * d + v * c) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+
 class Logo:
     def __init__(s):
-        s.O, s.da, s.R = [], Polygon(), random.Random(5)
+        s.O = []
 
-    def lege(s, q):
-        for t in teile_von(q.intersection(box(-9, -.5, 999, LOGO_HOCH + .5)).difference(s.da)):
-            s.O.append(t)
-        s.da = unary_union([s.da, q.buffer(.002)])
-
-    def t(s, x, y):
-        s.lege(box(x - .5, y - .5, x + .5, y + .5))
+    def t(s, x, y, w=0):
+        if -.3 <= y <= LOGO_HOCH + .38 and all((x - a) ** 2 + (y - b) ** 2 > .64 for a, b, _ in s.O):
+            s.O.append((x, y, w))
 
     def stamm(s, x):
         for j in range(LOGO_HOCH + 1):
@@ -505,17 +462,19 @@ class Logo:
             s.t(x - 1, y)
             s.t(x + 3, y)
 
-    def bahn(s, P, dicke, seite=1, oben=-9, rechts=999):
-        """Strich aus bis zu drei Reihen: Die äußere läuft auf der Linie, nach innen ist er dicke(t) Steine dick, dort sind die Steine zugeschnitten.
-        seite: auf welcher Seite innen liegt, oben, rechts: weiter reicht er nicht"""
-        c, no = bahn('l' if len(P) == 2 else 'c', P, 1.5)
-        no = no * seite
-        d = np.array([dicke(t) for t in np.linspace(0, 1, len(c))])
-        form = Polygon([*map(tuple, c - no * .5), *map(tuple, (c + no * (d - .5)[:, None])[::-1])]).buffer(0).intersection(box(-9, oben, rechts, 99))
-        for n in range(math.ceil(d.max())):
-            for q in strich(c, no, n - .5, n + .5, s.R, versatz=.5 * (n % 2)):
-                for t in teile_von(q.intersection(form)):
-                    s.lege(t)
+    def bahn(s, P, spuren):
+        q = np.stack(splev(np.linspace(0, 1, 900), splprep(np.array(P, float).T, s=0, k=min(3, len(P) - 1))[0]), 1)
+        d = np.gradient(q, axis=0)
+        d /= np.linalg.norm(d, axis=1)[:, None]
+        no = np.stack([-d[:, 1], d[:, 0]], 1)
+        for ab, a, b in spuren:
+            i0, i1 = int(a * 899), int(b * 899)
+            c, dd = (q + no * ab)[i0:i1 + 1], d[i0:i1 + 1]
+            l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]
+            n = max(1, round(l[-1]))
+            for i in range(n + 1):
+                k = min(len(c) - 1, np.searchsorted(l, l[-1] * i / n))
+                s.t(c[k, 0], c[k, 1], math.atan2(dd[k, 1], dd[k, 0]))
 
 
 def logo():
@@ -523,8 +482,8 @@ def logo():
 
     def bogen(y0, y1, w):
         m, h = (y0 + y1) / 2, y1 - y0
-        s.bahn([(x + 2, y0), (x + w * .5 + .6, y0), (x + w - .5, y0 + h * .17), (x + w + .25, m), (x + w - .5, y1 - h * .17), (x + w * .5 + .6, y1), (x + 2, y1)],
-            lambda t: 1 + 2 * math.sin(math.pi * t) ** 2)
+        s.bahn([(x + 3, y0), (x + w * .55 + 1, y0), (x + w - .35, y0 + h * .2), (x + w + .25, m), (x + w - .35, y1 - h * .2), (x + w * .55 + 1, y1), (x + 3, y1)],
+            [(0, 0, 1), (1, .2, .8), (2, .27, .73)])
     # T
     for i in range(13):
         s.t(i, 0)
@@ -541,7 +500,8 @@ def logo():
     # R
     s.stamm(x)
     bogen(0, 7, 9)
-    s.bahn([(x + 6.6, 7), (x + 11.6, H)], lambda t: 3, oben=7.5)
+    s.bahn([(x + 5.6, 8), (x + 10.7, H + .6)], [(-1, 0, 1), (0, 0, 1), (1, .12, 1)])
+    s.t(x + 12.3, H)
     x += 14 + ab
     # I
     s.stamm(x)
@@ -557,7 +517,7 @@ def logo():
             s.t(x + i, j)
     for i in (-1, 3, 9, 11):
         s.t(x + i, 0)
-    s.bahn([(x, 9), (x, 10), (x + .6, 12.2), (x + 2.4, 13.7), (x + 5, 14), (x + 7.8, 13.5), (x + 9.5, 12), (x + 10, 10), (x + 10, 9)], lambda t: 3 - 2 * min(1, max(0, (t - .12) / .6)), -1)
+    s.bahn([(x, 10), (x + .5, 12), (x + 2.3, 13.7), (x + 5, 14.2), (x + 7.9, 13.4), (x + 9.6, 11.7), (x + 10, 10)], [(0, 0, 1), (-1, 0, .62), (-2, .02, .42)])
     x += 12 + ab
     # N
     for j in range(H + 1):
@@ -565,26 +525,19 @@ def logo():
         s.t(x + 12, j)
     for i, y in ((0, 0), (0, H), (2, H), (11, 0), (13, 0)):
         s.t(x + i, y)
-    s.bahn([(x + 2, 0), (x + 12, H)], lambda t: 2.9, rechts=x + 12.4)
+    s.bahn([(x + 2.3, .2), (x + 11, H + .1)], [(-1, .07, .93), (0, 0, 1), (1, 0, .95)])
     px, py = 5, 4
-    steine = fuege(s.O)
-    form = unary_union([q.buffer(.02) for q in steine])
-    nx, ny = math.ceil(form.bounds[2] - form.bounds[0] - 1 + 2 * px) + 1, H + 2 * py + 1
+    nx, ny = math.ceil(max(o[0] for o in s.O) - min(o[0] for o in s.O) + 2 * px) + 1, H + 2 * py + 1
     f = Feld(nx * T, ny * T, same=6, fuge=DUNKLE_FUGE)
     ort = lambda a, b: ((a + px + .5) * T, (b + py + .5) * T)
-    stuecke = []
     for j in range(ny):
         for i in range(nx):
             e = min(i, j, nx - 1 - i, ny - 1 - j)
-            zelle = box(i - px - .5, j - py - .5, i - px + .5, j - py + .5)
-            if form.intersects(zelle):
-                stuecke += teile_von(zelle.difference(form))
-            else:
+            if all((i - px - a) ** 2 + (j - py - b) ** 2 > .12 for a, b, _ in s.O):
                 f.stein((i + .5) * T, (j + .5) * T, 0, 'w' if e == 0 else 'h' if e == 1 else 'k')
-    for q in fuege(stuecke, .3, 1.5):
-        f.vieleck([ort(*o) for o in q.exterior.coords], 'k', .065)
-    for q in steine:
-        f.vieleck([ort(*o) for o in q.exterior.coords], 'w', .07)
+    for a, b, w in s.O:
+        f.grund(drehe(w, *ort(a, b), T * .57))
+        f.stein(*ort(a, b), w, 'w')
     speichere(f.fertig(), 'tribun', 92)
 
 
@@ -596,21 +549,57 @@ def teile():
             f.stein((i + .5) * T, (2 * n + .5) * T, 0, k)
             f.stein((40.5 + 2 * n) * T, (i + 1.5) * T, 0, k)
     speichere(f.fertig(), 'reihen', 92)
-    # Farbe der Figur: neutrale Scheibe, dazu ein Ring als Rahmen
-    for name, ringe, k in (('scheibe', range(4), 'n'), ('ring', (4,), 'k'), ('ring_hell', (4,), 'w')):
-        g, r_ = 80, 4.58 if name != 'scheibe' else 3.7
-        f = Feld(g, g, S=4, same=2, fuge=DUNKLE_FUGE if k != 'n' else (70, 70, 70))
-        for r in ringe:
-            n = max(1, round(2 * math.pi * r))
+
+
+def bluete(f, farbe, gewaehlt):
+    """Farbe der Figur: Blüte aus acht Blättern auf Schiefer, rundherum ein Ring aus Steinen. Gewählt ist er terrakotta."""
+    c = 56
+    for k, hell in (('bluete', 1), ('bluete_hell', 1.3)):
+        FARBEN[k] = [tuple(int(v * g) if g < 1 else int(v + (255 - v) * (g - 1)) for v in farbe) for g in (hell, hell + .06, hell - .06)]
+    P = lambda r, a: (c + r * math.cos(a), c + r * math.sin(a))
+    kreis = lambda r, n=32: Point(c, c).buffer(max(r, .01), n)
+
+    def bogen(r0, r1, a0, a1):
+        q = np.linspace(a0, a1, 13)
+        return Polygon([P(r1, a) for a in q] + [P(max(r0, .01), a) for a in q[::-1]])
+    rand = [(5 + 34 * u, 12.5 * math.sin(math.pi * u ** (math.log(.5) / math.log(.66))) ** .75) for u in np.linspace(0, 1, 41)]
+    f.vieleck(kreis(8, 3).exterior.coords, 'w', .05)
+    weg = kreis(8, 3)
+    for i in range(8):  # jedes Blatt liegt unter dem vorigen, eine Hälfte bekommt Licht von links oben
+        w = i * math.pi / 4
+        form = drehen(Polygon([(c + x, c + y) for x, y in rand + [(x, -y) for x, y in rand[::-1]]]).buffer(0), i * 45, origin=(c, c))
+        for seite in (-1, 1):
+            halb = form.difference(weg).intersection(Polygon([(c, c), P(90, w), P(90, w + seite * math.pi / 4), P(90, w + seite * math.pi / 2)]))
+            hell = math.cos(w + seite * math.pi / 2 - math.radians(232)) > .25
+            weit = [math.hypot(x - c, y - c) for t in teile_von(halb) for x, y in t.exterior.coords]
+            r0, r1 = min(weit), max(weit)
+            n = max(1, round((r1 - r0) / 13))
             for j in range(n):
-                a = j / n * 2 * math.pi + r * .4
-                f.stein(g / 2 + r * T * .99 * math.cos(a), g / 2 + r * T * .99 * math.sin(a), a, k)
-        y, x = np.mgrid[:g * 4, :g * 4]
-        weit = np.hypot(x - g * 2 + .5, y - g * 2 + .5)
-        d = np.clip(r_ * T * 4 - weit, 0, 1)
-        if k != 'n':
-            d *= np.clip(weit - 3.45 * T * 4, 0, 1)
-        speichere(f.fertig(d), name)
+                for t in teile_von(halb.intersection(kreis(r0 + (r1 - r0) * (j + 1) / n + .5 * (j == n - 1)).difference(kreis(r0 + (r1 - r0) * j / n - .5 * (j == 0))))):
+                    if t.area > 6:
+                        f.vieleck(t.exterior.coords, 'bluete_hell' if hell else 'bluete', .05)
+        weg = weg.union(form)
+    grund = [groesse(t, .1, .1, origin=(0, 0)) for r0, r1, n in ((29.5, 41, 26), (18.5, 29.5, 18), (0, 18.5, 9)) for i in range(n)
+        for t in teile_von(bogen(r0, r1, 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n).difference(weg))]
+    for t in fuege(grund, .3, 1.5):
+        f.vieleck([(x * 10, y * 10) for x, y in t.exterior.coords], 'k', .05)
+    for i in range(30):
+        f.vieleck(bogen(41.5, 50, .1 + 2 * math.pi * i / 30, .1 + 2 * math.pi * (i + 1) / 30).exterior.coords, 'r' if gewaehlt else 'w', .07)
+
+
+def farben():
+    """Ein Blatt mit allen Farben der Figur aus grafik/figur.gd nebeneinander, in der unteren Reihe gewählt. Ändert sich dort eine Farbe, muss das neu laufen."""
+    text = open(os.path.join(ZIEL, '..', '..', 'grafik', 'figur.gd')).read()
+    toene = [tuple(bytes.fromhex(h)) for h in re.findall(r'Color\("(\w{6})"\)', re.search(r'const FARBEN := \{(.*?)\}', text, re.S)[1])]
+    g, blatt_ = 192, Image.new('RGBA', (192 * len(toene), 384))
+    for i, farbe in enumerate(toene):
+        for j in range(2):
+            f = Feld(112, 112, S=4, same=5, fuge=(54, 52, 50))
+            bluete(f, farbe, j == 1)
+            y, x = np.mgrid[:448, :448]
+            im = f.fertig(np.clip(51 * 4 - np.hypot(x - 223.5, y - 223.5), 0, 1))
+            blatt_.paste(im.crop((9, 9, 215, 215)).resize((g, g), Image.LANCZOS), (i * g, j * g))
+    speichere(blatt_, 'farben', 92)
 
 
 def rosette():
@@ -658,7 +647,7 @@ def rosette():
 
 if __name__ == '__main__':
     os.makedirs(ZIEL, exist_ok=True)
-    was = sys.argv[1:] or ['wand', 'band', 'schrift', 'logo', 'teile', 'rosette']
+    was = sys.argv[1:] or ['wand', 'band', 'schrift', 'logo', 'teile', 'farben', 'rosette']
     for w in was:
         globals()[w]()
         if w == 'band':
