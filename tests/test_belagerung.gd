@@ -85,7 +85,7 @@ func _ablauf() -> void:
 	var b := d.spieler[1]
 	pruefe(b.stufen == [0, 0, 0] and b.max_leben == Werte.LEBEN and not b.waffe["nahkampf"], "er ist ein gewöhnlicher Bot mit %d HP und %s" % [b.max_leben, b.waffe["name"]])
 	pruefe(d.runde == 1 and _raeume(d) == 1 and d.phase == Duell.WAHL, "nach dem letzten kommt die Wahl")
-	pruefe(d.waehler == 0 and d.opfer == 0 and d.besser() and not d.waehle(0, Werte.WAFFE) and d.waehle(0, Werte.LEBENSPUNKTE) and s.stufen == [3, 2, 0], "Leben und Tempo steigen, die Waffe nicht")
+	pruefe(d.waehlt(0) and not d.waehlt(1) and not d.waehlt(2) and d.besser() and not d.waehle(0, Werte.WAFFE) and d.waehle(0, Werte.LEBENSPUNKTE) and s.stufen == [3, 2, 0], "Leben und Tempo steigen, die Waffe nicht")
 	_bis(d, Duell.KAMPF)
 	pruefe(d.runde == 2 and s.waffe["id"] == "hirsch" and d.rest == 2, "zweite Welle mit derselben Waffe")
 	d.zaehle_tod(0, 1)
@@ -114,13 +114,23 @@ func _zu_zweit() -> void:
 	d.zaehle_tod(2, 1)
 	pruefe(d.phase == Duell.KAMPF, "fällt einer, kämpft der andere weiter")
 	_raeume(d)
-	pruefe(d.phase == Duell.WAHL and d.waehler == 0, "erst wählt der eine")
-	d.waehle(0, 1)
-	pruefe(d.spieler[0].stufen == d.spieler[2].stufen, "die Stufe gilt für beide")
+	pruefe(d.phase == Duell.WAHL and d.waehlt(0) and d.waehlt(2) and not d.waehlt(1), "danach wählen beide, auch der Gefallene")
+	pruefe(d.waehle(2, 1) and d.phase == Duell.WAHL and not d.waehle(2, 0) and not d.waehle(1, 0) and d.spieler[2].stufen == Belagerung.START, "wer gewählt hat, wartet auf den anderen")
+	pruefe(d.waehle(0, 0) and d.phase == Duell.ENTHUELLT and d.spieler[0].stufen == [2, 3, 0] and d.spieler[2].stufen == [3, 2, 0], "jeder bekommt nur sein eigenes Upgrade")
 	_bis(d, Duell.KAMPF)
 	pruefe(d.spieler[2].lebt, "in der nächsten Welle ist er wieder da")
+	pruefe(d.spieler[0].max_leben == Werte.LEBEN_STUFEN[3] and d.spieler[2].max_leben == Werte.LEBEN_STUFEN[2], "und kämpft damit: %d und %d HP" % [d.spieler[0].max_leben, d.spieler[2].max_leben])
 	_raeume(d, 2)
-	pruefe(d.waehler == 2 and not d.waehle(0, 0) and d.waehle(2, 0), "dann der andere")
+	d.waehle(2, 0)
+	for i in 400:
+		if d.phase != Duell.WAHL:
+			break
+		d.tick(0.05)
+	pruefe(d.phase == Duell.ENTHUELLT and d.spieler[2].stufen == [2, 2, 0] and d.spieler[0].stufen[0] + d.spieler[0].stufen[1] == 4, "wer nicht wählt, bekommt nach der Zeit eins zugelost")
+	_bis(d, Duell.KAMPF)
+	_raeume(d)
+	d.spieler[0].stufen = [0, 0, 0]
+	pruefe(not d.waehlt(0) and d.waehle(2, 0) and d.phase == Duell.ENTHUELLT, "wer schon ganz oben ist, hält niemanden auf")
 
 
 func _gast() -> void:
@@ -145,7 +155,9 @@ func _gast() -> void:
 		if not range(h.spieler.size()).all(func(i: int) -> bool: return gleich.call(h.spieler[i], g.spieler[i])) or g.uebrig() != h.uebrig():
 			pruefe(false, "Welle %d beim Gast anders" % h.runde)
 		_raeume(h)
-		h.waehle(h.waehler, range(3).filter(h.waehlbar)[w % 2])
+		h.waehle(0, w % 2)
+		h.waehle(2, int(w == 3))  # dann ist sein Tempo schon ganz oben
+	pruefe(h.spieler[0].stufen != h.spieler[2].stufen and range(3).all(func(i: int) -> bool: return g.spieler[i].stufen == h.spieler[i].stufen and g.reihen[i] == h.reihen[i]), "auch beim Gast hat jeder seine eigenen Stufen")
 	pruefe(gut[0] and g.runde == h.runde and g.punkte == h.punkte, "der Gast sieht dieselben Wellen, Waffen und Stufen")
 	var p := h.als_nachricht()
 	p["n"] = 4
