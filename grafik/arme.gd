@@ -65,8 +65,8 @@ func _frei(rechts: bool, haltung: String, gelenk: Vector3, ellbogen: Vector3, ob
 	_hand[rechts].transform = Transform3D(l.basis, gelenk)
 
 
-## ding: Granate oder Rauch in der linken Hand, sonst null. leer: nur die Fäuste, rechts: diesmal schlägt die rechte
-func folge(w: WaffeModell, laedt: float, ding: Node3D, schlag := 0.0, leer := false, rechts := false) -> void:
+## ding: Granate oder Rauch in der linken Hand, sonst null. leer: nur die Fäuste, rechts: diesmal schlägt die rechte. ellbogen: rechts, mit Dolch oder Pfanne
+func folge(w: WaffeModell, laedt: float, ding: Node3D, schlag := 0.0, leer := false, rechts := false, ellbogen := ELLBOGEN_HIEB) -> void:
 	visible = w.visible or ding != null or schlag > 0.0 or leer
 	if leer:
 		_leere_haende(w.position - Vector3(0.2, -0.17, -0.42), ding, schlag, rechts)
@@ -81,7 +81,7 @@ func folge(w: WaffeModell, laedt: float, ding: Node3D, schlag := 0.0, leer := fa
 		return
 	var t := w.transform
 	_zeige(true, w.visible)
-	_greife(true, griff[0], t, ELLBOGEN_HIEB if w.daten.has("nahkampf") else ELLBOGEN_R)
+	_greife(true, griff[0], t, ellbogen if w.daten.has("nahkampf") else ELLBOGEN_R)
 	_zeige(false, ding != null or schlag > 0.0 or griff[1] != "" or (laedt > 0.0 and not w.daten.has("nahkampf")))
 	if ding:
 		_greife(false, "granate", ding.transform, ELLBOGEN_L)

@@ -19,8 +19,7 @@ const LINKS_FREI := Vector3(-0.23, 0.13, -0.19)  # linkes Handgelenk, wenn die W
 const RECHTS_FREI := Vector3(0.27, 0.07, -0.13)
 const SCHILD_GRIFF := Vector3(0.03, -0.1, -0.4)
 const PFANNE_GRIFF := Vector3(0.1, 0.255, -0.28)
-const PFANNE_WEG: Array[Vector3] = [Vector3(0.36, 0.6, -0.1), Vector3(0.14, 0.42, -0.45), Vector3(-0.07, 0.14, -0.36)]  # ausgeholt, Treffer, durchgezogen
-const HIEB_SCHRAEG := Vector3(0.6, 0.8, 0)  # aus dieser Richtung kommt der Pfannenhieb: von rechts oben
+const PFANNE_WEG: Array[Vector3] = [Vector3(0.37, 0.66, 0.02), Vector3(0.17, 0.46, -0.43), Vector3(-0.07, 0.16, -0.38)]  # ausgeholt, Treffer, durchgezogen
 
 var akzent: Color
 var gestalt: String
@@ -189,7 +188,9 @@ func nimm(id: String) -> void:
 func _fasse_an(schlag := 0.0) -> void:
 	var g: Array = Haende.GRIFF[waffe.id]
 	if g[0] and waffe.visible:
-		_greife(true, "stiel" if waffe.id == "karpfen" else g[0], waffe.transform)
+		var k := hiebkurve(_hieb)
+		var aus := Vector3(0.5, -1.0, 0.2).lerp(Vector3(0.9, -0.7, 0.1), k.y * (1.0 - k.x)) if waffe.id == "karpfen" else Vector3.ZERO  # ausgeholt geht der Ellbogen zur Seite
+		_greife(true, "stiel" if waffe.id == "karpfen" else g[0], waffe.transform, aus)
 	else:
 		_frei(true, "faust" if waffe.id == "karpfen" else "locker", RECHTS_FREI)
 	if schlag > 0.0:
@@ -262,18 +263,24 @@ static func stosskurve(t: float) -> float:
 
 ## Pfannenhieb, t Sekunden nach dem Schlag: x = wie weit sie durchgeschwungen ist, y = wie weit sie die Ruhelage verlassen hat
 static func hiebkurve(t: float) -> Vector2:
-	return Vector2(smoothstep(0.06, 0.22, t), smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.28, 0.66, t)))
+	return Vector2(smoothstep(0.1, 0.26, t), smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.34, 0.7, t)))
 
 
-## Wo die Pfanne dabei ist: holt rechts oben aus und zieht schräg nach links unten durch, der Boden der Pfanne voran.
-## weg: Griff ausgeholt, beim Treffer und durchgezogen. von, bis: Winkel der Pfanne in Grad, bei 90 zeigt sie nach vorn
-static func pfannenhieb(t: float, ruhe: Transform3D, weg: Array[Vector3], von := -20.0, bis := 145.0) -> Transform3D:
+## Richtung im Hieb, beides in Grad: w = 0 zeigt nach oben, 90 nach vorn, schraeg kippt den Bogen von senkrecht zur Seite
+static func _bogen(w: float, schraeg: float) -> Vector3:
+	return Vector3(sin(deg_to_rad(schraeg)), cos(deg_to_rad(schraeg)), 0) * cos(deg_to_rad(w)) + Vector3.FORWARD * sin(deg_to_rad(w))
+
+
+## Wo die Pfanne dabei ist: holt über der rechten Schulter aus und zieht schräg nach links unten durch.
+## weg: Griff ausgeholt, beim Treffer und durchgezogen. bis: Winkel am Ende, siehe _bogen
+static func pfannenhieb(t: float, ruhe: Transform3D, weg: Array[Vector3], bis := Vector2(138, 55)) -> Transform3D:
 	var k := hiebkurve(t)
 	if k.y <= 0.0:
 		return ruhe
-	var w := deg_to_rad(lerpf(von, bis, k.x))
-	var stiel := HIEB_SCHRAEG * cos(w) + Vector3.FORWARD * sin(w)
-	var boden := Vector3.FORWARD * cos(w) - HIEB_SCHRAEG * sin(w)
+	var w := Vector2(-38, 8).lerp(bis, k.x)
+	w.y = lerpf(8.0, bis.y, k.x * k.x)  # kippt erst spät zur Seite, sonst knickt das Handgelenk nach außen
+	var stiel := _bogen(w.x, w.y)
+	var boden := _bogen(w.x + 90.0, w.y)
 	var lage := Basis(boden.cross(stiel), -boden, -stiel)
 	var knick := weg[1] * 2.0 - (weg[0] + weg[2]) * 0.5
 	var ort := weg[0].lerp(knick, k.x).lerp(knick.lerp(weg[2], k.x), k.x)
@@ -342,7 +349,7 @@ func zeige(s: Spieler, dt: float) -> void:
 	if waffe and waffe.id == "karpfen":  # der Oberkörper dreht sich mit dem Hieb
 		schlag = 0.0
 		var k := hiebkurve(_hieb)
-		_brust.rotation.y += lerpf(-0.35, 0.45, k.x) * k.y
+		_brust.rotation.y += lerpf(-0.5, 0.5, k.x) * k.y
 	var seit := 1.0 if s.sprintet and not s.taktisch else 0.0
 	_halt.position = Vector3(0, lerpf(0.0, 0.06, s.anlegen) - 0.08 * seit, _stoss * 0.06 - schlag * 0.16)
 	_halt.rotation = Vector3(s.pitch * 0.5 - (0.35 if s.laden > 0.0 else 0.0) - schlag * 0.7, 0.5 * seit + schlag * 0.5, 0)
