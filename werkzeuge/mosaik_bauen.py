@@ -141,13 +141,13 @@ def wand():
             x += b
     r_ = round(rand * AUS)
     a = np.asarray(f.fertig()).astype(float)[r_:-r_, r_:-r_]
-    hell = (a.mean(2) > 100)[..., None] * .74  # ruhig genug, damit Schrift darauf lesbar bleibt
+    hell = (a.mean(2) > 100)[..., None] * .87  # ruhig und gleichmäßig, die Fugen sieht man nur von Nahem
     a = a * (1 - hell) + np.array((232, 224, 207)) * hell
     z = np.random.default_rng(3)
     hoehe = sum(v * (lambda n: n / n.std())(gf(z.normal(size=(a.shape[0] // 8, a.shape[1] // 8)), sig * AUS / 8, mode='wrap')) for sig, v in ((110, 1.), (40, .3)))
     g = (np.roll(hoehe, -1, 0) - np.roll(hoehe, 1, 0)) + (np.roll(hoehe, -1, 1) - np.roll(hoehe, 1, 1))
     g = np.asarray(Image.fromarray(np.pad(g / g.std(), 2, mode='wrap').astype('float32')).resize((a.shape[1] + 32, a.shape[0] + 32), Image.BICUBIC))[16:-16, 16:-16]
-    speichere(Image.fromarray(np.clip(a * (1 + .013 * np.clip(g, -2, 2))[..., None], 0, 255).astype('uint8')), 'wand', 88)
+    speichere(Image.fromarray(np.clip(a * (1 + .003 * np.clip(g, -2, 2))[..., None], 0, 255).astype('uint8')), 'wand', 88)
 
 
 P, A, WELLEN = 72, 24, 14  # Länge und Höhe einer halben Welle des Flechtbands
