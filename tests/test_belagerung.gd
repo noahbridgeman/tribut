@@ -42,11 +42,13 @@ func _bis(d: Duell, p: int) -> void:
 
 
 ## Alle Bots dieser Welle fallen durch s, sobald sie da sind
-func _raeume(d: Duell, s := 0) -> int:
+func _raeume(d: Duell, s := 0, dabei := Callable()) -> int:
 	var n := 0
 	for i in 20000:
 		if d.phase != Duell.KAMPF:
 			break
+		if dabei:
+			dabei.call()
 		for b in d.im_team(1):
 			if b.lebt:
 				n += 1
@@ -58,7 +60,7 @@ func _raeume(d: Duell, s := 0) -> int:
 func _ablauf() -> void:
 	var d := _neu(false)
 	var s := d.spieler[0]
-	pruefe(s.stufen == Belagerung.START and s.waffe["nahkampf"] and not s.hat_schild() and s.lebt, "man beginnt schwach und mit einer Nahkampfwaffe: %s" % s.waffe["name"])
+	pruefe(s.stufen == Belagerung.START and s.waffe["nahkampf"] and not s.hat_schild() and s.lebt, "man beginnt langsam und mit einer Nahkampfwaffe: %s" % s.waffe["name"])
 	pruefe(d.im_team(1).all(func(b: Spieler) -> bool: return not b.lebt) and not d.spieler[2].lebt, "zu Beginn ist niemand da, der zweite Platz ist leer")
 	pruefe(d.freund(0) == null and d.feinde(1).size() == 1 and d.feinde(1)[0] == s, "allein gibt es keinen Mitspieler")
 	_bis(d, Duell.KAMPF)
@@ -70,29 +72,33 @@ func _ablauf() -> void:
 	for i in 400:
 		s.leben = s.max_leben
 		d.tick(0.05)
-	pruefe(meiste[0] == Belagerung.zugleich(1, false) and orte.min() > 8.0, "erste Welle: %d zugleich, nächster Abstand %.1f m" % [meiste[0], orte.min()])
-	pruefe(d.runde == 1 and _raeume(d) == Belagerung.anzahl(1, false) and d.phase == Duell.WAHL, "nach dem letzten kommt die Wahl")
-	pruefe(d.waehler == 0 and d.opfer == 0 and d.besser() and d.waehle(0, Werte.WAFFE) and s.stufen == [3, 4, 4], "es geht aufwärts")
+	pruefe(meiste[0] == 1 and orte.min() > 8.0, "erste Welle: ein Gegner, %.1f m entfernt" % orte.min())
+	var b := d.spieler[1]
+	pruefe(b.stufen == [0, 0, 0] and b.max_leben == Werte.LEBEN and b.waffe["nahkampf"], "er ist ein gewöhnlicher Bot mit %d HP und %s" % [b.max_leben, b.waffe["name"]])
+	pruefe(d.runde == 1 and _raeume(d) == 1 and d.phase == Duell.WAHL, "nach dem letzten kommt die Wahl")
+	pruefe(d.waehler == 0 and d.opfer == 0 and d.besser() and d.waehle(0, Werte.WAFFE) and s.stufen == [3, 1, 4], "es geht aufwärts")
 	_bis(d, Duell.KAMPF)
-	pruefe(d.runde == 2 and s.waffe["id"] == "adler" and d.rest == Belagerung.anzahl(2, false), "zweite Welle mit Pistole")
+	pruefe(d.runde == 2 and s.waffe["id"] == "adler" and d.rest == 2, "zweite Welle mit Pistole")
 	d.zaehle_tod(0, 1)
 	pruefe(d.phase == Duell.ENDE and d.sieger == 1 and d.serie_vorbei(), "fällt der Einzige, ist es vorbei")
 	d.beginne()
 	pruefe(d.runde == 1 and s.stufen == Belagerung.START and d.duelle == [0, 0], "nochmal geht es von vorn los")
-	for w in Belagerung.WELLEN:
+	var zahlen := []
+	meiste[0] = 0
+	while d.phase != Duell.ENDE and d.runde < 20:
 		_bis(d, Duell.KAMPF)
-		_raeume(d)
+		zahlen.append(_raeume(d, 0, func() -> void: meiste[0] = maxi(meiste[0], d.uebrig() - d.rest)))
 		if d.phase == Duell.WAHL:
 			d.waehle(0, range(3).filter(d.waehlbar)[0])
-	pruefe(d.phase == Duell.ENDE and d.sieger == 0 and d.runde == Belagerung.WELLEN, "nach %d Wellen ist sie gewonnen, Stufen %s" % [d.runde, s.stufen])
-	for w in range(2, Belagerung.WELLEN + 1):
-		if Belagerung.anzahl(w, false) <= Belagerung.anzahl(w - 1, false) or Belagerung.zugleich(w, false) < Belagerung.zugleich(w - 1, false):
-			pruefe(false, "Welle %d ist nicht größer als die davor" % w)
+		_bis(d, Duell.COUNTDOWN)
+	pruefe(zahlen == range(1, 20) and d.runde == 20, "jede Welle einer mehr, ohne Ende: %s" % [zahlen])
+	pruefe(s.stufen == [0, 0, 0] and meiste[0] <= Belagerung.ZUGLEICH, "ganz oben gibt es nichts mehr zu wählen, es geht trotzdem weiter")
 
 
 func _zu_zweit() -> void:
 	var d := _neu(true)
 	_bis(d, Duell.KAMPF)
+	pruefe(d.rest == 2, "zu zweit beginnt es mit zwei Gegnern")
 	pruefe(d.freund(0) == d.spieler[2] and d.spieler[2].lebt and d.spieler[0].ort.distance_to(d.spieler[2].ort) > 0.6, "zu zweit stehen beide nebeneinander")
 	d.zaehle_tod(2, 1)
 	pruefe(d.phase == Duell.KAMPF, "fällt einer, kämpft der andere weiter")
@@ -103,7 +109,7 @@ func _zu_zweit() -> void:
 	_bis(d, Duell.KAMPF)
 	pruefe(d.spieler[2].lebt, "in der nächsten Welle ist er wieder da")
 	_raeume(d, 2)
-	pruefe(d.waehler == 2 and not d.waehle(0, 1) and d.waehle(2, 1), "dann der andere")
+	pruefe(d.waehler == 2 and not d.waehle(0, 2) and d.waehle(2, 2), "dann der andere")
 
 
 func _gast() -> void:
@@ -164,7 +170,7 @@ func _spiele(id: String) -> void:
 				laengste = maxf(laengste, d.uhr)
 				for s in d.spieler:
 					hinaus += int(s.lebt and (absf(s.ort.x) > d.karte.halb_x + 0.01 or absf(s.ort.z) > d.karte.halb_z + 0.01 or not s.ort.is_finite()))
-		wellen.append(d.runde if d.sieger != 0 else 99)
+		wellen.append(d.runde)
 		dauer.append(roundi(t / d.runde))
 		if d.phase != Duell.ENDE:
 			pruefe(false, "%s: nach %d s noch in Welle %d, %d übrig" % [id, t, d.runde, d.uebrig()])

@@ -90,7 +90,7 @@ func _neu() -> void:
 	_auftritt = ich.auftritt
 	_spuer_t = _z.randf()
 	if _horde():
-		staerke = Belagerung.staerke(d.runde)
+		staerke = STAERKEN[Belagerung.STAERKE]
 	_karte = d.karte  # nach der Kartenwahl kommt eine neue, ohne dass die Runde weiterzählt
 	netz = Wegenetz.von(d.karte)
 	netz.sperre(d.flagge)

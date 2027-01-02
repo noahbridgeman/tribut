@@ -7,7 +7,6 @@ var nr: int
 var fern := false
 var dabei := true  # false: Dieser Platz bleibt in der Belagerung leer
 var auftritt := 0  # Belagerung: der wievielte Bot auf diesem Platz
-var wucht := 1.0  # mit so viel Schaden trifft er, nur die Bots der Belagerung haben weniger
 var verschollen := false  # online: es kommt nichts mehr von ihm an, sein Bild steht nur noch da
 var name := ""
 

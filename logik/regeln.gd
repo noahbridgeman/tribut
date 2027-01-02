@@ -49,10 +49,9 @@ func mit_flagge() -> bool:
 	return flagge == 1 and modus != BELAGERUNG
 
 
-## In der Belagerung gibt es weder Serie noch Flagge, und das Ziel steht fest
+## In der Belagerung gibt es weder Serie noch Flagge und kein Ziel
 func fuer_belagerung() -> void:
 	modus = BELAGERUNG
-	ziel = Belagerung.WELLEN
 	unfair = 0
 	serie = 1
 	flagge = 0
@@ -70,12 +69,12 @@ func satz() -> String:
 		REVERSE: return "Ganz unten starten. Der %s wird stärker." % ("Killer" if unfair else "Getötete")
 		RANDOM: return "Jede Runde neu gewürfelt, für beide gleich."
 		ARENA: return "Volle Stärke, freie Waffenwahl."
-		BELAGERUNG: return "Allein oder zu zweit gegen Wellen von Bots. Ihr startet schwach und werdet nach jeder Welle stärker."
+		BELAGERUNG: return "Allein oder zu zweit gegen Wellen von Bots. Jede Welle einer mehr, bis ihr es nicht mehr schafft."
 		GUNGAME: return "Jeder Kill bringt die nächste Waffe. Wer alle durch hat, gewinnt."
 	return "Der Getötete wird schwächer, der Killer wählt." if unfair else "Der Killer wird schwächer, der Getötete wählt."
 
 
 func kurz() -> String:
 	if modus == BELAGERUNG:
-		return "%d Wellen" % Belagerung.WELLEN + (" · mit Haken" if haken else "")
+		return "endlos" + (" · mit Haken" if haken else "")
 	return ("%d Waffen" % Werte.LEITER.size() if modus == GUNGAME else "bis %d" % ziel if ziel > 1 else "1 Punkt" if mit_flagge() else "1 Kill") + (" · Bo%d" % serie if serie > 1 else "") + (" · Flagge" if mit_flagge() else "") + (" · mit Haken" if haken else "")

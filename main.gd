@@ -1169,7 +1169,7 @@ func _anzeige(s: Spieler) -> void:
 	anzeige.bis = "bis %d" % duell.ziel
 	if duell.belagerung():
 		anzeige.punkte = [duell.runde, duell.uebrig()]
-		anzeige.bis = "von %d" % duell.ziel
+		anzeige.bis = ""
 	anzeige.serie = "Best of %d\n%d : %d" % [duell.regeln.serie, duell.duelle[wir], duell.duelle[1 - wir]] if duell.regeln.serie > 1 else ""
 	anzeige.fernrohr = sicht.im_rohr and (s.lebt or _zuschau >= 0)
 	anzeige.selbst_geortet = duell.geortet(ich)
@@ -1500,16 +1500,16 @@ func _kommt(nr: int, ort: Vector3, noch: int) -> void:
 
 ## Die Welle ist geschafft oder alle sind gefallen
 func _welle_aus(p: int) -> void:
-	var gewonnen := duell.sieger != 1
-	if gewonnen:
+	var geschafft := p != Duell.ENDE
+	if geschafft:
 		if duell.killer == ich and duell.fuehrt:  # ein Gast hat seinen Kill schon gesehen
 			anzeige.kill_marke(_letzter_kopf)
 			Ton.spiele("kill")
 		_zeitlupe = 0.62
 		_lupe = 0.22
-	var unter := "Alle %d Wellen überstanden" % duell.ziel if p == Duell.ENDE else "Du wählst" if duell.waehler == ich else "%s wählt" % _name(duell.waehler) if p == Duell.WAHL else ""
-	if gewonnen:
-		anzeige.text("Gewonnen" if p == Duell.ENDE else "Welle geschafft", unter, Wahl.VORLAUF if p == Duell.WAHL else 1.8)
+	var unter := "Du wählst" if duell.waehler == ich else "%s wählt" % _name(duell.waehler) if p == Duell.WAHL else ""
+	if geschafft:
+		anzeige.text("Welle geschafft", unter, Wahl.VORLAUF if p == Duell.WAHL else 1.8)
 	else:
 		anzeige.text("Überrannt", "in Welle %d" % duell.runde, 1.8)
 	if p == Duell.WAHL:
@@ -1519,7 +1519,7 @@ func _welle_aus(p: int) -> void:
 			for s in duell.spieler:
 				if not s.fern and s.nr % 2 == 0 and s.dabei:
 					Netz.sende_werte(s)
-		_zeige_ende(gewonnen, duell, 1.9)
+		_zeige_ende(false, duell, 1.9)
 
 
 ## Zu viert: Einer ist gefallen, die Runde läuft weiter
@@ -1701,7 +1701,7 @@ func _zeige_ende(gewonnen: bool, d: Duell, warte: float) -> void:
 		titel = ("Serie " if duell.serie_vorbei() else "Duell ") + titel.to_lower()
 	var stand := duell.duelle if lang and duell.serie_vorbei() else duell.punkte
 	if duell.belagerung():
-		menue.ende("Gewonnen" if gewonnen else "Überrannt", "%d / %d" % [duell.runde, duell.ziel], _werte(duell.spieler[ich]), "Nochmal")
+		menue.ende("Bis Welle", str(duell.runde), _werte(duell.spieler[ich]), "Nochmal")
 	else:
 		menue.ende(titel, "%d : %d" % [stand[Duell.team(ich)], stand[1 - Duell.team(ich)]], _werte(duell.spieler[ich]), "Revanche" if duell.serie_vorbei() else "Nächstes Duell")
 	if true in _revanche:

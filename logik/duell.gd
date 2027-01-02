@@ -604,9 +604,7 @@ func _stelle_horde() -> void:
 
 
 func _ruestet_horde(s: Spieler) -> void:
-	s.stufen = Belagerung.stufen(runde)
-	s.viel_leben = Belagerung.leben(runde)
-	s.wucht = Belagerung.wucht(runde)
+	s.stufen = [0, 0, 0]
 	s.waffe = Werte.waffe(Belagerung.waffe(runde, s.nr))
 	s.haken_erlaubt = false
 
@@ -617,8 +615,6 @@ func kommt_dazu(nr: int, ort: Vector3, noch: int) -> void:
 	_ruestet_horde(s)
 	s.neu(ort, atan2(ort.x, ort.z))  # zur Mitte hin
 	s.mit = karte.tempo_bei(ort)
-	s.granaten = int(runde >= 9)
-	s.rauch = 0
 	s.auftritt += 1
 	s.verschollen = false
 	_gezaehlt[nr] = false
@@ -637,11 +633,11 @@ func _schicke_nach(dt: float) -> void:
 	if _naechster > 0.0 or rest <= 0:
 		return
 	var da := uebrig() - rest
-	if da >= Belagerung.zugleich(runde, spieler[2].dabei):
+	if da >= Belagerung.ZUGLEICH:
 		return
 	for s in im_team(1):
 		if not s.lebt and s.tod_t > Belagerung.LIEGT:
-			_naechster = Belagerung.abstand(runde)
+			_naechster = Belagerung.ABSTAND
 			kommt_dazu(s.nr, _horden_ort(), rest - 1)
 			return
 
@@ -690,11 +686,6 @@ func _schaffe_welle() -> void:
 	waehler = -1
 	opfer = -1
 	reihe = -1
-	if runde >= ziel:
-		sieger = 0
-		duelle[0] += 1
-		_setze(ENDE, 0.0)
-		return
 	opfer = 2 if spieler[2].dabei and runde % 2 == 0 else 0
 	waehler = opfer
 	if range(3).any(waehlbar):
@@ -1797,7 +1788,6 @@ func _brich_um(p: Vector3, weit: float, von_nr: int) -> void:
 func _triff(s: Spieler, feind: Spieler, sch: float, kopf: bool, faust := false) -> void:
 	if phase != KAMPF or not feind.greifbar() or feind.schutz > 0.0:
 		return
-	sch *= s.wucht
 	feind.faust = faust
 	feind.getroffen_von = s.nr
 	s.treffer += 1
