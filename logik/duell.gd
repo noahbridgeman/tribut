@@ -49,6 +49,7 @@ enum { WARTEN, COUNTDOWN, KAMPF, PAUSE, ENDE, WAHL, ENTHUELLT, WAFFENWAHL, LADEN
 
 const SCHRITT := 1.0 / 120.0
 const MEISTE_KILLS := 250
+const MEISTE_ZAHL := 99999  # für die Übersicht
 
 var karte: Karte
 var spieler: Array[Spieler] = []
@@ -82,7 +83,6 @@ var _partien := 0
 ## Wer den letzten Kill gemacht hat
 var killer := -1
 ## Wer zuletzt gefallen ist
-var _gutschriften: Array[int] = []  # wem in dieser Serie der Reihe nach Kills gutgeschrieben wurden
 var letzter := -1
 var _stapel: Array = []
 ## false: main lädt die Karte samt Bild und meldet sich mit geladen()
@@ -239,7 +239,8 @@ func _neue_serie() -> void:
 		s.koepfe = 0
 		s.schaden = 0.0
 		s.kills = 0
-	_gutschriften.clear()
+		s.tode = 0
+		s.flaggen = 0
 
 
 func serie_vorbei() -> bool:
@@ -459,6 +460,10 @@ func als_nachricht() -> Dictionary:
 		p["o%d" % i] = _wieder_orte[i]
 		p["nass"] |= int(spieler[i].ertrunken) << i
 		p["faust"] |= int(spieler[i].faust) << i
+	var z := PackedInt32Array()
+	for s in spieler:
+		z.append_array([s.kills, s.tode, s.flaggen])
+	p["zahlen"] = z
 	return p
 
 
@@ -479,6 +484,9 @@ static func nachricht_gut(p: Dictionary) -> bool:
 		GRENZEN["a%d" % i] = [-1, n - 1]
 		GRENZEN["v%d" % i] = [0, (1 << n) - 1]
 		GRENZEN["t%d" % i] = [-1, m - 1]
+	var z: Variant = p.get("zahlen")
+	if not z is PackedInt32Array or z.size() != wer * 3 or Array(z).any(func(x: int) -> bool: return x < 0 or x > MEISTE_ZAHL):
+		return false
 	for k: String in GRENZEN:
 		if not p.get(k) is int or p[k] < GRENZEN[k][0] or p[k] > GRENZEN[k][1]:
 			return false
@@ -504,8 +512,7 @@ func uebernimm(p: Dictionary) -> void:
 	regeln.nimm(p["regeln"])
 	duelle = [p["d0"], p["d1"]]
 	kills = [p["g0"], p["g1"]]
-	if p["phase"] != KAMPF:  # im Kampf weiß der Gastgeber vielleicht noch nicht alles
-		_berichtige_kills()
+	_nimm_zahlen(p["zahlen"], p["phase"] == KAMPF)
 	for i in spieler.size():
 		plaetze[i] = p["p%d" % i]
 		arena[i] = p["a%d" % i]
@@ -904,13 +911,13 @@ func zaehle_tod(nr: int, von := -1) -> void:
 		return
 	_gezaehlt[nr] = true
 	spieler[nr].lebt = false
+	spieler[nr].tode += 1
 	letzter = nr
 	if von < 0 or von >= spieler.size() or von % 2 == nr % 2:
 		von = feind_bei(nr, spieler[nr].ort).nr
 	killer = von
 	if not spieler[nr].ertrunken:
 		spieler[von].kills += 1
-		_gutschriften.append(von)
 	if not fuehrt:
 		return
 	if regeln.modus != Regeln.GUNGAME or not spieler[nr].ertrunken:
@@ -925,15 +932,16 @@ func zaehle_tod(nr: int, von := -1) -> void:
 		gefallen.emit(nr)
 
 
-## Fallen am Rundenende zwei fast zugleich, hat der Gast manchmal einen Kill mehr gezählt als der Gastgeber. Der letzte zählt dann nicht.
-func _berichtige_kills() -> void:
-	for t in 2:
-		while im_team(t).reduce(func(z: int, s: Spieler) -> int: return z + s.kills, 0) > kills[t]:
-			var i := _gutschriften.rfind_custom(func(nr: int) -> bool: return nr % 2 == t)
-			if i < 0:
-				break
-			spieler[_gutschriften[i]].kills -= 1
-			_gutschriften.remove_at(i)
+## Kills, Tode und Flaggen zählt der Gastgeber. Mitten im Kampf kennt er vielleicht noch nicht alles, dann gilt die größere Zahl.
+func _nimm_zahlen(z: PackedInt32Array, mitten: bool) -> void:
+	for i in z.size() / 3:
+		var s := spieler[i]
+		var neu := [z[i * 3], z[i * 3 + 1], z[i * 3 + 2]]
+		if mitten:
+			neu = [maxi(neu[0], s.kills), maxi(neu[1], s.tode), maxi(neu[2], s.flaggen)]
+		s.kills = neu[0]
+		s.tode = neu[1]
+		s.flaggen = neu[2]
 
 
 ## Ist der Tod dieses Spielers in dieser Runde schon verbucht?
@@ -1182,11 +1190,13 @@ func _erobere(dt: float) -> void:
 		flaggen_stand += hin * h * (Werte.FLAGGE_WEG if flaggen_stand * hin < 0.0 else 1.0)
 	if fuehrt and absf(flaggen_stand) >= 1.0:
 		var k := 0 if flaggen_stand > 0.0 else 1
+		var steht := im_team(k).filter(bei_flagge)
+		for s: Spieler in steht:
+			s.flaggen += 1
 		if regeln.modus == Regeln.GUNGAME:
 			_hole_flagge(k)
 			return
 		durch_flagge = true
-		var steht := im_team(k).filter(bei_flagge)
 		_gewinne_runde(steht[0].nr if steht else k)
 	flaggen_stand = clampf(flaggen_stand, -1.0, 1.0)
 

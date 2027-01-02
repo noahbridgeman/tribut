@@ -92,7 +92,8 @@ func _phase(p: int) -> void:
 	if p == Duell.ENDE:
 		_partien += 1
 		await get_tree().create_timer(0.8).timeout
-		print("STAND %d %s Kills %s %s Stufen %s Boss %s" % [_partien, d.punkte, d.kills, d.spieler.map(func(s: Spieler) -> int: return s.kills), d.spieler.map(func(s: Spieler) -> Array: return s.stufen), _boss])
+		print("STAND %d %s Kills %s %s Stufen %s Boss %s" % [_partien, d.punkte, d.kills, d.spieler.map(func(s: Spieler) -> Array: return [s.kills, s.tode, s.flaggen]), d.spieler.map(func(s: Spieler) -> Array: return s.stufen), _boss])
+		print("Werte der anderen: ", d.spieler.filter(func(s: Spieler) -> bool: return s.fern and s.dabei).map(func(s: Spieler) -> Array: return [s.schuesse, s.treffer, s.koepfe, roundi(s.schaden)]))
 		if _partien == 2:
 			await get_tree().create_timer(6.5).timeout
 			_knipse("ende")

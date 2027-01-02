@@ -122,6 +122,8 @@ var treffer := 0
 var koepfe := 0
 var schaden := 0.0
 var kills := 0
+var tode := 0
+var flaggen := 0  # an so vielen Eroberungen war er beteiligt
 
 
 func _init(i: int) -> void:

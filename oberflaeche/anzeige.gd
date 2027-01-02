@@ -34,6 +34,7 @@ var zeichen := {}  # Nummer des Spielers: [Ort, Restzeit], je Spieler nur das le
 var nebel := 0.0  # 1 = mitten im Rauch
 var _unterlage := StyleBoxFlat.new()
 var tasten := {"haken": "E", "rauch": "F", "granate": "G"}
+var verdeckt := false  # die Übersicht liegt darüber: keine Ansage, kein Fadenkreuz
 var kino := ""  # Titel der Killcam, sonst leer
 
 var _marke := 0.0
@@ -224,7 +225,7 @@ func _draw() -> void:
 		draw_polyline(form, ROT, 2.5, true)
 
 	# Fadenkreuz: Die Striche zeigen die echte Streuung
-	if spieler.lebt:
+	if spieler.lebt and not verdeckt:
 		var weg := tan(streuung) / tan(deg_to_rad(sichtfeld) / 2.0) * m.y
 		var a := (1.0 - spieler.anlegen) * (0.35 if spieler.sprintet else 0.95)
 		if w["nahkampf"]:
@@ -245,7 +246,7 @@ func _draw() -> void:
 		draw_arc(m, 120.0, ri - 0.3, ri + 0.3, 16, Color(ROT, minf(1.0, p[1] * 1.6)), 7.0, true)
 	for g: Geschoss in _granaten:
 		_granate(m, g, _granaten[g])
-	if _text_t > 0.0:
+	if _text_t > 0.0 and not verdeckt:
 		_ansage(m, minf(1.0, _text_t * 5.0))
 
 

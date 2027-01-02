@@ -50,6 +50,7 @@ Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen. Dort steht a
 | V | Schlagen: schwach, geht mit jeder Waffe und beim Nachladen |
 | E oder Q | nur mit der Regel „Haken“: Enterhaken, nochmal drücken löst ihn. Links, rechts und Umsehen lenken den Schwung |
 | X | Markieren: setzt eine rote Raute auf eine Stelle der Karte, 5 Sekunden lang. Gegner lassen sich nicht markieren, und jeder Spieler hat nur eine Raute: Seine neue löst seine alte ab. Bei 2 gegen 2 sieht es der Mitspieler, bei 1 gegen 1 auch der Gegner |
+| Tab | Halten: Übersicht mit Kills, Toden, K/D, Schaden, Trefferquote und Kopftreffern, nach Teams getrennt, in jedem Modus. Die Zahlen gelten für die ganze Serie |
 | G oder mittlere Maustaste | Granate, mit Dolch das Messer, mit Bratpfanne die Pfanne selbst: halten und loslassen |
 | F | Rauch: halten und loslassen |
 | 1, 2, 3 oder Klick | tribut wählen |
@@ -68,6 +69,7 @@ Im Spiel geht auch ein PlayStation- oder Xbox-Controller, die Menüs bleiben bei
 | Stick eindrücken | links Sprinten (bis der Stick zurückgeht), im Sprint nochmal: taktischer Sprint. Rechts Schlagen |
 | Steuerkreuz oder linker Stick, dann A / × | tribut und Waffe wählen |
 | Steuerkreuz hoch | Markieren |
+| View / Create | Halten: Übersicht |
 | Steuerkreuz links, rechts | nur beim Übungsziel: Waffe wechseln |
 | Start / Options | Pause |
 
@@ -122,6 +124,7 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `tests/bestenliste.sh`: Rekorde und die gemeinsame Bestenliste samt Schutzregeln (`werkzeuge/bestenliste.rules`) gegen einen Nachbau von Firestore. Ohne Nachbau: `-s tests/test_rekorde.gd`
 - `godot --headless --path . -s tests/test_team.gd [-- regeln|<Karte>]`: Regeln für 2 gegen 2 und Bots auf jeder Karte
 - `HOME=<leerer Ordner> godot --headless --path . -s tests/test_zeichen.gd`: Markieren und die Belegung dafür
+- `HOME=<leerer Ordner> godot --headless --path . -s tests/test_tafel.gd`: Übersicht auf Tab, Zählung der Tode und Übertragung an den Gast. Bilder davon macht `tests/tafel_bild.tscn`
 - `godot --headless --path . -s tests/test_belagerung.gd [-- regeln | spiel <Karte>]`: Wellen, Aufstieg, Übertragung an den Gast und Bots auf jeder Karte. Die Zahlen dazu stehen in `logik/belagerung.gd`
 - `tests/netz_team.sh`: 2 gegen 2 mit vier Spielen auf einem Rechner. Mit `zwei` nur ein Gast und zwei Bots, mit `geht` geht ein Gast, mit `duell` 1 gegen 1, mit `belagerung` zu zweit gegen die Wellen. Mit MODUS und KARTE davor wählt man beides
 - `tests/netz_spiel.sh`: ganze Partien samt Revanche, ein dritter Spieler wird abgewiesen. Mit `waffen`: Armbrust, Raketenrohr, Nahkampf, Haken. Mit `modi`: Arena-Serie mit neuer Karte in jeder Runde, mit `gungame` ein ganzes Gungame, mit `random` eine Partie mit sehr viel Leben, mit `flagge` gewinnen beide Seiten Runden über die Flagge
