@@ -2,6 +2,14 @@
 
 Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
+## 1.6.0
+- Belagerung: Jede fünfte Welle führt ein Boss an. Der Minotaurus stürmt mit der Doppelaxt heran, der Murmillo kommt hinter dem Schild, Medusa schießt genau aus der Ferne
+- Belagerung zu zweit: Jeder wählt nach der Welle sein eigenes Upgrade. Gegner kommen weiter weg von euch dazu
+- Rekorde mit gemeinsamer Bestenliste: Im Gungame zählt der schnellste Sieg gegen Bots, in der Belagerung die erreichte Welle. Tragt auf der Seite „Rekorde“ einen Namen ein, dann steht ihr für alle sichtbar in der Liste
+- Übersicht: Haltet Tab oder am Controller View / Create. Ihr seht Kills, Tode, Schaden und Treffer nach Teams, in jedem Modus
+- Gungame: Ihr kommt an vielen Stellen der Karte wieder statt immer an denselben zwei
+- Alle brauchen diese Version, mit 1.5.4 und älter könnt ihr nicht zusammen spielen
+
 ## 1.5.4
 - Die Bratpfanne schlägt jetzt wie ein Schwert: Ihr holt rechts oben aus und zieht schräg nach links unten durch
 - Der taktische Sprint hält 2 statt 4 Sekunden. Nach 6 Sekunden ist er wieder voll
