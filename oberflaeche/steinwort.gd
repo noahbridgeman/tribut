@@ -1,6 +1,6 @@
 class_name Steinwort
 extends Button
-## Wort aus Mosaiksteinen: Überschrift, Knopf oder Schild. Beim Drüberfahren werden die Steine terrakotta.
+## Wort aus Mosaiksteinen: Überschrift, Knopf oder Schild. Auf dem lebenden Bild liegt es auf einem Bruchstück, sonst auf einer Tafel. Beim Drüberfahren werden die Steine terrakotta.
 ## Ein Knopf bleibt es auch ohne Tafel, damit Maus, Tasten und Tests ihn wie jeden anderen finden.
 
 enum Art { FREI, TAFEL, KASTEN, FLACH }  # Tafel reicht bis an den linken Bildrand, Kasten und flacher Kasten haben rundherum einen Rand
@@ -38,7 +38,7 @@ func setze(wort: String) -> void:
 		Art.KASTEN, Art.FLACH:
 			custom_minimum_size = Vector2(_steine(), 21 if _sorte == "gross" else 11 if _art == Art.FLACH else 13) * Mosaik.STEIN
 		_:
-			custom_minimum_size = Vector2(b, maxf(h, _hoch))
+			custom_minimum_size = Vector2(b + 2.0 * Mosaik.BRUCH * Mosaik.STEIN, maxf(h, _hoch))
 	queue_redraw()
 
 
@@ -62,7 +62,7 @@ func _draw() -> void:
 	var farbe := Mosaik.GEWAEHLT if mouse_filter != Control.MOUSE_FILTER_IGNORE and (is_hovered() or has_focus(true)) and not disabled else Color.WHITE
 	match _art:
 		Art.FREI:
-			Mosaik.wort(self, Vector2(0, (size.y - Mosaik.hoehe(_sorte) * Mosaik.STEIN) / 2.0), text, _sorte, farbe)
+			Mosaik.bruchstueck(self, Vector2(Mosaik.BRUCH * Mosaik.STEIN, (size.y - Mosaik.hoehe(_sorte) * Mosaik.STEIN) / 2.0), text, _sorte, farbe)
 		Art.TAFEL:
 			var n := roundi(size.x / Mosaik.STEIN) + RAND
 			Mosaik.tafel(self, Vector2(-RAND * Mosaik.STEIN, 0), n, text, _sorte, RAND, farbe)
