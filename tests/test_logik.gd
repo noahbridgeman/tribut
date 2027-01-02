@@ -9,6 +9,7 @@ func _init() -> void:
 	var k := Karte.lade("siegerplatz")
 	_karte(k)
 	_bewegung(k)
+	_taktischer_sprint(k)
 	_waffe(k)
 	_runde(k)
 	_waffentafel()
@@ -102,10 +103,10 @@ func _bewegung(k: Karte) -> void:
 	s.neu(Vector3(-11, 0, -4), PI)
 	s.will_sprint = true
 	laufe(d, 0.8)
-	pruefe(nah(s.flach(), 7.02, 0.05), "Sprint 7,02 m/s (%.2f)" % s.flach())
+	pruefe(nah(s.flach(), 6.4, 0.05), "Sprint 6,4 m/s (%.2f)" % s.flach())
 	s.will_ducken = true
 	d.tick(1.0 / 120.0)
-	pruefe(s.rutscht > 0.0 and nah(s.flach(), 7.02 * Werte.RUTSCH_SCHUB, 0.2), "Rutschen startet im Sprinttempo (%.2f)" % s.flach())
+	pruefe(s.rutscht > 0.0 and nah(s.flach(), 7.02, 0.2), "Rutschen startet mit 7,0 m/s (%.2f)" % s.flach())
 	s.will_ducken = false
 	for rennt: bool in [false, true]:  # Dauerhüpfen ist langsamer als Laufen
 		s.neu(Vector3(-11, 0, -4), PI)
@@ -113,7 +114,7 @@ func _bewegung(k: Karte) -> void:
 		laufe(d, 0.3)
 		s.will_springen = true
 		laufe(d, 1.0)
-		pruefe(s.flach() < (7.02 if rennt else 5.4) * 0.9, "Hüpfen macht langsamer (%.2f)" % s.flach())
+		pruefe(s.flach() < (6.4 if rennt else 5.4) * 0.9, "Hüpfen macht langsamer (%.2f)" % s.flach())
 		s.will_springen = false
 	s.will_sprint = false
 	s.lauf = Vector2.ZERO
@@ -135,6 +136,94 @@ func _bewegung(k: Karte) -> void:
 	s.will_sprint = true
 	laufe(d, 1.0)
 	pruefe(s.ort.x >= -19.66, "Mauer hält auf (%.2f)" % s.ort.x)
+
+
+## Doppeltipp, Tempo, Ende, Nachladen, Folgen für Rutschen, Springen und Schießen
+func _taktischer_sprint(k: Karte) -> void:
+	var d := kampf(k)
+	var s := d.spieler[0]
+	# läuft auf der Stelle weiter, damit keine Wand kommt
+	var renne := func(zeit: float) -> void:
+		while zeit > 0.0:
+			s.ort = Vector3(-11, 0, -4)
+			d.tick(1.0 / 120.0)
+			zeit -= 1.0 / 120.0
+	var neu := func(doppelt: bool) -> void:
+		s.neu(Vector3(-11, 0, -4), PI)
+		s.ruesten("wolf")
+		s.will_sprint = true
+		s.will_taktik = false
+		s.lauf = Vector2(0, 1)
+		renne.call(0.3)
+		s.will_taktik = doppelt
+		renne.call(0.4)
+	neu.call(true)
+	pruefe(s.taktisch and nah(s.flach(), 7.5, 0.05), "taktischer Sprint 7,5 m/s (%.2f)" % s.flach())
+	pruefe(s.hoch >= 1.0, "die Waffe zeigt nach oben")
+	renne.call(2.5)
+	pruefe(s.taktisch, "nach 2,9 s läuft er noch")
+	renne.call(0.5)
+	pruefe(not s.taktisch and s.sprintet and nah(s.flach(), 6.4, 0.05), "danach wieder normaler Sprint (%.2f)" % s.flach())
+	renne.call(3.0)
+	pruefe(not s.taktisch, "gehaltene Taste löst ihn nicht nochmal aus")
+	neu.call(true)
+	renne.call(3.0)
+	for paar: Array in [[1.0, false], [1.2, true]]:  # 1 s Vorrat ist nach 2 s wieder da
+		s.will_taktik = false
+		renne.call(paar[0])
+		s.will_taktik = true
+		renne.call(0.05)
+		pruefe(s.taktisch == paar[1], "nachgeladen: %s" % paar[1])
+	# ganze Strecke im Dauerlauf, immer sofort wieder ausgelöst
+	neu.call(true)
+	var weg := 0.0
+	for i in 120 * 18:
+		s.will_taktik = i % 2 == 0
+		renne.call(1.0 / 240.0)
+		weg += s.flach() / 120.0
+	pruefe(weg / 18.0 < 7.02, "im Dauerlauf im Schnitt nicht schneller als der frühere Sprint (%.2f)" % (weg / 18.0))
+	neu.call(true)
+	s.will_ducken = true
+	d.tick(1.0 / 120.0)
+	d.tick(1.0 / 120.0)
+	pruefe(s.rutscht > 0.0 and not s.taktisch and s.flach() < 7.05, "Rutschen daraus ist nicht schneller (%.2f)" % s.flach())
+	s.will_ducken = false
+	neu.call(true)
+	s.will_springen = true
+	var luft := 0.0
+	for i in 60:
+		d.tick(1.0 / 120.0)
+		s.will_springen = false
+		luft = maxf(luft, s.flach())
+	pruefe(luft < 7.05, "ein Sprung daraus auch nicht (%.2f)" % luft)
+	# So lange dauert es jeweils bis zum Schuss und bis zum Zielen
+	var bis := []
+	for doppelt: bool in [false, true]:
+		neu.call(doppelt)
+		s.will_sprint = false
+		s.will_taktik = false
+		s.will_feuern = true
+		s.will_zielen = true
+		var t := 0.0
+		while s.schuesse == 0 and t < 1.0:
+			if s.anlegen > 0.0 and bis.size() % 2 == 0:
+				bis.append(t)
+			renne.call(1.0 / 120.0)
+			t += 1.0 / 120.0
+		bis.append(t)
+		s.will_feuern = false
+		s.will_zielen = false
+		s.schuesse = 0
+	pruefe(nah(bis[3] - bis[1], Werte.TAKTIK_HEBEN, 0.02), "0,12 s später schussbereit (%.3f statt %.3f)" % [bis[3], bis[1]])
+	pruefe(nah(bis[2] - bis[0], Werte.TAKTIK_HEBEN, 0.02), "und später im Visier")
+	s.stufen[Werte.TEMPO] = 5
+	neu.call(true)
+	pruefe(not s.taktisch and not s.sprintet, "wer nicht sprinten kann, kann auch das nicht")
+	var tipp := Doppeltipp.new()
+	var an := []
+	for x: Array in [[true, 0], [false, 90], [true, 200], [true, 900], [false, 950], [true, 1000], [false, 1100], [true, 1500]]:
+		an.append(tipp.nimm(x[0], x[1]))
+	pruefe(an == [false, false, true, true, false, true, false, false], "Doppeltipp %s" % [an])
 
 
 func _waffe(k: Karte) -> void:

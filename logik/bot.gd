@@ -212,6 +212,7 @@ func denke(h: float) -> void:
 	s.will_feuern = false
 	s.will_zielen = false
 	s.will_sprint = false
+	s.will_taktik = false
 	s.will_ducken = false
 	s.will_haken = false
 	s.will_schlagen = false
@@ -355,6 +356,7 @@ func denke(h: float) -> void:
 	var co := cos(s.yaw)
 	s.lauf = Vector2(lauf.x * co - lauf.y * si, -lauf.x * si - lauf.y * co)
 	s.will_sprint = not kante and was != KAEMPFEN and s.lauf.y > 0.5 and (not _sieht or nahkampf) and not (s.hat_schild() and _sieht and not feind.waffe["nahkampf"]) and not (kennt and _verloren < 3.0 and weit < 7.0 and not nahkampf)
+	s.will_taktik = s.will_sprint and klug > 0.3 and not _sieht and not d.karte.toedlich and s.taktik >= Werte.TAKTIK_DAUER and (not kennt or weit > 12.0) and not s._taktik_alt
 	_duck -= h
 	s.will_ducken = was == KAEMPFEN and _duck > 0.0
 	_rutsch_t -= h
@@ -629,6 +631,7 @@ func _teste_attrappe(h: float, dreht: float) -> void:
 		s.pitch += (atan2(r.y, Vector2(r.x, r.z).length()) - s.pitch) * minf(1.0, h * 12.0)
 		s.lauf = Vector2.ZERO
 		s.will_sprint = false
+		s.will_taktik = false
 		s.will_feuern = absf(ab) < 0.04 and (s.waffe["auto"] or not s._feuer_alt)
 		return
 	if _sieht or _verloren < 1.0:

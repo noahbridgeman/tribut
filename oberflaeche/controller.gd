@@ -39,6 +39,7 @@ var zielen_umschalten := false
 var _schub := 0.0
 var _sprint := false
 var _sprint_alt := false
+var _taktik := false  # im Sprint nochmal gedrückt
 var _ducken := Umschalter.new()
 var _zielen := Umschalter.new()
 var _gezogen := {LT: false, RT: false}
@@ -68,6 +69,7 @@ func _input(e: InputEvent) -> void:
 ## Alles Umgeschaltete vergessen
 func loslassen() -> void:
 	_sprint = false
+	_taktik = false
 	_ducken.aus()
 	_zielen.aus()
 	_schub = 0.0
@@ -116,7 +118,8 @@ static func stick(roh: Vector2, ruhe: float) -> Vector2:
 	return roh / l * clampf((l - ruhe) / (VOLL - ruhe), 0.0, 1.0) if l > ruhe else Vector2.ZERO
 
 
-## Trägt ein, was der Spieler will. Sprinten schaltet um, damit der Daumen auf dem Stick bleibt, Ducken und Zielen je nach Einstellung.
+## Trägt ein, was der Spieler will. Sprinten läuft nach dem Eindrücken weiter, bis der Stick zurückgeht, nochmal drücken
+## löst den taktischen Sprint aus. Ducken und Zielen je nach Einstellung.
 func steuere(s: Spieler) -> void:
 	if not an:
 		return
@@ -134,9 +137,11 @@ func steuere(s: Spieler) -> void:
 	s.will_rauch = s.will_rauch or gedrueckt("rauch")
 	var druck := gedrueckt("sprint")
 	if druck and not _sprint_alt:
-		_sprint = not _sprint
+		_taktik = _sprint
+		_sprint = true
 		_ducken.aus()
 		_zielen.aus()
+	_taktik = _taktik and druck
 	_sprint_alt = druck
 	var duckt := _ducken.nimm(gedrueckt("ducken"), ducken_umschalten)  # im Sprint rutscht man, das erledigt Duell
 	if gedrueckt("springen") and ducken_umschalten:
@@ -150,6 +155,7 @@ func steuere(s: Spieler) -> void:
 		duckt = false
 		zielt = false
 	s.will_sprint = s.will_sprint or _sprint
+	s.will_taktik = s.will_taktik or _taktik and _sprint
 	s.will_ducken = s.will_ducken or duckt
 	s.will_zielen = s.will_zielen or zielt
 

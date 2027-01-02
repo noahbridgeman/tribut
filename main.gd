@@ -51,6 +51,7 @@ var pad := Controller.new()
 var _ducken := Umschalter.new()  # Tastatur und Maus, der Controller hat eigene
 var _zielen := Umschalter.new()
 var _sprint_alt := false
+var _sprint_taste := Doppeltipp.new()
 var _markiert_alt := false
 var _markiert_t := 0.0  # bis zum nächsten Markieren
 var _stick := Vector2.ZERO  # Drehung durch den Controller für dieses Bild, im Bogenmaß
@@ -909,6 +910,7 @@ func _eingabe(s: Spieler, dt: float) -> void:
 	if pausiert or menue.visible:
 		s.lauf = Vector2.ZERO
 		s.will_sprint = false
+		s.will_taktik = false
 		s.will_ducken = false
 		s.will_springen = false
 		s.will_feuern = false
@@ -924,6 +926,7 @@ func _eingabe(s: Spieler, dt: float) -> void:
 		return
 	s.lauf = Vector2(float(einst.gedrueckt("rechts")) - float(einst.gedrueckt("links")), float(einst.gedrueckt("vor")) - float(einst.gedrueckt("zurueck")))
 	s.will_sprint = einst.gedrueckt("sprint")
+	s.will_taktik = _sprint_taste.nimm(s.will_sprint)
 	s.will_springen = einst.gedrueckt("springen")
 	if not s.lebt or s.will_sprint and not _sprint_alt:
 		_ducken.aus()
@@ -1220,7 +1223,7 @@ func _sende(dt: float) -> void:
 
 
 func _sende_einen(s: Spieler) -> void:
-	var fl := int(s.boden) | int(s.sprintet) << 1 | int(s.rutscht > 0.0) << 2 | int(s.laden > 0.0) << 3 | int(s.haken != null) << 4 | int(s.will_zielen) << 5 | int(s.messer > 0) << 6 | int(s.klettert) << 7
+	var fl := int(s.boden) | int(s.sprintet) << 1 | int(s.rutscht > 0.0) << 2 | int(s.laden > 0.0) << 3 | int(s.haken != null) << 4 | int(s.will_zielen) << 5 | int(s.messer > 0) << 6 | int(s.klettert) << 7 | int(s.taktisch) << 8
 	var h := _haken_spitze(s)
 	Netz.sende_stand(s.nr, [_jetzt() + (_fern[s.nr].uhr if s.nr != ich else 0.0), s.ort.x, s.ort.y, s.ort.z, s.tempo.x, s.tempo.y, s.tempo.z, s.yaw, s.pitch + s.rueck.x * 0.5,
 		s.duck, s.anlegen, s.leben if s.lebt else 0.0, fl, duell.runde, h.x, h.y, h.z])
@@ -1252,6 +1255,7 @@ func _zeige_anderen(g: Spieler) -> void:
 	g.leben = clampf(w[11], 0.0, g.max_leben)
 	g.boden = fl & 1
 	g.sprintet = fl & 2
+	g.taktisch = g.sprintet and fl & 256
 	g.rutscht = 1.0 if fl & 4 else 0.0
 	if not fl & 8:
 		g.laden = 0.0

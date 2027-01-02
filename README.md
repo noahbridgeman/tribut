@@ -42,7 +42,7 @@ Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen. Dort steht a
 | Taste | Wirkung |
 | --- | --- |
 | W A S D, Maus | Laufen, Umsehen |
-| Umschalt | Sprinten |
+| Umschalt | Sprinten. Zweimal kurz nacheinander und halten: taktischer Sprint, bis zu 3 Sekunden schneller, danach lädt er nach. Die Waffe zeigt nach oben und ist später schussbereit |
 | Leertaste | Springen. Vor einer schulter- bis kopfhohen Kante vorwärts laufen und halten: hochziehen. Vor einem Fenster: hindurchschwingen |
 | C oder Strg | Ducken, im Sprint rutschen |
 | Linke, rechte Maustaste | Schießen, Zielen. Mit der Bratpfanne rechts halten: Schild für den Oberkörper. Das Gladiatorenschild hält man von selbst vor sich, links stößt es zu |
@@ -65,7 +65,7 @@ Im Spiel geht auch ein PlayStation- oder Xbox-Controller, die Menüs bleiben bei
 | LB / L1 | nur mit der Regel „Haken“: Enterhaken |
 | RB / R1, Y / △ | Granate, Rauch: halten und loslassen |
 | A / ×, B / ○, X / □ | Springen, Ducken (im Sprint rutschen), Nachladen |
-| Stick eindrücken | links Sprinten (schaltet um), rechts Schlagen |
+| Stick eindrücken | links Sprinten (bis der Stick zurückgeht), im Sprint nochmal: taktischer Sprint. Rechts Schlagen |
 | Steuerkreuz oder linker Stick, dann A / × | tribut und Waffe wählen |
 | Steuerkreuz hoch | Markieren |
 | Steuerkreuz links, rechts | nur beim Übungsziel: Waffe wechseln |
