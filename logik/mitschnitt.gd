@@ -13,7 +13,7 @@ const DATEIEN := 100  # ältere verschwinden
 enum { T, X, Y, Z, YAW, PITCH, DUCK, TASTEN, LEBEN, MUNITION, FEIND, FX, FY, FZ, FDUCK, SICHT, SPALTEN }
 ## Bits in TASTEN. Ab SPRINTET ist es kein Knopf, sondern was die Figur wirklich tut.
 enum { VOR = 1, ZURUECK = 2, LINKS = 4, RECHTS = 8, SPRINT = 16, DUCKEN = 32, SPRINGEN = 64, FEUERN = 128, ZIELEN = 256, NACHLADEN = 512,
-	WERFEN = 1024, RAUCH = 2048, SCHLAGEN = 4096, HAKEN = 8192, SPRINTET = 16384, BODEN = 32768, ANGELEGT = 65536, LAEDT = 131072 }
+	WERFEN = 1024, RAUCH = 2048, SCHLAGEN = 4096, HAKEN = 8192, SPRINTET = 16384, BODEN = 32768, ANGELEGT = 65536, LAEDT = 131072, TAKTISCH = 262144 }
 const LAUFEN := VOR | ZURUECK | LINKS | RECHTS
 
 var d: Duell
@@ -114,7 +114,7 @@ func _bild(s: Spieler) -> Array:
 			best = w
 			f = g
 			sieht = frei
-	var b := _tasten | int(s.sprintet) * SPRINTET | int(s.boden) * BODEN | int(s.anlegen > 0.9) * ANGELEGT | int(s.laden > 0.0) * LAEDT
+	var b := _tasten | int(s.sprintet) * SPRINTET | int(s.boden) * BODEN | int(s.anlegen > 0.9) * ANGELEGT | int(s.laden > 0.0) * LAEDT | int(s.taktisch) * TAKTISCH
 	var o := f.ort if f else Vector3.ZERO
 	return [_ms(), _cm(s.ort.x), _cm(s.ort.y), _cm(s.ort.z), roundi(wrapf(s.yaw + s.rueck.y, -PI, PI) * 1000.0), roundi((s.pitch + s.rueck.x) * 1000.0), roundi(s.duck * 100.0),
 		b, roundi(s.leben), s.munition, f.nr if f else -1, _cm(o.x), _cm(o.y), _cm(o.z), roundi(f.duck * 100.0) if f else 0, int(sieht)]
