@@ -55,7 +55,8 @@ func _belagerung() -> void:
 				if b.lebt:
 					d.zaehle_tod(b.nr, 0)
 			return d.phase == Duell.WAHL)
-		d.waehle(d.waehler, 0)
+		d.waehle(0, 0)
+		d.waehle(2, 0)
 		_tick(d, l, func() -> bool: return d.phase == Duell.KAMPF)
 	var vorher := l._zeit
 	for i in 100:
