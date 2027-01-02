@@ -111,6 +111,8 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `HOME=<leerer Ordner> godot --headless --path . -s tests/test_controller.gd`: Controller im Spiel, Auswahl zwischen den Runden, Umbelegen
 - `godot --headless --path . -s tests/test_waffen.gd`: Hand am Griff, Abzug fest am Gehäuse, Raketenrohr beim Laden aus dem Bild
 - `godot --headless --path . -s tests/test_bots.gd [-- <Karte>]`: Bots kämpfen auf jeder Karte, prüft auch Wege und Startplätze
+- `HOME=<leerer Ordner> godot --headless --path . -s tests/test_mitschnitt.gd`: Aufzeichnung der Spielweise und ihre Auswertung
+- `godot --headless --path . -s werkzeuge/verhalten.gd -- <Ordner mit Mitschnitten>`: vergleicht, wie ein Mensch und wie die Bots dieselben Runden spielen. Die Mitschnitte entstehen mit „Aufzeichnen“ in den Einstellungen und liegen in `spielweise` neben den Einstellungen. Sie gehören nicht ins Repo
 - `godot --headless --path . -s tests/test_karten.gd`: Kartendaten, störende Kleinteile, schräge Wände
 - `godot --headless --path . -s tests/test_floesse.gd`: Floßketten, Mitfahren, Umsteigen, Ertrinken
 - `godot --headless --path . -s tests/test_modi.gd`: Modi, Serien, Kartenwechsel, Kartenwahl, Arena-Wahl, Gungame, Übertragung an den Gast

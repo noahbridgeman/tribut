@@ -730,6 +730,11 @@ func pause(online_: bool) -> void:
 func einstellungen(zurueck: Callable) -> void:
 	var v := _einstellungen(ALLGEMEIN, zurueck, 500, 150)
 	_regler_alle(v)
+	var h := _auswahl(v, "Aufzeichnen", {0: "Aus", 1: "An"}, int(einst.mitschnitt), func(x: int) -> void: einst.mitschnitt = x == 1)
+	_knopf(h, "Ordner zeigen", func() -> void:
+		DirAccess.make_dir_recursive_absolute(Mitschnitt.ORDNER)
+		OS.shell_open(ProjectSettings.globalize_path(Mitschnitt.ORDNER)))
+	_text(v, "Ab dem nächsten Duell hält das Spiel fest, wie du spielst, damit Bots menschlicher werden. Alles bleibt auf deinem Rechner.", 15)
 	_luft(v, 8)
 	_text(v, "Eigener Vermittler (noray), sonst leer lassen", 17)
 	var f := _feld(v, einst.vermittler, "Adresse", 80)

@@ -74,6 +74,7 @@ var _letzter_kopf := false
 var _countdown := 0
 var _lupe := 0.22  # Tempo der Zeitlupe
 var _aufnahme := Aufnahme.new()
+var _mitschnitt: Mitschnitt  # nur, wenn es in den Einstellungen an ist
 var _spielzeit := 0.0
 var _kc := false  # Killcam läuft
 var _kc_warte := 0.0
@@ -569,6 +570,8 @@ func _netz_vorbereiten() -> void:
 
 
 func _wende_an() -> void:
+	if not einst.mitschnitt:
+		_ende_mitschnitt()
 	sicht.sichtfeld = einst.sichtfeld
 	Ton.lautstaerke(einst.laut)
 	Ton.ambiente.lautstaerke(einst.umgebung)
@@ -606,6 +609,7 @@ func _ruettle(schwach: float, stark: float, dauer: float) -> void:
 
 func _menue_zeigen() -> void:
 	_kc_aus()
+	_ende_mitschnitt()
 	modus = MENUE
 	pausiert = false
 	ich = 0
@@ -656,6 +660,7 @@ func _starte(m: int) -> void:
 		_laedt = false
 		_decke.hide()
 	_aufnahme.leere()
+	_ende_mitschnitt()
 	modus = m
 	pausiert = false
 	ich = Netz.mein_nr if m == ONLINE else 0
@@ -758,6 +763,8 @@ func _starte(m: int) -> void:
 	duell.rutscht.connect(func(nr: int) -> void:
 		_ton(nr, "rutschen", 0.6)
 		effekte.staub(duell.spieler[nr].ort + Vector3(0, 0.08, 0)))
+	if einst.mitschnitt and not fernsteuerung.is_valid() and (m == ONLINE or not bots.is_empty()):
+		_mitschnitt = Mitschnitt.new(duell, ich, "online" if m == ONLINE else staerke, Mitschnitt.neue_datei())
 	anzeige.spieler = duell.spieler[ich]
 	anzeige.duell = duell
 	wahl.hide()
@@ -833,7 +840,14 @@ func _pausiere(an: bool) -> void:
 
 
 ## Geordnet schließen: Netz trennen, Ton ausklingen lassen, dann erst beenden.
+func _ende_mitschnitt() -> void:
+	if _mitschnitt:
+		_mitschnitt.warte()
+	_mitschnitt = null
+
+
 func beende(code := 0) -> void:
+	_ende_mitschnitt()
 	if _speichern > 0.0:
 		einst.speichere()
 	_endet = true
@@ -1018,6 +1032,8 @@ func _process(dt: float) -> void:
 		_bots_spielen(spiel_dt)
 	if not (pausiert and modus == UEBUNG):
 		duell.tick(spiel_dt)
+		if _mitschnitt and not (pausiert and duell.phase == Duell.KAMPF):
+			_mitschnitt.nimm(spiel_dt)
 		if modus == ONLINE:
 			_sende(dt)
 	if not s.lebt:
