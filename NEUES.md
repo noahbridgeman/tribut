@@ -2,6 +2,13 @@
 
 Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
+## 1.5.2
+- Belagerung umgebaut: Ihr wählt am Anfang frei eine Waffe und kämpft gegen normale leichte Bots, in jeder Welle einer mehr, bis ihr es nicht mehr schafft. Nach jeder Welle steigt euer Tempo oder Leben
+- Taktischer Sprint: Umschalt zweimal kurz drücken und beim zweiten Mal halten, am Controller im Sprint nochmal den Stick drücken. Er hält bis zu 3 Sekunden, dafür ist der normale Sprint etwas langsamer
+- Neue Mosaikschrift: Die Steine sind an Kurven und Ecken zugeschnitten, die Wörter liegen auf Bruchstücken aus Schiefer
+- Aufzeichnen: In den Einstellungen könnt ihr festhalten lassen, wie ihr spielt, damit die Bots davon lernen können. Es ist von selbst aus, und die Dateien bleiben auf eurem Rechner
+- Alle brauchen diese Version, mit 1.5.1 und älter könnt ihr nicht zusammen spielen
+
 ## 1.5.1
 - Neues Menü aus Mosaik: links ein Flechtband über der lebendigen Karte. Öffnet ihr eine Seite, fährt es auf und zieht eine helle Steinwand hinter sich her
 - Neuer Modus Belagerung: allein oder online zu zweit gegen 12 Wellen von Bots. Ihr startet schwach und werdet nach jeder Welle stärker
