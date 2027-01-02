@@ -160,15 +160,15 @@ func _taktischer_sprint(k: Karte) -> void:
 	neu.call(true)
 	pruefe(s.taktisch and nah(s.flach(), 7.5, 0.05), "taktischer Sprint 7,5 m/s (%.2f)" % s.flach())
 	pruefe(s.hoch >= 1.0, "die Waffe zeigt nach oben")
-	renne.call(2.5)
-	pruefe(s.taktisch, "nach 2,9 s läuft er noch")
+	renne.call(3.5)
+	pruefe(s.taktisch, "nach 3,9 s läuft er noch")
 	renne.call(0.5)
 	pruefe(not s.taktisch and s.sprintet and nah(s.flach(), 6.4, 0.05), "danach wieder normaler Sprint (%.2f)" % s.flach())
 	renne.call(3.0)
 	pruefe(not s.taktisch, "gehaltene Taste löst ihn nicht nochmal aus")
 	neu.call(true)
-	renne.call(3.0)
-	for paar: Array in [[1.0, false], [1.2, true]]:  # 1 s Vorrat ist nach 2 s wieder da
+	renne.call(4.0)
+	for paar: Array in [[1.0, false], [0.7, true]]:  # 1 s Vorrat ist nach 1,5 s wieder da
 		s.will_taktik = false
 		renne.call(paar[0])
 		s.will_taktik = true
@@ -177,11 +177,11 @@ func _taktischer_sprint(k: Karte) -> void:
 	# ganze Strecke im Dauerlauf, immer sofort wieder ausgelöst
 	neu.call(true)
 	var weg := 0.0
-	for i in 120 * 18:
+	for i in 120 * 20:
 		s.will_taktik = i % 2 == 0
 		renne.call(1.0 / 240.0)
 		weg += s.flach() / 120.0
-	pruefe(weg / 18.0 < 7.02, "im Dauerlauf im Schnitt nicht schneller als der frühere Sprint (%.2f)" % (weg / 18.0))
+	pruefe(weg / 20.0 < 7.02, "im Dauerlauf im Schnitt nicht schneller als der frühere Sprint (%.2f)" % (weg / 20.0))
 	neu.call(true)
 	s.will_ducken = true
 	d.tick(1.0 / 120.0)

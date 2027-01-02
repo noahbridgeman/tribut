@@ -42,7 +42,7 @@ Alle Tasten lassen sich unter Einstellungen, Steuerung neu belegen. Dort steht a
 | Taste | Wirkung |
 | --- | --- |
 | W A S D, Maus | Laufen, Umsehen |
-| Umschalt | Sprinten. Zweimal kurz nacheinander und halten: taktischer Sprint, bis zu 3 Sekunden schneller, danach lädt er nach. Die Waffe zeigt nach oben und ist später schussbereit |
+| Umschalt | Sprinten. Zweimal kurz nacheinander und halten: taktischer Sprint, bis zu 4 Sekunden schneller, danach lädt er nach. Die Waffe zeigt nach oben und ist später schussbereit |
 | Leertaste | Springen. Vor einer schulter- bis kopfhohen Kante vorwärts laufen und halten: hochziehen. Vor einem Fenster: hindurchschwingen |
 | C oder Strg | Ducken, im Sprint rutschen |
 | Linke, rechte Maustaste | Schießen, Zielen. Mit der Bratpfanne rechts halten: Schild für den Oberkörper. Das Gladiatorenschild hält man von selbst vor sich, links stößt es zu |
