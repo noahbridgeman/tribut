@@ -157,7 +157,7 @@ func _zeile(v: Container, name_: String, abstand := 18) -> HBoxContainer:
 func _knopf(v: Container, t: String, f: Callable, haupt_ := false) -> Button:
 	var b: Button
 	if _frei:
-		b = Steinwort.new(t, Steinwort.Art.FREI, "mittel" if haupt_ else "klein", 90.0 if haupt_ else 73.0)
+		b = Steinwort.new(t, Steinwort.Art.FREI, "mittel" if haupt_ else "klein", 97.0 if haupt_ else 80.0)
 	elif haupt_:
 		b = Steinwort.new(t, Steinwort.Art.TAFEL)
 	else:
@@ -825,7 +825,7 @@ func _regler(v: Container, name_: String, von: float, bis: float, schritt: float
 func ende(titel: String, stand: String, werte: Array, knopf: String) -> void:
 	var v := _neu_frei(330)
 	_luft(v, 14)
-	v.add_child(Steinwort.new(titel, Steinwort.Art.FREI, "klein", 62.0).schild())
+	v.add_child(Steinwort.new(titel, Steinwort.Art.FREI, "klein", 76.0).schild())
 	_luft(v, 8)
 	v.add_child(Steinwort.new(stand, Steinwort.Art.KASTEN, "gross").schild())
 	_luft(v, 10)

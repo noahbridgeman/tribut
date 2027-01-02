@@ -23,7 +23,7 @@ func _los() -> void:
 				Mosaik.tafel(c, Vector2.ZERO, n, t, "klein", Steinwort.RAND, Mosaik.GEWAEHLT if an else Color.WHITE))
 	await _bild(ziel.path_join("reihe.webp"), Vector2(40, 1) * Mosaik.STEIN, func(c: CanvasItem) -> void:
 		Mosaik.reihe(c, Vector2.ZERO, 40 * Mosaik.STEIN, Mosaik.TERRAKOTTA))
-	# Der Titel heißt auf der Seite anders: Unter tribun.webp haben Browser noch das alte Bild gespeichert
+	# Der Titel heißt auf der Seite anders: Unter tribun.webp haben Browser noch das alte Bild gespeichert. Ändert sich ein Bild, in index.html die Zahl hinter dem „?“ erhöhen
 	var bilder := {"band": "band", "band_quer": "band_quer", "wand": "wand", "tribun": "titel"}
 	for name_: String in bilder:
 		DirAccess.copy_absolute("res://oberflaeche/mosaik/%s.webp" % name_, ziel.path_join(bilder[name_] + ".webp"))
