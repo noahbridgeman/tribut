@@ -542,7 +542,7 @@ func controller(zurueck: Callable) -> void:
 	var g := GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 24)
-	g.add_theme_constant_override("v_separation", 2)
+	g.add_theme_constant_override("v_separation", 0)
 	v.add_child(g)
 	for a: String in Controller.STANDARD:
 		if a == "haken" and not einst.regeln.haken:
@@ -556,7 +556,7 @@ func controller(zurueck: Callable) -> void:
 		b.text = name_
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.focus_mode = Control.FOCUS_NONE
-		_belegbar(b, 2.0)
+		_belegbar(b, 1.0)
 		b.pressed.connect(func() -> void:
 			if _belegt_knopf == "":
 				_belegt_knopf = a
