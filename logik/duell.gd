@@ -104,9 +104,11 @@ var _geschoss_nr := 0
 ## Belagerung: runde ist die Welle, rest sind die Bots, die noch kommen
 var rest := 0
 var _naechster := 0.0
+var _boss_kommt := false  # er ist der Erste seiner Welle
 ## Gungame: punkte ist hier die Stufe auf Werte.LEITER, jedes Wiederkommen beginnt eine neue Runde ohne Pause
 var _wieder := 0.0  # Zeit, bis die Toten wiederkommen
 var _wieder_orte: Array[Vector3] = []
+var _zuletzt_orte := []  # je Spieler, wo er zuletzt wiederkam
 var _gezaehlt := []  # wessen Tod in dieser Runde schon zählt
 var _ruestet := false  # eine Stufe hat sich geändert, die Waffe wechselt am Ende des Schritts
 var _ortung_ab := 0.0
@@ -142,6 +144,7 @@ func _init(k: Karte, anzahl := 2) -> void:
 	reihen = _je(-1)
 	_laedt = _je(false)
 	_gezaehlt = _je(false)
+	_zuletzt_orte = _je([])
 	zufall.randomize()
 
 
@@ -575,6 +578,7 @@ func aufstellen() -> void:
 	durch_flagge = false
 	_dampf_nr = -1
 	_wieder = 0.0
+	_zuletzt_orte = _je([])
 	_gezaehlt = _je(false)
 	letzter = -1
 	_ruestet = false
@@ -610,6 +614,7 @@ func _setze(p: int, t: float) -> void:
 func _stelle_horde() -> void:
 	rest = Belagerung.anzahl(runde, spieler[2].dabei)
 	_naechster = Belagerung.ERSTE
+	_boss_kommt = not Belagerung.boss(runde).is_empty()
 	for s in spieler:
 		if s.nr % 2 == 1:
 			_ruestet_horde(s)
@@ -622,13 +627,25 @@ func _ruestet_horde(s: Spieler) -> void:
 	s.stufen = [0, 0, 0]
 	s.waffe = Werte.waffe(Belagerung.waffe(runde, s.nr))
 	s.haken_erlaubt = false
+	s.viel_leben = 0
+	s.boss = ""
+	s.groesse = 1.0
 
 
 ## Ein Bot steht auf diesem Platz neu auf. Beim Gast, sobald der Gastgeber es meldet.
 func kommt_dazu(nr: int, ort: Vector3, noch: int) -> void:
 	var s := spieler[nr]
 	_ruestet_horde(s)
+	var boss := Belagerung.boss(runde) if _boss_kommt else {}
+	_boss_kommt = false
+	if boss:
+		s.boss = boss["id"]
+		s.groesse = Belagerung.BOSS_GROSS
+		s.viel_leben = Belagerung.boss_leben(runde, spieler[2].dabei)
+		s.waffe = Werte.waffe(boss["waffe"])
 	s.neu(ort, atan2(ort.x, ort.z))  # zur Mitte hin
+	if boss:
+		s.waffe = Belagerung.boss_waffe(boss)
 	s.mit = karte.tempo_bei(ort)
 	s.auftritt += 1
 	s.verschollen = false
@@ -636,6 +653,14 @@ func kommt_dazu(nr: int, ort: Vector3, noch: int) -> void:
 	rest = noch
 	_ortung_ab = uhr
 	kommt.emit(nr, ort, noch)
+
+
+## Der Boss, solange er steht, sonst null
+func boss() -> Spieler:
+	for s in spieler:
+		if s.boss and s.lebt and s.dabei:
+			return s
+	return null
 
 
 ## So viele Bots sind in dieser Welle noch zu schlagen
@@ -654,6 +679,8 @@ func _schicke_nach(dt: float) -> void:
 		if not s.lebt and s.tod_t > Belagerung.LIEGT:
 			_naechster = Belagerung.ABSTAND
 			kommt_dazu(s.nr, _horden_ort(), rest - 1)
+			if s.boss:
+				_naechster = Belagerung.BOSS_VORSPRUNG
 			return
 
 
@@ -780,6 +807,8 @@ func _belebe() -> void:
 	opfer = -1
 	for s in spieler:  # für beide, falls der andere Rechner noch von einem weiteren Tod weiß
 		_wieder_orte[s.nr] = _wieder_ort(s)
+		if not s.lebt:
+			_zuletzt_orte[s.nr] = ([_wieder_orte[s.nr]] + _zuletzt_orte[s.nr]).slice(0, Werte.WIEDER_MERKT)
 	_steht_auf()
 
 
@@ -793,7 +822,7 @@ func _steht_auf() -> void:
 		var o := _wieder_orte[s.nr]
 		_raeume_geschosse(s.nr)
 		s.waffe = Werte.waffe(leiter_waffe(s.nr))
-		s.neu(o, PI / 2 if o.x > 0.0 else -PI / 2)
+		s.neu(o, _offene_richtung(o))
 		s.mit = karte.tempo_bei(o)
 		s.granaten = 0
 		s.schutz = Werte.SCHUTZ
@@ -801,40 +830,64 @@ func _steht_auf() -> void:
 	wieder_da.emit(wer)
 
 
-## Immer auf der Startseite, die weiter weg von den Gegnern ist, dort möglichst außerhalb ihres Blicks und nicht auf dem Mitspieler
+## Irgendwo auf der Karte, wo kein Gegner hinsieht oder nah ist, und nicht dort, wo man gerade erst wiederkam.
+## Geht nicht alles zugleich, zählt zuerst der Abstand zum Gegner, dann dessen Sicht, dann die Abwechslung.
 func _wieder_ort(s: Spieler) -> Vector3:
-	var gegner := feinde(s.nr)
-	var stehen: Array[Vector3] = []  # wo sie sind oder gleich wiederkommen
-	for f in gegner:
-		stehen.append(_wieder_orte[f.nr] if not f.lebt and f.nr < s.nr else f.ort)
-	var naechster := func(p: Vector3) -> float: return stehen.map(func(q: Vector3) -> float: return p.distance_to(q)).min()
-	var plaetze_: Array[Vector3] = []
-	if karte.einheiten:
-		plaetze_ = _flossplaetze()
-	if plaetze_.is_empty():
-		var weit := -1.0
-		for seite_: Array in karte.starts:
-			var l: Array[Vector3] = []
-			var nah := INF
-			for p: Array in seite_:
-				l.append(Vector3(p[0], p[2] if p.size() > 2 else 0.0, p[1]))
-				nah = minf(nah, naechster.call(l[-1]))
-			if nah > weit:
-				weit = nah
-				plaetze_ = l
+	var stehen: Array[Vector3] = []  # wo Gegner sind oder gleich wiederkommen
+	var augen: Array[Vector3] = []
+	for f in feinde(s.nr):
+		if f.lebt:
+			stehen.append(f.ort)
+			augen.append(f.auge())
+		elif f.nr < s.nr:
+			stehen.append(_wieder_orte[f.nr])
+			augen.append(_wieder_orte[f.nr] + Vector3(0, 1.65, 0))
 	var mit := freund(s.nr)
+	var wahl: Array[Vector3] = _flossplaetze() if karte.einheiten else Array(Array(Wegenetz.von(karte).plaetze), TYPE_VECTOR3, "", null)
+	for seite_: Array in karte.starts if wahl.is_empty() or not karte.einheiten else []:
+		for p: Array in seite_:
+			wahl.append(Vector3(p[0], p[2] if p.size() > 2 else 0.0, p[1]))
+	var liste := []
+	for p in wahl:
+		var wert := zufall.randf()  # unter gleich guten entscheidet das Los
+		for q in stehen:
+			wert -= maxf(0.0, Werte.WIEDER_WEIT - p.distance_to(q)) * 10.0
+		if mit and (mit.lebt or mit.nr < s.nr) and p.distance_to(mit.ort if mit.lebt else _wieder_orte[mit.nr]) < 1.5:
+			wert -= 200.0
+		if flagge.is_finite() and p.distance_to(flagge) < Werte.WIEDER_ANDERS:
+			wert -= 5.0
+		if _zuletzt_orte[s.nr].any(func(q: Vector3) -> bool: return p.distance_to(q) < Werte.WIEDER_ANDERS):
+			wert -= 5.0
+		liste.append([wert, p])
+	liste.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	var best := -INF
-	var ort := plaetze_[0]
-	for p in plaetze_:
-		var wert: float = naechster.call(p) + zufall.randf() * 6.0
-		if gegner.any(func(f: Spieler) -> bool: return f.lebt and karte.frei(f.auge(), p + Vector3(0, 1.2, 0))):
-			wert -= 8.0
-		if mit and (mit.lebt or mit.nr < s.nr) and p.distance_to(mit.ort if mit.lebt else _wieder_orte[mit.nr]) < 0.7:
-			wert -= 40.0
+	var ort := wahl[0]
+	for l: Array in liste:  # die Sicht kostet Rechenzeit, darum nur, bis keiner mehr besser sein kann
+		if l[0] <= best:
+			break
+		var p: Vector3 = l[1]
+		var wert: float = l[0]
+		if augen.any(func(a: Vector3) -> bool: return karte.frei(a, p + Vector3(0, 1.65, 0)) or karte.frei(a, p + Vector3(0, 0.9, 0))):
+			wert -= 20.0
 		if wert > best:
 			best = wert
 			ort = p
 	return ort
+
+
+## Blick beim Wiederkommen: wo am meisten Platz ist, eher zur Mitte. Beide Rechner kommen auf dasselbe.
+func _offene_richtung(o: Vector3) -> float:
+	var mitte := Vector3(-o.x, 0, -o.z).normalized()
+	var best := -INF
+	var yaw := 0.0
+	for i in 8:
+		var w := i * TAU / 8.0 - PI
+		var d := Vector3(-sin(w), 0, -cos(w))
+		var wert: float = karte.strahl(o + Vector3(0, 1.4, 0), d, 15.0)["t"] + 4.0 * d.dot(mitte)
+		if wert > best:
+			best = wert
+			yaw = w
+	return yaw
 
 
 ## Auf fahrenden Flößen: freie Stellen, die noch eine Weile auf der Karte bleiben
@@ -1188,7 +1241,7 @@ func _fahre_mit(s: Spieler, h: float) -> bool:
 		var neu := karte.tempo_bei(s.ort)
 		s.tempo.x += s.mit - neu
 		s.mit = neu
-	var hoch := s.hoehe()
+	var hoch := s.koerper()
 	var nx := clampf(s.ort.x + s.mit * h, -karte.halb_x + 0.35, karte.halb_x - 0.35)
 	if karte.hoechste(nx, s.ort.y + 0.002, s.ort.z, hoch) < 0.0:
 		s.ort.x = nx
@@ -1305,7 +1358,7 @@ func _bewege(s: Spieler, h: float) -> void:
 	if not zieht:
 		s.tempo.y -= Werte.SCHWERKRAFT * h
 
-	var hoch := s.hoehe()
+	var hoch := s.koerper()
 	var war := s.boden
 	var steig := Werte.STUFE if war else (0.56 if s.tempo.y < 2.5 or zieht else 0.0)  # im Aufstieg hält jede Kante auf, auch schräge Brüstungen
 	var glitt := false
@@ -1409,7 +1462,7 @@ func _taktischer_sprint(s: Spieler, h: float) -> void:
 
 func _heile(s: Spieler, h: float) -> void:
 	s.treffer_t += h
-	if phase == KAMPF and s.treffer_t > Werte.REGEN_WARTEN:
+	if phase == KAMPF and s.treffer_t > Werte.REGEN_WARTEN and not s.boss:
 		s.leben = minf(s.max_leben, s.leben + Werte.REGEN * s.max_leben * h)
 
 
@@ -1451,7 +1504,7 @@ func _klettere(s: Spieler, h: float, zieht: bool) -> bool:
 	var ziel := s.kante[0]
 	var flach := Vector2(s.ort.x, s.ort.z).move_toward(Vector2(ziel.x, ziel.z), s.kante_v * h)
 	s.ort = Vector3(flach.x, move_toward(s.ort.y, ziel.y, (Werte.FENSTER_HUB if s.durch else Werte.KANTE_ZUG) * h), flach.y)
-	if karte.hoechste(s.ort.x, s.ort.y + 0.002, s.ort.z, s.hoehe()) >= 0.0:  # inzwischen steht dort etwas
+	if karte.hoechste(s.ort.x, s.ort.y + 0.002, s.ort.z, s.koerper()) >= 0.0:  # inzwischen steht dort etwas
 		s.ort = war
 		return _lasse_los(s)
 	s.tempo = (s.ort - war) / h

@@ -7,6 +7,8 @@ var nr: int
 var fern := false
 var dabei := true  # false: Dieser Platz bleibt in der Belagerung leer
 var auftritt := 0  # Belagerung: der wievielte Bot auf diesem Platz
+var boss := ""  # Belagerung: id aus Belagerung.BOSSE
+var groesse := 1.0  # so groß sieht und trifft man ihn. Laufen und durch Türen gehen alle gleich
 var verschollen := false  # online: es kommt nichts mehr von ihm an, sein Bild steht nur noch da
 var name := ""
 
@@ -270,6 +272,11 @@ func brust() -> Vector3:
 
 
 func hoehe() -> float:
+	return koerper() * groesse
+
+
+## So viel Platz braucht er über den Füßen
+func koerper() -> float:
 	return Werte.HOEHE - Werte.DUCK_TIEFE * duck
 
 
@@ -293,9 +300,11 @@ func getroffen(o: Vector3, d: Vector3, weit: float, dick := 0.0) -> Dictionary:
 	var da := false
 	var kopf := false
 	var h := hoehe()
-	var c := o - (ort + Vector3(0, h - 0.17, 0))
+	var rk := 0.19 * groesse + dick
+	var rl := 0.31 * groesse + dick
+	var c := o - (ort + Vector3(0, h - 0.17 * groesse, 0))
 	var b := c.dot(d)
-	var q := b * b - (c.length_squared() - (0.19 + dick) * (0.19 + dick))
+	var q := b * b - (c.length_squared() - rk * rk)
 	if q > 0.0:
 		var t := -b - sqrt(q)
 		if t > 0.0 and t < best:
@@ -305,11 +314,11 @@ func getroffen(o: Vector3, d: Vector3, weit: float, dick := 0.0) -> Dictionary:
 	var a := d.x * d.x + d.z * d.z
 	if a > 1e-8:
 		var bb := c.x * d.x + c.z * d.z
-		var w := bb * bb - a * (c.x * c.x + c.z * c.z - (0.31 + dick) * (0.31 + dick))
+		var w := bb * bb - a * (c.x * c.x + c.z * c.z - rl * rl)
 		if w > 0.0:
 			var t := (-bb - sqrt(w)) / a
 			var y := o.y + d.y * t
-			if t > 0.0 and t < best and y > ort.y and y < ort.y + h - 0.32:
+			if t > 0.0 and t < best and y > ort.y and y < ort.y + h - 0.32 * groesse:
 				best = t
 				da = true
 				kopf = false

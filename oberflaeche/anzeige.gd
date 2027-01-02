@@ -189,6 +189,7 @@ func _draw() -> void:
 		_stufen(m.x, duell.spieler[spieler.nr], -1.0)
 		Zeichen.schrift(self, Vector2(m.x - 60.0, 74), "Welle", 15)
 		Zeichen.schrift(self, Vector2(m.x + 60.0, 74), "übrig", 15, Stil.GEGNER)
+		_boss(m.x)
 	elif duell and duell.regeln.modus != Regeln.ARENA:
 		_stufen(m.x, duell.spieler[spieler.nr], -1.0)
 		_stufen(m.x, duell.spieler[1 - spieler.nr % 2], 1.0)
@@ -289,6 +290,18 @@ func _grund() -> void:
 ## So viel Leben ist der ganze Balken: 100, in Random manchmal mehr
 func _balken_hp() -> float:
 	return maxf(Werte.LEBEN, spieler.max_leben)
+
+
+## Belagerung: Name und Leben des Bosses unter dem Stand
+func _boss(x: float) -> void:
+	var b := duell.boss()
+	if b == null:
+		return
+	var halb := 130.0
+	var teil := clampf(b.leben / b.max_leben, 0.0, 1.0)
+	Zeichen.schrift(self, Vector2(x, 104), str(namen[b.nr]), 20, Stil.GEGNER)
+	draw_rect(Rect2(x - halb - 1.0, 111, halb * 2.0 + 2.0, 8), Color(Stil.TINTE, 0.5))
+	draw_rect(Rect2(x - halb, 112, halb * 2.0 * teil, 6), Stil.GEGNER)
 
 
 ## Unten links: Amphore, Zahl und ein schmaler Balken

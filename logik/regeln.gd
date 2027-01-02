@@ -69,7 +69,7 @@ func satz() -> String:
 		REVERSE: return "Ganz unten starten. Der %s wird stärker." % ("Killer" if unfair else "Getötete")
 		RANDOM: return "Jede Runde neu gewürfelt, für beide gleich."
 		ARENA: return "Volle Stärke, freie Waffenwahl."
-		BELAGERUNG: return "Allein oder zu zweit gegen Wellen von Bots. Jede Welle einer mehr, bis ihr es nicht mehr schafft."
+		BELAGERUNG: return "Allein oder zu zweit gegen Wellen von Bots. Jede Welle einer mehr, jede fünfte mit einem Boss."
 		GUNGAME: return "Jeder Kill bringt die nächste Waffe. Wer alle durch hat, gewinnt."
 	return "Der Getötete wird schwächer, der Killer wählt." if unfair else "Der Killer wird schwächer, der Getötete wählt."
 
