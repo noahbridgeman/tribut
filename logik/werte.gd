@@ -4,9 +4,9 @@ class_name Werte
 const GEHEN := 5.4
 const SPRINT := 1.185  # 6,4 m/s
 ## Taktischer Sprint nach Modern Warfare (2019), ausgelöst mit einem Doppeltipp. Tempo und TAKTIK_HEBEN sind dort gemessen,
-## die 4 Sekunden nennt Dexerto für Warzone (2020). Zum Nachladen fand sich keine Zahl, die ist von uns. Im Dauerlauf ist man damit im Schnitt nicht schneller als mit dem früheren Sprint (7,0 m/s).
+## dort soll er 4 Sekunden halten. Noah will 2, unsere Karten sind kleiner. Zum Nachladen fand sich keine Zahl. Im Dauerlauf ist man damit im Schnitt nicht schneller als mit dem früheren Sprint (7,0 m/s).
 const TAKTIK := 1.39  # 7,5 m/s
-const TAKTIK_DAUER := 4.0
+const TAKTIK_DAUER := 2.0
 const TAKTIK_LADEN := 6.0  # von leer bis voll
 const TAKTIK_AB := 1.0  # so viele Sekunden müssen für den nächsten übrig sein
 const TAKTIK_HEBEN := 0.12  # so viel später ist die Waffe bereit als aus dem Sprint
