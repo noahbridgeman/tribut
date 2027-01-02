@@ -4,6 +4,8 @@ extends Camera3D
 
 const HUEFTE := Vector3(0.175, -0.17, -0.4)
 const VISIER_Z := -0.27
+const HOCH := Vector3(0.27, -0.27, -0.42)  # im taktischen Sprint, der Lauf zeigt zum Himmel
+const HOCH_DREH := Vector3(1.12, 0.12, -0.16)
 ## So viel vom Schwanken der Waffe bleibt angelegt übrig: beim Laufen, beim Nachziehen zur Seite und beim Verdrehen
 const RUHE_LAUFEN := 0.05
 const RUHE_ZUG := 0.15
@@ -34,6 +36,7 @@ var _kipp := 0.0
 var _zug := Vector2.ZERO
 var _wipp := 0.0
 var _sprint := 0.0
+var _hoch := 0.0
 var _wackeln := 0.0
 var _klettert := 0.0
 var _zeit := 0.0
@@ -217,6 +220,11 @@ func zeige(s: Spieler, dt: float, maus: Vector2) -> void:
 		_stoss * lerpf(0.085, 0.02, e) - _sprint * 0.22 + rl * 0.34 - weg * 0.6 + wende * 0.045 + dreh.y * 1.4,
 		lerpf(0.035, 0.0, e) + _sprint * 0.72 + dreh.x * 1.5 + _stoss * _kipp * 0.012,
 		_stoss * _kipp * 0.03 * (1.0 - e) - rl * 0.5 + _sprint * 0.2 - wende * (0.17 if ziel > 0.5 else 0.09) - dreh.x * 1.6)
+	_hoch += (smoothstep(0.0, 1.0, s.hoch) - _hoch) * minf(1.0, dt * 30.0)
+	if _hoch > 0.001:
+		var kurz := 0.09 if modell.id == "adler" else 0.0  # die Pistole wäre sonst kaum im Bild
+		modell.position = modell.position.lerp(HOCH + Vector3(sin(_wipp) * 0.02 * v + zug.x, kurz - absf(cos(_wipp)) * 0.024 * v + zug.y, 0), _hoch)
+		modell.rotation = modell.rotation.lerp(HOCH_DREH + Vector3(sin(_wipp * 2.0) * 0.03 * v, 0, sin(_wipp) * 0.05 * v), _hoch)
 	modell.bewege(s, rp if s.laden > 0.0 else -1.0)
 	# Mit Zielfernrohr verschwindet die Waffe hinter dem Rohrbild
 	im_rohr = bool(s.waffe["fernrohr"]) and e > 0.86

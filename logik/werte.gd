@@ -2,7 +2,15 @@ class_name Werte
 ## Alle Zahlen der Balance an einer Stelle. Werte aus der Anforderungsanalyse.
 
 const GEHEN := 5.4
-const SPRINT := 1.3
+const SPRINT := 1.185  # 6,4 m/s
+## Taktischer Sprint nach Modern Warfare (2019), ausgelöst mit einem Doppeltipp. Tempo und TAKTIK_HEBEN sind dort gemessen,
+## Dauer und Nachladen nennt keine Quelle genau. Im Dauerlauf ist man damit im Schnitt nicht schneller als mit dem früheren Sprint (7,0 m/s).
+const TAKTIK := 1.39  # 7,5 m/s
+const TAKTIK_DAUER := 3.0
+const TAKTIK_LADEN := 6.0  # von leer bis voll
+const TAKTIK_AB := 1.0  # so viele Sekunden müssen für den nächsten übrig sein
+const TAKTIK_HEBEN := 0.12  # so viel später ist die Waffe bereit als aus dem Sprint
+const TAKTIK_RUF := 0.3  # so lange gilt der Doppeltipp, falls man gerade noch nicht rennt
 const DUCKEN := 0.54
 const ZIELEN := 0.7
 const RUECKWAERTS := 0.88
@@ -31,7 +39,7 @@ const FENSTER_TEMPO := [4.6, 7.5]  # wer schneller ankommt, kommt auch schneller
 
 const RUTSCH_DAUER := 0.62
 const RUTSCH_PAUSE := 1.1
-const RUTSCH_SCHUB := 1.0  # nie schneller als der Sprint
+const RUTSCH_TEMPO := 1.3  # 7,0 m/s. Auch ein Sprung macht nie schneller, auch nicht aus dem taktischen Sprint
 
 const LEBEN := 100.0
 const REGEN_WARTEN := 4.0

@@ -5,9 +5,9 @@ extends RefCounted
 const LANG := 1.9
 const LUPE := 0.3  # der letzte Moment läuft halb so schnell
 const MERKT := 2.6
-const FELDER: Array[StringName] = [&"ort", &"yaw", &"pitch", &"duck", &"anlegen", &"hub", &"hebt", &"rueck", &"tempo", &"laden", &"laden_dauer", &"rutscht",
-	&"sprintet", &"boden", &"will_zielen", &"munition", &"messer", &"holt_aus", &"waffe", &"lebt", &"schuss_t", &"klettert", &"durch", &"stufen"]
-const GLATT := 8  # so viele der Felder gleiten zwischen zwei Bildern
+const FELDER: Array[StringName] = [&"ort", &"yaw", &"pitch", &"duck", &"anlegen", &"hub", &"hebt", &"hoch", &"rueck", &"tempo", &"laden", &"laden_dauer", &"rutscht",
+	&"sprintet", &"taktisch", &"boden", &"will_zielen", &"munition", &"messer", &"holt_aus", &"waffe", &"lebt", &"schuss_t", &"klettert", &"durch", &"stufen"]
+const GLATT := 9  # so viele der Felder gleiten zwischen zwei Bildern
 
 ## Alle Spieler im abgespielten Moment
 var koerper: Array[Spieler] = [Spieler.new(0), Spieler.new(1), Spieler.new(2), Spieler.new(3)]
