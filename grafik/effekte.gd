@@ -7,6 +7,7 @@ const EINSCHLAEGE := 20
 const LOECHER := 60
 const HUELSEN := 16
 const STUECKE := 70
+const MARMOR := Color("ece7dc")
 const GESCHOSSE := 10
 const KNALLE := 3  # so viele Explosionen gleichzeitig
 const KNALL_BALLEN := 44  # Feuerball
@@ -121,7 +122,7 @@ func _init() -> void:
 	for i in HUELSEN:
 		_h.append({"p": Vector3.ZERO, "v": Vector3.ZERO, "t": 9.0, "d": Vector3.ONE, "w": 0.0})
 	var gm := StandardMaterial3D.new()
-	gm.albedo_color = Color("ece7dc")
+	gm.albedo_color = MARMOR
 	gm.roughness = 0.7
 	var stueck := BoxMesh.new()
 	stueck.size = Vector3(0.13, 0.09, 0.1)
@@ -545,7 +546,8 @@ func huelse(p: Vector3, b: Basis, tempo: Vector3) -> void:
 	h["d"] = Vector3(_z.randfn(), _z.randfn(), 1).normalized()
 
 
-func zerspringe(s: Spieler) -> void:
+func zerspringe(s: Spieler, stein := MARMOR) -> void:
+	((_stuecke.multimesh.mesh as BoxMesh).material as StandardMaterial3D).albedo_color = stein
 	_s_t = 0.0
 	for i in STUECKE:
 		var q: Dictionary = _s[i]

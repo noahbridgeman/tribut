@@ -19,6 +19,8 @@ const LINKS_FREI := Vector3(-0.23, 0.13, -0.19)  # linkes Handgelenk, wenn die W
 const RECHTS_FREI := Vector3(0.27, 0.07, -0.13)
 const SCHILD_GRIFF := Vector3(0.03, -0.1, -0.4)
 const PFANNE_GRIFF := Vector3(0.1, 0.255, -0.28)
+const AXT_GRIFF := Vector3(0.12, 0.2, -0.28)
+static var AXT_RUHE := Basis(Vector3.BACK, -0.45) * Basis(Vector3.RIGHT, 0.95) * Basis(Vector3.BACK, 1.2)  # schräg über der Schulter, die Klingen von vorn zu sehen
 const PFANNE_WEG: Array[Vector3] = [Vector3(0.37, 0.66, 0.02), Vector3(0.17, 0.46, -0.43), Vector3(-0.07, 0.16, -0.38)]  # ausgeholt, Treffer, durchgezogen
 
 var akzent: Color
@@ -44,6 +46,7 @@ var _neige := 0.0
 var _hoch := 0.0
 var _rutsch := 0.0
 var _stoss := 0.0
+var _axt := false  # er schwingt sie wie die Pfanne
 
 
 ## nur_waffe: Attrappe oder Standbild mit genau dieser einen Waffe
@@ -98,6 +101,16 @@ func _init(farbe: Color, mit_waffe := true, wer := "hoplit", nur_waffe := "") ->
 		_halt.add_child(w)
 		_waffen[id] = w
 	nimm(nur_waffe if nur_waffe else "wolf")
+
+
+## Ein Boss der Belagerung. Die Größe kommt erst mit zeige(), sie steht beim Spieler.
+static func als_boss(b: Dictionary, farbe: Color) -> Figur:
+	var f := Figur.new(farbe, true, b["gestalt"], b["form"])
+	f._stoff.set_shader_parameter("stein", b["stein"])
+	f._axt = b["form"] == "axt"
+	f.waffe.id = b["waffe"]  # die Axt zählt und liegt in der Hand wie der Dolch
+	f._waffen = {b["waffe"]: f.waffe}
+	return f
 
 
 static func stoff(farbe: Color) -> ShaderMaterial:
@@ -189,7 +202,7 @@ func _fasse_an(schlag := 0.0) -> void:
 	var g: Array = Haende.GRIFF[waffe.id]
 	if g[0] and waffe.visible:
 		var k := hiebkurve(_hieb)
-		var aus := Vector3(0.5, -1.0, 0.2).lerp(Vector3(0.9, -0.7, 0.1), k.y * (1.0 - k.x)) if waffe.id == "karpfen" else Vector3.ZERO  # ausgeholt geht der Ellbogen zur Seite
+		var aus := Vector3(0.5, -1.0, 0.2).lerp(Vector3(0.9, -0.7, 0.1), k.y * (1.0 - k.x)) if waffe.id == "karpfen" or _axt else Vector3.ZERO  # ausgeholt geht der Ellbogen zur Seite
 		_greife(true, "stiel" if waffe.id == "karpfen" else g[0], waffe.transform, aus)
 	else:
 		_frei(true, "faust" if waffe.id == "karpfen" else "locker", RECHTS_FREI)
@@ -204,6 +217,8 @@ func _fasse_an(schlag := 0.0) -> void:
 
 ## In der Faust, als Schild vor der Brust oder gerade geworfen
 func _zeige_pfanne(s: Spieler) -> void:
+	if _axt:
+		waffe.transform = pfannenhieb(_hieb, Transform3D(AXT_RUHE, AXT_GRIFF), PFANNE_WEG)
 	if waffe.id != "karpfen":
 		return
 	var e := smoothstep(0.0, 1.0, s.anlegen) if s.hat_pfanne() else 0.0
@@ -222,7 +237,7 @@ func _zeige_schild(s: Spieler) -> void:
 	_halt.position = Vector3(0, 0, -0.2 * stoss)
 	_halt.rotation = -_brust.rotation  # das Schild bleibt aufrecht
 	# Unten schauen genau die Füße heraus, die es nicht deckt
-	var mitte := s.hoehe() * Werte.SCHILD_FUESSE + 0.72 - _huefte.position.y - _brust.position.y
+	var mitte := s.koerper() * Werte.SCHILD_FUESSE + 0.72 - _huefte.position.y - _brust.position.y
 	waffe.position = IGEL_SEITE.lerp(Vector3(IGEL_GRIFF.x, mitte, IGEL_GRIFF.z), e)
 	waffe.rotation = Vector3(-0.2 * stoss, PI / 2.0 * (1.0 - e), 0)
 
@@ -317,6 +332,7 @@ func zeige(s: Spieler, dt: float) -> void:
 		_zeige_pfanne(s)
 	position = s.ort - Vector3(0, s.hub * 0.7, 0)
 	rotation.y = s.yaw
+	scale = Vector3.ONE * s.groesse
 	var si := sin(s.yaw)
 	var co := cos(s.yaw)
 	var vor := -s.tempo.x * si - s.tempo.z * co
@@ -331,7 +347,7 @@ func zeige(s: Spieler, dt: float) -> void:
 	var am := lauf if s.boden else 0.25
 	_rutsch += ((1.0 if s.rutscht > 0.0 else 0.0) - _rutsch) * minf(1.0, dt * 14.0)
 	var cr := (maxf(s.duck, 0.2 * s.anlegen) if s.hat_schild() else s.duck) * (1.0 - _rutsch)  # hinter dem Schild leicht geduckt
-	# Der Kopf bleibt in jeder Haltung dort, wo die Trefferzone ihn hat: senkrecht über s.ort und beim Ducken so tief wie s.hoehe()
+	# Der Kopf bleibt in jeder Haltung dort, wo die Trefferzone ihn hat: senkrecht über s.ort und beim Ducken so tief wie s.koerper()
 	_huefte.position.y = 0.94 - cr * 0.65 - _rutsch * 0.66 + absf(sin(_phase)) * 0.035 * lauf * (1.0 - cr)
 	_huefte.position.z = (_neige - 0.06) * 0.72 * (1.0 - _rutsch) + cr * 0.12 - _rutsch * 0.2
 	_huefte.rotation = Vector3(_rutsch * 0.5, _dreh * 0.75, 0)
@@ -346,7 +362,7 @@ func zeige(s: Spieler, dt: float) -> void:
 	_kopf.rotation.x = _neige * 0.8 + s.pitch * 0.4
 	_stoss *= exp(-16.0 * dt)
 	var schlag := sin(PI * clampf(_hieb / 0.32, 0.0, 1.0))
-	if waffe and waffe.id == "karpfen":  # der Oberkörper dreht sich mit dem Hieb
+	if waffe and (waffe.id == "karpfen" or _axt):  # der Oberkörper dreht sich mit dem Hieb
 		schlag = 0.0
 		var k := hiebkurve(_hieb)
 		_brust.rotation.y += lerpf(-0.5, 0.5, k.x) * k.y

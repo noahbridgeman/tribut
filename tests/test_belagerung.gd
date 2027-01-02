@@ -12,6 +12,7 @@ func _init() -> void:
 	if a.is_empty() or a[0] == "regeln":
 		_ablauf()
 		_zu_zweit()
+		_bosse()
 		_gast()
 	if a.is_empty() or a[0] == "spiel":
 		for id: String in (a.slice(1) if a.size() > 1 else PackedStringArray(Karte.angebot())):
@@ -119,6 +120,43 @@ func _zu_zweit() -> void:
 	pruefe(d.waehler == 2 and not d.waehle(0, 0) and d.waehle(2, 0), "dann der andere")
 
 
+## Springt zur Welle w und wartet, bis ihr Erster da ist
+func _welle(d: Duell, w: int) -> Spieler:
+	d.runde = w - 1
+	d.naechste_runde()
+	_bis(d, Duell.KAMPF)
+	while d.rest == Belagerung.anzahl(w, d.spieler[2].dabei):
+		d.tick(0.05)
+	return d.spieler[1]
+
+
+func _bosse() -> void:
+	var d := _neu(false)
+	var da := []
+	var leben := []
+	for w in range(1, 21):
+		var b := _welle(d, w)
+		if b.boss:
+			da.append([w, b.boss])
+			leben.append(b.max_leben)
+			pruefe(d.boss() == b and b.leben == b.max_leben and b.waffe["id"] == Belagerung.boss(w)["waffe"], "Welle %d: %s mit %d HP" % [w, b.boss, b.max_leben])
+	pruefe(da == [[5, "minotaurus"], [10, "murmillo"], [15, "medusa"], [20, "minotaurus"]] and leben[3] > leben[0] * 1.4, "jede fünfte Welle führt einer an, der Reihe nach, und sie werden stärker")
+	pruefe(_welle(_neu(true), 5).max_leben > leben[0] * 1.4, "zu zweit hält er mehr aus")
+	var b := _welle(d, 5)
+	d.verletze(b, 100.0)
+	for i in 200:
+		d.spieler[0].leben = d.spieler[0].max_leben
+		d.tick(0.05)
+	pruefe(b.leben == b.max_leben - 100.0, "er heilt nicht")
+	var oben := b.ort + Vector3(5, Werte.HOEHE + 0.1, 0)
+	pruefe(b.getroffen(oben, Vector3.LEFT, 9.0).get("kopf", false) and d.spieler[3].getroffen(d.spieler[3].ort + Vector3(5, Werte.HOEHE + 0.1, 0), Vector3.LEFT, 9.0).is_empty(), "er ist größer, auch zu treffen")
+	b = _welle(d, 5)
+	d.zaehle_tod(b.nr, 0)
+	while d.rest == 4:
+		d.tick(0.05)
+	pruefe(b.lebt and b.boss == "" and b.max_leben == Werte.LEBEN and b.groesse == 1.0 and b.waffe == Werte.waffe(b.waffe["id"]) and d.boss() == null, "auf seinen Platz kommt danach ein gewöhnlicher Bot")
+
+
 func _gast() -> void:
 	var h := _neu(true)
 	var g := Duell.new(h.karte, Belagerung.PLAETZE)
@@ -133,16 +171,18 @@ func _gast() -> void:
 	h.phase_neu.connect(schicke)
 	h.kommt.connect(func(nr: int, o: Vector3, r: int) -> void: g.kommt_dazu(nr, o, r))
 	h.gefallen.connect(func(nr: int) -> void: g.zaehle_tod(nr, h.killer))
-	for w in 4:
+	var bosse := 0
+	for w in 6:
 		_bis(h, Duell.KAMPF)
 		for i in 80:
 			h.tick(0.05)
-		var gleich := func(a: Spieler, b: Spieler) -> bool: return not a.lebt and not b.lebt or a.lebt == b.lebt and a.waffe["id"] == b.waffe["id"] and a.max_leben == b.max_leben and a.stufen == b.stufen
+		var gleich := func(a: Spieler, b: Spieler) -> bool: return not a.lebt and not b.lebt or a.lebt == b.lebt and a.waffe["id"] == b.waffe["id"] and a.max_leben == b.max_leben and a.stufen == b.stufen and a.boss == b.boss and a.groesse == b.groesse and a.waffe["schaden"] == b.waffe["schaden"]
+		bosse += int(g.boss() != null)
 		if not range(h.spieler.size()).all(func(i: int) -> bool: return gleich.call(h.spieler[i], g.spieler[i])) or g.uebrig() != h.uebrig():
 			pruefe(false, "Welle %d beim Gast anders" % h.runde)
 		_raeume(h)
-		h.waehle(h.waehler, range(3).filter(h.waehlbar)[w % 2])
-	pruefe(gut[0] and g.runde == h.runde and g.punkte == h.punkte, "der Gast sieht dieselben Wellen, Waffen und Stufen")
+		h.waehle(h.waehler, range(3).filter(h.waehlbar)[-(w % 2)])
+	pruefe(gut[0] and bosse == 1 and g.runde == h.runde and g.punkte == h.punkte, "der Gast sieht dieselben Wellen, Waffen, Stufen und denselben Boss")
 	var p := h.als_nachricht()
 	p["n"] = 4
 	pruefe(not Duell.nachricht_gut(p), "eine Nachricht mit falscher Größe fällt durch")

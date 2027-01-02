@@ -40,7 +40,7 @@ signal zeichen_da(nr: int, runde: int, ort: Vector3)
 ## Werte eines anderen für die Siegerehrung: Schüsse, Treffer, Kopftreffer, Schaden
 signal werte_da(nr: int, w: PackedInt32Array)
 
-const FASSUNG := 24
+const FASSUNG := 25
 const WLAN_PORT := 27555
 const NORAY_PORT := 8890
 const WERTE := 17

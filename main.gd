@@ -42,6 +42,7 @@ class Fern:
 
 
 var _fern: Array[Fern] = []
+var _bosse := {}  # Belagerung: id = Figur, schon beim Start gebaut
 var _namen := ["Spieler", "Übung", "Bot", "Bot"]
 var _zuschau := -1  # wessen Augen man nach dem eigenen Tod benutzt, -1 = die eigenen
 var _tot_t := 0.0
@@ -124,6 +125,11 @@ func _ready() -> void:
 			add_child(g)
 			_alle_figuren[nr][id] = g
 		_besetze(nr, "hoplit", "blau")
+	for b: Dictionary in Belagerung.BOSSE:
+		var g := Figur.als_boss(b, Figur.FARBEN["orange"])
+		g.visible = false
+		add_child(g)
+		_bosse[b["id"]] = g
 	_baue_ausstellung()
 	var ebene := CanvasLayer.new()
 	add_child(ebene)
@@ -285,6 +291,12 @@ func _waerme_auf(erstes: bool) -> void:
 			g.ruesten(id)
 			g.neu(o + d * (2.5 + k / 2) + Vector3(k % 2 - 0.5, -1.6, 0), 0.0)
 			probe_figur.zeige(g, 0.016)
+		for b: Dictionary in Belagerung.BOSSE:
+			var g := Spieler.new(1)
+			g.ruesten(b["waffe"])
+			g.neu(o + d * 4.0 + Vector3(Belagerung.BOSSE.find(b) - 1.0, -1.6, 0), 0.0)
+			_bosse[b["id"]].visible = true
+			_bosse[b["id"]].zeige(g, 0.016)
 		sicht.zeige(s, 0.016, Vector2.ZERO)
 		sicht.schuss()
 		var p := o + d * 2.0
@@ -326,6 +338,8 @@ func _waerme_auf(erstes: bool) -> void:
 	for alle_k: Dictionary in _alle_figuren:
 		for f: Figur in alle_k.values():
 			f.visible = false
+	for f: Figur in _bosse.values():
+		f.visible = false
 	effekte.raeume_auf()
 	effekte.verstecke_reste()
 	_stelle_flagge()
@@ -1446,7 +1460,7 @@ func _phase(p: int) -> void:
 			if duell.regeln.modus == Regeln.GUNGAME:
 				anzeige.text("Gungame", duell.spieler[ich].waffe["name"], 2.2)
 			elif duell.belagerung():
-				anzeige.text("Welle %d" % duell.runde, "%d Gegner · %s" % [duell.rest, duell.spieler[ich].waffe["name"]], 2.2)
+				anzeige.text("Welle %d" % duell.runde, ("%s führt sie an" % Belagerung.boss(duell.runde)["name"]) if Belagerung.boss(duell.runde) else "%d Gegner · %s" % [duell.rest, duell.spieler[ich].waffe["name"]], 2.2)
 			elif duell.runde > 1 or modus == UEBUNG or unter:
 				anzeige.text("Runde %d" % duell.runde, unter, 2.2 if unter else 1.4)
 			_uebung_t = 0.0
@@ -1510,10 +1524,24 @@ func _phase(p: int) -> void:
 func _kommt(nr: int, ort: Vector3, noch: int) -> void:
 	if modus == ONLINE and duell.fuehrt:
 		Netz.sende_dazu(nr, duell.runde, ort, noch)
+	_besetze_horde(duell.spieler[nr])
 	_fern[nr].gleiter.leere()
 	_fern[nr].zersprungen = -1
 	_fern[nr].stockt = 0.0
 	effekte.staub(ort + Vector3(0, 0.1, 0))
+
+
+## Der Boss hat seine eigene Figur. Fällt er, gehört der Platz wieder einem gewöhnlichen Bot.
+func _besetze_horde(s: Spieler) -> void:
+	figuren[s.nr].visible = false
+	if s.boss:
+		figuren[s.nr] = _bosse[s.boss]
+		_namen[s.nr] = Belagerung.boss(duell.runde)["name"]
+		anzeige.text(_namen[s.nr], "", 1.6)
+		Ton.spiele("karte")
+	elif _bosse.values().has(figuren[s.nr]):
+		_besetze_team(s.nr, Figur.GESTALTEN.keys()[(s.nr + 1) % Figur.GESTALTEN.size()])
+		_namen[s.nr] = "Barbar"
 
 
 ## Die Welle ist geschafft oder alle sind gefallen
@@ -1546,6 +1574,8 @@ func _gefallen(nr: int) -> void:
 		if duell.killer == ich and duell.phase == Duell.KAMPF:
 			anzeige.kill_marke(_letzter_kopf)
 			Ton.spiele("kill", 0.8)
+		if duell.spieler[nr].boss and duell.phase == Duell.KAMPF:
+			anzeige.text("", "%s ist gefallen" % _name(nr), 1.6)
 		return
 	if duell.phase != Duell.KAMPF or duell.regeln.modus == Regeln.GUNGAME or not duell.im_team(Duell.team(nr)).any(func(x: Spieler) -> bool: return x.lebt):
 		return
@@ -2052,7 +2082,7 @@ func _zeige_bruch(nr: int) -> void:
 
 
 func _zerspringt(s: Spieler) -> void:
-	effekte.zerspringe(s)
+	effekte.zerspringe(s, Belagerung.boss(duell.runde)["stein"] if s.boss else Effekte.MARMOR)
 	Ton.spiele("bruch", 0.9, s.ort + Vector3(0, 1, 0))
 
 
