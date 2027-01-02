@@ -119,6 +119,7 @@ Die Skripte erwarten Godot in `.tools/godot`, noray in `.tools/noray` und Bun in
 - `godot --headless --path . -s tests/test_flimmern.gd [-- <Karte>]`: sucht Flächen, die genau aufeinander liegen
 - `godot --headless --path . -s tests/test_flagge.gd [-- <Karte>]`: Flagge erobern, abnehmen, umkämpft, Übertragung an den Gast, Plätze und Bots auf jeder Karte
 - `tests/netz.sh`: Duell direkt, weitergeleitet und per Adresse
+- `tests/bestenliste.sh`: Rekorde und die gemeinsame Bestenliste samt Schutzregeln (`werkzeuge/bestenliste.rules`) gegen einen Nachbau von Firestore. Ohne Nachbau: `-s tests/test_rekorde.gd`
 - `godot --headless --path . -s tests/test_team.gd [-- regeln|<Karte>]`: Regeln für 2 gegen 2 und Bots auf jeder Karte
 - `HOME=<leerer Ordner> godot --headless --path . -s tests/test_zeichen.gd`: Markieren und die Belegung dafür
 - `godot --headless --path . -s tests/test_belagerung.gd [-- regeln | spiel <Karte>]`: Wellen, Aufstieg, Übertragung an den Gast und Bots auf jeder Karte. Die Zahlen dazu stehen in `logik/belagerung.gd`

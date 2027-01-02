@@ -1,0 +1,51 @@
+rules_version = '2';
+// Regeln der gemeinsamen Bestenliste. Sie gehören in die Firebase-Konsole unter Firestore, Reiter „Regeln“.
+// Jeder darf lesen und neue Läufe eintragen. Ändern und löschen geht nur in der Konsole.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /bretter/{brett}/laeufe/{lauf} {
+      allow get: if true;
+      allow list: if request.query.limit <= 50;
+      allow create: if lauf.matches('[0-9a-f]{20}') && gut(brett, request.resource.data);
+
+      function kurz(t, n) {
+        return t is string && t.size() > 0 && t.size() <= n;
+      }
+      function name(t) {
+        return kurz(t, 12) && !t.matches('.*[\\s\\p{P}\\p{S}\\p{C}].*');
+      }
+      function waffe(l, i) {
+        return l.size() <= i || (kurz(l[i], 12) && l[i].matches('[a-z]+'));
+      }
+      function gut(b, d) {
+        return d.keys().hasOnly(['rang', 'zeit', 'welle', 'karte', 'namen', 'waffen', 'version'])
+          && d.keys().hasAll(['rang', 'zeit', 'welle', 'karte', 'namen', 'waffen', 'version'])
+          && d.zeit is int && d.zeit >= 0 && d.zeit < 10000000
+          && d.welle is int && d.rang == d.zeit - d.welle * 10000000
+          && kurz(d.karte, 20) && d.karte.matches('[a-z_]+')
+          && kurz(d.version, 12) && d.version.matches('[0-9.]+')
+          && d.namen is list && d.namen.size() >= 1 && d.namen.size() <= 2
+          && name(d.namen[0]) && (d.namen.size() == 1 || name(d.namen[1]))
+          && d.waffen is list && d.waffen.size() <= 6
+          && waffe(d.waffen, 0) && waffe(d.waffen, 1) && waffe(d.waffen, 2)
+          && waffe(d.waffen, 3) && waffe(d.waffen, 4) && waffe(d.waffen, 5)
+          && (gungame(b, d) || belagerung(b, d));
+      }
+      // 14 Kills, nach jedem kommen die Gefallenen erst nach 2 Sekunden wieder
+      function gungame(b, d) {
+        return b.matches('g[12]_[a-z_]+_(leicht|mittel|schwer)') && d.welle == 0
+          && b.matches('g[12]_' + d.karte + '_[a-z]+')
+          && d.namen.size() == 1 && d.waffen.size() == 0
+          && d.zeit >= (b.matches('g1.*') ? 20000 : 8000);
+      }
+      // Die Gegner kommen nacheinander, darum braucht jede weitere Welle mehr Zeit
+      function belagerung(b, d) {
+        return b.matches('b[12](_(leicht|mittel|schwer))?')
+          && d.namen.size() == (b.matches('b1.*') ? 1 : 2)
+          && d.waffen.size() >= 1
+          && d.welle >= 2 && d.welle <= 999
+          && d.zeit >= (d.welle - 1) * (d.welle - 2) * 500;
+      }
+    }
+  }
+}

@@ -47,6 +47,10 @@ var _neues: Neues  # nur auf der ersten Seite, rechts unten
 var _reiter := NEU
 var _frei := false  # Seite steht ohne Wand auf dem Bild
 var waffenbilder := {}  # von der Wahl einmal aufgenommen
+var rekorde: Rekorde
+var bestenliste: Bestenliste
+var _brett := {"belagerung": true, "karte": "", "stufe": "mittel", "groesse": 1}  # welche Bestenliste offen ist
+var _rekordseite: Control  # solange sie zu sehen ist
 
 
 ## Räumt die alte Seite weg
@@ -55,6 +59,7 @@ func _raeume() -> void:
 	_belegt_knopf = ""
 	_code = null
 	_meldung = null
+	_rekordseite = null
 	if _offene:
 		_offene = null
 		liste_an.emit(false)
@@ -229,7 +234,7 @@ func haupt() -> void:
 	v.add_child(name_)
 	_luft(v, 18)
 	_knopf(v, "Spielen", spielen, true)
-	for z: Array in [["Figur", figur], ["Waffen", waffen.bind(haupt)], ["Einstellungen", einstellungen.bind(haupt)], ["Beenden", func() -> void: beenden.emit()]]:
+	for z: Array in [["Figur", figur], ["Waffen", waffen.bind(haupt)], ["Rekorde", zeige_rekorde], ["Einstellungen", einstellungen.bind(haupt)], ["Beenden", func() -> void: beenden.emit()]]:
 		_knopf(v, z[0], z[1])
 	_luft(v, 12)
 	var h := _reihe(v, 26)
@@ -377,25 +382,83 @@ static func _kartenname(id: String) -> String:
 
 ## Alle Karten mit einem Bild daraus.
 func karten() -> void:
+	var v := _kartenseite(Karte.angebot() + ["zufall", "wahl"], einst.karte, func(id: String) -> void:
+		einst.karte = id
+		geaendert.emit()
+		spielen())
+	_text(v, "Beide wählen: Vor jedem Duell wählt jeder eine Karte, das Los entscheidet. Gespielte Karten fallen weg, bis alle dran waren.", 17)
+	_luft(v, 14)
+	_knopf(v, "Zurück", spielen, true)
+
+
+func _kartenseite(alle: Array, gewaehlt: String, f: Callable) -> VBoxContainer:
 	var v := _neu("Karte", 0.0)
-	var alle := Karte.angebot() + ["zufall", "wahl"]
 	var h: HBoxContainer
 	for i in alle.size():
 		if i % 5 == 0:
 			h = _reihe(v, 6)
 			_luft(v, 2)
 		var id: String = alle[i]
-		var b := Kartenfeld.new(id, _kartenname(id), id == einst.karte)
+		var b := Kartenfeld.new(id, _kartenname(id), id == gewaehlt)
 		b.pressed.connect(func() -> void:
 			Ton.spiele("klick", 0.7)
-			einst.karte = id
-			geaendert.emit()
-			spielen())
+			f.call(id))
 		h.add_child(b)
 	_luft(v, 4)
-	_text(v, "Beide wählen: Vor jedem Duell wählt jeder eine Karte, das Los entscheidet. Gespielte Karten fallen weg, bis alle dran waren.", 17)
-	_luft(v, 14)
-	_knopf(v, "Zurück", spielen, true)
+	return v
+
+
+## Bestenlisten: Gungame je Karte, Stärke der Bots und Größe, Belagerung allein und zu zweit
+func zeige_rekorde() -> void:
+	rekorde.taufe(einst.name)
+	bestenliste.sende()
+	if not _brett.karte in Karte.angebot():
+		_brett.karte = einst.karte if einst.karte in Karte.angebot() else Karte.angebot()[0]
+	var v := _neu("Rekorde", Rekordtafel.BREITE, 130)
+	_schleier.hide()
+	var neu := func(f: String, x: Variant) -> void:
+		_brett[f] = x
+		zeige_rekorde.call_deferred()
+	_reiter_zeile(v, {1: "Belagerung", 0: "Gungame"}, int(_brett.belagerung), func(x: int) -> void: neu.call("belagerung", x == 1))
+	if _brett.belagerung:
+		_auswahl(v, "Spieler", {1: "Allein", 2: "Zu zweit"}, _brett.groesse, func(x: int) -> void: neu.call("groesse", x))
+	else:
+		_weiter(v, "Karte", _kartenname(_brett.karte), func() -> void:
+			var w := _kartenseite(Karte.angebot(), _brett.karte, func(id: String) -> void: neu.call("karte", id))
+			_luft(w, 10)
+			_knopf(w, "Zurück", zeige_rekorde, true))
+		_auswahl(v, "Bots", Rekorde.STUFEN, _brett.stufe, func(x: String) -> void: neu.call("stufe", x))
+		_auswahl(v, "Größe", GROESSEN, _brett.groesse - 1, func(x: int) -> void: neu.call("groesse", x + 1))
+	_luft(v, 8)
+	_rekordseite = VBoxContainer.new()
+	v.add_child(_rekordseite)
+	_fuelle_rekorde()
+	_luft(v, 4)
+	if einst.name == Rekorde.OHNE_NAMEN:
+		_namensfeld(v)
+	_text(v, ("Zeit bis zum Beginn der Welle, ohne die Wahl dazwischen." if _brett.belagerung else "Zeit bis zum Sieg gegen Bots, ohne Flagge.") + " Mit Haken zählt nichts." \
+			+ (" Erst mit einem Namen kommst du in die gemeinsame Liste." if bestenliste.an() and einst.name == Rekorde.OHNE_NAMEN else ""), 16)
+	_fuss(v, "Zurück", haupt)
+	bestenliste.hole(_offenes_brett())
+
+
+func _offenes_brett() -> String:
+	return Rekorde.brett_belagerung(_brett.groesse) if _brett.belagerung else Rekorde.brett_gungame(_brett.karte, _brett.stufe, _brett.groesse == 2)
+
+
+func _fuelle_rekorde() -> void:
+	for c in _rekordseite.get_children():
+		_rekordseite.remove_child(c)
+		c.queue_free()
+	_rekordseite.add_child(Rekordtafel.new(rekorde.liste(_offenes_brett()), einst.name, _brett.belagerung, waffenbilder))
+	if not bestenliste.an() or bestenliste.fehler:
+		_text(_rekordseite, "Gerade keine Verbindung. Du siehst nur die Läufe von diesem Rechner." if bestenliste.an() else "Läufe von diesem Rechner.", 16)
+
+
+## Die gemeinsame Liste ist da oder kam nicht durch
+func rekorde_geholt(brett: String) -> void:
+	if _rekordseite and brett == _offenes_brett():
+		_fuelle_rekorde()
 
 
 func regeln() -> void:
