@@ -1,16 +1,17 @@
 class_name Bestenliste
 extends Node
-## Die gemeinsame Bestenliste bei Cloud Firestore (kostenloser Spark-Tarif). Ohne PROJEKT bleibt alles auf dem eigenen Rechner.
+## Die gemeinsame Bestenliste bei Cloud Firestore (kostenloser Spark-Tarif). Ohne PROJEKT bleibt alles auf dem eigenen Rechner,
+## ebenso außerhalb der fertigen App, sonst landen Testläufe in der echten Liste.
 ## Die Projektkennung ist nicht geheim. Was erlaubt ist, steht in werkzeuge/bestenliste.rules: lesen und neue Einträge, nie ändern oder löschen.
 ## Klappt etwas nicht, bleibt der Lauf offen und geht beim nächsten Mal mit.
 
 signal geholt(brett: String)
 
-const PROJEKT := ""  # Kennung aus der Firebase-Konsole
+const PROJEKT := "tribun-7b96b"  # Kennung aus der Firebase-Konsole
 const HOLT := 50
 const FRISCH := 30.0  # Sekunden, so lange fragt dasselbe Brett nicht noch einmal
 
-var wurzel := "https://firestore.googleapis.com/v1/projects/%s/databases/(default)/documents" % PROJEKT if PROJEKT else ""
+var wurzel := "https://firestore.googleapis.com/v1/projects/%s/databases/(default)/documents" % PROJEKT if PROJEKT and OS.has_feature("template") else ""
 var fehler := false  # die letzte Abfrage kam nicht durch
 var _rekorde: Rekorde
 var _stand := {}  # Brett: wann zuletzt geholt
