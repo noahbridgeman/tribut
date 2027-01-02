@@ -226,24 +226,22 @@ func _baue_ausstellung() -> void:
 func _zeige_ausstellung(dt: float) -> void:
 	var i := 0
 	var gewaehlt := maxi(0, Figur.GESTALTEN.keys().find(einst.gestalt))
+	_ausstellung.ruecke(gewaehlt, menue.angeschaut, dt)
 	for id: String in Figur.GESTALTEN:
 		var f: Figur = _ausstellung.get_node(id)
 		f.faerbe(Figur.FARBEN[einst.farbe])
 		var s := Spieler.new(0)
 		var vorn := i == gewaehlt
-		s.neu(Figurenhalle.platz(i), PI + (sin(_rundflug * 14.0) * 0.5 if vorn else 0.0))
+		s.neu(_ausstellung.stand(i), PI + (sin(_rundflug * 14.0) * 0.5 if vorn else 0.0))
 		s.anlegen = 0.0
 		f.zeige(s, dt)
 		f.kraenze(vorn)
 		i += 1
 	_ausstellung.beleuchte(gewaehlt, dt)
-	# Auf schmalen Bildschirmen weiter weg, damit alle fünf ins Bild passen
-	var bild := get_viewport().get_visible_rect().size
-	sicht.fov = 34.0
-	var weit := maxf(6.2, 3.5 / (tan(deg_to_rad(sicht.fov * 0.5)) * bild.x / bild.y))
-	var auge := Vector3((gewaehlt - 2) * 0.12, 1.75, weit)
+	sicht.fov = Figurenhalle.BLICK
+	var auge := Vector3((gewaehlt - 2) * 0.12, 1.75, Figurenhalle.abstand(get_viewport().get_visible_rect().size))
 	sicht.position = _ausstellung.position + (sicht.position - _ausstellung.position).lerp(auge, minf(1.0, dt * 5.0))
-	sicht.look_at(_ausstellung.position + Vector3(0, 1.22, 0))
+	sicht.look_at(_ausstellung.position + Vector3(0, 1.08, 0))
 
 
 ## Zeichnet alles einmal hinter der Ladedecke, damit im Kampf nichts zum ersten Mal erscheint.

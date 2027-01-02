@@ -13,7 +13,7 @@ const BAND := 144.0  # Breite des Bands samt Schatten
 const BAND_LANG := 1008.0 * 0.72
 const FREI_LINKS := 144.0
 const FREI_OBEN := 34.0
-const QUER_HOCH := 106.0  # helle Wand unter dem liegenden Band
+const QUER_HOCH := 92.0  # helle Wand unter dem liegenden Band
 const WEG := -160.0  # dort ist das Band nicht mehr zu sehen
 const DAUER := 0.5
 

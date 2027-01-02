@@ -571,29 +571,39 @@ func _auswahl(v: Container, name_: String, werte: Dictionary, wert: Variant, f: 
 	return h
 
 
-## Die fünf Statuen stehen dahinter in der Welt. Unten kommt das Band herein, jeder Name steht unter seiner Figur.
+## Die fünf Statuen stehen dahinter in der Welt, man wählt sie durch Anklicken. Unten kommt das Band herein.
 func figur() -> void:
 	_raeume()
 	_frei = false
 	_schleier.hide()
+	angeschaut = -1
 	figurenwahl.emit(true)
 	var c := Control.new()
 	c.theme = Stil.wandthema()
 	var gruppe := ButtonGroup.new()
-	var namen: Array[Button] = []
+	var felder: Array[Button] = []  # unsichtbar, je eins über einer Statue
 	for id: String in Figur.GESTALTEN:
 		var b := Button.new()
-		b.text = Figur.GESTALTEN[id]
+		var nr := felder.size()
+		b.accessibility_name = Figur.GESTALTEN[id]
 		b.toggle_mode = true
 		b.button_group = gruppe
 		b.button_pressed = einst.gestalt == id
-		Stil.steinknopf(b, false, 3.0)
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		for z: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			b.add_theme_stylebox_override(z, StyleBoxEmpty.new())
 		b.pressed.connect(func() -> void:
 			Ton.spiele("klick", 0.7)
 			einst.gestalt = id
 			geaendert.emit())
+		for hin: Signal in [b.mouse_entered, b.focus_entered]:
+			hin.connect(func() -> void: angeschaut = nr)
+		for weg: Signal in [b.mouse_exited, b.focus_exited]:
+			weg.connect(func() -> void:
+				if angeschaut == nr:
+					angeschaut = -1)
 		c.add_child(b)
-		namen.append(b)
+		felder.append(b)
 	var farben := HBoxContainer.new()
 	farben.add_theme_constant_override("separation", 7)
 	c.add_child(farben)
@@ -614,19 +624,20 @@ func figur() -> void:
 		haupt())
 	c.add_child(fertig)
 	c.resized.connect(func() -> void:
-		for i in namen.size():
-			namen[i].reset_size()
-			var x := c.size.x / 2.0 + PLAETZE[i] * wand.size.y / 720.0 - namen[i].size.x / 2.0
-			namen[i].position = Vector2(clampf(x, 12.0, c.size.x - namen[i].size.x - 12.0), -1.0)
+		var breit := Figurenhalle.spalte(wand.size)
+		for i in felder.size():
+			felder[i].size = Vector2(breit, wand.size.y - c.size.y - BAND_HOCH)
+			felder[i].position = Vector2(c.size.x / 2.0 + (i - 2.5) * breit, c.size.y - wand.size.y)
 		var links := maxf(30.0, c.size.x / 2.0 - 610.0)
-		farben.position = Vector2(links, 37)
-		fertig.position = Vector2(c.size.x - links - fertig.size.x, 30))
+		farben.position = Vector2(links, 17)
+		fertig.position = Vector2(c.size.x - links - fertig.size.x, 12))
 	wand.zeige(c, 0.0, Mosaikwand.Art.QUER)
 	_seite = c
 	show()
 
 
-const PLAETZE: Array[float] = [-515.0, -255.0, 0.0, 260.0, 508.0]  # wo die Statuen stehen, von der Mitte aus bei 720 Zeilen
+const BAND_HOCH := 100.0  # so viel vom Bild verdeckt das liegende Band
+var angeschaut := -1  # auf diese Statue zeigt man gerade
 
 
 ## Offene Duelle: [{kennung, name, karte, modus, passt, groesse}, …]
