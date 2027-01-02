@@ -160,15 +160,15 @@ func _taktischer_sprint(k: Karte) -> void:
 	neu.call(true)
 	pruefe(s.taktisch and nah(s.flach(), 7.5, 0.05), "taktischer Sprint 7,5 m/s (%.2f)" % s.flach())
 	pruefe(s.hoch >= 1.0, "die Waffe zeigt nach oben")
-	renne.call(3.5)
-	pruefe(s.taktisch, "nach 3,9 s läuft er noch")
+	renne.call(1.5)
+	pruefe(s.taktisch, "nach 1,9 s läuft er noch")
 	renne.call(0.5)
 	pruefe(not s.taktisch and s.sprintet and nah(s.flach(), 6.4, 0.05), "danach wieder normaler Sprint (%.2f)" % s.flach())
 	renne.call(3.0)
 	pruefe(not s.taktisch, "gehaltene Taste löst ihn nicht nochmal aus")
 	neu.call(true)
-	renne.call(4.0)
-	for paar: Array in [[1.0, false], [0.7, true]]:  # 1 s Vorrat ist nach 1,5 s wieder da
+	renne.call(1.6)  # samt den 0,4 s davor genau leer
+	for paar: Array in [[2.6, false], [0.6, true]]:  # 1 s Vorrat ist nach 3 s wieder da
 		s.will_taktik = false
 		renne.call(paar[0])
 		s.will_taktik = true
