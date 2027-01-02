@@ -13,6 +13,8 @@ const RUHE_DREHUNG := 0.2
 const IGEL := Vector3(-0.02, -0.85, -0.5)  # Griff des Gladiatorenschilds: Der Rand bleibt unter der Bildmitte
 const IGEL_SEITE := Vector3(-0.54, -0.5, -0.42)  # im Sprint und beim Werfen hängt es links
 const SCHILD := Vector3(0.05, -0.44, -0.4)  # Griff der Pfanne, wenn sie schützt
+const PFANNE_WEG: Array[Vector3] = [Vector3(0.34, 0.03, -0.42), Vector3(0.1, -0.1, -0.5), Vector3(-0.12, -0.23, -0.5)]  # ausgeholt, Treffer, durchgezogen
+const PFANNE_ARM: Array[Vector3] = [Vector3(0.34, -0.5, -0.36), Vector3(0.3, -0.42, -0.12)]  # Ellbogen dazu, am Anfang und am Ende: so bleibt das Handgelenk fast gerade
 
 var sichtfeld := 105.0  # waagerecht bei 16:9
 var im_rohr := false
@@ -21,6 +23,7 @@ var arme := Arme.new()
 var _waffen := {}
 var _hieb := 9.0
 var _wurf := 9.0
+var _ellbogen := Arme.ELLBOGEN_HIEB  # rechts, mit Dolch oder Pfanne
 var _schlag := 9.0
 var _faust_rechts := false  # ohne Pfanne schlagen beide Fäuste im Wechsel
 var _wechsel := 1.0
@@ -265,6 +268,7 @@ func _zeige_schild(s: Spieler, dt: float, maus: Vector2) -> void:
 
 func _zeige_nahkampf(s: Spieler, dt: float, maus: Vector2) -> void:
 	im_rohr = false
+	_ellbogen = Arme.ELLBOGEN_HIEB
 	_zug += (Vector2(clampf(maus.x * -1.1, -0.05, 0.05), clampf(maus.y * 1.1, -0.05, 0.05)) - _zug) * minf(1.0, dt * 11.0)
 	_sprint += (smoothstep(0.0, 1.0, s.hebt) - _sprint) * minf(1.0, dt * 30.0)
 	var v := clampf(s.flach() / 6.0, 0.0, 1.3) if s.boden else 0.0
@@ -275,24 +279,23 @@ func _zeige_nahkampf(s: Spieler, dt: float, maus: Vector2) -> void:
 	var u := clampf(_hieb / dauer, 0.0, 1.0)
 	var aus := smoothstep(0.0, 0.18, u) * (1.0 - smoothstep(0.34, 1.0, u))  # schnell hin, langsam zurück
 	var hol := smoothstep(0.0, 0.25, clampf(_wurf / 0.45, 0.0, 1.0)) * (1.0 - smoothstep(0.5, 1.0, clampf(_wurf / 0.45, 0.0, 1.0)))
+	var holt := _halten if s.holt_aus in [Werte.MESSER, Werte.PFANNE] else 0.0  # zum Werfen
 	var o := Vector3(0.2, -0.17, -0.42) + Vector3(sin(_wipp) * 0.014 * v, -absf(cos(_wipp)) * 0.014 * v - _sprint * 0.05 - (1.0 - _wechsel) * 0.2, 0)
 	o += Vector3(_zug.x, _zug.y, 0)
 	if pfanne:
-		o += Vector3(-0.17, 0.1, -0.16) * aus
-		modell.rotation = Vector3(1.05 - aus * 1.35 + _sprint * 0.2, 0.25 + aus * 0.55, -0.35 + aus * 0.9)
+		var lage := Figur.pfannenhieb(_hieb, Transform3D(Basis.from_euler(Vector3(1.05 + _sprint * 0.2 + 0.8 * holt, 0.25, -0.35)), o), PFANNE_WEG, Vector2(130, 80))
+		var e := smoothstep(0.0, 1.0, s.anlegen)  # als Schild vor dem Oberkörper, der Blick darüber bleibt frei
+		o = lage.origin.lerp(SCHILD + Vector3(sin(_wipp) * 0.008 * v + _zug.x, -absf(cos(_wipp)) * 0.01 * v + _zug.y, 0), e)
+		modell.quaternion = lage.basis.get_rotation_quaternion().slerp(Quaternion.from_euler(Vector3(PI / 2.0 - 0.12, 0.0, 0.08)), e)
+		var k := Figur.hiebkurve(_hieb)
+		_ellbogen = Arme.ELLBOGEN_HIEB.lerp(PFANNE_ARM[0].lerp(PFANNE_ARM[1], k.x * k.x), k.y * (1.0 - e))
 	else:
 		o += Vector3(-0.13, 0.05, -0.22) * aus + Vector3(-0.06, 0.06, -0.2) * hol
-		modell.rotation = Vector3(0.55 - aus * 0.6 - hol * 0.9 + _sprint * 0.25, 0.42 - aus * 0.3, -0.3 + aus * 0.5)
-	if pfanne and s.anlegen > 0.0:  # als Schild vor dem Oberkörper, der Blick darüber bleibt frei
-		var e := smoothstep(0.0, 1.0, s.anlegen)
-		o = o.lerp(SCHILD + Vector3(sin(_wipp) * 0.008 * v + _zug.x, -absf(cos(_wipp)) * 0.01 * v + _zug.y, 0), e)
-		modell.rotation = modell.rotation.lerp(Vector3(PI / 2.0 - 0.12, 0.0, 0.08), e)
+		modell.rotation = Vector3(0.55 - aus * 0.6 - hol * 0.9 + _sprint * 0.25 + 0.8 * holt, 0.42 - aus * 0.3, -0.3 + aus * 0.5)
 	modell.position = o
 	modell.visible = s.lebt and (s.messer > 0 or not pfanne and _wurf < 0.12)
-	if s.holt_aus in [Werte.MESSER, Werte.PFANNE]:  # ausholen
-		modell.position += Vector3(0.05, 0.08, 0.08) * _halten
-		modell.rotation.x += 0.8 * _halten
-	elif s.holt_aus == Werte.RAUCH:
+	modell.position += Vector3(0.05, 0.08, 0.08) * holt
+	if s.holt_aus == Werte.RAUCH:
 		modell.position.y -= 0.13 * _halten
 	_blitz.visible = false
 
@@ -307,7 +310,7 @@ func _kamera(s: Spieler, dt: float, e: float) -> void:
 	modell.rotation.z -= 0.18 * faust
 	_klettert += ((1.0 if s.klettert and s.lebt else 0.0) - _klettert) * minf(1.0, dt * 16.0)
 	modell.position.y -= 0.3 * _klettert
-	arme.folge(modell, 1.0 - s.laden / s.laden_dauer if s.laden > 0.0 else 0.0, ding, faust, s.lebt and s.nur_faeuste(), _faust_rechts)
+	arme.folge(modell, 1.0 - s.laden / s.laden_dauer if s.laden > 0.0 else 0.0, ding, faust, s.lebt and s.nur_faeuste(), _faust_rechts, _ellbogen)
 	if _klettert > 0.02 and not s.hat_schild():
 		arme.stuetze(_klettert)
 	_blitz_t -= dt
