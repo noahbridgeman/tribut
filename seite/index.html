@@ -24,7 +24,7 @@ body { background: #171a26; color: var(--schrift); font: 700 1.19rem/1.4 Alegrey
 /* Helle Steinwand mit dem Flechtband an der Kante, wie im Menü. Band, Wand, Titel und Knöpfe legt werkzeuge/seite_bilder.gd hier ab. */
 main {
 	position: relative; width: var(--platte); min-height: 100vh; min-height: 100svh; padding: 2.4rem 1.6rem 2.6rem var(--innen);
-	background: linear-gradient(to left, rgba(28, 18, 10, .26), rgba(28, 18, 10, .1) .6rem, rgba(28, 18, 10, 0) 2.2rem), url(wand.webp) 0 0 / 30.5rem;
+	background: linear-gradient(to left, rgba(28, 18, 10, .26), rgba(28, 18, 10, .1) .6rem, rgba(28, 18, 10, 0) 2.2rem), url(wand.webp?2) 0 0 / 30.5rem;
 }
 main::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(100% - 2px); width: var(--band); background: url(band.webp) 0 0 / 100% auto; pointer-events: none; }
 img { display: block; height: auto; max-width: 100%; }
@@ -52,7 +52,7 @@ li::before { content: counter(n); position: absolute; left: 0; color: var(--rot)
 	:root { --platte: 100%; --band: 5.5rem; }
 	.blick { left: 0; bottom: auto; height: 42vh; height: 42svh; }
 	.blick::after { background: linear-gradient(to top, rgba(16, 10, 6, .55) 5rem, rgba(16, 10, 6, .22) 9rem, rgba(16, 10, 6, 0) 14rem); }
-	main { margin-top: 40vh; margin-top: 40svh; min-height: 60vh; min-height: 60svh; padding: 1.5rem var(--innen) 2.4rem; background: linear-gradient(rgba(28, 18, 10, .26), rgba(28, 18, 10, .1) .6rem, rgba(28, 18, 10, 0) 2.2rem), url(wand.webp) 0 0 / 30.5rem; }
+	main { margin-top: 40vh; margin-top: 40svh; min-height: 60vh; min-height: 60svh; padding: 1.5rem var(--innen) 2.4rem; background: linear-gradient(rgba(28, 18, 10, .26), rgba(28, 18, 10, .1) .6rem, rgba(28, 18, 10, 0) 2.2rem), url(wand.webp?2) 0 0 / 30.5rem; }
 	main::after { top: auto; bottom: calc(100% - 2px); left: 0; right: 0; width: auto; height: var(--band); background: url(band_quer.webp) 0 0 / auto 100%; }
 }
 </style>
