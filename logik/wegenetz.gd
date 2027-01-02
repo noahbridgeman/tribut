@@ -4,9 +4,13 @@ extends RefCounted
 
 const ZELLE := 0.5
 const SCHULTER := 0.36
+const PLATZ_ABSTAND := 2.5  # so weit liegen zwei Plätze zum Einsteigen mindestens auseinander
 
 var karte: Karte
 var punkte: PackedVector3Array = []
+## Plätze auf der ganzen Karte, an denen jemand mitten im Kampf dazukommen kann: trocken, nicht auf Dächern, mit Platz ringsum
+## und einem Weg zurück zu den Starts. Auf Flößen leer. Wer wo sicher steht, entscheidet erst Duell.
+var plaetze: PackedVector3Array = []
 ## Drei Varianten desselben Netzes: geradeaus, lieber durch den Norden, lieber durch den Süden
 var _netz: Array[AStar3D] = [AStar3D.new(), AStar3D.new(), AStar3D.new()]
 var _zelle := {}  # Vector2i: [Nummern]
@@ -145,6 +149,32 @@ func _baue(k: Karte) -> void:
 			_netz[v].add_point(n, p, g)
 		for e: Array in kanten:
 			_netz[v].connect_points(e[0], e[1], false)
+	if not k.einheiten:
+		_sammle_plaetze(nachbarn, kanten)
+
+
+func _sammle_plaetze(nachbarn: Array, kanten: Array) -> void:
+	var her := {}  # rückwärts: Von wo kommt man hierher?
+	for e: Array in kanten:
+		if not her.has(e[1]):
+			her[e[1]] = []
+		her[e[1]].append(e[0])
+	var zurueck := {0: true}  # Punkt 0 ist ein Startplatz
+	var offen := [0]
+	while offen:
+		for n: int in her.get(offen.pop_back(), []):
+			if not zurueck.has(n):
+				zurueck[n] = true
+				offen.append(n)
+	for n in punkte.size():
+		var p := punkte[n]
+		if nachbarn[n] < 8 or not zurueck.has(n) or p.y > karte.dach_ab or karte.nass(p.x, p.y, p.z) < 1.0 or karte.abgrund(p.x, p.y, p.z, 0.6):
+			continue
+		var eng := false
+		for q in plaetze:
+			eng = eng or q.distance_squared_to(p) < PLATZ_ABSTAND * PLATZ_ABSTAND
+		if not eng and karte.hoechste(p.x, p.y + 0.02, p.z, Werte.HOEHE, 0.5) < 0.0:
+			plaetze.append(p)
 
 
 ## Bliebe man zwischen zwei Zellen an einem schrägen Kasten hängen?

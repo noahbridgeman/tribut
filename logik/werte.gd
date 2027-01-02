@@ -74,6 +74,9 @@ const LEITER := ["wolf", "luchs", "wiesel", "falke", "gams", "hirsch", "keiler",
 const WIEDER := 2.0  # so lange ist man im Gungame tot
 const WIEDER_KURZ := 1.2  # mindestens so lange, wenn der andere schon länger tot ist
 const SCHUTZ := 1.5  # danach so lange unverwundbar, oder bis man selbst angreift
+const WIEDER_WEIT := 12.0  # näher an einem Gegner kommt niemand wieder, wenn es anders geht
+const WIEDER_ANDERS := 6.0  # und auch nicht so nah an den eigenen letzten Plätzen
+const WIEDER_MERKT := 3  # so viele davon zählen
 
 ## Flagge: Frei wird sie, wenn beide dort sein können und Zeit für ein erstes Gefecht war. Erobern dauert so lange, dass der andere
 ## von fast überall noch hinkommt und angreifen kann. Es zählt immer das Tempo des Langsameren, siehe Duell._stelle_flaggenzeit.

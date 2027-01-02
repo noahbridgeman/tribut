@@ -170,7 +170,7 @@ func _gungame() -> void:
 	for i in 125:
 		d.tick(DT)
 	pruefe(d.spieler[1].lebt and d.runde == 2 and d.spieler[1].leben == 100.0 and d.spieler[1].waffe["id"] == "wolf" and d.spieler[1].granaten == 0, "Toter kommt wieder")
-	pruefe(d.spieler[0].ort.distance_to(ort) < 0.5 and d.spieler[1].ort.distance_to(ort) > 20.0, "Killer bleibt stehen, der andere kommt weit weg wieder")
+	pruefe(d.spieler[0].ort.distance_to(ort) < 0.5 and d.spieler[1].ort.distance_to(ort) > 11.0, "Killer bleibt stehen, der andere kommt weit weg wieder")
 	d._triff(d.spieler[0], d.spieler[1], 500.0, false)
 	pruefe(d.spieler[1].lebt, "kurz geschützt")
 	d.spieler[1].will_feuern = true
@@ -184,7 +184,7 @@ func _gungame() -> void:
 	pruefe(d.punkte == [2, 1], "beide zugleich tot, beide zählen %s" % [d.punkte])
 	for i in 130:
 		d.tick(DT)
-	pruefe(d.spieler[0].lebt and d.spieler[1].lebt and d.runde == 3 and d.spieler[0].ort.distance_to(d.spieler[1].ort) > 20.0, "beide kommen getrennt wieder")
+	pruefe(d.spieler[0].lebt and d.spieler[1].lebt and d.runde == 3 and d.spieler[0].ort.distance_to(d.spieler[1].ort) > 11.0, "beide kommen getrennt wieder")
 	for s in d.spieler:
 		s.schutz = 0.0
 	d._triff(d.spieler[1], d.spieler[0], 500.0, false, true)
@@ -217,35 +217,66 @@ func _gungame() -> void:
 	pruefe(d.spieler[0].messer == 1 and d.geschosse.all(func(g: Geschoss) -> bool: return g.nr == 1), "alte Pfanne ist weg, das Messer da")
 	d = _neu(Regeln.GUNGAME)
 	_bis(d, Duell.KAMPF)
-	for x: float in [-20.0, -9.0, -3.0, 3.0, 9.0, 20.0]:  # der Überlebende bleibt, wie er ist, der andere kommt auf der ferneren Seite wieder
-		for z: float in [-6.0, 0.0, 6.0]:
-			d.punkte = [3, 3]
-			d._rueste()
-			var a := d.spieler[0]
-			a.ort = Vector3(x, 0, z)
-			a.tempo = Vector3.ZERO
-			a.leben = 40.0
-			a.treffer_t = -9.0
-			a.munition = 5
-			d.spieler[1].faust = true  # die Waffe bleibt, also auch die Munition
-			d.verletze(d.spieler[1], 500.0)
-			var da := a.ort
-			d._belebe()
-			pruefe(a.ort == da and a.leben == 40.0 and a.munition == 5, "Überlebender unverändert")
-			pruefe(d.spieler[1].lebt and signf(d.spieler[1].ort.x) == -signf(x), "fernere Seite: Gegner bei %s, Platz %s" % [da, d.spieler[1].ort])
-	for id: String in Karte.alle():  # überall sichere Plätze
-		d = Duell.new(Karte.lade(id))
-		d.regeln.modus = Regeln.GUNGAME
-		d.beginne()
-		for i in 12:
-			_bis(d, Duell.KAMPF)
-			var nr := i % 2
-			d.punkte = [0, 0]
-			d.verletze(d.spieler[nr], 500.0)
-			for k in 150:
-				d.tick(DT)
-			var s := d.spieler[nr]
-			pruefe(s.lebt and d.karte.hoechste(s.ort.x, s.ort.y + 0.05, s.ort.z, 1.8) < 0.0 and s.ort.distance_to(d.spieler[1 - nr].ort) > 8.0, "%s: Platz %s, Gegner %s" % [id, s.ort, d.spieler[1 - nr].ort])
+	for x: float in [-20.0, -9.0, 3.0, 20.0]:  # der Überlebende bleibt, wie er ist
+		d.punkte = [3, 3]
+		d._rueste()
+		var a := d.spieler[0]
+		a.ort = Vector3(x, 0, 0)
+		a.tempo = Vector3.ZERO
+		a.leben = 40.0
+		a.treffer_t = -9.0
+		a.munition = 5
+		d.spieler[1].faust = true  # die Waffe bleibt, also auch die Munition
+		d.verletze(d.spieler[1], 500.0)
+		var da := a.ort
+		d._belebe()
+		pruefe(a.ort == da and a.leben == 40.0 and a.munition == 5 and d.spieler[1].lebt, "Überlebender unverändert")
+	for id: String in Karte.alle():
+		_wiederkommen(id)
+
+
+## Wer stirbt, kommt an vielen verschiedenen Stellen wieder, nie nah am Gegner und fast nie in dessen Blick
+func _wiederkommen(id: String) -> void:
+	var d := Duell.new(Karte.lade(id))
+	d.zufall.seed = 7
+	d.regeln.modus = Regeln.GUNGAME
+	d.beginne()
+	_bis(d, Duell.KAMPF)
+	var k := d.karte
+	var netz := Wegenetz.von(k)
+	var orte: Array[Vector3] = []
+	var gesehen := 0
+	var nah := INF
+	var laengste := 0
+	const ANZAHL := 60
+	for i in ANZAHL:
+		var a := d.spieler[i % 2]
+		var b := d.spieler[1 - i % 2]
+		d.punkte = [0, 0]
+		if netz.plaetze:  # der Überlebende steht jedes Mal woanders
+			a.ort = netz.plaetze[d.zufall.randi() % netz.plaetze.size()]
+		a.tempo = Vector3.ZERO
+		b.schutz = 0.0
+		d.verletze(b, 500.0)
+		var t := Time.get_ticks_usec()
+		d._belebe()
+		laengste = maxi(laengste, Time.get_ticks_usec() - t)
+		d._wieder = 0.0
+		pruefe(b.lebt and k.hoechste(b.ort.x, b.ort.y + 0.05, b.ort.z, 1.8) < 0.0 and not k.abgrund(b.ort.x, b.ort.y, b.ort.z), "%s: kein Platz bei %s" % [id, b.ort])
+		pruefe(k.einheiten or netz.verbunden(b.ort, a.ort) and netz.verbunden(a.ort, b.ort), "%s: kein Weg von %s" % [id, b.ort])
+		nah = minf(nah, b.ort.distance_to(a.ort))
+		gesehen += int(k.frei(a.auge(), b.ort + Vector3(0, 1.65, 0)))
+		if not k.einheiten:
+			pruefe(orte.size() < 2 or b.ort.distance_to(orte[-2]) > 3.0, "%s: zweimal hintereinander bei %s" % [id, b.ort])
+		orte.append(b.ort)
+	var verschieden := {}
+	for o in orte:
+		verschieden[o.snapped(Vector3.ONE)] = true
+	pruefe(nah > (8.0 if k.einheiten else 10.0), "%s: nur %.1f m vom Gegner" % [id, nah])
+	if not k.einheiten:
+		pruefe(verschieden.size() >= 12, "%s: nur %d Plätze" % [id, verschieden.size()])
+		pruefe(gesehen <= ANZAHL / 10, "%s: %d-mal im Blick" % [id, gesehen])
+	print("%-11s Wiederkommen: %d Plätze, %d verschiedene bei %d, nächster %.1f m, im Blick %d, längstes %.1f ms" % [id, netz.plaetze.size(), verschieden.size(), ANZAHL, nah, gesehen, laengste / 1000.0])
 
 
 ## Der Gast sieht dasselbe Gungame wie der Gastgeber, auch wenn eine Nachricht doppelt kommt
@@ -281,7 +312,7 @@ func _gungame_gast() -> void:
 		if h.phase == Duell.KAMPF:
 			for k in 2:
 				pruefe(g.spieler[k].lebt and h.spieler[k].lebt and g.spieler[k].waffe == h.spieler[k].waffe, "gleiche Waffen")
-			pruefe(h.spieler[nr].ort.distance_to(g.spieler[nr].ort) < 0.1, "gleicher Platz")
+			pruefe(h.spieler[nr].ort.distance_to(g.spieler[nr].ort) < 0.1 and is_equal_approx(h.spieler[nr].yaw, g.spieler[nr].yaw), "gleicher Platz und Blick")
 		i += 1
 	pruefe(h.phase == Duell.ENDE and h.sieger == 1 and g.sieger == 1, "Gast sieht das Ende")
 	var n := h.als_nachricht()
