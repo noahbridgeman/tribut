@@ -425,7 +425,7 @@ func _stufen(mitte: float, s: Spieler, seite: float) -> void:
 	for r in 2 if duell.belagerung() else 3:  # dort bleibt die Waffe, wie sie ist
 		var p := Vector2(mitte + seite * (112.0 + r * 48.0), 21)
 		var a := 1.0
-		if duell.phase == Duell.ENTHUELLT and duell.opfer % 2 == s.nr % 2 and duell.reihe == r:
+		if duell.phase == Duell.ENTHUELLT and duell.opfer % 2 == s.nr % 2 and duell.gewaehlt(s.nr) == r:
 			a = 0.3 + 0.7 * absf(sin(Time.get_ticks_msec() / 90.0))
 		var tot := s.stufen[r] >= Werte.TIEFSTE
 		var was: Texture2D = {Werte.TEMPO: Zeichen.SANDALE, Werte.LEBENSPUNKTE: Zeichen.AMPHORE, Werte.WAFFE: Zeichen.GEWEHR}[r]

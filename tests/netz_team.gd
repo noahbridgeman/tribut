@@ -70,9 +70,12 @@ func _ready() -> void:
 
 func _phase(p: int) -> void:
 	var d: Duell = main.duell
-	if p == Duell.WAHL and d.waehler == main.ich:
+	if d.waehlt(main.ich):
 		await get_tree().create_timer(1.4).timeout
-		main._waehle(range(3).filter(d.waehlbar)[0])
+		if d.belagerung():  # jeder etwas anderes, damit sich die Stufen unterscheiden
+			main.wahl.versuche(main.ich / 2)
+		else:
+			main._waehle(range(3).filter(d.waehlbar)[0])
 	if p == Duell.KAMPF:
 		_t = 0.0
 	if p == Duell.KAMPF and geht and d.runde == 2:
@@ -82,7 +85,7 @@ func _phase(p: int) -> void:
 	if p == Duell.ENDE:
 		_partien += 1
 		await get_tree().create_timer(0.8).timeout
-		print("STAND %d %s Kills %s %s" % [_partien, d.punkte, d.kills, d.spieler.map(func(s: Spieler) -> int: return s.kills)])
+		print("STAND %d %s Kills %s %s Stufen %s" % [_partien, d.punkte, d.kills, d.spieler.map(func(s: Spieler) -> int: return s.kills), d.spieler.map(func(s: Spieler) -> Array: return s.stufen)])
 		if _partien == 2:
 			await get_tree().create_timer(6.5).timeout
 			_knipse("ende")
