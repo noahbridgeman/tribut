@@ -105,6 +105,7 @@ var _naechster := 0.0
 ## Gungame: punkte ist hier die Stufe auf Werte.LEITER, jedes Wiederkommen beginnt eine neue Runde ohne Pause
 var _wieder := 0.0  # Zeit, bis die Toten wiederkommen
 var _wieder_orte: Array[Vector3] = []
+var _zuletzt_orte := []  # je Spieler, wo er zuletzt wiederkam
 var _gezaehlt := []  # wessen Tod in dieser Runde schon zählt
 var _ruestet := false  # eine Stufe hat sich geändert, die Waffe wechselt am Ende des Schritts
 var _ortung_ab := 0.0
@@ -139,6 +140,7 @@ func _init(k: Karte, anzahl := 2) -> void:
 	plaetze = _je(0)
 	_laedt = _je(false)
 	_gezaehlt = _je(false)
+	_zuletzt_orte = _je([])
 	zufall.randomize()
 
 
@@ -563,6 +565,7 @@ func aufstellen() -> void:
 	durch_flagge = false
 	_dampf_nr = -1
 	_wieder = 0.0
+	_zuletzt_orte = _je([])
 	_gezaehlt = _je(false)
 	letzter = -1
 	_ruestet = false
@@ -754,6 +757,8 @@ func _belebe() -> void:
 	opfer = -1
 	for s in spieler:  # für beide, falls der andere Rechner noch von einem weiteren Tod weiß
 		_wieder_orte[s.nr] = _wieder_ort(s)
+		if not s.lebt:
+			_zuletzt_orte[s.nr] = ([_wieder_orte[s.nr]] + _zuletzt_orte[s.nr]).slice(0, Werte.WIEDER_MERKT)
 	_steht_auf()
 
 
@@ -767,7 +772,7 @@ func _steht_auf() -> void:
 		var o := _wieder_orte[s.nr]
 		_raeume_geschosse(s.nr)
 		s.waffe = Werte.waffe(leiter_waffe(s.nr))
-		s.neu(o, PI / 2 if o.x > 0.0 else -PI / 2)
+		s.neu(o, _offene_richtung(o))
 		s.mit = karte.tempo_bei(o)
 		s.granaten = 0
 		s.schutz = Werte.SCHUTZ
@@ -775,40 +780,64 @@ func _steht_auf() -> void:
 	wieder_da.emit(wer)
 
 
-## Immer auf der Startseite, die weiter weg von den Gegnern ist, dort möglichst außerhalb ihres Blicks und nicht auf dem Mitspieler
+## Irgendwo auf der Karte, wo kein Gegner hinsieht oder nah ist, und nicht dort, wo man gerade erst wiederkam.
+## Geht nicht alles zugleich, zählt zuerst der Abstand zum Gegner, dann dessen Sicht, dann die Abwechslung.
 func _wieder_ort(s: Spieler) -> Vector3:
-	var gegner := feinde(s.nr)
-	var stehen: Array[Vector3] = []  # wo sie sind oder gleich wiederkommen
-	for f in gegner:
-		stehen.append(_wieder_orte[f.nr] if not f.lebt and f.nr < s.nr else f.ort)
-	var naechster := func(p: Vector3) -> float: return stehen.map(func(q: Vector3) -> float: return p.distance_to(q)).min()
-	var plaetze_: Array[Vector3] = []
-	if karte.einheiten:
-		plaetze_ = _flossplaetze()
-	if plaetze_.is_empty():
-		var weit := -1.0
-		for seite_: Array in karte.starts:
-			var l: Array[Vector3] = []
-			var nah := INF
-			for p: Array in seite_:
-				l.append(Vector3(p[0], p[2] if p.size() > 2 else 0.0, p[1]))
-				nah = minf(nah, naechster.call(l[-1]))
-			if nah > weit:
-				weit = nah
-				plaetze_ = l
+	var stehen: Array[Vector3] = []  # wo Gegner sind oder gleich wiederkommen
+	var augen: Array[Vector3] = []
+	for f in feinde(s.nr):
+		if f.lebt:
+			stehen.append(f.ort)
+			augen.append(f.auge())
+		elif f.nr < s.nr:
+			stehen.append(_wieder_orte[f.nr])
+			augen.append(_wieder_orte[f.nr] + Vector3(0, 1.65, 0))
 	var mit := freund(s.nr)
+	var wahl: Array[Vector3] = _flossplaetze() if karte.einheiten else Array(Array(Wegenetz.von(karte).plaetze), TYPE_VECTOR3, "", null)
+	for seite_: Array in karte.starts if wahl.is_empty() or not karte.einheiten else []:
+		for p: Array in seite_:
+			wahl.append(Vector3(p[0], p[2] if p.size() > 2 else 0.0, p[1]))
+	var liste := []
+	for p in wahl:
+		var wert := zufall.randf()  # unter gleich guten entscheidet das Los
+		for q in stehen:
+			wert -= maxf(0.0, Werte.WIEDER_WEIT - p.distance_to(q)) * 10.0
+		if mit and (mit.lebt or mit.nr < s.nr) and p.distance_to(mit.ort if mit.lebt else _wieder_orte[mit.nr]) < 1.5:
+			wert -= 200.0
+		if flagge.is_finite() and p.distance_to(flagge) < Werte.WIEDER_ANDERS:
+			wert -= 5.0
+		if _zuletzt_orte[s.nr].any(func(q: Vector3) -> bool: return p.distance_to(q) < Werte.WIEDER_ANDERS):
+			wert -= 5.0
+		liste.append([wert, p])
+	liste.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	var best := -INF
-	var ort := plaetze_[0]
-	for p in plaetze_:
-		var wert: float = naechster.call(p) + zufall.randf() * 6.0
-		if gegner.any(func(f: Spieler) -> bool: return f.lebt and karte.frei(f.auge(), p + Vector3(0, 1.2, 0))):
-			wert -= 8.0
-		if mit and (mit.lebt or mit.nr < s.nr) and p.distance_to(mit.ort if mit.lebt else _wieder_orte[mit.nr]) < 0.7:
-			wert -= 40.0
+	var ort := wahl[0]
+	for l: Array in liste:  # die Sicht kostet Rechenzeit, darum nur, bis keiner mehr besser sein kann
+		if l[0] <= best:
+			break
+		var p: Vector3 = l[1]
+		var wert: float = l[0]
+		if augen.any(func(a: Vector3) -> bool: return karte.frei(a, p + Vector3(0, 1.65, 0)) or karte.frei(a, p + Vector3(0, 0.9, 0))):
+			wert -= 20.0
 		if wert > best:
 			best = wert
 			ort = p
 	return ort
+
+
+## Blick beim Wiederkommen: wo am meisten Platz ist, eher zur Mitte. Beide Rechner kommen auf dasselbe.
+func _offene_richtung(o: Vector3) -> float:
+	var mitte := Vector3(-o.x, 0, -o.z).normalized()
+	var best := -INF
+	var yaw := 0.0
+	for i in 8:
+		var w := i * TAU / 8.0 - PI
+		var d := Vector3(-sin(w), 0, -cos(w))
+		var wert: float = karte.strahl(o + Vector3(0, 1.4, 0), d, 15.0)["t"] + 4.0 * d.dot(mitte)
+		if wert > best:
+			best = wert
+			yaw = w
+	return yaw
 
 
 ## Auf fahrenden Flößen: freie Stellen, die noch eine Weile auf der Karte bleiben
