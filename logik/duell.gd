@@ -1193,11 +1193,12 @@ func _bewege(s: Spieler, h: float) -> void:
 	s.sprintet = s.will_sprint and s.kann_sprinten() and not zieht and lauf.y > 0.35 and not s.will_zielen and not s.will_feuern \
 			and s.schuss_t > 0.24 and not s.gemerkt and s.laden <= 0.0 and s.rutscht <= 0.0 \
 			and (s.boden or s.sprintet) and (not s.will_ducken or druck)
+	_taktischer_sprint(s, h)
 	var v := Vector2(s.tempo.x, s.tempo.z)
-	if druck and s.boden and s.kann_rutschen() and v.length() > basis * 1.15 and s.rutsch_pause <= 0.0:
+	if druck and s.boden and s.kann_rutschen() and v.length() > basis * 1.09 and s.rutsch_pause <= 0.0:
 		s.rutscht = Werte.RUTSCH_DAUER
 		s.rutsch_pause = Werte.RUTSCH_PAUSE
-		v = v.normalized() * basis * Werte.SPRINT * Werte.RUTSCH_SCHUB
+		v = v.normalized() * basis * Werte.RUTSCH_TEMPO
 		rutscht.emit(s.nr)
 	if s.rutscht > 0.0:
 		s.rutscht -= h
@@ -1208,13 +1209,13 @@ func _bewege(s: Spieler, h: float) -> void:
 		tief = true
 	s.duck = move_toward(s.duck, 1.0 if tief else 0.0, h * 9.0)
 
-	var schnell := basis * (Werte.SPRINT if s.sprintet else 1.0)
+	var schnell := basis * (Werte.TAKTIK if s.taktisch else Werte.SPRINT if s.sprintet else 1.0)
 	schnell *= lerpf(1.0, Werte.DUCKEN, 0.0 if s.rutscht > 0.0 else s.duck)
 	schnell *= lerpf(1.0, 1.0 if s.hat_schild() else Werte.ZIELEN, s.anlegen) * (Werte.RUECKWAERTS if lauf.y < 0.0 else 1.0)
 	var si := sin(s.yaw)
 	var co := cos(s.yaw)
 	var wunsch := Vector2(lauf.x * co - lauf.y * si, -lauf.x * si - lauf.y * co) * schnell
-	var spitze := basis * Werte.SPRINT
+	var spitze := basis * Werte.RUTSCH_TEMPO
 	var springt := s.will_springen and not starr and s.kann_springen()
 	if zieht:
 		s.rutscht = 0.0
@@ -1250,7 +1251,7 @@ func _bewege(s: Spieler, h: float) -> void:
 				neu *= Werte.SPRUNG_REST
 				s.luft = neu
 			else:
-				s.luft = maxf(neu, schnell)
+				s.luft = maxf(neu, minf(schnell, spitze))
 			var alt := v / tv if tv > 0.1 else Vector2.ZERO
 			v = alt.lerp(wunsch.normalized(), 0.7).normalized() * neu
 		s.sprung_her = 0.0
@@ -1348,6 +1349,22 @@ func _bewege(s: Spieler, h: float) -> void:
 	_heile(s, h)
 
 
+## Ein Doppeltipp macht aus dem Sprint für kurze Zeit einen schnelleren. Der Vorrat lädt nach, sobald er vorbei ist, auch beim normalen Sprint.
+func _taktischer_sprint(s: Spieler, h: float) -> void:
+	s.taktik_ruf = Werte.TAKTIK_RUF if s.will_taktik and not s._taktik_alt else s.taktik_ruf - h
+	s._taktik_alt = s.will_taktik
+	if not s.sprintet:
+		s.taktisch = false
+	elif s.taktik_ruf > 0.0 and s.taktik >= Werte.TAKTIK_AB:
+		s.taktisch = true
+		s.taktik_ruf = 0.0
+	if s.taktisch:
+		s.taktik -= h
+		s.taktisch = s.taktik > 0.0
+	else:
+		s.taktik = minf(Werte.TAKTIK_DAUER, s.taktik + h * Werte.TAKTIK_DAUER / Werte.TAKTIK_LADEN)
+
+
 func _heile(s: Spieler, h: float) -> void:
 	s.treffer_t += h
 	if phase == KAMPF and s.treffer_t > Werte.REGEN_WARTEN:
@@ -1377,6 +1394,7 @@ func _klettere(s: Spieler, h: float, zieht: bool) -> bool:
 			s.kante_v = Werte.KANTE_VOR
 		s.klettert = true
 		s.sprintet = false
+		s.taktisch = false
 		s.boden = false
 		s.rutscht = 0.0
 		s.schwung = 0.0
@@ -1564,10 +1582,14 @@ func _waffe(s: Spieler, h: float) -> void:
 	if s.schuss_t > Werte.HITZE_HAELT:
 		s.streu *= exp(-5.0 * h)
 	s.rueck *= exp(-(8.0 if s.schuss_t > 0.11 else 1.6) * h)
-	s.hebt = clampf(s.hebt + (h / 0.2 if s.sprintet or s.klettert else -h / float(w["heben"])), 0.0, 1.0)
-	var bereit := (nahkampf or s.hebt < 0.3) and not s.klettert  # beide Hände sind an der Kante
+	s.hoch = move_toward(s.hoch, 1.0 if s.taktisch else 0.0, h / (0.2 if s.taktisch else Werte.TAKTIK_HEBEN))
+	if s.sprintet or s.klettert:
+		s.hebt = minf(1.0, s.hebt + h / 0.2)
+	elif s.hoch <= 0.0:
+		s.hebt = maxf(0.0, s.hebt - h / float(w["heben"]))
+	var bereit := (nahkampf or s.hebt < 0.3) and s.hoch <= 0.0 and not s.klettert  # beide Hände sind an der Kante
 	var schild := s.hat_pfanne() and not s.will_werfen and s.schuss_t > 0.35 and phase == KAMPF
-	var zielt := s.will_zielen and not s.sprintet and not s.klettert and s.laden <= 0.0 and (schild or not nahkampf) and s.schlag_t > Werte.SCHLAG_SPERRE
+	var zielt := s.will_zielen and not s.sprintet and s.hoch <= 0.0 and not s.klettert and s.laden <= 0.0 and (schild or not nahkampf) and s.schlag_t > Werte.SCHLAG_SPERRE
 	if gross:
 		zielt = s.schild_vor()
 	s.anlegen = clampf(s.anlegen + (h if zielt else -h * 1.25) / float(w["anlegen"]) * s.tempo_wert(), 0.0, 1.0)

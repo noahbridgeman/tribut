@@ -14,6 +14,7 @@ var name := ""
 # Eingabe
 var lauf := Vector2.ZERO  # x = rechts, y = vor
 var will_sprint := false
+var will_taktik := false  # Doppeltipp: Es zählt nur der Moment, in dem es wahr wird
 var will_ducken := false
 var will_springen := false
 var will_feuern := false
@@ -38,6 +39,9 @@ var duck := 0.0
 var rutscht := 0.0
 var rutsch_pause := 0.0
 var sprintet := false
+var taktisch := false  # taktischer Sprint, nur solange er auch sprintet
+var taktik := Werte.TAKTIK_DAUER  # so viele Sekunden davon hat er noch
+var taktik_ruf := 0.0
 var anlegen := 0.0
 var lebt := true
 var leben := Werte.LEBEN
@@ -66,6 +70,7 @@ var folge := 0  # wievielter Schuss am Stück, für das Muster des Rückstoßes
 var schuss_t := 99.0
 var schlag_t := 99.0  # seit dem letzten Faustschlag
 var hebt := 0.0  # 1 = Waffe unten vom Sprint
+var hoch := 0.0  # 1 = Lauf zeigt nach oben, im taktischen Sprint. Erst danach sinkt hebt
 var gemerkt := false
 var munition := 0
 var schritt := 0.0
@@ -89,6 +94,7 @@ var _feuer_alt := false
 var _sprung_alt := false
 var _duck_alt := false
 var _haken_alt := false
+var _taktik_alt := false
 var _wurf_alt := false
 var _rauch_alt := false
 var _schlag_alt := false
@@ -132,6 +138,9 @@ func neu(p: Vector3, y: float) -> void:
 	rutscht = 0.0
 	rutsch_pause = 0.0
 	sprintet = false
+	taktisch = false
+	taktik = Werte.TAKTIK_DAUER
+	taktik_ruf = 0.0
 	anlegen = 0.0
 	lebt = true
 	max_leben = float(viel_leben) if viel_leben > 0 else Werte.LEBEN_STUFEN[stufen[Werte.LEBENSPUNKTE]]
@@ -146,6 +155,7 @@ func neu(p: Vector3, y: float) -> void:
 	schuss_t = 99.0
 	schlag_t = 99.0
 	hebt = 0.0
+	hoch = 0.0
 	gemerkt = false
 	tod_t = 0.0
 	dach_t = 0.0
@@ -206,7 +216,7 @@ func hat_schild() -> bool:
 
 ## Will er das Gladiatorenschild vor den Körper halten? Beim Rennen, am Haken, beim Stoß und beim Werfen nicht.
 func schild_vor() -> bool:
-	return not sprintet and not klettert and not haken_zieht() and holt_aus == 0 and schuss_t > Werte.SCHILD_OFFEN
+	return not sprintet and hoch <= 0.0 and not klettert and not haken_zieht() and holt_aus == 0 and schuss_t > Werte.SCHILD_OFFEN
 
 
 ## Was gerade vor dem Körper gehalten wird: { unten (Anteil der Körperhöhe), winkel (Kosinus), kopf (schützt ihn mit), dreh (so weit links von vorn) } oder leer.
