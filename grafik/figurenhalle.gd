@@ -13,8 +13,13 @@ const NISCHE_TIEF := Color("5d4a4d")
 const VORN := -0.5  # hier steht die Vorderseite der Wand
 const HOCH := 2.72  # Scheitel der Nischen
 const HALB := 0.47
+const VOR := 0.75  # so weit tritt die gewählte Figur samt Sockel vor
+const VOR_ANGESCHAUT := 0.22  # und eine, auf die man zeigt
+const BLICK := 34.0  # Öffnung der Kamera in Grad
 
 var _strahl := SpotLight3D.new()
+var _sockel_teile: Array[Node3D] = []
+var _vor: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
 
 
 func _init() -> void:
@@ -52,6 +57,7 @@ func zeige(an: bool) -> void:
 	visible = an
 	process_mode = Node.PROCESS_MODE_INHERIT if an else Node.PROCESS_MODE_DISABLED
 	if an:
+		_vor.fill(0.0)
 		stelle_laub(Guete.wert("flaechen"))
 		Guete.karte(_sonne, _umwelt)
 
@@ -60,10 +66,32 @@ static func platz(nr: int) -> Vector3:
 	return Vector3((nr - 2) * ABSTAND, SOCKEL, 0)
 
 
+## So weit steht die Kamera weg. Auf schmalen Bildschirmen weiter, damit alle fünf ins Bild passen.
+static func abstand(bild: Vector2) -> float:
+	return maxf(6.2, 3.5 / (tan(deg_to_rad(BLICK * 0.5)) * bild.x / bild.y))
+
+
+## So viele Bildpunkte stehen die Figuren im Bild auseinander
+static func spalte(bild: Vector2) -> float:
+	return ABSTAND * bild.y * 0.5 / (tan(deg_to_rad(BLICK * 0.5)) * abstand(bild))
+
+
+## Wo die Figur gerade steht. Sie tritt auf die Kamera zu, sonst liefen die äußeren aus dem Bild.
+func stand(nr: int) -> Vector3:
+	return platz(nr) * Vector3(1.0 - _vor[nr] / 6.3, 1, 1) + Vector3(0, 0, _vor[nr])
+
+
+## Lässt die gewählte Figur vortreten und die übrigen zurück. angeschaut: auf die zeigt man gerade, sonst -1
+func ruecke(gewaehlt: int, angeschaut: int, dt: float) -> void:
+	for i in _vor.size():
+		_vor[i] = lerpf(_vor[i], VOR if i == gewaehlt else VOR_ANGESCHAUT if i == angeschaut else 0.0, 1.0 - exp(-dt * 7.0))
+		_sockel_teile[i].position = stand(i) - platz(i)
+
+
 ## Rückt das Licht zur gewählten Figur
 func beleuchte(nr: int, dt: float) -> void:
-	_strahl.position.x = lerpf(_strahl.position.x, platz(nr).x, minf(1.0, dt * 7.0))
-	_strahl.look_at(to_global(Vector3(_strahl.position.x, 1.45, 0)))
+	_strahl.position.x = lerpf(_strahl.position.x, stand(nr).x, minf(1.0, dt * 7.0))
+	_strahl.look_at(to_global(Vector3(_strahl.position.x, 1.45, _vor[nr])))
 
 
 func _grund() -> Dictionary:
@@ -131,11 +159,16 @@ func _nische(x: float, z: float) -> void:
 				f.tri("matt", a[0], c[0], d[0], a[1], c[1], d[1], a[2], c[2], d[2])
 
 
-## Runder Sockel aus drei behauenen Trommeln
+## Runder Sockel aus drei behauenen Trommeln, ein eigenes Teil, weil er mit der Figur vortritt
 func _sockel(o: Vector3) -> void:
-	f.lage = Transform3D(Basis(Vector3.UP, o.x * 1.7), Vector3(o.x, 0, o.z))
+	var g := Form.new()
+	g.lage = Transform3D(Basis(Vector3.UP, o.x * 1.7), Vector3(o.x, 0, o.z))
 	var profil := [Vector2(0.5, 0), Vector2(0.5, 0.09), Vector2(0.47, 0.12), Vector2(0.4, 0.15), Vector2(0.4, 0.38), Vector2(0.45, 0.42), Vector2(0.47, 0.44), Vector2(0.47, 0.5), Vector2(0.45, SOCKEL), Vector2(0.0, SOCKEL)]
 	var dunkel := Color("a3958a")
 	var hell := Color("cfc2b2")
-	f.dreh("matt", profil, 20, [dunkel, hell, hell, dunkel, dunkel, hell, hell, hell, hell, hell])
-	f.lage = Transform3D.IDENTITY
+	g.dreh("matt", profil, 20, [dunkel, hell, hell, dunkel, dunkel, hell, hell, hell, hell, hell])
+	var m := MeshInstance3D.new()
+	m.mesh = g.netze()["matt"]
+	m.material_override = werk("matt")
+	add_child(m)
+	_sockel_teile.append(m)
