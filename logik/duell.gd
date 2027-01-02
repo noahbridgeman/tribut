@@ -645,7 +645,7 @@ func _schicke_nach(dt: float) -> void:
 			return
 
 
-## Außer Sicht und nicht zu nah, aber auch nicht am anderen Ende der Karte
+## Außer Sicht, nicht zu nah und schon gar nicht im Rücken, aber auch nicht am anderen Ende der Karte
 func _horden_ort() -> Vector3:
 	var wir := im_team(0).filter(func(s: Spieler) -> bool: return s.lebt)
 	var netz := Wegenetz.von(karte)
@@ -657,17 +657,27 @@ func _horden_ort() -> Vector3:
 		var weit := INF
 		var wert := 0.0
 		for s: Spieler in wir:
-			weit = minf(weit, s.ort.distance_to(p))
+			var w := s.ort.distance_to(p)
+			weit = minf(weit, w)
+			var hinten := 0.5 - 0.5 * Vector3(-sin(s.yaw), 0, -cos(s.yaw)).dot(s.ort.direction_to(p))  # 0 = vor ihm, 1 = in seinem Rücken
+			wert -= maxf(0.0, Belagerung.WEIT + Belagerung.RUECKEN * hinten - w) * 4.0
 			if karte.frei(s.auge(), p + Vector3(0, 1.4, 0)):
 				wert -= 30.0
-		wert -= maxf(0.0, Belagerung.WEIT - weit) * 4.0 + maxf(0.0, weit - 2.0 * Belagerung.WEIT)
+		wert -= maxf(0.0, weit - Belagerung.FERN) + maxf(0.0, Belagerung.NIE - weit) * 30.0
 		l.append([wert, p])
 	l.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	for q: Array in l.slice(0, 6):  # selten liegt eine Stelle hinter einer Lücke im Netz
 		if wir and netz.verbunden(q[1], wir[0].ort):
 			return q[1]
-	var start: Array = karte.starts[1 - seite][zufall.randi() % 3]
-	return Vector3(start[0], start[2] if start.size() > 2 else 0.0, start[1])
+	var best := Vector3.ZERO  # zur Not der Startplatz, der am weitesten weg ist
+	var fern := -1.0
+	for start: Array in karte.starts[0] + karte.starts[1]:
+		var p := Vector3(start[0], start[2] if start.size() > 2 else 0.0, start[1])
+		var nah: float = wir.map(func(s: Spieler) -> float: return s.ort.distance_to(p)).min() if wir else 0.0
+		if nah > fern:
+			fern = nah
+			best = p
+	return best
 
 
 func _zaehle_horde(nr: int) -> void:

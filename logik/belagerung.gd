@@ -14,7 +14,10 @@ const ERSTE := 1.2  # nach dem Los bis zum ersten Gegner
 const ABSTAND := 2.5  # zwischen zwei neuen
 const LIEGT := 1.5  # so lange bleibt der Platz eines Gefallenen leer
 const SPUER := 2.5  # so oft ahnen die Bots, wo jemand steckt, sonst suchen sie ewig
-const WEIT := 12.0  # näher kommt niemand dazu
+const NIE := 12.0  # so nah kommt niemand dazu, auch wenn er dafür zu sehen ist
+const WEIT := 18.0  # näher soll niemand dazukommen
+const RUECKEN := 8.0  # so viel weiter weg, wenn es genau hinter dem Rücken ist
+const FERN := 30.0  # weiter weg dauert es zu lange, bis er da ist
 const VERRAET := 4.0  # sind nur noch wenige übrig, sieht man sie nach dieser Zeit durch Wände
 
 

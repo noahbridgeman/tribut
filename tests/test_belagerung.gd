@@ -1,6 +1,6 @@
 extends SceneTree
 ## Belagerung: Ablauf der Wellen, Aufstieg, Übertragung an den Gast, und ob Bots an den Tasten sie auf jeder Karte spielen können.
-## Godot --headless --path . -s tests/test_belagerung.gd [-- regeln | spiel [Karte …]]
+## Godot --headless --path . -s tests/test_belagerung.gd [-- regeln | abstand [Karte …] | spiel [Karte …]]
 ## Zum Ausbalancieren: LAEUFE=8 STAERKE=mittel ZWEI=1 davor, dann mit spiel und einer Karte.
 
 const DT := 1.0 / 60.0
@@ -13,6 +13,10 @@ func _init() -> void:
 		_ablauf()
 		_zu_zweit()
 		_gast()
+	if a.is_empty() or a[0] == "abstand":
+		for id: String in (a.slice(1) if a.size() > 1 else PackedStringArray(Karte.angebot())):
+			_abstand(id, false)
+			_abstand(id, true)
 	if a.is_empty() or a[0] == "spiel":
 		for id: String in (a.slice(1) if a.size() > 1 else PackedStringArray(Karte.angebot())):
 			_spiele(id)
@@ -77,7 +81,7 @@ func _ablauf() -> void:
 	for i in 400:
 		s.leben = s.max_leben
 		d.tick(0.05)
-	pruefe(meiste[0] == 1 and orte.min() > 8.0, "erste Welle: ein Gegner, %.1f m entfernt" % orte.min())
+	pruefe(meiste[0] == 1 and orte.min() > Belagerung.NIE, "erste Welle: ein Gegner, %.1f m entfernt" % orte.min())
 	var b := d.spieler[1]
 	pruefe(b.stufen == [0, 0, 0] and b.max_leben == Werte.LEBEN and not b.waffe["nahkampf"], "er ist ein gewöhnlicher Bot mit %d HP und %s" % [b.max_leben, b.waffe["name"]])
 	pruefe(d.runde == 1 and _raeume(d) == 1 and d.phase == Duell.WAHL, "nach dem letzten kommt die Wahl")
@@ -146,6 +150,31 @@ func _gast() -> void:
 	var p := h.als_nachricht()
 	p["n"] = 4
 	pruefe(not Duell.nachricht_gut(p), "eine Nachricht mit falscher Größe fällt durch")
+
+
+## Die Verteidiger stehen irgendwo und schauen irgendwohin: Wie nah kommt ein Bot dazu, und ist er im Rücken oder zu sehen?
+func _abstand(id: String, zwei: bool) -> void:
+	var d := _neu(zwei, id, 5)
+	var z := RandomNumberGenerator.new()
+	z.seed = 9
+	var netz := Wegenetz.von(d.karte)
+	var weiten := []
+	var hinten := 0
+	var sicht := 0
+	while weiten.size() < 200:
+		var wir := d.im_team(0)
+		for s in wir:
+			s.ort = netz.punkte[z.randi() % netz.punkte.size()]
+			s.yaw = z.randf_range(-PI, PI)
+		if not wir.all(func(s: Spieler) -> bool: return s.ort.y < d.karte.dach_ab and netz.verbunden(s.ort, d.spieler[0].ort)):
+			continue
+		var p := d._horden_ort()
+		weiten.append(wir.map(func(s: Spieler) -> float: return s.ort.distance_to(p)).min())
+		hinten += int(wir.any(func(s: Spieler) -> bool: return s.ort.distance_to(p) < Belagerung.WEIT and s.blick().dot(s.ort.direction_to(p)) < 0.0))
+		sicht += int(wir.any(func(s: Spieler) -> bool: return d.karte.frei(s.auge(), p + Vector3(0, 1.4, 0))))
+	weiten.sort()
+	var grenze := Belagerung.NIE - (2.0 if zwei else 0.0)  # stehen zwei weit auseinander, ist auf kleinen Karten nicht überall Platz
+	pruefe(weiten[0] >= grenze and hinten <= 20 and sicht <= 6, "%-12s zu %s: Bots kommen ab %.1f m dazu, meist %.1f m, von 200 unter %d m im Rücken %d, zu sehen %d" % [id, "zweit" if zwei else "allein", weiten[0], weiten[100], Belagerung.WEIT, hinten, sicht])
 
 
 func _spiele(id: String) -> void:
