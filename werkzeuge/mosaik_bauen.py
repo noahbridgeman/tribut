@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """Legt die Mosaike der Menüs: Wand, Flechtband, Schrift, Schriftzug und die kleinen Teile.
 Das Licht kommt überall von links oben. Ein Stein ist T groß, das Spiel zeichnet ihn 6,12 Einheiten groß (Mosaik.STEIN).
-Ergebnis: oberflaeche/mosaik/*.webp und oberflaeche/mosaik/schrift.json. Braucht numpy, scipy und Pillow:
+Ergebnis: oberflaeche/mosaik/*.webp und oberflaeche/mosaik/schrift.json. Braucht numpy, scipy, shapely und Pillow:
 python3 werkzeuge/mosaik_bauen.py [wand band schrift logo teile rosette]"""
 import json, math, os, random, sys
+from multiprocessing import Pool
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy.interpolate import splev, splprep
 from scipy.ndimage import binary_closing, gaussian_filter as gf
+from shapely.affinity import translate as verschiebe
+from shapely.geometry import Polygon, box
+from shapely.ops import unary_union
 
 ZIEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'oberflaeche', 'mosaik')
 T = 8.5  # Steingröße beim Rechnen
@@ -69,6 +73,14 @@ class Feld:
         p = [(x + a * c - b * d + R.uniform(-.28, .28), y + a * d + b * c + R.uniform(-.28, .28)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
         o, g = s.gebrochen(p, .05, .11), R.uniform(.94, 1.06)
         s.flaeche(o, tuple(int(min(255, v * g)) for v in R.choice(FARBEN[k])))
+
+    def vieleck(s, p, k, fuge=.075):
+        """Zugeschnittener Stein: Der Umriss wird um die Fuge kleiner und an den Ecken etwas abgeschlagen"""
+        R = s.R
+        q = Polygon(p).buffer(-(fuge + .03) * T, join_style=2).simplify(.05 * T).buffer(.03 * T, join_style=1, quad_segs=1)
+        g, farbe = R.uniform(.93, 1.06), R.choice(FARBEN[k])
+        for t in teile_von(q):
+            s.flaeche([(x + R.uniform(-.15, .15), y + R.uniform(-.15, .15)) for x, y in list(t.exterior.coords)[:-1]], tuple(int(min(255, v * g)) for v in farbe))
 
     def reihen(s, x0, y0, x1, y1, k):
         n = max(1, round((y1 - y0) / T))
@@ -218,147 +230,254 @@ def band(quer=False):
     speichere(im.transpose(Image.ROTATE_90) if quer else im, 'band_quer' if quer else 'band')
 
 
-# --- Schrift: Jeder Buchstabe ist 6 Steine hoch. l = gerader Strich, c = Kurve, beide in Steinen ab links oben.
+# --- Schrift: Striche aus passend geschnittenen Steinen. Wo zwei Striche zusammenkommen, wird der spätere am früheren abgeschnitten,
+# so bleibt nirgends eine Lücke. l = gerader Strich (wird an beiden Enden verlängert), c = Kurve, o = geschlossene Kurve.
+# Angaben in Steinen, die Mitte des Strichs läuft oben auf 0 und unten auf 6.
 L = lambda *p: ('l', p)
 C = lambda *p: ('c', p)
+M = lambda von, bis, *p: ('l', p, von, bis)  # gerader Strich, links und rechts senkrecht begrenzt: So treffen sich zwei Schrägen sauber in der Mitte
 _st = L((0, 0), (0, 6))
-_p = C((1, 0), (2.3, 0), (3.3, .6), (3.4, 1.6), (3.2, 2.6), (2.3, 3.2), (1, 3.2))
-_o = C((2.1, 0), (3.6, .9), (4.1, 3), (3.6, 5.1), (2.1, 6), (.6, 5.1), (0, 3), (.6, .9), (1.75, .03))
-_u = C((0, 0), (0, 2), (0, 4), (.5, 5.4), (2, 6.05), (3.5, 5.4), (4, 4), (4, 2), (4, 0))
-_s = C((3.3, .9), (2.5, .05), (1.2, 0), (.15, .8), (.3, 2.1), (1.6, 2.9), (2.9, 3.6), (3.3, 4.8), (2.4, 5.9), (1, 6), (0, 5.1))
-_a = [L((2.1, 0), (0, 6)), L((2.45, 1), (4.2, 6)), L((1.7, 4.1), (2.7, 4.1))]
-punkt = lambda x, y: L((x, y), (x, y + .5))
-auf = lambda x: L((x, -1.35), (x, -1.35))  # Punkte der Umlaute
+_p = C((0, 0), (1.6, 0), (2.9, .35), (3.5, 1.6), (2.9, 2.9), (1.6, 3.25), (0, 3.25))
+_o = ('o', ((2.1, 0), (3.55, .8), (4.2, 3), (3.55, 5.2), (2.1, 6), (.65, 5.2), (0, 3), (.65, .8)))
+_u = C((0, -.6), (0, 1.5), (0, 3.9), (.55, 5.35), (2, 6), (3.45, 5.35), (4, 3.9), (4, 1.5), (4, -.6))
+_s = C((3.5, 1.15), (2.9, .25), (1.75, 0), (.5, .35), (.1, 1.45), (.7, 2.5), (1.8, 3), (3, 3.5), (3.55, 4.6), (3, 5.65), (1.75, 6), (.5, 5.7), (-.05, 4.8))
+_c = C((4, 1.2), (3.3, .3), (2.1, 0), (.65, .8), (0, 3), (.65, 5.2), (2.1, 6), (3.3, 5.7), (4, 4.8))
+_a = [M(-9, 2.2, (2.2, 0), (0, 6)), M(2.2, 99, (2.2, 0), (4.4, 6)), L((1.35, 4.2), (3.05, 4.2))]
+auf = lambda x: ('p', ((x, -1.75),))  # Punkte der Umlaute
 ZEICHEN = {
-    'A': (4.2, _a), 'Ä': (4.2, [*_a, auf(.55), auf(3.65)]),
-    'B': (3.6, [_st, C((1, 0), (2.2, 0), (3, .5), (3.1, 1.5), (2.9, 2.4), (2.2, 2.95), (1, 2.95)), C((2.9, 3.4), (3.6, 4.5), (3.3, 5.5), (2.3, 6), (1, 6))]),
-    'C': (3.9, [C((3.9, .9), (2.9, .05), (1.7, .05), (.5, 1.1), (0, 3), (.5, 4.9), (1.7, 5.95), (2.9, 5.95), (3.9, 5.1))]),
-    'D': (4, [_st, C((1, 0), (2.2, 0), (3.5, .9), (4, 3), (3.5, 5.1), (2.2, 6), (1, 6))]),
-    'E': (3, [_st, L((1, 0), (3, 0)), L((1, 3), (2, 3)), L((1, 6), (3, 6))]),
-    'F': (3, [_st, L((1, 0), (3, 0)), L((1, 3), (2, 3))]),
-    'G': (4.1, [C((3.9, .9), (2.9, .05), (1.7, .05), (.5, 1.1), (0, 3), (.5, 4.9), (1.7, 5.95), (2.9, 5.95), (4, 5.2)), L((4, 4.2), (4, 3.3)), L((3, 3.3), (2.95, 3.3))]),
-    'H': (4, [_st, L((4, 0), (4, 6)), L((1, 3), (3, 3))]),
+    'A': (4.4, _a), 'Ä': (4.4, [*_a, auf(.7), auf(3.7)]),
+    'B': (3.7, [_st, C((0, 0), (1.5, 0), (2.7, .3), (3.2, 1.45), (2.7, 2.6), (1.5, 2.95), (0, 2.95)), C((0, 2.95), (1.7, 2.95), (3.1, 3.35), (3.7, 4.5), (3.1, 5.65), (1.7, 6), (0, 6))]),
+    'C': (3.9, [_c]),
+    'D': (4.1, [_st, C((0, 0), (1.6, 0), (3.3, .75), (4.1, 3), (3.3, 5.25), (1.6, 6), (0, 6))]),
+    'E': (3, [_st, L((0, 0), (3, 0)), L((0, 6), (3, 6)), L((0, 3), (2.4, 3))]),
+    'F': (3, [_st, L((0, 0), (3, 0)), L((0, 3), (2.4, 3))]),
+    'G': (4.1, [C((4, 1.2), (3.3, .3), (2.1, 0), (.65, .8), (0, 3), (.65, 5.2), (2.1, 6), (3.3, 5.75), (4.05, 5)), L((4.1, 3.6), (4.1, 5.3)), L((2.9, 3.4), (4.1, 3.4))]),
+    'H': (4, [_st, L((4, 0), (4, 6)), L((0, 3), (4, 3))]),
     'I': (0, [_st]),
-    'J': (2.8, [C((2.8, 0), (2.8, 2), (2.8, 4), (2.4, 5.5), (1.2, 6.05), (0, 5.3))]),
-    'K': (3.6, [_st, L((3.5, 0), (1.05, 2.7)), L((1.75, 3.1), (3.6, 6))]),
-    'L': (3, [_st, L((1, 6), (3, 6))]),
-    'M': (5, [_st, L((5, 0), (5, 6)), L((.8, .9), (2.5, 3.6)), L((4.2, .9), (2.9, 3))]),
-    'N': (4, [_st, L((4, 0), (4, 6)), L((.72, .85), (3.28, 5.15))]),
-    'O': (4.1, [_o]), 'Ö': (4.1, [_o, auf(1.1), auf(3)]),
-    'P': (3.4, [_st, _p]),
-    'Q': (4.3, [_o, L((2.9, 4.4), (4.4, 6.3))]),
-    'R': (3.7, [_st, _p, L((2, 3.9), (3.7, 6))]),
-    'S': (3.3, [_s]),
-    'T': (4, [L((0, 0), (4, 0)), L((2, 1), (2, 6))]),
-    'U': (4, [_u]), 'Ü': (4, [_u, auf(1), auf(3)]),
-    'V': (4.2, [L((0, 0), (2.1, 6)), L((4.2, 0), (2.5, 4.9))]),
-    'W': (5.6, [L((0, 0), (1.4, 6)), L((1.7, 5), (2.8, .8)), L((3.1, 1.8), (4.2, 6)), L((4.45, 5), (5.6, 0))]),
-    'X': (4, [L((0, 0), (4, 6)), L((4, 0), (2.55, 2.2)), L((1.45, 3.8), (0, 6))]),
-    'Y': (4, [L((0, 0), (1.6, 2.5)), L((4, 0), (2.4, 2.5)), L((2, 3.3), (2, 6))]),
-    'Z': (4, [L((0, 0), (4, 0)), L((0, 6), (4, 6)), L((3.35, 1), (.65, 5))]),
-    '0': (3.8, [C((1.9, 0), (3.3, .9), (3.8, 3), (3.3, 5.1), (1.9, 6), (.5, 5.1), (0, 3), (.5, .9), (1.55, .03))]),
-    '1': (1.4, [L((1.4, 0), (1.4, 6)), L((.6, .75), (0, 1.3))]),
-    '2': (3.4, [C((0, 1.1), (.8, .15), (2, 0), (3.1, .6), (3.3, 1.8), (2.6, 3.1), (1.3, 4.3), (.3, 5.3)), L((0, 6), (3.4, 6))]),
-    '3': (3.3, [C((0, .7), (1, .05), (2.2, .05), (3, .8), (2.9, 2), (1.9, 2.8)), C((2.7, 3.2), (3.3, 4.2), (3.1, 5.4), (2, 6), (.9, 6), (0, 5.3))]),
-    '4': (4, [L((2.9, 0), (2.9, 6)), L((2.2, .7), (0, 4)), L((0, 4.1), (4, 4.1))]),
-    '5': (3.4, [L((.3, 0), (3.2, 0)), L((.3, 1), (.2, 2.4)), C((1.1, 2.4), (2.3, 2.3), (3.2, 3), (3.4, 4.3), (2.8, 5.5), (1.6, 6), (0, 5.5))]),
-    '6': (3.6, [C((3, .2), (1.6, .6), (.5, 1.9), (0, 3.7), (.3, 5.1), (1.5, 6), (2.8, 5.7), (3.6, 4.5), (3.1, 3.2), (2, 2.7), (1.1, 3))]),
-    '7': (3.6, [L((0, 0), (3.6, 0)), L((3.3, 1), (1.2, 6))]),
-    '8': (3.5, [C((1.7, 2.85), (.6, 2.2), (.35, 1.1), (1.1, .1), (2.3, .1), (3.1, 1), (2.9, 2.2), (1.9, 2.8)), C((.9, 3.3), (0, 4.3), (.35, 5.5), (1.7, 6), (3.1, 5.6), (3.5, 4.4), (2.7, 3.35))]),
-    '9': (3.6, [C((.6, 5.8), (2, 5.4), (3.1, 4.1), (3.6, 2.3), (3.3, .9), (2.1, 0), (.8, .3), (0, 1.5), (.5, 2.8), (1.6, 3.3), (2.5, 3))]),
-    ':': (0, [punkt(0, 1.4), punkt(0, 4.1)]), '.': (0, [punkt(0, 5.5)]), '-': (2, [L((0, 3.1), (2, 3.1))]), ' ': (1, []),
+    'J': (2.9, [C((2.9, -.6), (2.9, 1.5), (2.9, 4), (2.4, 5.5), (1.3, 6), (.3, 5.6), (-.2, 4.7))]),
+    'K': (3.8, [_st, L((3.7, 0), (.3, 3.5)), L((1.5, 2.3), (3.9, 6))]),
+    'L': (3, [_st, L((0, 6), (3, 6))]),
+    'M': (5, [_st, L((5, 0), (5, 6)), M(0, 2.5, (.1, 0), (2.5, 3.9)), M(2.5, 5, (4.9, 0), (2.5, 3.9))]),
+    'N': (4.2, [_st, L((4.2, 0), (4.2, 6)), M(0, 4.2, (.1, 0), (4.1, 6))]),
+    'O': (4.2, [_o]), 'Ö': (4.2, [_o, auf(.7), auf(3.5)]),
+    'P': (3.5, [_st, _p]),
+    'Q': (4.3, [_o, L((2.7, 4.3), (4.3, 6.1))]),
+    'R': (3.7, [_st, _p, L((1.7, 3.3), (3.7, 6))]),
+    'S': (3.5, [_s]),
+    'T': (4.2, [L((0, 0), (4.2, 0)), L((2.1, 0), (2.1, 6))]),
+    'U': (4, [_u]), 'Ü': (4, [_u, auf(.5), auf(3.5)]),
+    'V': (4.4, [M(-9, 2.2, (0, 0), (2.2, 6)), M(2.2, 99, (4.4, 0), (2.2, 6))]),
+    'W': (6, [M(-9, 1.55, (0, 0), (1.55, 6)), M(4.45, 99, (6, 0), (4.45, 6)), M(1.55, 3, (3, .3), (1.55, 6)), M(3, 4.45, (3, .3), (4.45, 6))]),
+    'X': (4.2, [L((0, 0), (4.2, 6)), L((4.2, 0), (0, 6))]),
+    'Y': (4.4, [M(-9, 2.2, (0, 0), (2.2, 3.2)), M(2.2, 99, (4.4, 0), (2.2, 3.2)), L((2.2, 3.6), (2.2, 6))]),
+    'Z': (4, [L((0, 0), (4, 0)), L((0, 6), (4, 6)), L((3.8, 0), (.2, 6))]),
+    '0': (3.8, [('o', ((1.9, 0), (3.25, .8), (3.8, 3), (3.25, 5.2), (1.9, 6), (.55, 5.2), (0, 3), (.55, .8)))]),
+    '1': (1.6, [L((1.6, 0), (1.6, 6)), L((1.5, .1), (.3, 1.2))]),
+    '2': (3.5, [L((0, 6), (3.5, 6)), C((-.05, 1.35), (.5, .35), (1.75, 0), (3, .4), (3.4, 1.6), (2.8, 2.9), (1.5, 4.3), (.3, 5.7))]),
+    '3': (3.5, [C((0, .9), (.7, .2), (1.75, 0), (2.9, .35), (3.25, 1.45), (2.6, 2.6), (1.5, 2.95)), C((1.5, 2.95), (2.7, 3.2), (3.5, 4.4), (3, 5.6), (1.7, 6), (.6, 5.75), (-.1, 4.95))]),
+    '4': (4.1, [L((3, 0), (3, 6)), L((0, 4.3), (4.1, 4.3)), ('l', ((2.8, 0), (.2, 4.1)), -9, 99, 4.3)]),
+    '5': (3.5, [L((.3, 0), (3.2, 0)), L((.3, 0), (.15, 2.6)), C((.1, 2.75), (1.7, 2.35), (3, 2.9), (3.5, 4.2), (3, 5.5), (1.7, 6), (.6, 5.8), (-.1, 5.1))]),
+    '6': (3.7, [C((3.1, .1), (1.7, .6), (.5, 2), (0, 4), (.5, 5.4), (1.8, 6), (3.2, 5.4), (3.7, 4.2), (3.2, 3), (1.9, 2.5), (.6, 3.1))]),
+    '7': (3.7, [L((0, 0), (3.7, 0)), L((3.5, 0), (1.2, 6))]),
+    '8': (3.6, [('o', ((1.8, 0), (2.9, .4), (3.3, 1.5), (2.8, 2.5), (1.8, 2.9), (.8, 2.5), (.3, 1.5), (.7, .4))), ('o', ((1.8, 2.9), (3.1, 3.35), (3.6, 4.5), (3.1, 5.6), (1.8, 6), (.5, 5.6), (0, 4.5), (.5, 3.35)))]),
+    '9': (3.7, [C((.6, 5.9), (2, 5.4), (3.2, 4), (3.7, 2), (3.2, .6), (1.9, 0), (.5, .6), (0, 1.8), (.5, 3), (1.8, 3.5), (3.1, 2.9))]),
+    ':': (0, [('p', ((0, 1.6),)), ('p', ((0, 4.8),))]), '.': (0, [('p', ((0, 6),))]), '-': (2, [L((0, 3.1), (2, 3.1))]), ' ': (1, []),
 }
 
 
-def _bahn(art, p, gross):
-    p = np.array(p, float) * gross
+def teile_von(g):
+    return [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > .004]
+
+
+def fuege(stuecke, klein=.34, gross=1.9):
+    """Splitter dem Nachbarn zuschlagen, an dem sie am längsten anliegen. Ein Stein ohne Nachbarn bleibt, wie er ist."""
+    st = sorted(stuecke, key=lambda q: q.area)
+    i = 0
+    while i < len(st):
+        q = st[i]
+        if q.area >= klein:
+            break
+        rund = q.buffer(.03)
+        gut, n = 0.0, None
+        for k, r in enumerate(st):
+            if k != i and r.area + q.area < gross and rund.intersects(r):
+                v = unary_union([rund, r]).buffer(-.03, join_style=2)
+                nah = rund.intersection(r).area * (v.area / max(v.convex_hull.area, 1e-6)) ** 4
+                if v.geom_type == 'Polygon' and nah > gut:
+                    gut, n = nah, k
+        if n is None:
+            i += 1
+            continue
+        v = unary_union([rund, st[n]]).buffer(-.03, join_style=2)
+        st = sorted([r for k, r in enumerate(st) if k not in (i, n)] + [v], key=lambda q: q.area)
+        i = 0
+    return [q for q in st if q.area > .1]
+
+
+def bahn(art, p, lang):
+    """Mitte eines Strichs als dichte Punktfolge mit den Senkrechten dazu"""
+    p = np.array(p, float)
     if art == 'l':
-        return p[0] + (p[1] - p[0]) * np.linspace(0, 1, 200)[:, None]
-    return np.stack(splev(np.linspace(0, 1, 500), splprep(p.T, s=0)[0]), 1)
-
-
-def _entlang(c, ab):
+        r = (p[1] - p[0]) / np.linalg.norm(p[1] - p[0])
+        c = (p[0] - r * lang) + (p[1] - p[0] + 2 * r * lang) * np.linspace(0, 1, 300)[:, None]
+    else:
+        if art == 'o':
+            p = np.vstack([p, p[:1]])
+        c = np.stack(splev(np.linspace(0, 1, 700), splprep(p.T, s=0, per=art == 'o')[0]), 1)
     d = np.gradient(c, axis=0)
-    d /= np.linalg.norm(d, axis=1)[:, None] + 1e-9
-    c = c + np.stack([-d[:, 1], d[:, 0]], 1) * ab
-    l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]
-    n = max(0, round(l[-1]))
-    for i in range(n + 1):
-        k = min(len(l) - 1, np.searchsorted(l, l[-1] * i / max(1, n)))
-        yield c[k, 0], c[k, 1], math.atan2(d[k, 1], d[k, 0])
+    if art == 'o':
+        d[0] = d[-1] = d[0] + d[-1]
+    d /= np.linalg.norm(d, axis=1)[:, None]
+    return c, np.stack([-d[:, 1], d[:, 0]], 1)
 
 
-def buchstabe(z, gross, spuren):
-    """Steine [x, y, Winkel] und Breite in ganzen Steinen samt Abstand zum nächsten"""
+def strich(c, no, von, bis, R, zu=False, versatz=0.0):
+    """Ein Streifen Steine zwischen zwei Abständen von der Mitte, jeder ein wenig anders lang, an Kurven keilförmig"""
+    l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c + no * (von + bis) / 2, axis=0), axis=1))]
+    n = max(1, round(l[-1] / (bis - von) / 1.02))
+    e = [0.0] + [i + versatz + R.uniform(-.15, .15) for i in range(1, n)] + [float(n)]
+    k = [min(len(l) - 1, int(np.searchsorted(l, x / n * l[-1]))) for x in e]
+    for a, b in zip(k, k[1:]):
+        if b > a:
+            i = sorted({a, (a + b) // 2, b})
+            yield Polygon([*map(tuple, c[i] + no[i] * von), *map(tuple, (c[i] + no[i] * bis)[::-1])]).buffer(0)
+
+
+def buchstabe(z, gross, spuren, dick):
+    """Steine als Vielecke und Breite in ganzen Steinen samt Abstand zum nächsten"""
     breit, striche = ZEICHEN[z]
-    O = []
-    for art, p in striche:
-        H = []
-        for ab in ([-.5, .5] if spuren == 2 else [0]):
-            for x, y, w in _entlang(_bahn(art, p, gross), ab):
-                if all((x - a) ** 2 + (y - b) ** 2 > .6 for a, b in H) and all((x - a) ** 2 + (y - b) ** 2 > .3 for a, b, _ in O):
-                    H.append((x, y))
-                    O.append((x, y, w))
-    lueck = 3.0 if spuren == 2 else 2.0
-    vor = max(2, math.ceil(breit * gross + lueck - .35))
-    schub = (vor - lueck - breit * gross) / 2 + (.5 if spuren == 2 else 0)
-    return [(x + schub, y, w) for x, y, w in O], vor
+    lueck = dick + 1.25
+    vor = max(2, round(breit * gross + lueck))
+    f = (vor - lueck) / breit if breit > 1 else gross  # etwas breiter oder schmaler, damit alle Abstände gleich sind
+    R, da, steine = random.Random(ord(z) * 7 + spuren), Polygon(), []
+    rand = box(-dick / 2 - .02, -dick / 2, breit * f + dick / 2 + .02, 6 * gross + dick / 2)
+    for art, p, *grenze in striche:
+        p = [(x * f, y * gross if art != 'p' or y > 0 else y) for x, y in p]
+        if art == 'p':
+            h = dick / 2 if spuren == 1 else 1
+            neu = [box(p[0][0] - h, p[0][1] - h, p[0][0] + h, p[0][1] + h)] if spuren == 1 else [box(p[0][0] + i, p[0][1] + j, p[0][0] + i + 1, p[0][1] + j + 1) for i in (-1, 0) for j in (-1, 0)]
+        else:
+            schief = art == 'l' and p[0][0] != p[1][0] and p[0][1] != p[1][1]
+            innen = schief and z in 'KQR1' and p[0][1] > 0  # dieses Ende steckt in einem anderen Strich
+            c, no = bahn(art, p, 0 if innen else dick * (.9 if schief else .5))
+            if innen:
+                c = np.vstack([c, c[-1] + (c[-1] - c[0]) / np.linalg.norm(c[-1] - c[0]) * np.linspace(.01, dick * .9, 60)[:, None]])
+                no = np.vstack([no, np.repeat(no[-1:], 60, 0)])
+            b = dick / spuren
+            neu = [q for i in range(spuren) for q in strich(c, no, -dick / 2 + i * b, -dick / 2 + (i + 1) * b, R, art == 'o', .5 * (i % 2) if spuren > 1 else 0)]
+            neu = [t for q in neu for t in teile_von(q.intersection(rand))]
+            if grenze:
+                neu = [t for q in neu for t in teile_von(q.intersection(box(grenze[0] * f, -9, grenze[1] * f, grenze[2] * gross if grenze[2:] else 99)))]
+        geschnitten = []
+        for q in neu:  # auch Steine desselben Strichs dürfen sich an engen Kurven nicht überlappen
+            for t in teile_von(q.difference(da)):
+                geschnitten.append(t)
+            da = unary_union([da, q.buffer(.002)])
+        steine += geschnitten
+    steine = fuege(steine)
+    schub = (vor - lueck - breit * f) / 2 + (.5 if spuren == 2 else 0)
+    return [verschiebe(q, schub, 0) for q in steine], vor
 
 
-def drehe(w, x, y, h):
-    c, d = math.cos(w) * h, math.sin(w) * h
-    return [(x + u * c - v * d, y + u * d + v * c) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+def bruchkante(n, w):
+    """Wie viele Reihen Schiefer an jeder Stelle über die Schrift hinausreichen: 1 oder 2, in unregelmäßigen Stufen"""
+    k, tief = [], 2
+    while len(k) < n:
+        tief = 3 - tief
+        k += [tief] * w.choice((3, 4, 5, 7, 9) if tief > 1 else (2, 3, 4, 6))
+    return k[:n]
 
 
-def blatt(name, zeichen, gross, spuren, oben, unten, tafel, nur_tafel=False):
-    """Alle Zeichen in Reihen. Die Zeile reicht von Stein -oben bis unten, tafel legt dieselben Zeichen in Schiefer mit weißem Rand.
+def blatt(name, zeichen, gross, spuren, dick, oben, unten, arten, nur_tafel=False):
+    """Alle Zeichen in Reihen. Die Zeile reicht von Stein -oben bis unten. arten: „tafel“ legt Schiefer mit weißem Rand darunter,
+    „bruch“ ein Bruchstück aus Schiefer mit ausgebrochener Kante. Die Schiefersteine sind an den Buchstaben zugeschnitten.
     nur_tafel: Die Schrift liegt schon mit auf der Tafel, das spart Speicher."""
     ZEILE, reihen, stand = oben + unten + 1, [[]], 1
     fund = {}
     for z in zeichen:
-        O, vor = buchstabe(z, gross, spuren)
+        O, vor = buchstabe(z, gross, spuren, dick)
         if stand + vor > 236:
             reihen.append([])
             stand = 1
-        reihen[-1].append((stand, O))
+        reihen[-1].append((stand, O, vor, z))
         fund[z] = [stand, len(reihen) - 1, vor]
         stand += vor + 1  # ein Stein Luft zwischen den Zeichen
-    if tafel:  # leeres Stück zum Auffüllen und die beiden Ränder
-        reihen.append([])
-        fund.update({'leer': [1, len(reihen) - 1, 40], 'links': [50, len(reihen) - 1, 1], 'rechts': [53, len(reihen) - 1, 1]})
+    reihen.append([])  # leeres Stück zum Auffüllen und die Ränder
+    fund.update({'leer': [1, len(reihen) - 1, 40], 'links': [50, len(reihen) - 1, 1], 'rechts': [53, len(reihen) - 1, 1], 'bruch_links': [60, len(reihen) - 1, 3], 'bruch_rechts': [70, len(reihen) - 1, 3]})
     B, H = 238, ZEILE * len(reihen)
-    schrift, grund = Feld(B * T, H * T, same=4, fuge=(58, 53, 48)), Feld(B * T, H * T, same=9, fuge=DUNKLE_FUGE)
-    for r, zeile in enumerate(reihen):
-        ort = lambda a, b, r=r: ((a + .5) * T, (b + oben + r * ZEILE + .5) * T)
-        alle = [(x + st, y, w) for st, O in zeile for x, y, w in O]
-        if tafel:
+    ort = lambda a, b, r: ((a + .5) * T, (b + oben + r * ZEILE + .5) * T)
+    klein = lambda im: im.resize((im.width * 3 // 4, im.height * 3 // 4), Image.LANCZOS)  # anderthalb Bildpunkte je Einheit reichen hier
+    def lege(f, farbe='w'):
+        for r, zeile in enumerate(reihen):
+            for st, O, _, _ in zeile:
+                for q in O:
+                    f.vieleck([ort(x + st, y, r) for x, y in verschiebe(q, 0, 0).exterior.coords], farbe, .075 if spuren == 1 else .07)
+    letzte = math.ceil(6 * gross + dick / 2 - .5)
+    for art in arten:
+        f, w = Feld(B * T, H * T, same=9, fuge=DUNKLE_FUGE), random.Random(12)
+        for r, zeile in enumerate(reihen):
+            alle = [verschiebe(q, st, 0) for st, O, _, _ in zeile for q in O]
+            form = unary_union([q.buffer(.02) for q in alle]) if alle else Polygon()
+            hoch = {i for st, _, vor, z in zeile if z in 'ÄÖÜ' for i in range(st, st + vor)}
+            o, u = bruchkante(B, w), bruchkante(B, w)
+            stuecke = []
             for j in range(-oben, unten + 1):
                 for i in range(B):
-                    seite = not zeile and i in (50, 53)
-                    if all((i - a) ** 2 + (j - b) ** 2 > .12 for a, b, _ in alle if abs(i - a) < 1):
-                        grund.stein(*ort(i, j), 0, 'w' if j in (-oben, unten) or seite else 'k')
-            for a, b, w in alle:
-                grund.grund(drehe(w, *ort(a, b), T * .56))
-        for a, b, w in alle:
-            schrift.stein(*ort(a, b), w, 'w')
-    klein = lambda im: im.resize((im.width * 3 // 4, im.height * 3 // 4), Image.LANCZOS)  # anderthalb Bildpunkte je Einheit reichen hier
-    if nur_tafel:
-        for r, zeile in enumerate(reihen):
-            for st, O in zeile:
-                for x, y, w in O:
-                    grund.stein((x + st + .5) * T, (y + oben + r * ZEILE + .5) * T, w, 'w')
-        speichere(klein(grund.fertig()), name)
-        return {'oben': oben, 'zeile': ZEILE, 'hoch': round(6 * gross, 2), 'zeichen': fund}
-    d = gf(np.asarray(schrift.maske).astype(float) / 255, .55 * schrift.S)
-    speichere(klein(schrift.fertig(np.clip(d * 2.6, 0, 1))), name)
-    if tafel:
-        speichere(klein(grund.fertig()), name + '_tafel')
+                    if art == 'bruch':
+                        kopf = -3 if i in hoch else -1
+                        if j < min(kopf, -o[i]) or j > letzte + u[i]:
+                            continue
+                        if not zeile and i >= 48:
+                            if not 60 <= i < 63 and not 70 <= i < 73:
+                                continue
+                            tief = i - 60 if i < 63 else 72 - i  # 0 = ganz außen
+                            if (tief == 0 and not 2 <= j <= letzte - 1) or (tief == 1 and not 0 <= j <= letzte):
+                                continue
+                    zelle = box(i - .5, j - .5, i + .5, j + .5)
+                    if form.is_empty or not form.intersects(zelle):
+                        seite = not zeile and i in (50, 53) and art == 'tafel'
+                        if art == 'bruch' and (j <= -o[i] or j >= letzte + u[i] or (not zeile and i in (60, 72))) and w.random() < .28:  # angeschlagener Stein an der Kante
+                            v, h = (1 if j < 2 else -1), w.choice((-1, 1))
+                            ecke = Polygon([(-.5 * h, -.5 * v), (w.uniform(0, .5) * h, -.5 * v), (-.5 * h, w.uniform(-.1, .3) * v)])
+                            for q in teile_von(zelle.difference(verschiebe(ecke, i, j))):
+                                f.vieleck([ort(x, y, r) for x, y in q.exterior.coords], 'k', .06)
+                            continue
+                        f.stein(*ort(i, j, r), 0, 'w' if art == 'tafel' and j in (-oben, unten) or seite else 'k')
+                    else:
+                        stuecke += teile_von(zelle.difference(form))
+            for q in fuege(stuecke, .3, 1.5):
+                f.vieleck([ort(x, y, r) for x, y in q.exterior.coords], 'k', .065)
+        if art == 'bruch':
+            m = np.asarray(f.maske) > 0
+            g = np.zeros_like(m)
+            for r, zeile in enumerate(reihen):  # wo der Buchstabe liegt, ist auch Grund
+                for st, O, _, _ in zeile:
+                    im = Image.new('L', (m.shape[1], m.shape[0]), 0) if not g.any() else im
+                    for q in O:
+                        ImageDraw.Draw(im).polygon([(a * f.S, b * f.S) for a, b in (ort(x + st, y, r) for x, y in q.exterior.coords)], fill=255)
+                    g[0, 0] = True
+            m = m | (np.asarray(im) > 0)
+            n = int(T * f.S * .16)
+            voll = binary_closing(np.pad(m, 20), np.ones((2 * n + 1, 2 * n + 1)))[20:-20, 20:-20]
+            speichere(klein(f.fertig(gf(voll.astype(float), .5 * f.S) * 1.25 - .12)), name + '_bruch')
+        else:
+            if nur_tafel:
+                lege(f)
+            speichere(klein(f.fertig()), name + ('' if nur_tafel else '_tafel'))
+    if not nur_tafel:
+        f = Feld(B * T, H * T, same=4, fuge=(58, 53, 48))
+        lege(f)
+        d = gf(np.asarray(f.maske).astype(float) / 255, .45 * f.S)
+        speichere(klein(f.fertig(np.clip(d * 2.2, 0, 1))), name)
     return {'oben': oben, 'zeile': ZEILE, 'hoch': round(6 * gross, 2), 'zeichen': fund}
 
 
 def schrift():
     alle = ''.join(ZEICHEN)
-    daten = {'klein': blatt('klein', alle, 1, 1, 3, 9, True), 'mittel': blatt('mittel', alle, 1.4, 1, 3, 10, False), 'gross': blatt('gross', 'ABCDEFGHJKMNPQRSTUVWXYZ0123456789: ', 2, 2, 4, 16, True, True)}
+    arten = {'klein': (alle, 1, 1, 1.2, 3, 9, ('tafel', 'bruch')), 'mittel': (alle, 1.4, 1, 1.45, 4, 12, ('bruch',)),
+        'gross': ('ABCDEFGHJKMNPQRSTUVWXYZ0123456789: ', 2, 2, 2.3, 4, 16, ('tafel',), True)}
+    with Pool() as viele:
+        daten = dict(zip(arten, viele.starmap(blatt, [(n, *a) for n, a in arten.items()])))
     json.dump(daten, open(os.path.join(ZIEL, 'schrift.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
 
 
@@ -368,11 +487,15 @@ LOGO_HOCH = 14
 
 class Logo:
     def __init__(s):
-        s.O = []
+        s.O, s.da, s.R = [], Polygon(), random.Random(5)
 
-    def t(s, x, y, w=0):
-        if -.3 <= y <= LOGO_HOCH + .38 and all((x - a) ** 2 + (y - b) ** 2 > .64 for a, b, _ in s.O):
-            s.O.append((x, y, w))
+    def lege(s, q):
+        for t in teile_von(q.intersection(box(-9, -.5, 999, LOGO_HOCH + .5)).difference(s.da)):
+            s.O.append(t)
+        s.da = unary_union([s.da, q.buffer(.002)])
+
+    def t(s, x, y):
+        s.lege(box(x - .5, y - .5, x + .5, y + .5))
 
     def stamm(s, x):
         for j in range(LOGO_HOCH + 1):
@@ -382,19 +505,17 @@ class Logo:
             s.t(x - 1, y)
             s.t(x + 3, y)
 
-    def bahn(s, P, spuren):
-        q = np.stack(splev(np.linspace(0, 1, 900), splprep(np.array(P, float).T, s=0, k=min(3, len(P) - 1))[0]), 1)
-        d = np.gradient(q, axis=0)
-        d /= np.linalg.norm(d, axis=1)[:, None]
-        no = np.stack([-d[:, 1], d[:, 0]], 1)
-        for ab, a, b in spuren:
-            i0, i1 = int(a * 899), int(b * 899)
-            c, dd = (q + no * ab)[i0:i1 + 1], d[i0:i1 + 1]
-            l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]
-            n = max(1, round(l[-1]))
-            for i in range(n + 1):
-                k = min(len(c) - 1, np.searchsorted(l, l[-1] * i / n))
-                s.t(c[k, 0], c[k, 1], math.atan2(dd[k, 1], dd[k, 0]))
+    def bahn(s, P, dicke, seite=1, oben=-9, rechts=999):
+        """Strich aus bis zu drei Reihen: Die äußere läuft auf der Linie, nach innen ist er dicke(t) Steine dick, dort sind die Steine zugeschnitten.
+        seite: auf welcher Seite innen liegt, oben, rechts: weiter reicht er nicht"""
+        c, no = bahn('l' if len(P) == 2 else 'c', P, 1.5)
+        no = no * seite
+        d = np.array([dicke(t) for t in np.linspace(0, 1, len(c))])
+        form = Polygon([*map(tuple, c - no * .5), *map(tuple, (c + no * (d - .5)[:, None])[::-1])]).buffer(0).intersection(box(-9, oben, rechts, 99))
+        for n in range(math.ceil(d.max())):
+            for q in strich(c, no, n - .5, n + .5, s.R, versatz=.5 * (n % 2)):
+                for t in teile_von(q.intersection(form)):
+                    s.lege(t)
 
 
 def logo():
@@ -402,8 +523,8 @@ def logo():
 
     def bogen(y0, y1, w):
         m, h = (y0 + y1) / 2, y1 - y0
-        s.bahn([(x + 3, y0), (x + w * .55 + 1, y0), (x + w - .35, y0 + h * .2), (x + w + .25, m), (x + w - .35, y1 - h * .2), (x + w * .55 + 1, y1), (x + 3, y1)],
-            [(0, 0, 1), (1, .2, .8), (2, .27, .73)])
+        s.bahn([(x + 2, y0), (x + w * .5 + .6, y0), (x + w - .5, y0 + h * .17), (x + w + .25, m), (x + w - .5, y1 - h * .17), (x + w * .5 + .6, y1), (x + 2, y1)],
+            lambda t: 1 + 2 * math.sin(math.pi * t) ** 2)
     # T
     for i in range(13):
         s.t(i, 0)
@@ -420,8 +541,7 @@ def logo():
     # R
     s.stamm(x)
     bogen(0, 7, 9)
-    s.bahn([(x + 5.6, 8), (x + 10.7, H + .6)], [(-1, 0, 1), (0, 0, 1), (1, .12, 1)])
-    s.t(x + 12.3, H)
+    s.bahn([(x + 6.6, 7), (x + 11.6, H)], lambda t: 3, oben=7.5)
     x += 14 + ab
     # I
     s.stamm(x)
@@ -437,7 +557,7 @@ def logo():
             s.t(x + i, j)
     for i in (-1, 3, 9, 11):
         s.t(x + i, 0)
-    s.bahn([(x, 10), (x + .5, 12), (x + 2.3, 13.7), (x + 5, 14.2), (x + 7.9, 13.4), (x + 9.6, 11.7), (x + 10, 10)], [(0, 0, 1), (-1, 0, .62), (-2, .02, .42)])
+    s.bahn([(x, 9), (x, 10), (x + .6, 12.2), (x + 2.4, 13.7), (x + 5, 14), (x + 7.8, 13.5), (x + 9.5, 12), (x + 10, 10), (x + 10, 9)], lambda t: 3 - 2 * min(1, max(0, (t - .12) / .6)), -1)
     x += 12 + ab
     # N
     for j in range(H + 1):
@@ -445,19 +565,26 @@ def logo():
         s.t(x + 12, j)
     for i, y in ((0, 0), (0, H), (2, H), (11, 0), (13, 0)):
         s.t(x + i, y)
-    s.bahn([(x + 2.3, .2), (x + 11, H + .1)], [(-1, .07, .93), (0, 0, 1), (1, 0, .95)])
+    s.bahn([(x + 2, 0), (x + 12, H)], lambda t: 2.9, rechts=x + 12.4)
     px, py = 5, 4
-    nx, ny = math.ceil(max(o[0] for o in s.O) - min(o[0] for o in s.O) + 2 * px) + 1, H + 2 * py + 1
+    steine = fuege(s.O)
+    form = unary_union([q.buffer(.02) for q in steine])
+    nx, ny = math.ceil(form.bounds[2] - form.bounds[0] - 1 + 2 * px) + 1, H + 2 * py + 1
     f = Feld(nx * T, ny * T, same=6, fuge=DUNKLE_FUGE)
     ort = lambda a, b: ((a + px + .5) * T, (b + py + .5) * T)
+    stuecke = []
     for j in range(ny):
         for i in range(nx):
             e = min(i, j, nx - 1 - i, ny - 1 - j)
-            if all((i - px - a) ** 2 + (j - py - b) ** 2 > .12 for a, b, _ in s.O):
+            zelle = box(i - px - .5, j - py - .5, i - px + .5, j - py + .5)
+            if form.intersects(zelle):
+                stuecke += teile_von(zelle.difference(form))
+            else:
                 f.stein((i + .5) * T, (j + .5) * T, 0, 'w' if e == 0 else 'h' if e == 1 else 'k')
-    for a, b, w in s.O:
-        f.grund(drehe(w, *ort(a, b), T * .57))
-        f.stein(*ort(a, b), w, 'w')
+    for q in fuege(stuecke, .3, 1.5):
+        f.vieleck([ort(*o) for o in q.exterior.coords], 'k', .065)
+    for q in steine:
+        f.vieleck([ort(*o) for o in q.exterior.coords], 'w', .07)
     speichere(f.fertig(), 'tribun', 92)
 
 

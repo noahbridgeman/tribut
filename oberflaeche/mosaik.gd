@@ -15,11 +15,13 @@ const SCHEIBE: Texture2D = preload("res://oberflaeche/mosaik/scheibe.webp")
 const RING: Texture2D = preload("res://oberflaeche/mosaik/ring.webp")
 const RING_HELL: Texture2D = preload("res://oberflaeche/mosaik/ring_hell.webp")
 const REIHEN: Texture2D = preload("res://oberflaeche/mosaik/reihen.webp")
-## klein liegt frei oder auf einer Tafel, mittel nur frei, gross (zwei Steine dick) nur auf einer Tafel
+## klein liegt auf einer Tafel oder einem Bruchstück, mittel nur auf einem Bruchstück, gross (zwei Steine dick) nur auf einer Tafel
 const SCHRIFT := {
 	"klein": preload("res://oberflaeche/mosaik/klein.webp"),
 	"klein_tafel": preload("res://oberflaeche/mosaik/klein_tafel.webp"),
+	"klein_bruch": preload("res://oberflaeche/mosaik/klein_bruch.webp"),
 	"mittel": preload("res://oberflaeche/mosaik/mittel.webp"),
+	"mittel_bruch": preload("res://oberflaeche/mosaik/mittel_bruch.webp"),
 	"gross": preload("res://oberflaeche/mosaik/gross.webp"),
 }
 const GEWAEHLT := Color(0.98, 0.5, 0.33)  # färbt weiße Steine terrakotta
@@ -55,22 +57,35 @@ static func _stueck(c: CanvasItem, bild: Texture2D, m: Dictionary, ort: Vector2,
 	c.draw_texture_rect_region(bild, Rect2(ort, Vector2(n, zeilen) * STEIN), Rect2(x * p, (reihe * float(m["zeile"]) + ab) * p, n * p, zeilen * p), farbe)
 
 
-## Freie Schrift, ort ist die linke obere Ecke des ersten Buchstabens. Auf dem lebenden Bild braucht sie einen Schatten.
-static func wort(c: CanvasItem, ort: Vector2, t: String, sorte: String, farbe := Color.WHITE, schatten := true) -> void:
+## Nur die weißen Steine der Schrift, ort ist die linke obere Ecke des ersten Buchstabens
+static func wort(c: CanvasItem, ort: Vector2, t: String, sorte: String, farbe := Color.WHITE) -> void:
 	var m: Dictionary = _mass[sorte]
-	var lagen := [[Vector2.ZERO, farbe]]
-	if schatten:
-		lagen = [[Vector2(4, 7), Color(0, 0, 0, 0.16)], [Vector2(2.5, 4.5), Color(0, 0, 0, 0.2)], [Vector2(1, 2.5), Color(0, 0, 0, 0.45)], [Vector2(0, 1), Color(SCHATTEN, 0.9)], [Vector2.ZERO, farbe]]
-	for l: Array in lagen:
-		var x := 0
-		for z in t.to_upper():
-			var e: Array = m["zeichen"].get(z, [])
-			if e:
-				if z != " ":
-					_stueck(c, SCHRIFT[sorte], m, ort + l[0] + Vector2(x - 0.4, -float(m["oben"])) * STEIN, e[0] - 0.4, e[1], e[2] + 0.4, 0.0, m["zeile"], l[1])
-				x += int(e[2])
-			else:
-				x += 3
+	var x := 0
+	for z in t.to_upper():
+		var e: Array = m["zeichen"].get(z, [])
+		if e and z != " ":
+			_stueck(c, SCHRIFT[sorte], m, ort + Vector2(x - 0.4, -float(m["oben"])) * STEIN, e[0] - 0.4, e[1], e[2] + 0.4, 0.0, m["zeile"], farbe)
+		x += int(e[2]) if e else 3
+
+
+const BRUCH := 3  # so viele Steine steht ein Bruchstück links und rechts über die Schrift hinaus
+
+
+## Wort auf einem Bruchstück aus Schiefer mit ausgebrochener Kante, für das lebende Bild. ort ist die linke obere Ecke des ersten Buchstabens.
+static func bruchstueck(c: CanvasItem, ort: Vector2, t: String, sorte: String, farbe := Color.WHITE) -> void:
+	var m: Dictionary = _mass[sorte]
+	var leer: Array = m["zeichen"]["leer"]
+	var stuecke := [m["zeichen"]["bruch_links"]]
+	for z in t.to_upper():
+		var e: Array = m["zeichen"].get(z, [])
+		stuecke.append(e if e and z != " " else [leer[0], leer[1], e[2] if e else 3])
+	stuecke.append(m["zeichen"]["bruch_rechts"])
+	for l: Array in [[Vector2(5, 8), Color(0, 0, 0, 0.14)], [Vector2(3, 5), Color(0, 0, 0, 0.2)], [Vector2(1.5, 2.5), Color(0, 0, 0, 0.4)], [Vector2.ZERO, Color.WHITE]]:
+		var x := -BRUCH
+		for s: Array in stuecke:
+			_stueck(c, SCHRIFT[sorte + "_bruch"], m, ort + l[0] + Vector2(x, 0.3 - float(m["oben"])) * STEIN, s[0], s[1], s[2], 0.3, m["zeile"] - 0.6, l[1])  # etwas Abstand zu den Reihen darüber und darunter
+			x += int(s[2])
+	wort(c, ort, t, sorte, farbe)
 
 
 ## Schiefertafel aus n Steinen mit weißem Rand, die Schrift beginnt nach „einzug“ Steinen. ort ist die linke obere Ecke der Tafel.
@@ -114,7 +129,7 @@ static func tafel(c: CanvasItem, ort: Vector2, n: int, t: String, sorte: String,
 			x += int(s[2])
 		y += int(teil[1])
 	if sorte != "gross":
-		wort(c, ort + Vector2(einzug, float(m["oben"]) - (1.0 if flach else 0.0)) * STEIN, t, sorte, farbe, false)
+		wort(c, ort + Vector2(einzug, float(m["oben"]) - (1.0 if flach else 0.0)) * STEIN, t, sorte, farbe)
 	return gross
 
 
