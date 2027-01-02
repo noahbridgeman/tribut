@@ -4,6 +4,7 @@
 # Mit "belagerung": zu zweit gegen die Wellen, ab der dritten wehrt sich niemand mehr. Mit "belagerung geht" geht der Gast in Welle 2.
 # Mit "zwei": nur ein Gast, zwei Bots. Mit "geht": Ein Gast verlässt die Partie, ein Bot übernimmt.
 # MODUS=<Nummer aus regeln.gd> und KARTE=<Kennung> davor wählen Modus und Karte.
+# WELLE=5 davor springt in der Belagerung nach der ersten Welle dorthin, etwa zu einem Boss.
 # GODOT=<Pfad> davor, wenn Godot woanders liegt.
 cd "$(dirname "$0")/.." || exit 1
 G="perl -e alarm(shift);exec(@ARGV)||exit(127) 280 ${GODOT:-.tools/godot/Godot.app/Contents/MacOS/Godot}"

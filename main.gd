@@ -1374,9 +1374,11 @@ func _phase_kommt(p: Dictionary) -> void:
 ## Eigene Wahl. In der Übung wählt man für sich selbst, der Übungsgegner hat keine Meinung.
 func _waehle(r: int) -> void:
 	if modus == UEBUNG:
-		if bots.is_empty() or duell.waehler == ich:
+		if duell.waehlt(ich):
+			duell.waehle(ich, r)
+		elif bots.is_empty():
 			duell.waehle(duell.waehler, r)
-	elif duell.phase == Duell.WAHL and duell.waehler == ich and duell.waehlbar(r):
+	elif duell.waehlt(ich) and duell.waehlbar(r, ich if duell.belagerung() else duell.opfer):
 		if duell.fuehrt:
 			duell.waehle(ich, r)
 		else:
@@ -1553,7 +1555,7 @@ func _welle_aus(p: int) -> void:
 			Ton.spiele("kill")
 		_zeitlupe = 0.62
 		_lupe = 0.22
-	var unter := "Du wählst" if duell.waehler == ich else "%s wählt" % _name(duell.waehler) if p == Duell.WAHL else ""
+	var unter := ("Ihr wählt beide" if duell.freund(ich) else "Du wählst") if p == Duell.WAHL else ""
 	if geschafft:
 		anzeige.text("Welle geschafft", unter, Wahl.VORLAUF if p == Duell.WAHL else 1.8)
 	else:
@@ -1702,11 +1704,18 @@ func _wieder_da(wer: Array) -> void:
 
 
 func _zeige_wahl() -> void:
+	if duell.belagerung():  # jeder für sich
+		var f := duell.freund(ich)
+		var noch := "%s wählt noch …" % _name(f.nr) if f else ""
+		wahl.zeige(duell, duell.waehlt(ich), "Wähle dein Upgrade" if duell.waehlt(ich) else noch, ich, noch if f and duell.waehlt(f.nr) else "")
+		if wahl.darf and not fernsteuerung.is_valid():
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		return
 	var darf := duell.waehler == ich or (modus == UEBUNG and bots.is_empty())
 	var titel := "%s wählt …" % _name(duell.waehler)
 	var fuer_uns := _mein_team(duell.opfer)
 	if duell.besser() and darf:
-		titel = ("Wähle euer Upgrade" if duell.freund(ich) else "Wähle dein Upgrade") if fuer_uns else "Upgrade für den Bot"
+		titel = "Wähle dein Upgrade" if fuer_uns else "Upgrade für den Bot"
 	elif darf and duell.zu_viert():
 		titel = "Was verliert ihr beide?" if fuer_uns else "Was verlieren die Gegner?"
 	elif darf:
@@ -1717,11 +1726,16 @@ func _zeige_wahl() -> void:
 
 
 func _ergebnis() -> String:
-	var s := duell.spieler[duell.opfer]
-	var st: int = s.stufen[duell.reihe]
-	var wert: String = ["%d %% Tempo" % roundi(Werte.TEMPO_STUFEN[st] * 100), "%d HP" % int(Werte.LEBEN_STUFEN[st]),
-		str(Werte.waffe(duell.waffe_der_stufe(st))["name"])][duell.reihe]
+	if duell.belagerung():
+		return "  ·  ".join(duell.im_team(0).filter(func(s: Spieler) -> bool: return duell.gewaehlt(s.nr) >= 0).map(func(s: Spieler) -> String:
+			return "%s: %s" % ["Du" if s.nr == ich else _name(s.nr), _stufenwert(s, duell.gewaehlt(s.nr))]))
+	var wert := _stufenwert(duell.spieler[duell.opfer], duell.reihe)
 	return "%s: %s" % [("Ihr beide" if duell.freund(ich) else "Du") if _mein_team(duell.opfer) else _gegner, wert]
+
+
+func _stufenwert(s: Spieler, r: int) -> String:
+	var st: int = s.stufen[r]
+	return ["%d %% Tempo" % roundi(Werte.TEMPO_STUFEN[st] * 100), "%d HP" % int(Werte.LEBEN_STUFEN[st]), str(Werte.waffe(duell.waffe_der_stufe(st))["name"])][r]
 
 
 func _zeige_ende(gewonnen: bool, d: Duell, warte: float) -> void:

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Belagerung: Ablauf der Wellen, Aufstieg, Übertragung an den Gast, und ob Bots an den Tasten sie auf jeder Karte spielen können.
-## Godot --headless --path . -s tests/test_belagerung.gd [-- regeln | spiel [Karte …]]
+## Godot --headless --path . -s tests/test_belagerung.gd [-- regeln | abstand [Karte …] | spiel [Karte …]]
 ## Zum Ausbalancieren: LAEUFE=8 STAERKE=mittel ZWEI=1 davor, dann mit spiel und einer Karte.
 
 const DT := 1.0 / 60.0
@@ -14,6 +14,10 @@ func _init() -> void:
 		_zu_zweit()
 		_bosse()
 		_gast()
+	if a.is_empty() or a[0] == "abstand":
+		for id: String in (a.slice(1) if a.size() > 1 else PackedStringArray(Karte.angebot())):
+			_abstand(id, false)
+			_abstand(id, true)
 	if a.is_empty() or a[0] == "spiel":
 		for id: String in (a.slice(1) if a.size() > 1 else PackedStringArray(Karte.angebot())):
 			_spiele(id)
@@ -78,11 +82,11 @@ func _ablauf() -> void:
 	for i in 400:
 		s.leben = s.max_leben
 		d.tick(0.05)
-	pruefe(meiste[0] == 1 and orte.min() > 8.0, "erste Welle: ein Gegner, %.1f m entfernt" % orte.min())
+	pruefe(meiste[0] == 1 and orte.min() > Belagerung.NIE, "erste Welle: ein Gegner, %.1f m entfernt" % orte.min())
 	var b := d.spieler[1]
 	pruefe(b.stufen == [0, 0, 0] and b.max_leben == Werte.LEBEN and not b.waffe["nahkampf"], "er ist ein gewöhnlicher Bot mit %d HP und %s" % [b.max_leben, b.waffe["name"]])
 	pruefe(d.runde == 1 and _raeume(d) == 1 and d.phase == Duell.WAHL, "nach dem letzten kommt die Wahl")
-	pruefe(d.waehler == 0 and d.opfer == 0 and d.besser() and not d.waehle(0, Werte.WAFFE) and d.waehle(0, Werte.LEBENSPUNKTE) and s.stufen == [3, 2, 0], "Leben und Tempo steigen, die Waffe nicht")
+	pruefe(d.waehlt(0) and not d.waehlt(1) and not d.waehlt(2) and d.besser() and not d.waehle(0, Werte.WAFFE) and d.waehle(0, Werte.LEBENSPUNKTE) and s.stufen == [3, 2, 0], "Leben und Tempo steigen, die Waffe nicht")
 	_bis(d, Duell.KAMPF)
 	pruefe(d.runde == 2 and s.waffe["id"] == "hirsch" and d.rest == 2, "zweite Welle mit derselben Waffe")
 	d.zaehle_tod(0, 1)
@@ -111,13 +115,23 @@ func _zu_zweit() -> void:
 	d.zaehle_tod(2, 1)
 	pruefe(d.phase == Duell.KAMPF, "fällt einer, kämpft der andere weiter")
 	_raeume(d)
-	pruefe(d.phase == Duell.WAHL and d.waehler == 0, "erst wählt der eine")
-	d.waehle(0, 1)
-	pruefe(d.spieler[0].stufen == d.spieler[2].stufen, "die Stufe gilt für beide")
+	pruefe(d.phase == Duell.WAHL and d.waehlt(0) and d.waehlt(2) and not d.waehlt(1), "danach wählen beide, auch der Gefallene")
+	pruefe(d.waehle(2, 1) and d.phase == Duell.WAHL and not d.waehle(2, 0) and not d.waehle(1, 0) and d.spieler[2].stufen == Belagerung.START, "wer gewählt hat, wartet auf den anderen")
+	pruefe(d.waehle(0, 0) and d.phase == Duell.ENTHUELLT and d.spieler[0].stufen == [2, 3, 0] and d.spieler[2].stufen == [3, 2, 0], "jeder bekommt nur sein eigenes Upgrade")
 	_bis(d, Duell.KAMPF)
 	pruefe(d.spieler[2].lebt, "in der nächsten Welle ist er wieder da")
+	pruefe(d.spieler[0].max_leben == Werte.LEBEN_STUFEN[3] and d.spieler[2].max_leben == Werte.LEBEN_STUFEN[2], "und kämpft damit: %d und %d HP" % [d.spieler[0].max_leben, d.spieler[2].max_leben])
 	_raeume(d, 2)
-	pruefe(d.waehler == 2 and not d.waehle(0, 0) and d.waehle(2, 0), "dann der andere")
+	d.waehle(2, 0)
+	for i in 400:
+		if d.phase != Duell.WAHL:
+			break
+		d.tick(0.05)
+	pruefe(d.phase == Duell.ENTHUELLT and d.spieler[2].stufen == [2, 2, 0] and d.spieler[0].stufen[0] + d.spieler[0].stufen[1] == 4, "wer nicht wählt, bekommt nach der Zeit eins zugelost")
+	_bis(d, Duell.KAMPF)
+	_raeume(d)
+	d.spieler[0].stufen = [0, 0, 0]
+	pruefe(not d.waehlt(0) and d.waehle(2, 0) and d.phase == Duell.ENTHUELLT, "wer schon ganz oben ist, hält niemanden auf")
 
 
 ## Springt zur Welle w und wartet, bis ihr Erster da ist
@@ -172,6 +186,7 @@ func _gast() -> void:
 	h.kommt.connect(func(nr: int, o: Vector3, r: int) -> void: g.kommt_dazu(nr, o, r))
 	h.gefallen.connect(func(nr: int) -> void: g.zaehle_tod(nr, h.killer))
 	var bosse := 0
+	var verschieden := false
 	for w in 6:
 		_bis(h, Duell.KAMPF)
 		for i in 80:
@@ -181,11 +196,39 @@ func _gast() -> void:
 		if not range(h.spieler.size()).all(func(i: int) -> bool: return gleich.call(h.spieler[i], g.spieler[i])) or g.uebrig() != h.uebrig():
 			pruefe(false, "Welle %d beim Gast anders" % h.runde)
 		_raeume(h)
-		h.waehle(h.waehler, range(3).filter(h.waehlbar)[-(w % 2)])
+		h.waehle(0, w % 2)
+		h.waehle(2, int(w >= 3))  # dann ist sein Tempo schon ganz oben
+		verschieden = verschieden or h.spieler[0].stufen != h.spieler[2].stufen
+	pruefe(verschieden and range(3).all(func(i: int) -> bool: return g.spieler[i].stufen == h.spieler[i].stufen and g.reihen[i] == h.reihen[i]), "auch beim Gast hat jeder seine eigenen Stufen")
 	pruefe(gut[0] and bosse == 1 and g.runde == h.runde and g.punkte == h.punkte, "der Gast sieht dieselben Wellen, Waffen, Stufen und denselben Boss")
 	var p := h.als_nachricht()
 	p["n"] = 4
 	pruefe(not Duell.nachricht_gut(p), "eine Nachricht mit falscher Größe fällt durch")
+
+
+## Die Verteidiger stehen irgendwo und schauen irgendwohin: Wie nah kommt ein Bot dazu, und ist er im Rücken oder zu sehen?
+func _abstand(id: String, zwei: bool) -> void:
+	var d := _neu(zwei, id, 5)
+	var z := RandomNumberGenerator.new()
+	z.seed = 9
+	var netz := Wegenetz.von(d.karte)
+	var weiten := []
+	var hinten := 0
+	var sicht := 0
+	while weiten.size() < 200:
+		var wir := d.im_team(0)
+		for s in wir:
+			s.ort = netz.punkte[z.randi() % netz.punkte.size()]
+			s.yaw = z.randf_range(-PI, PI)
+		if not wir.all(func(s: Spieler) -> bool: return s.ort.y < d.karte.dach_ab and netz.verbunden(s.ort, d.spieler[0].ort)):
+			continue
+		var p := d._horden_ort()
+		weiten.append(wir.map(func(s: Spieler) -> float: return s.ort.distance_to(p)).min())
+		hinten += int(wir.any(func(s: Spieler) -> bool: return s.ort.distance_to(p) < Belagerung.WEIT and s.blick().dot(s.ort.direction_to(p)) < 0.0))
+		sicht += int(wir.any(func(s: Spieler) -> bool: return d.karte.frei(s.auge(), p + Vector3(0, 1.4, 0))))
+	weiten.sort()
+	var grenze := Belagerung.NIE - (2.0 if zwei else 0.0)  # stehen zwei weit auseinander, ist auf kleinen Karten nicht überall Platz
+	pruefe(weiten[0] >= grenze and hinten <= 20 and sicht <= 6, "%-12s zu %s: Bots kommen ab %.1f m dazu, meist %.1f m, von 200 unter %d m im Rücken %d, zu sehen %d" % [id, "zweit" if zwei else "allein", weiten[0], weiten[100], Belagerung.WEIT, hinten, sicht])
 
 
 func _spiele(id: String) -> void:

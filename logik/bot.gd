@@ -186,7 +186,7 @@ func _folge() -> Vector2:
 
 ## tribut-Karte oder Arena-Waffe, nach etwas Bedenkzeit
 func entscheide(h: float) -> void:
-	var wahl := d.phase == Duell.WAHL and d.waehler == ich.nr
+	var wahl := d.waehlt(ich.nr)
 	if not wahl and not d.waehlt_waffe(ich.nr):
 		_denkt = _z.randf_range(2.1, 3.2)
 		return
@@ -194,7 +194,7 @@ func entscheide(h: float) -> void:
 	if _denkt > 0.0:
 		return
 	if wahl:
-		d.waehle(ich.nr, waehle_reihe(d.spieler[d.opfer], d.besser()))
+		d.waehle(ich.nr, waehle_reihe(ich if d.belagerung() else d.spieler[d.opfer], d.besser(), 2 if d.belagerung() else 3))
 	else:
 		d.waehle_waffe(ich.nr, Werte.WAFFEN.keys().find(waehle_waffe(d.freie_waffen(ich.nr))))
 
@@ -658,8 +658,8 @@ func _teste_attrappe(h: float, dreht: float) -> void:
 
 ## Welche Reihe soll der Gegner verlieren? Kluge nehmen oft die, die schon am tiefsten ist.
 ## besser = true: Reihe, in der man selbst aufsteigt (Reverse)
-func waehle_reihe(s: Spieler, besser := false) -> int:
-	var l: Array = range(3).filter(func(r: int) -> bool: return s.stufen[r] > 0 if besser else s.stufen[r] < Werte.TIEFSTE)
+func waehle_reihe(s: Spieler, besser := false, reihen := 3) -> int:
+	var l: Array = range(reihen).filter(func(r: int) -> bool: return s.stufen[r] > 0 if besser else s.stufen[r] < Werte.TIEFSTE)
 	if l.is_empty():
 		return 0
 	if _z.randf() < float(staerke["klug"]) * 0.6:
