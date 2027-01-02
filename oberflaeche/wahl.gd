@@ -1,6 +1,6 @@
 class_name Wahl
 extends Control
-## Die tribut-Wahl: drei Karten Tempo, Leben und Waffe. Beide sehen sie, wählen darf nur eine Seite.
+## Die tribut-Wahl: drei Karten Tempo, Leben und Waffe, in der Belagerung nur die ersten zwei. Beide sehen sie, wählen darf nur eine Seite.
 
 signal gewaehlt(reihe: int)
 
@@ -73,7 +73,7 @@ func lenke(r: Vector2i, knopf: String) -> void:
 	elif auswahl < 0 or r != Vector2i.ZERO:
 		var felder: Array[Rect2] = []
 		var frei: Array[bool] = []
-		for i in 3:
+		for i in _anzahl():
 			felder.append(_feld(i))
 			frei.append(duell.waehlbar(i))
 		auswahl = Controller.naechstes(felder, frei, auswahl, r)
@@ -99,14 +99,18 @@ func _lage() -> Transform2D:
 
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		for r in 3:
+		for r in _anzahl():
 			if _feld(r).has_point(_lage().affine_inverse() * e.position):
 				versuche(r)
 
 
+func _anzahl() -> int:
+	return 2 if duell.belagerung() else 3
+
+
 func _feld(r: int) -> Rect2:
 	var m := size / 2.0
-	return Rect2(m.x + (r - 1) * (KARTE.x + ABSTAND) - KARTE.x / 2.0, m.y - KARTE.y / 2.0 + 24.0, KARTE.x, KARTE.y)
+	return Rect2(m.x + (r - (_anzahl() - 1) / 2.0) * (KARTE.x + ABSTAND) - KARTE.x / 2.0, m.y - KARTE.y / 2.0 + 24.0, KARTE.x, KARTE.y)
 
 
 func _mitte(t: String, x: float, y: float, groesse: int, farbe: Color, rand := 0) -> void:
@@ -123,7 +127,7 @@ func _draw() -> void:
 	var oben := _feld(0).position.y
 	_mitte(titel, m.x, oben - 28, 56, Color(Anzeige.HELL, auf), -1)
 	var maus := _lage().affine_inverse() * get_local_mouse_position()
-	for r in 3:
+	for r in _anzahl():
 		var a := auf
 		if ergebnis and r != duell.reihe:
 			a *= 1.0 - smoothstep(0.0, 0.25, _seit) * 0.85

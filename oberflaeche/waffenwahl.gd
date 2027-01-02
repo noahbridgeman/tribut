@@ -1,6 +1,6 @@
 class_name Waffenwahl
 extends Control
-## Arena: Vor jeder Runde wählen beide gleichzeitig eine Waffe. Was der andere nimmt, sieht man erst im Kampf.
+## Arena: Vor jeder Runde wählen beide gleichzeitig eine Waffe. Belagerung: einmal vor der ersten Welle. Was der andere nimmt, sieht man erst im Kampf.
 
 signal gewaehlt(waffe: int)
 

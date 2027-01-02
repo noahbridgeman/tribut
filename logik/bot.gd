@@ -90,7 +90,7 @@ func _neu() -> void:
 	_auftritt = ich.auftritt
 	_spuer_t = _z.randf()
 	if _horde():
-		staerke = Belagerung.staerke(d.runde)
+		staerke = STAERKEN[Belagerung.STAERKE]
 	_karte = d.karte  # nach der Kartenwahl kommt eine neue, ohne dass die Runde weiterzählt
 	netz = Wegenetz.von(d.karte)
 	netz.sperre(d.flagge)
@@ -187,7 +187,7 @@ func _folge() -> Vector2:
 ## tribut-Karte oder Arena-Waffe, nach etwas Bedenkzeit
 func entscheide(h: float) -> void:
 	var wahl := d.phase == Duell.WAHL and d.waehler == ich.nr
-	if not wahl and not (d.phase == Duell.WAFFENWAHL and d.arena[ich.nr] < 0):
+	if not wahl and not d.waehlt_waffe(ich.nr):
 		_denkt = _z.randf_range(2.1, 3.2)
 		return
 	_denkt -= h
