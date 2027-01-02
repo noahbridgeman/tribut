@@ -2,6 +2,11 @@
 
 Jede Version bekommt hier einen Abschnitt. Er steht auch auf der Download-Seite.
 
+## 1.5.4
+- Die Bratpfanne schlägt jetzt wie ein Schwert: Ihr holt rechts oben aus und zieht schräg nach links unten durch
+- Der taktische Sprint hält 2 statt 4 Sekunden. Nach 6 Sekunden ist er wieder voll
+- Mit 1.5.2 und 1.5.3 könnt ihr weiter zusammen spielen. Dort hält der taktische Sprint aber noch länger
+
 ## 1.5.3
 - Figur wählen: Ihr klickt die Statue selbst an, und sie tritt nach vorn. Die Namen sind weg
 - Die Farben der Figur sind jetzt Blüten aus Mosaiksteinen
